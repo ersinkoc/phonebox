@@ -10,7 +10,7 @@ public sealed class MacroComputerConditionTests : IDisposable
     private readonly string _dir = Directory.CreateTempSubdirectory("phonebox-macro-computer-").FullName;
     private readonly List<string> _events = [];
     private readonly List<(bool Mic, bool Camera)> _reads = [];
-    private readonly PrivacyMonitor _privacy = new(NullLogger<PrivacyMonitor>.Instance);
+    private readonly PrivacyMonitor _privacy = new(NullLogger<PrivacyMonitor>.Instance) { ReadsBoth = false };
     private readonly ComputerState _computer;
     private List<string> _mic = [], _camera = [];
 
@@ -70,6 +70,11 @@ public sealed class MacroComputerConditionTests : IDisposable
         Assert.False(Holds("mic"));
         Assert.True(DateTime.UtcNow - began < TimeSpan.FromSeconds(10));
         never.Set();
+    }
+
+    [Fact]
+    public void AReadingThatFailsDoesNotHold()
+    {
         _privacy.Probe = (_, _) => throw new IOException("no sound system");
         Assert.False(Holds("mic"));
     }
@@ -79,7 +84,7 @@ public sealed class MacroComputerConditionTests : IDisposable
     {
         var store = Store();
         Assert.Null(store.Save("""{"pages":[{"id":"p","widgets":[{"id":"o","type":"onair","options":{"source":"mic"}}]}]}"""));
-        using var privacy = new PrivacyMonitor(NullLogger<PrivacyMonitor>.Instance, store);
+        using var privacy = new PrivacyMonitor(NullLogger<PrivacyMonitor>.Instance, store) { ReadsBoth = false };
         var reads = new List<(bool, bool)>();
         privacy.Probe = (mic, camera) => { lock (reads) reads.Add((mic, camera)); return (["Teams"], camera ? ["Teams"] : []); };
         await privacy.StartAsync(default);
@@ -108,7 +113,8 @@ public sealed class MacroComputerConditionTests : IDisposable
     {
         var store = Store();
         Assert.Null(store.Save("""{"pages":[{"id":"p","widgets":[{"id":"o","type":"onair","options":{"source":"mic"}}]}]}"""));
-        using var privacy = new PrivacyMonitor(NullLogger<PrivacyMonitor>.Instance, store);
+        using var privacy = new PrivacyMonitor(NullLogger<PrivacyMonitor>.Instance, store) { ReadsBoth = false };
+        privacy.ReadsBoth = true;
         privacy.Probe = (_, _) => (["Teams"], ["Zoom"]); // Windows and macOS read both together
         await privacy.StartAsync(default);
         for (var i = 0; i < 200 && privacy.Snapshot() is null; i++) await Task.Delay(10);
@@ -124,15 +130,61 @@ public sealed class MacroComputerConditionTests : IDisposable
         string Json(string source) => """{"pages":[{"id":"p","widgets":[{"id":"o","type":"onair","options":{"source":"SOURCE"}}]}]}""".Replace("SOURCE", source);
         var store = Store();
         Assert.Null(store.Save(Json("both")));
-        using var privacy = new PrivacyMonitor(NullLogger<PrivacyMonitor>.Instance, store);
-        privacy.Probe = (_, camera) => camera ? (["Teams"], ["Zoom"]) : throw new IOException("no sound system");
+        using var privacy = new PrivacyMonitor(NullLogger<PrivacyMonitor>.Instance, store) { ReadsBoth = false };
+        var broken = false;
+        privacy.Probe = (_, _) => Volatile.Read(ref broken) ? throw new IOException("no sound system") : (["Teams"], ["Zoom"]);
         await privacy.StartAsync(default);
         for (var i = 0; i < 200 && privacy.Snapshot() is null; i++) await Task.Delay(10);
         Assert.Equal(["Zoom"], privacy.Snapshot()!.CameraApps);
+        Volatile.Write(ref broken, true);
         Assert.Null(store.Save(Json("mic")));
         for (var i = 0; i < 1000 && privacy.Snapshot()!.CameraApps.Count > 0; i++) await Task.Delay(10);
         Assert.Empty(privacy.Snapshot()!.CameraApps);
         Assert.Equal(["Teams"], privacy.Snapshot()!.MicApps);
+
+        // the phones keep the last reading, a condition goes by it only for a while
+        Assert.Equal(["Teams"], privacy.Apps(camera: false, TimeSpan.FromSeconds(10)));
+        privacy.Now = () => Environment.TickCount64 + PrivacyMonitor.StaleMs + 1;
+        Assert.Null(privacy.Apps(camera: false, TimeSpan.FromSeconds(10)));
+        Assert.Null(privacy.Apps(camera: false, null)); // what the rules ask
+        await privacy.StopAsync(default);
+    }
+
+    [Fact]
+    public async Task WhatStopsBeingAskedForDuringASlowReadingIsNotPublished()
+    {
+        var store = Store();
+        Assert.Null(store.Save("""{"pages":[{"id":"p","widgets":[{"id":"o","type":"onair"}]}]}"""));
+        using var privacy = new PrivacyMonitor(NullLogger<PrivacyMonitor>.Instance, store) { ReadsBoth = true };
+        using var reading = new ManualResetEventSlim(); using var go = new ManualResetEventSlim();
+        privacy.Probe = (_, _) => { reading.Set(); go.Wait(TimeSpan.FromSeconds(20)); return (["Teams"], ["Zoom"]); };
+        await privacy.StartAsync(default);
+        Assert.True(reading.Wait(TimeSpan.FromSeconds(10)));
+        Assert.Null(store.Save("""{"pages":[{"id":"p","widgets":[{"id":"o","type":"onair","options":{"source":"mic"}}]}]}"""));
+        go.Set();
+        for (var i = 0; i < 1000 && privacy.Snapshot() is null; i++) await Task.Delay(2);
+        Assert.Equal(["Teams"], privacy.Snapshot()!.MicApps);
+        Assert.Empty(privacy.Snapshot()!.CameraApps);
+        await privacy.StopAsync(default);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AMacroJoinsTheMonitorsReading(bool both)
+    {
+        var store = Store();
+        Assert.Null(store.Save("""{"pages":[{"id":"p","widgets":[{"id":"o","type":"onair"}]}]}"""));
+        using var privacy = new PrivacyMonitor(NullLogger<PrivacyMonitor>.Instance, store) { ReadsBoth = both };
+        using var go = new ManualResetEventSlim();
+        var started = 0;
+        privacy.Probe = (_, _) => { Interlocked.Increment(ref started); go.Wait(TimeSpan.FromSeconds(20)); return (["Teams"], ["Zoom"]); };
+        await privacy.StartAsync(default);
+        for (var i = 0; i < 1000 && Volatile.Read(ref started) < (both ? 1 : 2); i++) await Task.Delay(10);
+        Assert.Null(privacy.Apps(camera: false, TimeSpan.FromMilliseconds(50)));
+        Assert.Null(privacy.Apps(camera: true, TimeSpan.FromMilliseconds(50)));
+        Assert.Equal(both ? 1 : 2, Volatile.Read(ref started)); // the microphone's and the camera's, or the one for both
+        go.Set();
         await privacy.StopAsync(default);
     }
 
@@ -208,6 +260,26 @@ public sealed class MacroComputerConditionTests : IDisposable
         { """[]""", """[{"id":"r","when":"always","then":"shortcut","shortcut":"m","enabled":true}]""", true },
         { """[]""", """[{"id":"r","when":"always","then":"shortcut","shortcut":"m","enabled":false}]""", false },
     };
+
+    [Theory]
+    [InlineData("""{"type":"app-dock"}""", true)]
+    [InlineData("""{"type":"app-dock","options":{"ids":["deck"]}}""", true)]
+    [InlineData("""{"type":"app-dock","options":{"ids":["off"]}}""", false)] // a disabled action
+    [InlineData("""{"type":"app-dock","options":{"ids":["song"]}}""", false)] // its target is a file, not a shortcut
+    [InlineData("""{"type":"soundboard"}""", false)]
+    [InlineData("""{"type":"audio-profiles"}""", true)] // the profile starts the action
+    [InlineData("""{"type":"focus-profile","options":{"ids":["evening"]}}""", true)]
+    [InlineData("""{"type":"focus-profile","options":{"ids":["empty"]}}""", false)]
+    public void ControlDeckActionsAndProfilesLeadToAMacroToo(string widget, bool watched)
+    {
+        var cfg = JsonSerializer.Deserialize<AgentConfig>("""
+            {"pages":[{"id":"p","widgets":[WIDGET]}],"shortcuts":[{"id":"m","label":"m","cmd":"builtin:macro","steps":["if:mic","keys:a","endif"]}],
+             "controls":{"actions":[{"id":"deck","label":"d","kind":"app","target":"m"},{"id":"off","label":"o","kind":"app","target":"m","enabled":false},
+               {"id":"song","label":"s","kind":"sound","target":"m"}],
+              "profiles":[{"id":"evening","label":"e","actions":["deck"]},{"id":"empty","label":"n"}]}}
+            """.Replace("WIDGET", widget), ConfigStore.ReadOpts)!;
+        Assert.Equal(watched, PrivacyMonitor.Wanted(cfg).Mic);
+    }
 
     [Theory]
     [MemberData(nameof(Places))]
