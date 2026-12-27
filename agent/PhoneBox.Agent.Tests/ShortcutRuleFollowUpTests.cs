@@ -55,6 +55,32 @@ public sealed class ShortcutRuleFollowUpTests : IDisposable
         Assert.DoesNotContain("secret_off_key", generic);
     }
 
+    [Theory(DisplayName = "A toggle whose macro still repeats when its rule ends is switched off afterwards, also when the rule was removed; not once another rule holds it")]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ABusyToggleIsSwitchedOffLater(bool heldAgain)
+    {
+        var id = "busy-lamp-" + Guid.NewGuid().ToString("N");
+        var lamp = $$"""{ "id": "{{id}}", "label": "Lamp", "toggle": true, "cmd": "builtin:macro", "steps": ["repeat:1", "endrepeat"] }""";
+        var cfg = new ConfigStore(Path.Combine(_dir, "busy.json"));
+        Assert.Null(cfg.Save(Settings(id, lamp, ("one", true))));
+        var engine = Engine(cfg);
+        bool On() => Shortcuts.State(cfg.Get().Shortcuts[0], _push, null) == true;
+        _push.Set("mic", JsonSerializer.SerializeToElement(true), null);
+        engine.Evaluate();
+        Assert.True(On());
+        using (MacroFlow.Enter(cfg.Get().Shortcuts[0]))
+        {
+            Assert.Null(cfg.Save(Settings(id, lamp))); // the rule is removed while the macro runs
+            engine.Evaluate();
+            engine.Evaluate();
+            Assert.True(On());
+            if (heldAgain) { Assert.Null(cfg.Save(Settings(id, lamp, ("two", true)))); engine.Evaluate(); }
+        }
+        engine.Evaluate();
+        Assert.Equal(heldAgain, On());
+    }
+
     private RuleEngine Engine(ConfigStore cfg, ILogger<RuleEngine>? log = null, DiscordMonitor? discord = null) => new(cfg, _push,
         new SessionMonitor(NullLogger<SessionMonitor>.Instance),
         new MediaMonitor(NullLogger<MediaMonitor>.Instance),
