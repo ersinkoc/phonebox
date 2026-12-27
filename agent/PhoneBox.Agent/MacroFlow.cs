@@ -135,8 +135,9 @@ internal static class MacroFlow
             .Select(step => Classify(step, out var c) == Word.If ? Split(c).Name : "").ToList())).Where(m => m.Asks.Contains("mic") || m.Asks.Contains("camera")).ToList();
         if (asking.Count == 0) return default;
         var known = cfg.Shortcuts.GroupBy(s => s.Id, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
-        var reached = new HashSet<string>(StringComparer.Ordinal);
-        var next = new Stack<string>(cfg.Rules.Where(r => r.Enabled && r.Then == "shortcut" && r.Shortcut is not null).Select(r => r.Shortcut!));
+        // a key on a page can also be held or opened as a folder; what a rule, a pad, a cycle or a macro starts only runs
+        var reached = new HashSet<(string Id, bool Key)>();
+        var next = new Stack<(string Id, bool Key)>(cfg.Rules.Where(r => r.Enabled && r.Then == "shortcut" && r.Shortcut is not null).Select(r => (r.Shortcut!, false)));
         foreach (var w in cfg.Widgets(enabledPagesOnly: true))
         {
             // only the options that hold keys: other text (a label, a page of HTML) can be the same as a key's id by chance
@@ -144,22 +145,22 @@ internal static class MacroFlow
             {
                 var ids = w.Strings(w.Type == "shortcuts" ? "ids" : "games");
                 // without a choice the grid shows every key
-                foreach (var id in ids.Count == 0 && w.Type == "shortcuts" ? [.. known.Keys] : ids) next.Push(id);
+                foreach (var id in ids.Count == 0 && w.Type == "shortcuts" ? [.. known.Keys] : ids) next.Push((id, true));
             }
             else if (w.Type == "button" && cfg.Shortcuts.Count > 0)
-                next.Push(w.Str("id") is { } id && known.ContainsKey(id) ? id : cfg.Shortcuts[0].Id); // as the phone does
+                next.Push((w.Str("id") is { } id && known.ContainsKey(id) ? id : cfg.Shortcuts[0].Id, true)); // as the phone does
             else
-                foreach (var id in ControlDeck.ShortcutsOn(cfg, w)) next.Push(id);
+                foreach (var id in ControlDeck.ShortcutsOn(cfg, w)) next.Push((id, false));
         }
-        while (next.TryPop(out var id))
+        while (next.TryPop(out var at))
         {
-            if (!known.TryGetValue(id, out var s) || !reached.Add(id)) continue;
-            if (s.LongPress is { } hold) next.Push(hold);
-            foreach (var other in s.Folder ?? []) next.Push(other);
-            if (s.Cmd == "builtin:cycle") foreach (var other in s.Cycle ?? []) next.Push(other);
-            if (s.Cmd == "builtin:macro") foreach (var other in (s.Steps ?? []).Select(ChargeGuard.MacroTarget).OfType<string>()) next.Push(other);
+            if (!known.TryGetValue(at.Id, out var s) || !reached.Add(at)) continue;
+            if (at.Key && s.LongPress is { } hold) next.Push((hold, false));
+            if (at.Key) foreach (var other in s.Folder ?? []) next.Push((other, true));
+            if (s.Cmd == "builtin:cycle") foreach (var other in s.Cycle ?? []) next.Push((other, false));
+            if (s.Cmd == "builtin:macro") foreach (var other in (s.Steps ?? []).Select(ChargeGuard.MacroTarget).OfType<string>()) next.Push((other, false));
         }
-        var used = asking.Where(m => reached.Contains(m.Id)).ToList();
+        var used = asking.Where(m => reached.Contains((m.Id, true)) || reached.Contains((m.Id, false))).ToList();
         return (used.Any(m => m.Asks.Contains("mic")), used.Any(m => m.Asks.Contains("camera")));
     }
 
