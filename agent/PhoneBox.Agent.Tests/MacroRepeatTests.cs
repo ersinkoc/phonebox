@@ -238,6 +238,24 @@ public sealed class MacroRepeatTests : IDisposable
         Assert.Equal(actsFirst ? ["f"] : [], _events);
     }
 
+    [Fact(DisplayName = "A cycle that moved on counts as something done, one whose key was busy does not")]
+    public void ACycleThatMovedOnIsProgress()
+    {
+        var u = Guid.NewGuid().ToString("N");
+        var busy = Macro("busy-" + u, "repeat:1", "endrepeat");
+        Shortcut Cycle(string id, params string[] ids) => new() { Id = id + u, Label = id, Cmd = "builtin:cycle", Cycle = [.. ids] };
+        var cfg = Config(Macro("after", "shortcut:moves" + u, "shortcut:" + busy.Id), Macro("first", "shortcut:stays" + u),
+            Cycle("moves", "empty", "empty"), Cycle("stays", busy.Id), Macro("empty"), busy);
+        using (MacroFlow.Enter(busy))
+            foreach (var (id, notStarted) in new[] { ("after", false), ("first", true) })
+            {
+                var report = new RunReport();
+                Assert.NotNull(Shortcuts.Run(cfg, id, NullLogger.Instance, report: report));
+                Assert.True(report.Busy);
+                Assert.Equal(notStarted, report.NotStarted);
+            }
+    }
+
     [Fact(DisplayName = "It is refused when the settings are saved, with the key and the step")]
     public void RefusedOnSave()
     {

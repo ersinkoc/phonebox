@@ -210,7 +210,11 @@ public static class Shortcuts
             // the outcome counts only for the state it was claimed from (not one made after the list was edited)
             if (Cycles.TryGetValue(sc.Id, out var now) && ReferenceEquals(now, state))
             {
-                if (err is null) state.Shown = slot;
+                if (err is null)
+                {
+                    state.Shown = slot;
+                    if (report is not null) report.Acted = true; // moved on, even if the key itself did nothing: a second run is another key
+                }
                 else state.Retry ??= slot;
             }
         }
