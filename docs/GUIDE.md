@@ -2038,6 +2038,25 @@ password or other private text out of the wrong window.
 
 A wrong condition, or an `if:` without its `endif`, is refused when you save, with the number of the step.
 
+## Repeating steps in a macro
+
+```
+repeat:5
+keys:volumedown
+endrepeat
+```
+
+The steps between `repeat:` and `endrepeat` run that many times, from 1 to 50. An `if:` can stand inside a `repeat:`, and a
+`repeat:` inside an `if:`, but not one `repeat:` inside another, also not through a macro that a `shortcut:` step runs.
+
+- **Time:** a macro with a `repeat:` may run for 30 seconds, with its waits and the macros it calls; then it is stopped.
+- **Once at a time:** pressing its key again while it runs does nothing.
+- **Not in a `repeat:`:** keys and shortcuts that switch power, lock the computer or put it to sleep: the built-in ones,
+  battery care's two shortcuts, Win + L, and commands such as `shutdown` or `systemctl suspend`. PhoneBox can't look into
+  a script of your own, so don't repeat one that does this.
+
+A mistake is refused when you save, with the number of the step.
+
 ## Rules
 
 With Discord connected, use `discord-joined` or `discord-left` to act when someone enters or leaves your voice channel.
