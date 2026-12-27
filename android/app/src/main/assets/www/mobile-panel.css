@@ -1,6 +1,8 @@
-/* Unified frosted-glass PWA palette: keep wallpaper & page photos, remove color tint */
+/* Unified PWA palette: keep wallpaper & page photos full-bleed to bottom edge, remove color tint */
 :root {--bg:#000000}
+html,body {height:100%;min-height:100vh;min-height:100lvh;background:#000000}
 body::before,.album-tint {display:none !important}
+#wallpaper {position:fixed;inset:0;width:100vw;height:100vh;height:100lvh}
 #pbLaunch {position:fixed;inset:0;z-index:2147483645;background:#000000;color:#f4f4f5;display:grid;place-content:center;justify-items:center;gap:18px;font:700 23px Manrope,system-ui;letter-spacing:-.03em;transition:opacity .26s}
 #pbLaunch img {width:96px;border-radius:24px;box-shadow:0 12px 48px rgba(0,0,0,.5)}
 #pbLaunch i {height:3px;width:120px;background:rgba(255,255,255,.13);border-radius:999px;overflow:hidden}
@@ -33,8 +35,8 @@ body.controls-top:has(#pbPower) #dots:not(.pb-vertical) {
   transform:none;max-width:calc(100vw - 216px);overflow-x:auto;justify-content:flex-start;box-sizing:border-box;
 }
 body.controls-top:has(#pbPower) #ptitle {top:max(56px,calc(env(safe-area-inset-top) + 48px))}
-#pager,#pager>.page {height:100dvh}
-#pager>.page {padding:max(56px,calc(env(safe-area-inset-top) + 50px)) max(12px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));background:transparent;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain;scrollbar-width:none}
+#pager,#pager>.page {height:100%;min-height:100vh;min-height:100dvh}
+#pager>.page {padding:max(54px,calc(env(safe-area-inset-top) + 46px)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));background:transparent;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain;scrollbar-width:none}
 #pager>.page::-webkit-scrollbar {display:none}
 #pager>.page:has(>.grid>.w:only-child) {padding-inline:env(safe-area-inset-left) env(safe-area-inset-right);overflow:hidden}
 #pager>.page:has(.lyc-viewing),
@@ -74,6 +76,15 @@ body.controls-top:has(#pbPower) #ptitle {top:max(56px,calc(env(safe-area-inset-t
 #pager>.page .w-gitea,
 #pager>.page .w-apps,
 #pager>.page .w-spotify-library {padding:10px 14px 12px;background:transparent !important}
+#pager>.page .w-sessions.in-detail.chat-expanded {
+  position:fixed !important;inset:0 !important;z-index:26 !important;
+  width:100vw !important;height:100dvh !important;border-radius:0 !important;border:0 !important;
+  background:rgba(8,8,12,.94) !important;
+  padding:max(56px,calc(env(safe-area-inset-top) + 48px)) max(12px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left)) !important;
+  box-sizing:border-box;
+}
+#pager>.page .w-sessions .agent-compose {background:rgba(14,14,18,.88);border:1px solid rgba(255,255,255,.12)}
+#pager>.page .w-sessions .sess-chat-feed {padding-bottom:10px}
 #pager>.page .w-shortcuts {padding:10px 12px 12px;background:transparent !important}
 #pager>.page .w-media {padding:12px 14px}
 #pager>.page .w-clock {padding:10px 14px}
@@ -97,10 +108,10 @@ body.controls-top:has(#pbPower) #ptitle {top:max(56px,calc(env(safe-area-inset-t
 /* Compact sticky preview that follows you in portrait without eating the screen */
 #pager>.page .w-lyrics-ctrl .lyc-pv-wrap {
   position:sticky;top:0;z-index:8;
-  padding:8px 12px;background:rgba(8,8,12,.88);
+  padding:8px 12px;background:#08080c;
   border-bottom:1px solid rgba(255,255,255,.12);
 }
-#pager>.page .w-lyrics-ctrl .lyc-pv-screen {border-radius:10px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);max-height:19dvh}
+#pager>.page .w-lyrics-ctrl .lyc-pv-screen {width:100%;aspect-ratio:auto;height:clamp(124px,19dvh,168px);max-height:none;border-radius:10px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
 #pager>.page .w-lyrics-ctrl .lyc-apply-row {padding:0;margin-top:6px}
 #pager>.page .w-lyrics-ctrl .lyc-apply-row button {min-height:36px;font-size:12px}
 #pager>.page .w-lyrics-ctrl .lyc-status:not(:empty) {padding:4px 0 0;margin-top:0}
@@ -113,7 +124,7 @@ body.controls-top:has(#pbPower) #ptitle {top:max(56px,calc(env(safe-area-inset-t
 #pager>.page .w-lyrics-ctrl .lyp-preview-card {
   position:sticky;top:0;z-index:8;
   display:flex;flex-direction:row;align-items:center;gap:10px;
-  padding:8px 12px;background:rgba(8,8,12,.88);
+  padding:8px 12px;background:#08080c;
   border-bottom:1px solid rgba(255,255,255,.12);
 }
 #pager>.page .w-lyrics-ctrl .lyp-stage-frame {
@@ -169,10 +180,28 @@ body.controls-top:has(#pbPower) #ptitle {top:max(56px,calc(env(safe-area-inset-t
   }
 }
 
-#pager>.page .w-lyrics-ctrl.lyc-viewing {position:fixed !important;inset:0 !important;z-index:30 !important;width:100vw !important;height:100dvh !important;background:#000000 !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important}
-#pager>.page .w-lyrics-ctrl.lyc-viewing .lyc-pv-wrap {border-bottom:0;height:100dvh;padding:0;background:#000000}
-#pager>.page .w-lyrics-ctrl.lyc-viewing .lyc-pv-screen {max-height:none;height:100dvh;width:100vw;border-radius:0}
-#pager>.page .w-lyrics-ctrl.lyc-viewing .lyc-expand {bottom:max(18px,calc(env(safe-area-inset-bottom) + 12px));right:max(16px,env(safe-area-inset-right));backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+/* True 100% edge-to-edge Fullscreen Live Lyrics mode (breaks out of container-type & pager clipping) */
+body.pb-lyrics-fullscreen #dots,
+body.pb-lyrics-fullscreen #pbPower,
+body.pb-lyrics-fullscreen #pbMouse,
+body.pb-lyrics-fullscreen #pbAndroid,
+body.pb-lyrics-fullscreen #pbSpeaker,
+body.pb-lyrics-fullscreen #ptitle {display:none !important}
+body.pb-lyrics-fullscreen #pager {overflow:visible !important;scroll-snap-type:none !important}
+#pager>.page .w.w-lyrics-ctrl.lyc-viewing {
+  container-type:normal !important;
+  position:fixed !important;inset:0 !important;z-index:9999 !important;
+  width:100vw !important;height:100vh !important;height:100dvh !important;
+  background:#000000 !important;overflow:hidden !important;
+}
+#pager>.page .w-lyrics-ctrl.lyc-viewing .lyc-scroll {height:100%;padding:0 !important;overflow:hidden !important}
+#pager>.page .w-lyrics-ctrl.lyc-viewing .lyc-pv-wrap {position:static !important;border-bottom:0;height:100%;width:100%;padding:0;background:#000000}
+#pager>.page .w-lyrics-ctrl.lyc-viewing .lyc-pv-screen {height:100%;max-height:none;width:100%;border-radius:0;box-shadow:none}
+#pager>.page .w-lyrics-ctrl.lyc-viewing .lyc-expand {
+  top:max(14px,env(safe-area-inset-top));bottom:auto;
+  right:max(14px,env(safe-area-inset-right));
+  min-height:38px;padding:0 14px;background:rgba(12,12,16,.84);
+}
 /* Ensure all PWA dialogs, backdrops, and fixed bars clear the Dynamic Island / notch and Home indicator */
 body:has(#pbPower).page-edges-cutout .page {--pad-l:max(14px,env(safe-area-inset-left));--pad-r:max(14px,env(safe-area-inset-right))}
 body:has(#pbPower) .session-backdrop,
@@ -285,8 +314,8 @@ body:has(#pbPower) .battery-reminder {top:max(56px,calc(env(safe-area-inset-top)
   #pbAndroid {right:calc(max(8px,env(safe-area-inset-right)) + 100px)}
   #pbSpeaker {right:calc(max(8px,env(safe-area-inset-right)) + 150px)}
   #pbSpeaker.live {background:#ffffff;color:#000000;border-color:#ffffff}
-  #pager>.page {padding-top:max(56px,calc(env(safe-area-inset-top) + 50px));padding-bottom:max(72px,calc(env(safe-area-inset-bottom) + 66px));padding-inline:max(12px,env(safe-area-inset-left)) max(12px,env(safe-area-inset-right));gap:0;height:100dvh}
-  #pager>.page:has(>.grid>.w:only-child) {padding-inline:env(safe-area-inset-left) env(safe-area-inset-right);padding-bottom:max(72px,calc(env(safe-area-inset-bottom) + 66px))}
+  #pager>.page {padding-top:max(54px,calc(env(safe-area-inset-top) + 46px));padding-bottom:max(58px,calc(env(safe-area-inset-bottom) + 44px));padding-inline:max(12px,env(safe-area-inset-left)) max(12px,env(safe-area-inset-right));gap:0;height:100%;min-height:100vh;min-height:100dvh}
+  #pager>.page:has(>.grid>.w:only-child) {padding-inline:env(safe-area-inset-left) env(safe-area-inset-right);padding-bottom:max(58px,calc(env(safe-area-inset-bottom) + 44px))}
   #pager>.page:has(.lyc-viewing),
   #pager>.page.page-lyrics-full {padding:0 !important}
   .toast {bottom:calc(env(safe-area-inset-bottom) + 82px)}
@@ -306,17 +335,17 @@ body:has(#pbPower) .battery-reminder {top:max(56px,calc(env(safe-area-inset-top)
   .shortcut-dashboard .shortcut-shelf {padding:0}
   .shortcut-dashboard .shortcut-shelf-head {margin-bottom:12px}
   .shortcut-dashboard .shortcut-shelf-head h2 {font-size:17px}
-  /* Portrait bottom nav bar: pure frosted black pill */
+  /* Portrait bottom nav bar: tucked cleanly near bottom edge so pages use full height */
   #dots:not(.pagebar) {
-    bottom:max(10px,env(safe-area-inset-bottom));
-    padding:5px 12px;border-radius:999px;
+    bottom:max(6px,calc(env(safe-area-inset-bottom) - 10px));
+    padding:4px 12px;border-radius:999px;
     background:rgba(14,14,18,.92);
     border:1px solid rgba(255,255,255,.14);
     box-shadow:0 8px 24px rgba(0,0,0,.42);
     max-width:calc(100vw - 24px);
   }
   #dots.pagebar:not(.pb-vertical) {
-    bottom:max(10px,env(safe-area-inset-bottom));
+    bottom:max(6px,calc(env(safe-area-inset-bottom) - 10px));
     max-width:calc(100vw - 20px);
     padding:5px 6px;gap:4px;
     border-radius:22px;

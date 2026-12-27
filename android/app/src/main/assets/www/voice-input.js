@@ -10,13 +10,16 @@ const LANGS = [
 export function createVoiceControls(input, onStatus) {
   if (input) input.setAttribute('dir', 'auto');
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  const choices = bridge ? LANGS : [...LANGS, {code:'keyboard', label:'⌨', title:'Keyboard dictation'}];
+  const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent || '')
+    || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const choices = bridge ? LANGS : [...LANGS, { code: 'keyboard', label: '⌨', title: 'Keyboard dictation' }];
   let langIdx = 0;
   try { langIdx = Math.max(0, choices.findIndex(l => l.code === localStorage.getItem(LANG_KEY))); } catch {}
   let nativeId = 0;
   let rec = null;
   let listening = false;
   let baseText = '';
+  let stopTimer = 0;
 
   const wrap = document.createElement('span');
   wrap.className = 'pb-voice-controls';
@@ -40,19 +43,25 @@ export function createVoiceControls(input, onStatus) {
   };
   syncLang();
 
+  const cleanupState = () => {
+    clearTimeout(stopTimer);
+    stopTimer = 0;
+    listening = false;
+    micBtn.classList.remove('listening');
+    micBtn.setAttribute('aria-pressed', 'false');
+    rec = null;
+  };
+
   const stop = () => {
     if (nativeId) {
       dictationSessions.delete(nativeId);
       bridge.cancelListening(nativeId);
       nativeId = 0;
     }
-    listening = false;
-    micBtn.classList.remove('listening');
-    micBtn.setAttribute('aria-pressed', 'false');
-    if (rec) {
-      const r = rec;
-      rec = null;
-      try { r.stop(); } catch (_) {}
+    const r = rec;
+    cleanupState();
+    if (r) {
+      try { r.abort ? r.abort() : r.stop(); } catch (_) {}
     }
   };
 
@@ -85,7 +94,7 @@ export function createVoiceControls(input, onStatus) {
       dictationSessions.set(nativeId, (kind, text, id) => {
         if (nativeId !== id) return;
         if ((kind === 'partial' || kind === 'final') && text && input) {
-          input.value = [baseText,text].filter(Boolean).join(' ');
+          input.value = [baseText, text].filter(Boolean).join(' ');
           input.dispatchEvent(new Event('input', { bubbles: true }));
         }
         if (kind === 'final' || kind === 'error') {
@@ -98,7 +107,7 @@ export function createVoiceControls(input, onStatus) {
       return;
     }
     if (!SR) {
-      if (onStatus) onStatus('Browser speech recognition unavailable — use keyboard mic.');
+      if (onStatus) onStatus('Tap the mic on your keyboard to dictate.');
       if (input) input.focus();
       return;
     }
@@ -108,7 +117,8 @@ export function createVoiceControls(input, onStatus) {
     const instance = new SR();
     instance.lang = cur.code;
     instance.interimResults = true;
-    instance.continuous = true;
+    // iOS Safari / WebKit breaks or duplicates text when continuous=true
+    instance.continuous = !isIOS;
     instance.maxAlternatives = 1;
     rec = instance;
     listening = true;
@@ -118,11 +128,16 @@ export function createVoiceControls(input, onStatus) {
 
     instance.onresult = (ev) => {
       if (rec !== instance) return;
-      let transcript = '';
+      const finals = [];
+      const interims = [];
       for (let i = 0; i < ev.results.length; i++) {
-        transcript += ' ' + (ev.results[i][0]?.transcript || '').trim();
+        const res = ev.results[i];
+        const txt = (res?.[0]?.transcript || '').trim();
+        if (!txt) continue;
+        if (res.isFinal) finals.push(txt);
+        else interims.push(txt);
       }
-      transcript = transcript.trim();
+      const transcript = [...finals, ...interims].join(' ').trim();
       if (input && transcript) {
         input.value = baseText ? baseText + ' ' + transcript : transcript;
         input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -132,29 +147,34 @@ export function createVoiceControls(input, onStatus) {
     instance.onerror = (ev) => {
       if (rec !== instance) return;
       const err = ev?.error || 'error';
-      stop();
-      if (onStatus) {
-        if (err === 'not-allowed' || err === 'service-not-allowed')
-          onStatus('Allow microphone access in Safari/Settings, or use keyboard mic.');
-        else if (err === 'no-speech')
-          onStatus(cur.code === 'ar-EG' ? 'لم يتم التقاط صوت.' : 'No speech heard.');
-        else
-          onStatus('Voice error: ' + err);
+      cleanupState();
+      if (err === 'not-allowed' || err === 'service-not-allowed' || err === 'audio-capture') {
+        if (input) input.focus();
+        if (onStatus) onStatus(isIOS
+          ? 'iOS blocked web mic — tap the mic on your keyboard.'
+          : 'Allow microphone access in browser settings, or use keyboard mic.');
+      } else if (err === 'no-speech') {
+        if (onStatus) onStatus(cur.code === 'ar-EG' ? 'لم يتم التقاط صوت.' : 'No speech heard.');
+      } else if (err !== 'aborted') {
+        if (isIOS && input) input.focus();
+        if (onStatus) onStatus('Voice error (' + err + ') — use keyboard mic.');
       }
     };
 
     instance.onend = () => {
       if (rec !== instance) return;
-      stop();
+      cleanupState();
       if (onStatus && input?.value?.trim())
         onStatus(cur.code === 'ar-EG' ? 'جاهز للإرسال.' : 'Ready to send.');
+      else if (onStatus) onStatus('');
     };
 
     try {
       instance.start();
     } catch (_) {
-      stop();
-      if (onStatus) onStatus('Could not start mic. Try again or use keyboard mic.');
+      cleanupState();
+      if (input) input.focus();
+      if (onStatus) onStatus('Could not start mic — tap the mic on your keyboard.');
     }
   };
 
@@ -162,8 +182,13 @@ export function createVoiceControls(input, onStatus) {
     e.stopPropagation();
     if (listening) {
       if (nativeId) { bridge.stopListening(nativeId); return; }
-      stop();
-      if (onStatus) onStatus('');
+      const r = rec;
+      if (r) {
+        try { r.stop(); } catch (_) { stop(); }
+        stopTimer = setTimeout(() => { if (rec === r) cleanupState(); }, 400);
+      } else {
+        cleanupState();
+      }
     } else {
       start();
     }

@@ -466,6 +466,7 @@ export function createPwaLyricsController(box, ctx, createStandard, createBrat) 
   setExpandLabel(false);
   pvScreen.append(caption, stageWrap, expand);
   let viewer, viewerKey;
+  const onEscKey = (e) => { if (e.key === 'Escape' && viewer) stopViewer(); };
   function stopViewer() {
     if (document.fullscreenElement === box) document.exitFullscreen().catch(() => {});
     viewer?.destroy?.();
@@ -473,7 +474,8 @@ export function createPwaLyricsController(box, ctx, createStandard, createBrat) 
     stage.replaceChildren();
     viewerWave.hidden = true;
     box.classList.remove('lyc-viewing');
-    document.body.classList.remove('lyrics-only');
+    document.body.classList.remove('lyrics-only', 'pb-lyrics-fullscreen');
+    document.removeEventListener('keydown', onEscKey);
     setExpandLabel(false);
   }
   expand.onclick = () => {
@@ -482,7 +484,8 @@ export function createPwaLyricsController(box, ctx, createStandard, createBrat) 
     const brat = draft.textStyle === 'brat';
     stage.className = 'ly-studio-host w-lyrics ' + (brat ? 'w card brat' : 'w-lyrics-inner');
     box.classList.add('lyc-viewing');
-    document.body.classList.add('lyrics-only');
+    document.body.classList.add('lyrics-only', 'pb-lyrics-fullscreen');
+    document.addEventListener('keydown', onEscKey);
     scroller.scrollTop = 0;
     setExpandLabel(true);
     if (document.fullscreenEnabled && box.requestFullscreen) {
@@ -787,7 +790,8 @@ export function createPwaLyricsController(box, ctx, createStandard, createBrat) 
 
   const tuneCard = h('div', 'lyc-card',
     h('div', 'lyc-sec-head', h('span', '', 'Fine Tuning'), h('small', '', 'Preview updates live')),
-    h('div', 'lyc-row', h('label', '', 'Layout'), alignRow, headerBtn, sideArtBtn),
+    h('div', 'lyc-row', h('label', '', 'Align'), alignRow),
+    h('div', 'lyc-row', h('label', '', 'Display'), headerBtn, sideArtBtn),
     h('div', 'lyc-row', h('label', '', 'Motion'), speedRow),
     h('div', 'lyc-row', h('label', '', 'Dim', dimVal), dimRange),
     h('div', 'lyc-row', h('label', '', 'Size', sizeVal), sizeRange),
