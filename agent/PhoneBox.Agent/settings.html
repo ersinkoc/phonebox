@@ -1355,7 +1355,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <h3 data-i18n="s.phoneMic.title">Phone mic</h3>
         <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="phoneMic.enabled" aria-labelledby="phoneMicEnabledLabel"><span></span></label> <span id="phoneMicEnabledLabel" data-i18n="s.phoneMic.enable">Use the phone's microphone as a computer microphone</span></div>
         <div class="row" style="margin-bottom:8px"><button class="btn sm" id="phoneMicSetup" data-setup="/api/phone-mic/setup" data-i18n="s.phoneMic.setup">Set up</button><span class="hint" id="phoneMicSetupState" aria-live="polite"></span></div>
-        <p class="hint" style="margin:0 0 12px" data-i18n="s.phoneMic.hint">The phone's mic plays into a virtual cable such as VB-CABLE; apps pick the cable's other end (CABLE Output) as their microphone. Set up checks for the cable, downloads scrcpy-server 5.0.1 from GitHub if it is missing, and turns the mic on. The phone must be on USB. More options: Advanced › JSON (phoneMic).</p>
+        <p class="hint" id="phoneMicHint" style="margin:0 0 12px" data-i18n="s.phoneMic.hint">The phone's mic plays into a virtual cable such as VB-CABLE; apps pick the cable's other end (CABLE Output) as their microphone. Set up checks for the cable, downloads scrcpy-server 5.0.1 from GitHub if it is missing, and turns the mic on. The phone must be on USB. More options: Advanced › JSON (phoneMic).</p>
         <div class="row" style="margin:4px 0 8px"><label class="switch"><input type="checkbox" data-bind="phoneMic.startMuted" aria-labelledby="phoneMicMutedLabel"><span></span></label> <span id="phoneMicMutedLabel" data-i18n="s.phoneMic.startMuted">Start muted</span></div>
         <div class="row" style="margin:4px 0 4px"><label class="switch"><input type="checkbox" data-bind="phoneMic.bluetooth" aria-labelledby="phoneMicBluetoothLabel"><span></span></label> <span id="phoneMicBluetoothLabel" data-i18n="s.phoneMic.bluetooth">Use the Bluetooth headset's microphone</span></div>
         <p class="hint" style="margin:0 0 8px" data-i18n="s.phoneMic.bluetoothHint">While the mic is on and not muted, the phone keeps a call link to the connected Bluetooth headset and records from its microphone. Meanwhile everything the headset plays, computer audio included, has call quality; mute the mic to get music quality back.</p>
@@ -7400,7 +7400,7 @@ async function renderMqttState() {
   } catch (_) { $('mqttState').textContent = ''; }
 }
 setInterval(renderMqttState, 3000);
-// Phone mic: live state under the settings (Windows only; the agent leaves it off elsewhere).
+// Phone mic: live state under the settings (Windows and Linux; the agent leaves it off elsewhere).
 async function renderPhoneMicState() {
   if (document.hidden || !$('phoneMicState')) return;
   try {
@@ -10636,7 +10636,13 @@ async function loadInfo() {
     }
     $('cameraScreen').hidden = false;
     $('cameraAddScreen').hidden = osName !== 'windows'; // ffmpeg's gdigrab: Windows only; a browser tab works everywhere
-    if ($('phoneMicCard')) { $('phoneMicCard').hidden = osName !== 'windows'; if (osName === 'windows') renderPhoneMicState(); }
+    if ($('phoneMicCard')) {
+      const has = osName === 'windows' || osName === 'linux';
+      $('phoneMicCard').hidden = !has;
+      // on Linux the agent makes the microphone itself: no cable to install or to pick the other end of
+      if (osName === 'linux') { $('phoneMicHint').dataset.i18n = 's.phoneMic.hintLinux'; $('phoneMicHint').textContent = t('s.phoneMic.hintLinux'); }
+      if (has) renderPhoneMicState();
+    }
     $('deviceBatteriesCard').hidden = osName !== 'windows' && osName !== 'linux';
     $('windowsBatteries').hidden = osName !== 'windows';
     $('linuxBatteries').hidden = osName !== 'linux';

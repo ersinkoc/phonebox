@@ -1,154 +1,179 @@
-// PhoneBox interface translations for the settings page's "Use the Bluetooth headset's microphone" phone mic option. See docs/DEVELOPMENT.md for the locale checks.
+// PhoneBox interface translations for the settings page's "Use the Bluetooth headset's microphone" phone mic option and its hint on Linux. See docs/DEVELOPMENT.md for the locale checks.
 // Loads after locale-zz-night.js and uses its deep merge (check-release.py parses the literal below).
 window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData || {}, {
   "en": {
     "strings": {
       "s.phoneMic.bluetooth": "Use the Bluetooth headset's microphone",
-      "s.phoneMic.bluetoothHint": "While the mic is on and not muted, the phone keeps a call link to the connected Bluetooth headset and records from its microphone. Meanwhile everything the headset plays, computer audio included, has call quality; mute the mic to get music quality back."
+      "s.phoneMic.bluetoothHint": "While the mic is on and not muted, the phone keeps a call link to the connected Bluetooth headset and records from its microphone. Meanwhile everything the headset plays, computer audio included, has call quality; mute the mic to get music quality back.",
+      "s.phoneMic.hintLinux": "The phone's mic becomes a microphone called PhoneBox Mic, which apps can pick. It needs PipeWire, but no virtual cable, and your default microphone stays as it is. Set up checks for PipeWire, downloads scrcpy-server 5.0.1 from GitHub if it is missing, and turns the mic on. The phone must be on USB. More options: Advanced › JSON (phoneMic)."
     }
   },
   "tr": {
     "strings": {
       "s.phoneMic.bluetooth": "Bluetooth kulaklığın mikrofonunu kullan",
-      "s.phoneMic.bluetoothHint": "Mikrofon açıkken ve sessizde değilken telefon bağlı Bluetooth kulaklıkla bir arama bağlantısı tutar ve onun mikrofonundan kayıt yapar. Bu sırada kulaklığın çaldığı her şey, bilgisayar sesi dahil, arama kalitesinde olur; müzik kalitesine dönmek için mikrofonu sessize alın."
+      "s.phoneMic.bluetoothHint": "Mikrofon açıkken ve sessizde değilken telefon bağlı Bluetooth kulaklıkla bir arama bağlantısı tutar ve onun mikrofonundan kayıt yapar. Bu sırada kulaklığın çaldığı her şey, bilgisayar sesi dahil, arama kalitesinde olur; müzik kalitesine dönmek için mikrofonu sessize alın.",
+      "s.phoneMic.hintLinux": "Telefonun mikrofonu, uygulamaların seçebileceği PhoneBox Mic adlı bir mikrofon olur. PipeWire gerekir, sanal kablo gerekmez ve varsayılan mikrofonunuz değişmez. Kurulum PipeWire'ı denetler, eksikse GitHub'dan scrcpy-server 5.0.1'i indirir ve mikrofonu açar. Telefon USB ile bağlı olmalıdır. Diğer seçenekler: Gelişmiş › JSON (phoneMic)."
     }
   },
   "de": {
     "strings": {
       "s.phoneMic.bluetooth": "Mikrofon des Bluetooth-Headsets verwenden",
-      "s.phoneMic.bluetoothHint": "Solange das Mikrofon an und nicht stummgeschaltet ist, hält das Telefon eine Anrufverbindung zum verbundenen Bluetooth-Headset und nimmt über dessen Mikrofon auf. Währenddessen klingt alles, was das Headset wiedergibt, auch der Computerton, wie ein Telefonat; schalten Sie das Mikrofon stumm, um wieder Musikqualität zu erhalten."
+      "s.phoneMic.bluetoothHint": "Solange das Mikrofon an und nicht stummgeschaltet ist, hält das Telefon eine Anrufverbindung zum verbundenen Bluetooth-Headset und nimmt über dessen Mikrofon auf. Währenddessen klingt alles, was das Headset wiedergibt, auch der Computerton, wie ein Telefonat; schalten Sie das Mikrofon stumm, um wieder Musikqualität zu erhalten.",
+      "s.phoneMic.hintLinux": "Das Mikrofon des Telefons wird zu einem Mikrofon namens PhoneBox Mic, das Apps auswählen können. Dafür ist PipeWire nötig, aber kein virtuelles Kabel, und dein Standardmikrofon bleibt unverändert. Die Einrichtung prüft PipeWire, lädt scrcpy-server 5.0.1 von GitHub, falls es fehlt, und schaltet das Mikrofon ein. Das Telefon muss per USB verbunden sein. Weitere Optionen: Erweitert › JSON (phoneMic)."
     }
   },
   "fr": {
     "strings": {
       "s.phoneMic.bluetooth": "Utiliser le micro du casque Bluetooth",
-      "s.phoneMic.bluetoothHint": "Tant que le micro est actif et non coupé, le téléphone garde une liaison d'appel avec le casque Bluetooth connecté et enregistre avec son micro. Pendant ce temps, tout ce que joue le casque, y compris le son de l'ordinateur, a une qualité d'appel ; coupez le micro pour retrouver la qualité musicale."
+      "s.phoneMic.bluetoothHint": "Tant que le micro est actif et non coupé, le téléphone garde une liaison d'appel avec le casque Bluetooth connecté et enregistre avec son micro. Pendant ce temps, tout ce que joue le casque, y compris le son de l'ordinateur, a une qualité d'appel ; coupez le micro pour retrouver la qualité musicale.",
+      "s.phoneMic.hintLinux": "Le micro du téléphone devient un micro nommé PhoneBox Mic, que les applications peuvent choisir. Il faut PipeWire, mais pas de câble virtuel, et votre micro par défaut ne change pas. La configuration vérifie PipeWire, télécharge scrcpy-server 5.0.1 depuis GitHub s'il manque, puis active le micro. Le téléphone doit être branché en USB. Autres options : Avancé › JSON (phoneMic)."
     }
   },
   "es": {
     "strings": {
       "s.phoneMic.bluetooth": "Usar el micrófono de los auriculares Bluetooth",
-      "s.phoneMic.bluetoothHint": "Mientras el micrófono está activo y sin silenciar, el teléfono mantiene un enlace de llamada con los auriculares Bluetooth conectados y graba con su micrófono. Mientras tanto, todo lo que suena en los auriculares, incluido el audio del equipo, tiene calidad de llamada; silencia el micrófono para recuperar la calidad de música."
+      "s.phoneMic.bluetoothHint": "Mientras el micrófono está activo y sin silenciar, el teléfono mantiene un enlace de llamada con los auriculares Bluetooth conectados y graba con su micrófono. Mientras tanto, todo lo que suena en los auriculares, incluido el audio del equipo, tiene calidad de llamada; silencia el micrófono para recuperar la calidad de música.",
+      "s.phoneMic.hintLinux": "El micrófono del teléfono pasa a ser un micrófono llamado PhoneBox Mic, que las aplicaciones pueden elegir. Necesita PipeWire, pero ningún cable virtual, y tu micrófono predeterminado no cambia. La configuración comprueba PipeWire, descarga scrcpy-server 5.0.1 de GitHub si falta y activa el micrófono. El teléfono debe estar conectado por USB. Más opciones: Avanzado › JSON (phoneMic)."
     }
   },
   "it": {
     "strings": {
       "s.phoneMic.bluetooth": "Usa il microfono delle cuffie Bluetooth",
-      "s.phoneMic.bluetoothHint": "Finché il microfono è attivo e non silenziato, il telefono mantiene un collegamento di chiamata con le cuffie Bluetooth connesse e registra dal loro microfono. Nel frattempo tutto ciò che le cuffie riproducono, compreso l'audio del computer, ha qualità da chiamata; silenzia il microfono per riavere la qualità musicale."
+      "s.phoneMic.bluetoothHint": "Finché il microfono è attivo e non silenziato, il telefono mantiene un collegamento di chiamata con le cuffie Bluetooth connesse e registra dal loro microfono. Nel frattempo tutto ciò che le cuffie riproducono, compreso l'audio del computer, ha qualità da chiamata; silenzia il microfono per riavere la qualità musicale.",
+      "s.phoneMic.hintLinux": "Il microfono del telefono diventa un microfono chiamato PhoneBox Mic, che le app possono scegliere. Serve PipeWire, ma nessun cavo virtuale, e il microfono predefinito non cambia. La configurazione controlla PipeWire, scarica scrcpy-server 5.0.1 da GitHub se manca e attiva il microfono. Il telefono deve essere collegato via USB. Altre opzioni: Avanzate › JSON (phoneMic)."
     }
   },
   "pt": {
     "strings": {
       "s.phoneMic.bluetooth": "Usar o microfone dos auscultadores Bluetooth",
-      "s.phoneMic.bluetoothHint": "Enquanto o microfone está ligado e sem som cortado, o telemóvel mantém uma ligação de chamada com os auscultadores Bluetooth ligados e grava a partir do microfone deles. Entretanto, tudo o que os auscultadores reproduzem, incluindo o áudio do computador, tem qualidade de chamada; corte o som do microfone para voltar à qualidade de música."
+      "s.phoneMic.bluetoothHint": "Enquanto o microfone está ligado e sem som cortado, o telemóvel mantém uma ligação de chamada com os auscultadores Bluetooth ligados e grava a partir do microfone deles. Entretanto, tudo o que os auscultadores reproduzem, incluindo o áudio do computador, tem qualidade de chamada; corte o som do microfone para voltar à qualidade de música.",
+      "s.phoneMic.hintLinux": "O microfone do telemóvel passa a ser um microfone chamado PhoneBox Mic, que as aplicações podem escolher. Precisa do PipeWire, mas não de um cabo virtual, e o seu microfone predefinido não muda. A configuração verifica o PipeWire, transfere o scrcpy-server 5.0.1 do GitHub se faltar e liga o microfone. O telemóvel tem de estar ligado por USB. Mais opções: Avançado › JSON (phoneMic)."
     }
   },
   "pt-BR": {
     "strings": {
       "s.phoneMic.bluetooth": "Usar o microfone do fone Bluetooth",
-      "s.phoneMic.bluetoothHint": "Enquanto o microfone está ligado e sem mudo, o celular mantém uma conexão de chamada com o fone Bluetooth conectado e grava pelo microfone dele. Enquanto isso, tudo o que o fone toca, incluindo o áudio do computador, fica com qualidade de chamada; coloque o microfone no mudo para voltar à qualidade de música."
+      "s.phoneMic.bluetoothHint": "Enquanto o microfone está ligado e sem mudo, o celular mantém uma conexão de chamada com o fone Bluetooth conectado e grava pelo microfone dele. Enquanto isso, tudo o que o fone toca, incluindo o áudio do computador, fica com qualidade de chamada; coloque o microfone no mudo para voltar à qualidade de música.",
+      "s.phoneMic.hintLinux": "O microfone do celular vira um microfone chamado PhoneBox Mic, que os aplicativos podem escolher. Precisa do PipeWire, mas não de um cabo virtual, e seu microfone padrão não muda. A configuração verifica o PipeWire, baixa o scrcpy-server 5.0.1 do GitHub se faltar e liga o microfone. O celular precisa estar conectado por USB. Mais opções: Avançado › JSON (phoneMic)."
     }
   },
   "ro": {
     "strings": {
       "s.phoneMic.bluetooth": "Folosește microfonul căștilor Bluetooth",
-      "s.phoneMic.bluetoothHint": "Cât timp microfonul este pornit și nu e pe mut, telefonul ține o legătură de apel cu căștile Bluetooth conectate și înregistrează din microfonul lor. Între timp, tot ce redau căștile, inclusiv sunetul computerului, are calitate de apel; pune microfonul pe mut ca să revină calitatea muzicii."
+      "s.phoneMic.bluetoothHint": "Cât timp microfonul este pornit și nu e pe mut, telefonul ține o legătură de apel cu căștile Bluetooth conectate și înregistrează din microfonul lor. Între timp, tot ce redau căștile, inclusiv sunetul computerului, are calitate de apel; pune microfonul pe mut ca să revină calitatea muzicii.",
+      "s.phoneMic.hintLinux": "Microfonul telefonului devine un microfon numit PhoneBox Mic, pe care aplicațiile îl pot alege. Are nevoie de PipeWire, dar nu de un cablu virtual, iar microfonul implicit rămâne neschimbat. Configurarea verifică PipeWire, descarcă scrcpy-server 5.0.1 de pe GitHub dacă lipsește și pornește microfonul. Telefonul trebuie conectat prin USB. Mai multe opțiuni: Avansat › JSON (phoneMic)."
     }
   },
   "nl": {
     "strings": {
       "s.phoneMic.bluetooth": "Microfoon van de Bluetooth-headset gebruiken",
-      "s.phoneMic.bluetoothHint": "Zolang de microfoon aan staat en niet gedempt is, houdt de telefoon een gespreksverbinding met de verbonden Bluetooth-headset en neemt op via de microfoon daarvan. Ondertussen klinkt alles wat de headset afspeelt, ook het computergeluid, als een telefoongesprek; demp de microfoon om de muziekkwaliteit terug te krijgen."
+      "s.phoneMic.bluetoothHint": "Zolang de microfoon aan staat en niet gedempt is, houdt de telefoon een gespreksverbinding met de verbonden Bluetooth-headset en neemt op via de microfoon daarvan. Ondertussen klinkt alles wat de headset afspeelt, ook het computergeluid, als een telefoongesprek; demp de microfoon om de muziekkwaliteit terug te krijgen.",
+      "s.phoneMic.hintLinux": "De microfoon van de telefoon wordt een microfoon met de naam PhoneBox Mic, die apps kunnen kiezen. PipeWire is nodig, een virtuele kabel niet, en je standaardmicrofoon blijft zoals hij is. Instellen controleert PipeWire, downloadt scrcpy-server 5.0.1 van GitHub als het ontbreekt en zet de microfoon aan. De telefoon moet via USB verbonden zijn. Meer opties: Geavanceerd › JSON (phoneMic)."
     }
   },
   "pl": {
     "strings": {
       "s.phoneMic.bluetooth": "Używaj mikrofonu słuchawek Bluetooth",
-      "s.phoneMic.bluetoothHint": "Gdy mikrofon jest włączony i niewyciszony, telefon utrzymuje połączenie rozmowy z podłączonymi słuchawkami Bluetooth i nagrywa z ich mikrofonu. W tym czasie wszystko, co odtwarzają słuchawki, także dźwięk komputera, ma jakość rozmowy telefonicznej; wycisz mikrofon, aby wrócić do jakości muzyki."
+      "s.phoneMic.bluetoothHint": "Gdy mikrofon jest włączony i niewyciszony, telefon utrzymuje połączenie rozmowy z podłączonymi słuchawkami Bluetooth i nagrywa z ich mikrofonu. W tym czasie wszystko, co odtwarzają słuchawki, także dźwięk komputera, ma jakość rozmowy telefonicznej; wycisz mikrofon, aby wrócić do jakości muzyki.",
+      "s.phoneMic.hintLinux": "Mikrofon telefonu staje się mikrofonem o nazwie PhoneBox Mic, który aplikacje mogą wybrać. Potrzebny jest PipeWire, ale nie wirtualny kabel, a domyślny mikrofon się nie zmienia. Konfiguracja sprawdza PipeWire, pobiera scrcpy-server 5.0.1 z GitHuba, jeśli go brakuje, i włącza mikrofon. Telefon musi być podłączony przez USB. Więcej opcji: Zaawansowane › JSON (phoneMic)."
     }
   },
   "ru": {
     "strings": {
       "s.phoneMic.bluetooth": "Использовать микрофон Bluetooth-гарнитуры",
-      "s.phoneMic.bluetoothHint": "Пока микрофон включён и не приглушён, телефон держит с подключённой Bluetooth-гарнитурой соединение как при звонке и записывает с её микрофона. В это время всё, что играет гарнитура, включая звук компьютера, звучит с качеством звонка; приглушите микрофон, чтобы вернуть качество музыки."
+      "s.phoneMic.bluetoothHint": "Пока микрофон включён и не приглушён, телефон держит с подключённой Bluetooth-гарнитурой соединение как при звонке и записывает с её микрофона. В это время всё, что играет гарнитура, включая звук компьютера, звучит с качеством звонка; приглушите микрофон, чтобы вернуть качество музыки.",
+      "s.phoneMic.hintLinux": "Микрофон телефона становится микрофоном PhoneBox Mic, который могут выбрать приложения. Нужен PipeWire, но не виртуальный кабель, а микрофон по умолчанию не меняется. Настройка проверяет PipeWire, скачивает scrcpy-server 5.0.1 с GitHub, если его нет, и включает микрофон. Телефон должен быть подключён по USB. Другие параметры: Дополнительно › JSON (phoneMic)."
     }
   },
   "el": {
     "strings": {
       "s.phoneMic.bluetooth": "Χρήση του μικροφώνου των ακουστικών Bluetooth",
-      "s.phoneMic.bluetoothHint": "Όσο το μικρόφωνο είναι ενεργό και όχι σε σίγαση, το τηλέφωνο κρατά σύνδεση κλήσης με τα συνδεδεμένα ακουστικά Bluetooth και ηχογραφεί από το μικρόφωνό τους. Στο μεταξύ ό,τι παίζουν τα ακουστικά, μαζί και ο ήχος του υπολογιστή, έχει ποιότητα κλήσης· βάλε το μικρόφωνο σε σίγαση για να επιστρέψει η ποιότητα μουσικής."
+      "s.phoneMic.bluetoothHint": "Όσο το μικρόφωνο είναι ενεργό και όχι σε σίγαση, το τηλέφωνο κρατά σύνδεση κλήσης με τα συνδεδεμένα ακουστικά Bluetooth και ηχογραφεί από το μικρόφωνό τους. Στο μεταξύ ό,τι παίζουν τα ακουστικά, μαζί και ο ήχος του υπολογιστή, έχει ποιότητα κλήσης· βάλε το μικρόφωνο σε σίγαση για να επιστρέψει η ποιότητα μουσικής.",
+      "s.phoneMic.hintLinux": "Το μικρόφωνο του τηλεφώνου γίνεται ένα μικρόφωνο με το όνομα PhoneBox Mic, που μπορούν να επιλέξουν οι εφαρμογές. Χρειάζεται το PipeWire, αλλά όχι εικονικό καλώδιο, και το προεπιλεγμένο μικρόφωνό σας δεν αλλάζει. Η ρύθμιση ελέγχει το PipeWire, κατεβάζει το scrcpy-server 5.0.1 από το GitHub αν λείπει και ενεργοποιεί το μικρόφωνο. Το τηλέφωνο πρέπει να είναι συνδεδεμένο με USB. Περισσότερες επιλογές: Για προχωρημένους › JSON (phoneMic)."
     }
   },
   "vi": {
     "strings": {
       "s.phoneMic.bluetooth": "Dùng micrô của tai nghe Bluetooth",
-      "s.phoneMic.bluetoothHint": "Khi micrô đang bật và không bị tắt tiếng, điện thoại giữ kết nối cuộc gọi với tai nghe Bluetooth đang kết nối và thu âm từ micrô của tai nghe. Trong lúc đó mọi âm thanh tai nghe phát, kể cả âm thanh máy tính, có chất lượng cuộc gọi; tắt tiếng micrô để lấy lại chất lượng nhạc."
+      "s.phoneMic.bluetoothHint": "Khi micrô đang bật và không bị tắt tiếng, điện thoại giữ kết nối cuộc gọi với tai nghe Bluetooth đang kết nối và thu âm từ micrô của tai nghe. Trong lúc đó mọi âm thanh tai nghe phát, kể cả âm thanh máy tính, có chất lượng cuộc gọi; tắt tiếng micrô để lấy lại chất lượng nhạc.",
+      "s.phoneMic.hintLinux": "Micrô của điện thoại trở thành một micrô có tên PhoneBox Mic mà các ứng dụng có thể chọn. Cần có PipeWire nhưng không cần cáp ảo, và micrô mặc định của bạn không thay đổi. Bước thiết lập kiểm tra PipeWire, tải scrcpy-server 5.0.1 từ GitHub nếu còn thiếu rồi bật micrô. Điện thoại phải được kết nối qua USB. Tùy chọn khác: Nâng cao › JSON (phoneMic)."
     }
   },
   "zh": {
     "strings": {
       "s.phoneMic.bluetooth": "使用蓝牙耳机的麦克风",
-      "s.phoneMic.bluetoothHint": "麦克风开启且未静音时，手机会与已连接的蓝牙耳机保持通话连接，并用耳机的麦克风录音。在此期间，耳机播放的所有声音（包括电脑音频）都是通话音质；将麦克风静音即可恢复音乐音质。"
+      "s.phoneMic.bluetoothHint": "麦克风开启且未静音时，手机会与已连接的蓝牙耳机保持通话连接，并用耳机的麦克风录音。在此期间，耳机播放的所有声音（包括电脑音频）都是通话音质；将麦克风静音即可恢复音乐音质。",
+      "s.phoneMic.hintLinux": "手机的麦克风会成为名为 PhoneBox Mic 的麦克风，供应用选择。它需要 PipeWire，但不需要虚拟声卡，您的默认麦克风保持不变。设置过程会检查 PipeWire，在缺少时从 GitHub 下载 scrcpy-server 5.0.1，然后打开麦克风。手机必须通过 USB 连接。更多选项：高级 › JSON (phoneMic)。"
     }
   },
   "ja": {
     "strings": {
       "s.phoneMic.bluetooth": "Bluetooth ヘッドセットのマイクを使う",
-      "s.phoneMic.bluetoothHint": "マイクがオンでミュートされていない間、スマホは接続中の Bluetooth ヘッドセットと通話用の接続を保ち、そのマイクで録音します。その間ヘッドセットで再生される音はパソコンの音も含めて通話品質になります。音楽の音質に戻すにはマイクをミュートしてください。"
+      "s.phoneMic.bluetoothHint": "マイクがオンでミュートされていない間、スマホは接続中の Bluetooth ヘッドセットと通話用の接続を保ち、そのマイクで録音します。その間ヘッドセットで再生される音はパソコンの音も含めて通話品質になります。音楽の音質に戻すにはマイクをミュートしてください。",
+      "s.phoneMic.hintLinux": "スマホのマイクが PhoneBox Mic という名前のマイクになり、アプリで選べるようになります。PipeWire が必要ですが、仮想ケーブルは不要で、既定のマイクは変わりません。セットアップでは PipeWire を確認し、なければ scrcpy-server 5.0.1 を GitHub からダウンロードして、マイクをオンにします。スマホは USB で接続してください。その他のオプション: 詳細 › JSON (phoneMic)。"
     }
   },
   "ko": {
     "strings": {
       "s.phoneMic.bluetooth": "블루투스 이어폰의 마이크 사용",
-      "s.phoneMic.bluetoothHint": "마이크가 켜져 있고 음소거가 아닌 동안 핸드폰이 연결된 블루투스 이어폰과 통화 연결을 유지하며 이어폰 마이크로 녹음합니다. 그동안 이어폰에서 나오는 소리는 컴퓨터 오디오를 포함해 모두 통화 음질이 됩니다. 마이크를 음소거하면 음악 음질로 돌아옵니다."
+      "s.phoneMic.bluetoothHint": "마이크가 켜져 있고 음소거가 아닌 동안 핸드폰이 연결된 블루투스 이어폰과 통화 연결을 유지하며 이어폰 마이크로 녹음합니다. 그동안 이어폰에서 나오는 소리는 컴퓨터 오디오를 포함해 모두 통화 음질이 됩니다. 마이크를 음소거하면 음악 음질로 돌아옵니다.",
+      "s.phoneMic.hintLinux": "핸드폰 마이크가 앱에서 선택할 수 있는 PhoneBox Mic이라는 마이크가 됩니다. PipeWire가 필요하지만 가상 케이블은 필요 없으며, 기본 마이크는 그대로입니다. 설정을 누르면 PipeWire를 확인하고, scrcpy-server 5.0.1이 없으면 GitHub에서 내려받은 뒤 마이크를 켭니다. 핸드폰은 USB로 연결되어 있어야 합니다. 추가 옵션: 고급 › JSON (phoneMic)."
     }
   },
   "id": {
     "strings": {
       "s.phoneMic.bluetooth": "Gunakan mikrofon headset Bluetooth",
-      "s.phoneMic.bluetoothHint": "Selama mikrofon menyala dan tidak dibisukan, ponsel menjaga sambungan panggilan dengan headset Bluetooth yang terhubung dan merekam dari mikrofonnya. Sementara itu semua yang diputar headset, termasuk audio komputer, berkualitas panggilan; bisukan mikrofon untuk mendapatkan kembali kualitas musik."
+      "s.phoneMic.bluetoothHint": "Selama mikrofon menyala dan tidak dibisukan, ponsel menjaga sambungan panggilan dengan headset Bluetooth yang terhubung dan merekam dari mikrofonnya. Sementara itu semua yang diputar headset, termasuk audio komputer, berkualitas panggilan; bisukan mikrofon untuk mendapatkan kembali kualitas musik.",
+      "s.phoneMic.hintLinux": "Mikrofon ponsel menjadi mikrofon bernama PhoneBox Mic yang bisa dipilih aplikasi. Ini memerlukan PipeWire, tetapi tidak memerlukan kabel virtual, dan mikrofon default Anda tidak berubah. Penyiapan memeriksa PipeWire, mengunduh scrcpy-server 5.0.1 dari GitHub jika belum ada, lalu menyalakan mikrofon. Ponsel harus terhubung lewat USB. Opsi lain: Lanjutan › JSON (phoneMic)."
     }
   },
   "th": {
     "strings": {
       "s.phoneMic.bluetooth": "ใช้ไมโครโฟนของหูฟังบลูทูธ",
-      "s.phoneMic.bluetoothHint": "ขณะที่ไมค์เปิดอยู่และไม่ได้ปิดเสียง โทรศัพท์จะคงการเชื่อมต่อแบบโทรกับหูฟังบลูทูธที่เชื่อมต่ออยู่และบันทึกเสียงจากไมโครโฟนของหูฟัง ระหว่างนั้นทุกเสียงที่หูฟังเล่น รวมถึงเสียงจากคอมพิวเตอร์ จะมีคุณภาพเท่าการโทร ปิดเสียงไมค์เพื่อกลับไปใช้คุณภาพเสียงเพลง"
+      "s.phoneMic.bluetoothHint": "ขณะที่ไมค์เปิดอยู่และไม่ได้ปิดเสียง โทรศัพท์จะคงการเชื่อมต่อแบบโทรกับหูฟังบลูทูธที่เชื่อมต่ออยู่และบันทึกเสียงจากไมโครโฟนของหูฟัง ระหว่างนั้นทุกเสียงที่หูฟังเล่น รวมถึงเสียงจากคอมพิวเตอร์ จะมีคุณภาพเท่าการโทร ปิดเสียงไมค์เพื่อกลับไปใช้คุณภาพเสียงเพลง",
+      "s.phoneMic.hintLinux": "ไมค์ของโทรศัพท์จะกลายเป็นไมโครโฟนชื่อ PhoneBox Mic ที่แอปเลือกใช้ได้ ต้องมี PipeWire แต่ไม่ต้องใช้สายเสมือน และไมโครโฟนเริ่มต้นของคุณไม่เปลี่ยน การตั้งค่าจะตรวจสอบ PipeWire ดาวน์โหลด scrcpy-server 5.0.1 จาก GitHub หากยังไม่มี แล้วเปิดไมค์ โทรศัพท์ต้องเชื่อมต่อผ่าน USB ตัวเลือกเพิ่มเติม: ขั้นสูง › JSON (phoneMic)"
     }
   },
   "uk": {
     "strings": {
       "s.phoneMic.bluetooth": "Використовувати мікрофон Bluetooth-гарнітури",
-      "s.phoneMic.bluetoothHint": "Поки мікрофон увімкнений і не вимкнений звук, телефон тримає з підключеною Bluetooth-гарнітурою з’єднання як під час дзвінка й записує з її мікрофона. У цей час усе, що грає гарнітура, зокрема звук комп’ютера, має якість дзвінка; вимкніть звук мікрофона, щоб повернути якість музики."
+      "s.phoneMic.bluetoothHint": "Поки мікрофон увімкнений і не вимкнений звук, телефон тримає з підключеною Bluetooth-гарнітурою з’єднання як під час дзвінка й записує з її мікрофона. У цей час усе, що грає гарнітура, зокрема звук комп’ютера, має якість дзвінка; вимкніть звук мікрофона, щоб повернути якість музики.",
+      "s.phoneMic.hintLinux": "Мікрофон телефона стає мікрофоном PhoneBox Mic, який можуть вибрати програми. Потрібен PipeWire, але не віртуальний кабель, а типовий мікрофон не змінюється. Налаштування перевіряє PipeWire, завантажує scrcpy-server 5.0.1 з GitHub, якщо його немає, і вмикає мікрофон. Телефон має бути підключений через USB. Інші параметри: Додатково › JSON (phoneMic)."
     }
   },
   "hi": {
     "strings": {
       "s.phoneMic.bluetooth": "ब्लूटूथ हेडसेट का माइक्रोफ़ोन इस्तेमाल करें",
-      "s.phoneMic.bluetoothHint": "जब तक माइक चालू है और म्यूट नहीं है, फ़ोन जुड़े हुए ब्लूटूथ हेडसेट से कॉल वाला कनेक्शन बनाए रखता है और उसके माइक्रोफ़ोन से रिकॉर्ड करता है। इस दौरान हेडसेट पर चलने वाली हर आवाज़, कंप्यूटर की आवाज़ भी, कॉल जैसी क्वालिटी में होती है; संगीत की क्वालिटी वापस पाने के लिए माइक म्यूट करें।"
+      "s.phoneMic.bluetoothHint": "जब तक माइक चालू है और म्यूट नहीं है, फ़ोन जुड़े हुए ब्लूटूथ हेडसेट से कॉल वाला कनेक्शन बनाए रखता है और उसके माइक्रोफ़ोन से रिकॉर्ड करता है। इस दौरान हेडसेट पर चलने वाली हर आवाज़, कंप्यूटर की आवाज़ भी, कॉल जैसी क्वालिटी में होती है; संगीत की क्वालिटी वापस पाने के लिए माइक म्यूट करें।",
+      "s.phoneMic.hintLinux": "फ़ोन का माइक PhoneBox Mic नाम का माइक्रोफ़ोन बन जाता है, जिसे ऐप चुन सकते हैं। इसके लिए PipeWire चाहिए, पर वर्चुअल केबल नहीं, और आपका डिफ़ॉल्ट माइक्रोफ़ोन वही रहता है। सेट अप PipeWire की जाँच करता है, scrcpy-server 5.0.1 न हो तो उसे GitHub से डाउनलोड करता है और माइक चालू करता है। फ़ोन USB से जुड़ा होना चाहिए। और विकल्प: उन्नत › JSON (phoneMic)।"
     }
   },
   "cs": {
     "strings": {
       "s.phoneMic.bluetooth": "Používat mikrofon Bluetooth sluchátek",
-      "s.phoneMic.bluetoothHint": "Dokud je mikrofon zapnutý a neztlumený, telefon drží s připojenými Bluetooth sluchátky hovorové spojení a nahrává z jejich mikrofonu. Mezitím má vše, co sluchátka přehrávají, včetně zvuku počítače, kvalitu hovoru; ztlumte mikrofon, aby se vrátila kvalita hudby."
+      "s.phoneMic.bluetoothHint": "Dokud je mikrofon zapnutý a neztlumený, telefon drží s připojenými Bluetooth sluchátky hovorové spojení a nahrává z jejich mikrofonu. Mezitím má vše, co sluchátka přehrávají, včetně zvuku počítače, kvalitu hovoru; ztlumte mikrofon, aby se vrátila kvalita hudby.",
+      "s.phoneMic.hintLinux": "Z mikrofonu telefonu se stane mikrofon s názvem PhoneBox Mic, který si aplikace mohou vybrat. Potřebuje PipeWire, ale žádný virtuální kabel, a výchozí mikrofon zůstává beze změny. Nastavení zkontroluje PipeWire, stáhne scrcpy-server 5.0.1 z GitHubu, pokud chybí, a zapne mikrofon. Telefon musí být připojen přes USB. Další možnosti: Pokročilé › JSON (phoneMic)."
     }
   },
   "ar": {
     "strings": {
       "s.phoneMic.bluetooth": "استخدام ميكروفون سماعة البلوتوث",
-      "s.phoneMic.bluetoothHint": "ما دام الميكروفون مشغلًا وغير مكتوم، يبقي الهاتف اتصالًا كاتصال المكالمة مع سماعة البلوتوث المتصلة ويسجّل من ميكروفونها. في أثناء ذلك يكون كل ما تشغّله السماعة، بما فيه صوت الحاسوب، بجودة المكالمة؛ اكتم الميكروفون لاستعادة جودة الموسيقى."
+      "s.phoneMic.bluetoothHint": "ما دام الميكروفون مشغلًا وغير مكتوم، يبقي الهاتف اتصالًا كاتصال المكالمة مع سماعة البلوتوث المتصلة ويسجّل من ميكروفونها. في أثناء ذلك يكون كل ما تشغّله السماعة، بما فيه صوت الحاسوب، بجودة المكالمة؛ اكتم الميكروفون لاستعادة جودة الموسيقى.",
+      "s.phoneMic.hintLinux": "يصبح ميكروفون الهاتف ميكروفونًا باسم PhoneBox Mic يمكن للتطبيقات اختياره. يحتاج إلى PipeWire دون كابل افتراضي، ويبقى ميكروفونك الافتراضي كما هو. يتحقق الإعداد من PipeWire، وينزّل scrcpy-server 5.0.1 من GitHub إن لم يكن موجودًا، ثم يشغّل الميكروفون. يجب أن يكون الهاتف متصلًا عبر USB. خيارات أخرى: متقدم › JSON (phoneMic)."
     }
   },
   "zh-Hant": {
     "strings": {
       "s.phoneMic.bluetooth": "使用藍牙耳機的麥克風",
-      "s.phoneMic.bluetoothHint": "麥克風開啟且未靜音時，手機會與已連線的藍牙耳機保持通話連線，並以耳機的麥克風錄音。在此期間，耳機播放的所有聲音（包括電腦音訊）都是通話音質；將麥克風靜音即可恢復音樂音質。"
+      "s.phoneMic.bluetoothHint": "麥克風開啟且未靜音時，手機會與已連線的藍牙耳機保持通話連線，並以耳機的麥克風錄音。在此期間，耳機播放的所有聲音（包括電腦音訊）都是通話音質；將麥克風靜音即可恢復音樂音質。",
+      "s.phoneMic.hintLinux": "手機的麥克風會成為名為 PhoneBox Mic 的麥克風，供應用程式選擇。它需要 PipeWire，但不需要虛擬音源線，您的預設麥克風維持不變。設定過程會檢查 PipeWire，在缺少時從 GitHub 下載 scrcpy-server 5.0.1，然後開啟麥克風。手機必須以 USB 連接。更多選項：進階 › JSON (phoneMic)。"
     }
   },
   "fa": {
     "strings": {
       "s.phoneMic.bluetooth": "استفاده از میکروفون هدست بلوتوث",
-      "s.phoneMic.bluetoothHint": "تا وقتی میکروفون روشن است و بی‌صدا نیست، گوشی با هدست بلوتوث وصل‌شده اتصالی مانند تماس نگه می‌دارد و از میکروفون آن ضبط می‌کند. در این مدت هر صدایی که هدست پخش می‌کند، از جمله صدای رایانه، کیفیت تماس دارد؛ برای برگشتن کیفیت موسیقی، میکروفون را بی‌صدا کنید."
+      "s.phoneMic.bluetoothHint": "تا وقتی میکروفون روشن است و بی‌صدا نیست، گوشی با هدست بلوتوث وصل‌شده اتصالی مانند تماس نگه می‌دارد و از میکروفون آن ضبط می‌کند. در این مدت هر صدایی که هدست پخش می‌کند، از جمله صدای رایانه، کیفیت تماس دارد؛ برای برگشتن کیفیت موسیقی، میکروفون را بی‌صدا کنید.",
+      "s.phoneMic.hintLinux": "میکروفون گوشی به میکروفونی به نام PhoneBox Mic تبدیل می‌شود که برنامه‌ها می‌توانند آن را انتخاب کنند. به PipeWire نیاز دارد، اما نه به کابل مجازی، و میکروفون پیش‌فرض شما تغییر نمی‌کند. راه‌اندازی PipeWire را بررسی می‌کند، اگر scrcpy-server 5.0.1 نباشد آن را از GitHub دانلود می‌کند و میکروفون را روشن می‌کند. گوشی باید با USB وصل باشد. گزینه‌های بیشتر: پیشرفته › JSON (phoneMic)."
     }
   }
 }));

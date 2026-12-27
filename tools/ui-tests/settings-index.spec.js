@@ -195,8 +195,18 @@ test('platform-specific cards and fields only match where they are offered', asy
     await filter.fill('trusted artwork');
     await expect(page.locator('#nav a[data-slug="mediaArtwork"]')).toBeVisible({ visible: os === 'linux' });
     await filter.fill('start muted');
-    await expect(page.locator('#nav a[data-slug="phoneMic"]')).toBeVisible({ visible: os === 'windows' });
+    await expect(page.locator('#nav a[data-slug="phoneMic"]')).toBeVisible();
   }
+});
+
+test('the phone mic says what this system needs: a virtual cable on Windows, PipeWire on Linux', async ({ page }) => {
+  const hint = page.locator('#phoneMicHint');
+  await openOn(page, 'windows', '#s/device/phoneMic');
+  await expect(hint).toContainText('VB-CABLE');
+  await openOn(page, 'linux', '#s/device/phoneMic');
+  await expect(hint).toContainText('PhoneBox Mic');
+  await expect(hint).not.toContainText('VB-CABLE');
+  await expect(page.locator('#phoneMicSetup')).toBeVisible();
 });
 
 test('a filter with no match says so and keeps a way back', async ({ page }) => {
