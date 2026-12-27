@@ -1206,19 +1206,26 @@ app.Map("/api/speaker/ws", async (HttpContext ctx, string? id, string? name, str
 
 // Live Lyrics Studio mode & 3-photo moving canvas controller (synced between PWA controller and Android display)
 // Optional Canvas metadata lookup. Never send account credentials or accept arbitrary media hosts.
-var canvasClient = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
+var canvasClient = new HttpClient(new HttpClientHandler
 {
-    Timeout = TimeSpan.FromSeconds(6), MaxResponseContentBufferSize = 65536
+    AllowAutoRedirect = false, UseCookies = false,
+    AutomaticDecompression = DecompressionMethods.All
+})
+{
+    Timeout = TimeSpan.FromSeconds(7), MaxResponseContentBufferSize = 65536
 };
+canvasClient.DefaultRequestHeaders.UserAgent.ParseAdd("PhoneBox/1.0 (+https://github.com/MohaMedTArEk912/phonebox)");
+canvasClient.DefaultRequestHeaders.Accept.ParseAdd("application/json");
 app.Lifetime.ApplicationStopped.Register(canvasClient.Dispose);
 app.MapGet("/api/lyrics-studio/canvas/{id}", async (string id, HttpResponse response, CancellationToken ct) =>
 {
-    response.Headers.CacheControl = "private, max-age=300";
+    response.Headers.CacheControl = "no-store";
     if (id.Length != 22 || !id.All(char.IsAsciiLetterOrDigit)) return Results.BadRequest();
     try
     {
         using var reply = await canvasClient.GetAsync("https://spotify-canva.vercel.app/api/canvas?trackId=" + id, ct);
-        if (reply.IsSuccessStatusCode)
+        if (!reply.IsSuccessStatusCode)
+            return Results.Json(new { id, url = "", reason = "provider-" + (int)reply.StatusCode });
         {
             using var doc = JsonDocument.Parse(await reply.Content.ReadAsByteArrayAsync(ct));
             if (doc.RootElement.ValueKind == JsonValueKind.Object &&
@@ -1239,8 +1246,12 @@ app.MapGet("/api/lyrics-studio/canvas/{id}", async (string id, HttpResponse resp
             }
         }
     }
-    catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or JsonException) { }
-    return Results.Json(new { id, url = "" });
+    catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or JsonException)
+    {
+        var reason = ex is HttpRequestException http ? http.HttpRequestError.ToString() : ex.GetType().Name;
+        return Results.Json(new { id, url = "", reason });
+    }
+    return Results.Json(new { id, url = "", reason = "no-match" });
 });
 
 app.MapGet("/api/lyrics-studio", (ConfigStore cfg) => Results.Json(cfg.Get().LyricsStudio));
