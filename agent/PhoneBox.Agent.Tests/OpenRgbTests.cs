@@ -327,6 +327,48 @@ public sealed class OpenRgbTests
         Assert.Empty(f.Server.Calls);
     }
 
+    private static Task<LightsMonitor.Refusal?> Paint(Fixture f, string name, string color, bool? on = null) =>
+        f.Monitor.Set(null, "desk/l1", f.Row(name).Id, on, null, null, f.Gate, default, null, color);
+
+    [Fact]
+    public async Task AColourFillsTheWholeDeviceInItsPlainMode()
+    {
+        using var f = await new Fixture().Ready();
+        Assert.Equal((true, null), (f.Row("Keyboard").Colors, f.Row("Keyboard").Color)); // two LEDs of different colours
+        Assert.Null(await Paint(f, "Keyboard", "orange"));
+        Assert.Equal([0x50FFu, 0x50FFu], f.Server.Devices[0].Leds); // red in the lowest byte
+        Assert.Null(await Paint(f, "Memory", "blue")); // from Rainbow to Static, which has the colour in the mode itself
+        Assert.Equal((0, 0xFF0000u), (f.Server.Devices[1].Active, f.Server.Devices[1].Modes[0].Colors[0]));
+        Assert.Equal(["orange", "blue"], f.Phone().Select(l => l.Color));
+        Assert.Equal(["0 mode Direct", "0 leds", "1 mode Static"], f.Server.Calls);
+    }
+
+    [Fact]
+    public async Task AColourSwitchesOnADeviceThatWasDarkAlready()
+    {
+        using var f = new Fixture();
+        f.Server.Devices[0].Leds = [0, 0];
+        await f.Ready();
+        Assert.Equal("noOn", f.Row("Keyboard").Locked);
+        Assert.Null(await Paint(f, "Keyboard", "red"));
+        Assert.Equal((true, null, "red"), (f.Row("Keyboard").On, f.Row("Keyboard").Locked, f.Row("Keyboard").Color));
+    }
+
+    [Fact]
+    public async Task OnlyThePresetsAreTakenAndOnlyByADeviceWithAPlainMode()
+    {
+        using var f = new Fixture();
+        f.Server.Devices.Add(new("Fan", "F1", 0, [], new Mode("Rainbow", 0), new Mode("Off", 0)));
+        await f.Ready();
+        Assert.False(f.Row("Fan").Colors);
+        Assert.Equal(LightsMonitor.NotTaken, await Paint(f, "Fan", "red"));
+        foreach (var other in new[] { "#ff0000", "Red", "" }) Assert.Equal(LightsMonitor.BadValue, await Paint(f, "Keyboard", other));
+        Assert.Equal(LightsMonitor.BadValue, await Paint(f, "Keyboard", "red", on: true)); // one thing at a time
+        f.Write(control: false);
+        Assert.Equal(LightsMonitor.NotAllowed, await Paint(f, "Keyboard", "red"));
+        Assert.Empty(f.Server.Calls);
+    }
+
     [Fact]
     public async Task AProfileIsLoadedByTheNameOpenRgbListed()
     {
