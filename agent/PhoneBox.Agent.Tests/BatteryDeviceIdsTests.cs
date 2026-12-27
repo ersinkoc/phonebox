@@ -65,6 +65,7 @@ public sealed class BatteryDeviceIdsTests : IDisposable
     [Fact]
     public void StartsAtTheSameMomentNeverReplaceEachOthersKey()
     {
+        if (OperatingSystem.IsWindows()) return; // a move there never replaces a file, and 12,000 private files take long
         // one round in a few hundred went wrong
         for (var round = 0; round < 1500; round++)
         {

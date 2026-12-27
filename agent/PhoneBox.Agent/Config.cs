@@ -1847,7 +1847,8 @@ public sealed class ChargeConfig
 public sealed class PhoneMicConfig
 {
     public bool Enabled { get; set; }
-    /// <summary>scrcpy audio source: "mic-camcorder" (loud, no echo cancelling) works while an assistant holds "mic".</summary>
+    /// <summary>scrcpy audio source: "mic-camcorder" (loud, no echo cancelling) works while an assistant holds "mic";
+    /// "mic-voice-communication" is the call filter of Settings.</summary>
     public string Source { get; set; } = "mic-camcorder";
     /// <summary>The first active playback device whose name contains this (Windows; on Linux the agent makes its own microphone).</summary>
     public string Endpoint { get; set; } = "CABLE Input";

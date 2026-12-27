@@ -55,17 +55,16 @@ internal sealed class BatteryDeviceIds(string directory)
                 file.Write(RandomNumberGenerator.GetBytes(KeySize));
                 file.Flush(flushToDisk: true);
             }
-            // Outside Windows File.Move looks for the file first and then replaces it, so a second start could swap the key
-            // that the first one has read already. A link is refused when the name is taken.
-            if (!OperatingSystem.IsWindows() && link(temp, path) == 0) return;
+            // On Unix a move looks first and then renames over whatever is there by then: a link fails instead
+            if (!OperatingSystem.IsWindows() && (Link(temp, path) == 0 || File.Exists(path))) return;
             try { File.Move(temp, path, overwrite: false); }
             catch (IOException) when (File.Exists(path)) { }
         }
         finally { File.Delete(temp); }
     }
 
-    [DllImport("libc")]
-    private static extern int link([MarshalAs(UnmanagedType.LPUTF8Str)] string from, [MarshalAs(UnmanagedType.LPUTF8Str)] string to);
+    [DllImport("libc", EntryPoint = "link")]
+    private static extern int Link([MarshalAs(UnmanagedType.LPUTF8Str)] string from, [MarshalAs(UnmanagedType.LPUTF8Str)] string to);
 
     private static bool Private(FileStream file)
     {
