@@ -16,38 +16,132 @@ public sealed record PrivacySnapshot(bool? Mic, bool? Camera, IReadOnlyList<stri
 /// </summary>
 public sealed class PrivacyMonitor(ILogger<PrivacyMonitor> log, ConfigStore? config = null) : BackgroundService
 {
-    private volatile PrivacySnapshot? _snap;
+    /// <summary>A snapshot, which of the two it was read for and when each was, in one piece, so nobody sees one without the others.</summary>
+    private sealed record Reading(PrivacySnapshot Snapshot, bool Mic, bool Camera, long MicAt, long CameraAt);
+    private volatile Reading? _reading;
 
-    public PrivacySnapshot? Snapshot() => _snap;
+    public PrivacySnapshot? Snapshot() => _reading?.Snapshot;
+
+    /// <summary>How long a condition goes by a reading when no newer one succeeds; what the phones show stays until then.</summary>
+    internal const int StaleMs = 10_000;
+    /// <summary>For tests: the clock, the apps instead of the computer's, and whether one read gives both.</summary>
+    internal Func<long> Now = () => Environment.TickCount64;
+    internal Func<bool, bool, (List<string> Mic, List<string> Camera)>? Probe;
+    internal bool ReadsBoth = !OperatingSystem.IsLinux();
+
+    /// <summary>The reads that run right now: the microphone's and the camera's, one and the same where one read gives both.</summary>
+    private readonly Task<(List<string> Mic, List<string> Camera, long At)>?[] _running = new Task<(List<string>, List<string>, long)>?[2];
+
+    /// <summary>
+    /// Reads the microphone or the camera. Whoever asks while such a read still runs, the monitor or a macro, gets that
+    /// one's answer: none is ever started a second time.
+    /// </summary>
+    private async Task<(IReadOnlyList<string> Apps, long At)> ReadShared(bool camera)
+    {
+        var i = camera ? 1 : 0;
+        Task<(List<string> Mic, List<string> Camera, long At)> read;
+        lock (_running)
+        {
+            if (_running[i] is null or { IsCompleted: true })
+            {
+                _running[i] = Task.Run(() => Timed(ReadsBoth || !camera, ReadsBoth || camera));
+                if (ReadsBoth) _running[1 - i] = _running[i];
+            }
+            read = _running[i]!;
+        }
+        var (mic, cam, at) = await read;
+        return (camera ? cam : mic, at);
+    }
+
+    /// <summary>One read with the time it was taken: the two can end far apart, and each ages from its own end.</summary>
+    private (List<string> Mic, List<string> Camera, long At) Timed(bool mic, bool camera)
+    {
+        var (micApps, cameraApps) = (Probe ?? Read)(mic, camera);
+        return (micApps, cameraApps, Now());
+    }
+
+    /// <summary>
+    /// The apps using the microphone (or the camera), or null when that isn't known. When nothing has it read, a
+    /// <paramref name="once"/> reads it now, for at most that long.
+    /// </summary>
+    internal IReadOnlyList<string>? Apps(bool camera, TimeSpan? once)
+    {
+        if (_reading is { } r && (camera ? r.Camera : r.Mic) && Now() - (camera ? r.CameraAt : r.MicAt) <= StaleMs) return camera ? r.Snapshot.CameraApps : r.Snapshot.MicApps;
+        if (once is not { } limit) return null;
+        var now = ReadShared(camera);
+        try { return now.Wait(limit) ? now.Result.Apps : null; }
+        catch (AggregateException ex) { log.LogDebug("privacy: {Msg}", ex.GetBaseException().Message); return null; }
+    }
 
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
         string? lastLog = null;
+        var pending = new Task<(IReadOnlyList<string> Apps, long At)>?[2]; // the microphone's and the camera's read
         while (!ct.IsCancellationRequested)
         {
             try
             {
-                var (wantMic, wantCamera) = config is null ? (true, true) : Wanted(config.Get());
-                if (!wantMic && !wantCamera)
+                // what is no longer asked for goes at once, also when the reads below fail or take long
+                KeepOnlyWanted();
+                var (wantMic, wantCamera) = WantedNow();
+                if (!wantMic && !wantCamera) lastLog = null;
+                if (wantMic) pending[0] ??= ReadShared(camera: false);
+                if (wantCamera) pending[1] ??= ReadShared(camera: true);
+                // each is taken when it is done: a slow camera doesn't hold up the microphone
+                if (pending.OfType<Task>().ToArray() is { Length: > 0 } reads) await Task.WhenAny(Task.WhenAll(reads), Task.Delay(2000, ct));
+                ct.ThrowIfCancellationRequested();
+                var (mic, camera) = (Take(pending, 0), Take(pending, 1));
+                // what stopped being asked for meanwhile goes neither to the phones nor to the log
+                (wantMic, wantCamera) = WantedNow();
+                if (!wantMic) mic = null;
+                if (!wantCamera) camera = null;
+                KeepOnlyWanted();
+                if (mic is not null || camera is not null)
                 {
-                    _snap = null;
-                    lastLog = null;
-                    await Task.Delay(2000, ct);
-                    continue;
+                    var old = _reading;
+                    var now = Only(mic?.Apps ?? old?.Snapshot.MicApps ?? [], camera?.Apps ?? old?.Snapshot.CameraApps ?? [],
+                        mic is not null || old is { Mic: true }, camera is not null || old is { Camera: true }, mic?.At ?? old?.MicAt ?? 0, camera?.At ?? old?.CameraAt ?? 0);
+                    _reading = now;
+                    var line = $"mic: {(now.Snapshot.Mic == true ? string.Join(", ", now.Snapshot.MicApps) : "off")}, camera: {(now.Snapshot.Camera == true ? string.Join(", ", now.Snapshot.CameraApps) : "off")}";
+                    if (line != lastLog) { if (lastLog is not null) log.LogInformation("{State}", line); lastLog = line; }
                 }
-                var (mic, cam) = Read(wantMic, wantCamera);
-                _snap = new(mic.Count > 0, cam.Count > 0, mic, cam);
-                var line = $"mic: {(mic.Count > 0 ? string.Join(", ", mic) : "off")}, camera: {(cam.Count > 0 ? string.Join(", ", cam) : "off")}";
-                if (line != lastLog) { if (lastLog is not null) log.LogInformation("{State}", line); lastLog = line; }
             }
-            catch (Exception ex) { log.LogDebug("privacy: {Msg}", ex.Message); }
+            catch (Exception ex) when (!ct.IsCancellationRequested) { log.LogDebug("privacy: {Msg}", ex.Message); }
             await Task.Delay(2000, ct);
         }
     }
 
+    /// <summary>The answer of a read that is done; null while it runs, or when it failed.</summary>
+    private (IReadOnlyList<string> Apps, long At)? Take(Task<(IReadOnlyList<string> Apps, long At)>?[] pending, int i)
+    {
+        if (pending[i] is not { IsCompleted: true } read) return null;
+        pending[i] = null;
+        if (read.IsCompletedSuccessfully) return read.Result;
+        log.LogDebug("privacy: {Msg}", read.Exception?.GetBaseException().Message);
+        return null;
+    }
+
+    private static Reading Only(IReadOnlyList<string> mic, IReadOnlyList<string> camera, bool hasMic, bool hasCamera, long micAt, long cameraAt)
+    {
+        if (!hasMic) mic = [];
+        if (!hasCamera) camera = [];
+        return new(new(mic.Count > 0, camera.Count > 0, mic, camera), hasMic, hasCamera, micAt, cameraAt);
+    }
+
+    private (bool Mic, bool Camera) WantedNow() => config is null ? (true, true) : Wanted(config.Get());
+
+    private void KeepOnlyWanted()
+    {
+        var (mic, camera) = WantedNow();
+        if (_reading is not { } r || (mic || !r.Mic) && (camera || !r.Camera)) return;
+        _reading = mic && r.Mic || camera && r.Camera
+            ? Only(r.Snapshot.MicApps, r.Snapshot.CameraApps, r.Mic && mic, r.Camera && camera, r.MicAt, r.CameraAt) : null;
+    }
+
     /// <summary>
     /// What reads the microphone and camera state: an On air widget on an enabled page (or in an enabled Smart Stack
-    /// child) that lights up for them, and an enabled rule on mic-in-use or camera-in-use.
+    /// child) that lights up for them, an enabled rule on mic-in-use or camera-in-use, and a macro with such an if: whose
+    /// key is on an enabled page or that a rule runs.
     /// </summary>
     internal static (bool Mic, bool Camera) Wanted(AgentConfig cfg)
     {
@@ -66,7 +160,8 @@ public sealed class PrivacyMonitor(ILogger<PrivacyMonitor> log, ConfigStore? con
             mic |= r.Uses("mic-in-use");
             camera |= r.Uses("camera-in-use");
         }
-        return (mic, camera);
+        var (macroMic, macroCamera) = MacroFlow.Reads(cfg);
+        return (mic || macroMic, camera || macroCamera);
     }
 
     /// <summary>The apps using the microphone and the camera. Windows and macOS read both together; Linux reads only

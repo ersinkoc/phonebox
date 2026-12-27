@@ -249,7 +249,7 @@ public sealed class ChargeGuard(ConfigStore config, HomeAssistant ha, PushStore 
     }
 
     /// <summary>The shortcut a macro step runs, read the way Execute reads it: split at the first colon and trim the kind.</summary>
-    private static string? MacroTarget(string step)
+    internal static string? MacroTarget(string step)
     {
         var i = step.IndexOf(':');
         if (i <= 0 || !step[..i].Trim().Equals("shortcut", StringComparison.OrdinalIgnoreCase)) return null;

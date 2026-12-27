@@ -25,6 +25,9 @@ public sealed class LyricsConfig
 internal sealed partial class LyricsFiles(Func<long>? clock = null)
 {
     internal const int MaxFiles = 20_000, MaxEntries = 100_000, MaxBytes = 512 * 1024, MaxNameLength = 300;
+    /// <summary>At most this many marks in a line, and at most this many bytes of word times in an answer.</summary>
+    internal const int MaxWords = 100, MaxWordsSize = 256 * 1024;
+    private const int PieceOverhead = 26, LineOverhead = 28; // {"at":12345678,"text":""}, and {"at":12345678,"pieces":[]},
     /// <summary>A list is used this long; a song it doesn't have reads the folder again after the shorter time.</summary>
     internal const long RereadMs = 5 * 60_000, RereadAfterMissMs = 20_000;
 
@@ -166,30 +169,105 @@ internal sealed partial class LyricsFiles(Func<long>? clock = null)
     }
 
     /// <summary>
-    /// The lyrics as the panel takes them. The marks of single words (<c>&lt;mm:ss.xx&gt;</c>) go, and a file's own
+    /// The lyrics as the panel takes them. The marks of single words (<c>&lt;mm:ss.xx&gt;</c>) leave the text and become
+    /// <see cref="LyricsResult.Words"/>, and a file's own
     /// <c>[offset:…]</c> (ms, positive: earlier) is worked into its times. Null when the file has no words.
     /// </summary>
     internal static LyricsResult? Parse(string? text)
     {
         if (string.IsNullOrWhiteSpace(text)) return null;
-        text = WordStamp().Replace(text, "");
+        var marked = text;
+        text = AnyWordStamp().Replace(text, "");
         var offset = OffsetTag().Match(text) is { Success: true } o && int.TryParse(o.Groups[1].Value, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var ms)
             ? Math.Clamp(ms, -60_000, 60_000) : 0;
         var lines = text.Split('\n').Select(l => l.TrimEnd('\r', ' ', '\t')).Where(l => !Tag().IsMatch(l)).ToList();
         if (lines.Any(l => Stamped().IsMatch(l)))
         {
-            if (!lines.Any(l => Stamped().Replace(l, "").Trim().Length > 0)) return null;
+            if (!lines.Any(l => AnyStamped().Replace(l, "").Trim().Length > 0)) return null;
             if (offset != 0) lines = lines.Select(l => Stamped().Replace(l, all => Stamp().Replace(all.Value, s => Shift(s, offset)))).ToList();
-            return new("ok", Synced: string.Join('\n', lines).Trim('\n'), Source: "file");
+            return new("ok", Synced: string.Join('\n', lines).Trim('\n'), Source: "file", Words: marked.Length == text.Length ? null : WordTimes(marked, offset));
         }
-        var plain = string.Join('\n', lines).Trim('\n', ' ');
+        var plain = string.Join('\n', lines.Select(l => AnyStamped().Replace(l, ""))).Trim('\n', ' ');
         return plain.Length > 0 ? new("ok", Plain: plain, Source: "file") : null;
+    }
+
+    /// <summary>
+    /// The word times of the lines that have usable ones. A line is left out, and the panel estimates it as before, when a
+    /// time runs backwards, comes before the line or reaches past the next one, when it has too many, or when the file's offset
+    /// puts the line before the song, or right at its start with others: those could not be told apart.
+    /// </summary>
+    private static List<LyricWords>? WordTimes(string marked, int offset)
+    {
+        var lines = marked.Split('\n').Select(l => (Line: l.TrimEnd('\r', ' ', '\t'), Lead: Stamped().Match(l))).Where(l => l.Lead.Success)
+            .Select(l => (l.Line, l.Lead, Starts: Stamp().Matches(l.Lead.Value).Select(s => At(s, 0)).ToList())).ToList();
+        // compared as the file has them: an offset moves times before the song to its start, where they would all look right
+        var starts = lines.SelectMany(l => l.Starts).Distinct().Order().ToList();
+        var found = new List<LyricWords>();
+        var size = 0;
+        foreach (var (line, lead, at) in lines)
+        {
+            var marks = WordStamp().Matches(line, Math.Min(lead.Length, line.Length));
+            if (marks.Count is 0 or > MaxWords || marks.Count != AnyWordStamp().Count(line, Math.Min(lead.Length, line.Length))) continue;
+            // words in front of the first mark start with the line
+            var before = line[lead.Length..marks[0].Index].TrimStart();
+            if (Pieces(line, marks, before.Length > 0) is not { } sung) continue;
+            if (before.Length > 0) before += sung.Gap;
+            var length = LineOverhead + (before.Length > 0 ? Size(before) : 0) + sung.Pieces.Sum(p => Size(p.Text));
+            var moved = sung.Pieces.Select(p => p with { At = p.At - offset }).ToList();
+            // a line that is sung several times has one set of word times: the other times find them out of place
+            foreach (var start in at.Distinct())
+            {
+                var next = starts.BinarySearch(start) + 1;
+                var end = next < starts.Count ? starts[next] : long.MaxValue;
+                if ((start <= offset && starts[0] < offset) || sung.First < start || sung.Last > end || sung.LastWord >= end) continue;
+                size += length;
+                if (size > MaxWordsSize) return found.Count > 0 ? found : null; // the rest of the song is estimated
+                found.Add(new(start - offset, before.Length > 0 ? [new(start - offset, before), .. moved] : moved));
+            }
+        }
+        return found.Count > 0 ? found : null;
+    }
+
+    /// <summary>
+    /// The pieces after a line's marks, with the first and last time and that of the last piece with a word. Null when a time
+    /// runs backwards, checked before any text is copied, or when no mark has a word. <c>Gap</c> is the space between words in
+    /// front of the marks (<paramref name="begun"/>) and the first piece.
+    /// </summary>
+    private static (List<LyricPiece> Pieces, string Gap, long First, long Last, long LastWord)? Pieces(string line, MatchCollection marks, bool begun)
+    {
+        var times = marks.Select(m => At(m, 0)).ToList();
+        for (var i = 1; i < times.Count; i++) if (times[i] < times[i - 1]) return null;
+        var pieces = new List<LyricPiece>();
+        var gap = "";
+        var lastWord = -1L;
+        for (var i = 0; i < marks.Count; i++)
+        {
+            var from = marks[i].Index + marks[i].Length;
+            var text = line[from..(i + 1 < marks.Count ? marks[i + 1].Index : line.Length)];
+            if (text.Trim().Length > 0)
+            {
+                pieces.Add(new(times[i], pieces.Count == 0 && !begun ? text.TrimStart() : text));
+                lastWord = times[i];
+            }
+            else if (i == marks.Count - 1 && (pieces.Count > 0 || begun)) pieces.Add(new(times[i], ""));
+            else if (pieces.Count == 0) gap += text;
+            else if (text.Length > 0) pieces[^1] = pieces[^1] with { Text = pieces[^1].Text + text };
+        }
+        return pieces.Count > 0 ? (pieces, gap, times[0], times[^1], lastWord) : null;
+    }
+
+    /// <summary>What a piece takes in the answer at most: JSON may write anything but plain letters as \uXXXX.</summary>
+    internal static int Size(string text) => PieceOverhead + text.Sum(c => char.IsAsciiLetterOrDigit(c) || c is ' ' or ',' or '.' or '-' ? 1 : 6);
+
+    private static long At(Match s, int offset)
+    {
+        var seconds = double.Parse(s.Groups[2].Value.Replace(':', '.'), CultureInfo.InvariantCulture);
+        return Math.Max(0, (long)Math.Round((int.Parse(s.Groups[1].Value, CultureInfo.InvariantCulture) * 60 + seconds) * 1000) - offset);
     }
 
     private static string Shift(Match s, int offset)
     {
-        var seconds = double.Parse(s.Groups[2].Value.Replace(':', '.'), CultureInfo.InvariantCulture);
-        var at = Math.Max(0, (long)Math.Round((int.Parse(s.Groups[1].Value, CultureInfo.InvariantCulture) * 60 + seconds) * 1000) - offset);
+        var at = At(s, offset);
         return string.Create(CultureInfo.InvariantCulture, $"[{at / 60_000:00}:{at % 60_000 / 1000:00}.{at % 1000:000}]");
     }
 
@@ -232,11 +310,15 @@ internal sealed partial class LyricsFiles(Func<long>? clock = null)
     [GeneratedRegex(@"\s*(?:,|;|/|&|\s(?:feat|ft|featuring|with|x)\.?\s)\s*", RegexOptions.IgnoreCase)] private static partial Regex MoreArtists();
     /// <summary>What a bracket or a last "- part" says when the recording is the same.</summary>
     [GeneratedRegex(@"\b(?:remaster(?:ed)?|explicit|bonus track|feat|ft|featuring)\b", RegexOptions.IgnoreCase)] private static partial Regex SameRecording();
-    [GeneratedRegex(@"<\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?>")] private static partial Regex WordStamp();
+    [GeneratedRegex(@"<([0-9]{1,3}):([0-9]{1,2}(?:[.:][0-9]{1,3})?)>")] private static partial Regex WordStamp();
+    /// <summary>A mark with digits of any script: it leaves the text too, but its time is not read.</summary>
+    [GeneratedRegex(@"<\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?>")] private static partial Regex AnyWordStamp();
     [GeneratedRegex(@"\[offset:\s*([+-]?\d{1,6})\s*\]", RegexOptions.IgnoreCase)] private static partial Regex OffsetTag();
     [GeneratedRegex(@"\[ar:\s*([^\]\r\n]+)\]", RegexOptions.IgnoreCase)] private static partial Regex ArtistTag();
     /// <summary>A line that is one tag, as [ar:…] or [length:…]; [00:12.00] is not one.</summary>
     [GeneratedRegex(@"^\s*\[[a-z#][a-z_#]*:[^\]]*\]\s*$", RegexOptions.IgnoreCase)] private static partial Regex Tag();
-    [GeneratedRegex(@"\[(\d{1,3}):(\d{1,2}(?:[.:]\d{1,3})?)\]")] private static partial Regex Stamp();
-    [GeneratedRegex(@"^\s*(?:\[\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?\]\s*)+")] private static partial Regex Stamped();
+    [GeneratedRegex(@"\[([0-9]{1,3}):([0-9]{1,2}(?:[.:][0-9]{1,3})?)\]")] private static partial Regex Stamp();
+    [GeneratedRegex(@"^\s*(?:\[[0-9]{1,3}:[0-9]{1,2}(?:[.:][0-9]{1,3})?\]\s*)+")] private static partial Regex Stamped();
+    /// <summary>Line marks with digits of any script: no words either, but their times are not read.</summary>
+    [GeneratedRegex(@"^\s*(?:\[\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?\]\s*)+")] private static partial Regex AnyStamped();
 }

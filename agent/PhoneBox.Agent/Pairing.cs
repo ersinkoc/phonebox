@@ -13,7 +13,8 @@ namespace PhoneBox.Agent;
 public sealed class PairingCodes
 {
     public const long LifetimeMs = 5 * 60_000;
-    /// <summary>Wrong codes before the current one is dropped (a code has 128 random bits; this only stops noise).</summary>
+    /// <summary>Wrong tries before a short code, one for typing, is dropped. A phone's code has 128 random bits: no number of
+    /// tries finds it, so it stays until it is used or runs out.</summary>
     public const int MaxFailures = 10;
 
     private readonly Lock _lock = new();
@@ -64,7 +65,7 @@ public sealed class PairingCodes
             if (nowMs > _expiresAt) { _code = null; return false; }
             if (!CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(code), _code))
             {
-                if (++_failures >= MaxFailures) _code = null;
+                if (_newCode is not null && ++_failures >= MaxFailures) _code = null;
                 return false;
             }
             _code = null; // one phone per code

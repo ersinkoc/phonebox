@@ -475,6 +475,24 @@ test('unconfigured power and audio listening remain disabled', async ({ page }) 
   await expect(page.getByRole('button', { name: 'Listen', exact: true })).toBeDisabled();
 });
 
+test('Playback position follows the player after a seek while the slider still has focus', async ({ page }) => {
+  // The paused browser player stays at each position until we move it.
+  await show(page, 'media-seek', { player: 'browser' });
+  const slider = page.getByRole('slider', { name: 'Playback position' });
+  await expect(slider).toHaveValue('10000');
+  await slider.click();
+  await expect(slider).toBeFocused();
+  await expect.poll(() => page.evaluate(async () =>
+    (await (await fetch('/agent/api/controls/state')).json()).media.find(p => p.id === 'browser').position
+  )).toBeGreaterThan(10000);
+
+  // A seek on the computer should move the thumb as well as the time readout.
+  await page.evaluate(() => fetch('/agent/api/controls/command/media?id=browser&op=seek&value=150000', { method: 'POST' }));
+  await expect(page.locator('.w-media-seek output')).toHaveText('150 / 600 s');
+  await expect(slider).toHaveValue('150000');
+  await expect(slider).toBeFocused();
+});
+
 test('inline media sources share the existing selection and keep playback state', async ({ page }) => {
   await show(page, 'media-remote', { showSources: true },
     { w: 8, widgets: [{ id: 'sources', type: 'media-sources', x: 8, y: 0, w: 4, h: 6 }] });

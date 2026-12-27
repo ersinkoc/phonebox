@@ -190,6 +190,11 @@
   // The pull requests are read only while a Gitea widget is on an enabled page, every 5 minutes, with GET requests to that
   // server only.
   "gitea": { "enabled": false },
+  // Jira Cloud as a source of the Task board widget (off by default; Settings › General › Jira, see docs/JIRA.md). "site" is
+  // "https://name.atlassian.net", "email" the account's and "token" an API token (write-only); "scoped" says that the token
+  // was made with scopes. None of them reaches the phone. The issues are read only while a Task board widget with Jira as
+  // its source is on an enabled page, every 5 minutes, with GET requests.
+  "jira": { "enabled": false },
   // Mail (off by default; Settings › General › Mail, see docs/MAIL.md). Each account: "name", "host", "port" (993, or 143
   // with "startTls"), "username", "password" (write-only; an app password for Gmail) and "folders" (comma-separated,
   // INBOX when empty). Only unread counts are read, with STATUS, every "everySec" (at least 60) seconds while a Mail
@@ -201,6 +206,9 @@
   // Kodi in Now playing (off by default; Settings › Now playing › Kodi, see "Kodi" in docs/GUIDE.md): "host" (a name or an address on
   // your local network) and "port" of its web server, "user" and "password" (write-only in Settings). None go to the phone.
   "kodi": { "enabled": false, "host": null, "port": 8080, "user": null, "password": null },
+  // Sonos in Now playing (off by default; Settings › Now playing, see "Sonos" in docs/GUIDE.md): "host" is the speaker's name
+  // or address on your local network. It does not go to the phone.
+  "sonos": { "enabled": false, "host": null },
   // Internet providers' boxes (off by default; Settings › Connections › Internet box, see docs/FREEBOX.md). "freebox":
   // read Free's Freebox for the Internet box widget. The token the box grants is in freebox-token.json, not here.
   "isp": { "freebox": { "enabled": false } },

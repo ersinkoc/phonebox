@@ -196,6 +196,18 @@ same user name and password; **Test** says whether Kodi answers.
 - Kodi's web server has no encryption by default, so the password is readable on your network: use one you use nowhere else.
   PhoneBox speaks http only and refuses an address outside your local network.
 
+**Sonos in Now playing** (off by default): **Now playing** can also show what a Sonos speaker on your local network plays:
+title, artist, album, cover, position and length, or the station and its current song for a radio. Open **Settings › Now
+playing**, turn on **Show what a Sonos speaker plays too** and enter the speaker's IP address (such as `192.168.1.40`), as your
+router or the Sonos app lists it; **Test** says whether the speaker answers.
+
+- For a group, enter the speaker that leads it. One that follows another does not know what the group plays; **Test** says so.
+- What plays on this computer comes first, then Kodi, then Sonos, then what is only paused.
+- It is only shown: the widget's buttons are greyed out while Sonos is on it, and rules do not follow Sonos.
+- The cover comes from the speaker itself. When it only names a cover on the internet, none is shown.
+- The TV sound of a soundbar and a line-in have no title, so nothing is shown for them.
+- PhoneBox does not look for speakers on the network; give yours a fixed address in the router if it keeps changing.
+
 **Camera** shows an IP camera that streams over RTSP. Add it in **Settings › General › Cameras** with a name and its
 RTSP address (`rtsp://user:password@192.168.1.20:554/…`; the camera's manual or app has the exact path), then pick it
 in the widget. The agent pulls the stream with [ffmpeg](https://ffmpeg.org), which you install: `winget install
@@ -759,6 +771,12 @@ anything in Trello. The phone gets each card's id, title, due date, done state, 
 colours, never descriptions, comments, members or links. With **Open cards on the PC** on, a tap opens the card
 in the computer's browser. More in [TRELLO.md](TRELLO.md).
 
+With its **Source** option set to **Jira**, the widget lists the Jira Cloud issues that are assigned to you and not done, by
+due date, with their key, status and priority. Enter your site, your account's email and an API token in **Settings › General ›
+Jira**: the agent reads them every 5 minutes, only while such a widget is on an enabled page, and never changes anything in
+Jira. With **Open issues on the PC** on (off by default), a tap opens the issue in the computer's browser. More in
+[JIRA.md](JIRA.md).
+
 With its **Source** option set to **GitHub**, the widget shows the task lists (`- [ ]`) of your open GitHub issues that carry a
 label (`phonebox` unless you change it) in the repositories you list. Swipe its title bar, or tap ‹ and ›, for the next
 issue; tap the title to choose one. The agent reads them with `gh` every 3 minutes, only while such a widget is on an
@@ -957,10 +975,12 @@ moves the lines earlier (positive) or later when a song's timing is off.
 *Timing offset per player* does the same for one player only, one `Name=ms` per line, where the name is the one **Now playing** shows for that player (for example `Spotify=-200` or `Apple Music=1000`): a song from that player uses its own value instead of the general offset, so a player that needs a lead does not shift the others. Names are not case sensitive; a player with no line, or a line without a number, uses the general offset. Values are held to ±5000 ms, like the general offset.
 
 **Lyric style** is an optional look for the timed lines, off by default (the list as before): **Thread** (chat bubbles, the
-words typing themselves in), **Sing** (one big line, each word filling with light as it is sung), **Neon** (glowing tubes)
+words typing themselves in), **Sing** (one big line, each word filling with light as it is sung), **Poster** (big type, every
+row filling the width), **Flash** (one word at a time), **Neon** (glowing tubes), **Vinyl** (a record turning, the words beside it)
 and **Scroll** (the whole song gliding, the sung line in focus, the cover softly behind it). The cover's colours tint the
 look, the words light one after the other (LRCLIB times lines, not words, so the time of each word is an estimate from its
-length), and any script works, including right-to-left lines. The looks use system fonts and move a lot, so they need the
+length; your own `.lrc` file can carry the real times, as in `[00:12.00]<00:12.00>One <00:12.40>more <00:12.90>time`, and a line
+whose word times don't fit it is estimated), and any script works, including right-to-left lines. The looks use system fonts and move a lot, so they need the
 phone's graphics chip: with **Reduced motion**, the **e-ink** theme, **Graphics: Safe**, or a phone with no hardware
 acceleration, the widget shows the list instead, whatever the option says. LRCLIB stays credited in the corner. Untimed lyrics
 and players with no position are a page, as before. The looks are adapted from [backlit](https://github.com/VedSoni-dev/backlit) (MIT).
@@ -1025,7 +1045,7 @@ section.
   macro's `page:` step takes a page id, its number (1 = first), `next` or `prev`, like `POST /api/goto/{page}`. A page id
   or number switches without a countdown and without waiting for you to stop touching the panel, but still waits while
   page switching is paused or a sheet or permission prompt is open; `next` and `prev` step at once, as they do from
-  the API. **Icon style** (per key, default *Plain*): *Tile* draws a key's emoji as a line icon on a rounded tile in the
+  the API. A macro can also decide what to do, see [Conditions in a macro](#conditions-in-a-macro). **Icon style** (per key, default *Plain*): *Tile* draws a key's emoji as a line icon on a rounded tile in the
   key's colour, white or near black, whichever reads on that colour, and keeps the key itself neutral. It is drawn by the
   phone from built-in icons, so it looks the same on every theme, language and computer, and needs no upload. It applies
   to one emoji that has a built-in line icon; text, other emoji, uploaded pictures and a program's own icon are shown as
@@ -1978,6 +1998,45 @@ for senders that cannot set headers). That key opens only the webhook endpoints,
 
 To show whether a GitHub Copilot CLI session is working or waiting for you (also from WSL2), see the
 [Copilot CLI guide](COPILOT-CLI.md).
+
+## Conditions in a macro
+
+A macro (**Settings › Shortcuts**, a key that runs a macro) can run some of its steps only when something is true:
+
+```
+if:mic
+keys:ctrl+shift+m
+else
+keys:playpause
+endif
+```
+
+In a call this key presses the mute keys of the call app; otherwise it pauses the music. The steps between `if:` and
+`endif` run when the condition holds, those after `else` when it does not. `else` can be left out, and an `if:` can stand
+inside another one. A `!` in front turns a condition around: `if:!muted`.
+
+| Condition | Holds when |
+|---|---|
+| `running:spotify` | a program with this process name runs (with or without `.exe`) |
+| `muted` | the computer's sound is muted |
+| `on:lamp` | the on / off key with this shortcut id is on |
+| `push:door` · `push:mode=night` | the pushed value is on · it holds this value |
+| `app-in-front:code` | the app in front has this in its name; several with a bar in between: `code\|obs64` |
+| `mic` · `mic:teams` | an app uses the microphone · an app with this in its name does |
+| `camera` · `camera:zoom` | the same for the camera |
+| `time:22:00-07:00` | it is between these times, also past midnight |
+| `obs-recording` | OBS records (**Settings › General › OBS** is on, and the recording is not paused) |
+
+The last five are read the same way as in [Rules](#rules), with the same limits: the app in front needs Accessibility on
+macOS, and on Linux `xdotool` under X11 or KDE Plasma under Wayland. What can't be read does not hold, so with a `!` it does.
+The microphone and the camera are watched only while a macro that asks for them is on an enabled page or run by a rule.
+What nothing has read yet is read once when the macro runs, which can hold it up for about 1.5 seconds.
+
+The app in front is looked up when the macro reaches the `if:`. Keys and text go to whatever window has the focus when
+their own step runs, so if you change windows in between they land there. Don't rely on `app-in-front:` alone to keep a
+password or other private text out of the wrong window.
+
+A wrong condition, or an `if:` without its `endif`, is refused when you save, with the number of the step.
 
 ## Rules
 

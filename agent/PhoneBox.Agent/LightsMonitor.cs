@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Net;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 
@@ -7,9 +8,10 @@ namespace PhoneBox.Agent;
 
 /// <summary>
 /// What the Lights widget gets for one light: its id and name, the connection's state (and only the kind of an error), and
-/// how it is set. <paramref name="Temperature"/> is in kelvin, null for a light that has none. Never the address.
+/// how it is set. <paramref name="Temperature"/> is in kelvin, null for a light that has none. Never the address:
+/// <paramref name="Target"/> stands for it, and a change sends it back (<see cref="LightsMonitor.TargetOf"/>).
 /// </summary>
-public sealed record LightStatus(string Id, string Name, string State, string? ErrorKind, bool? On, int? Brightness, int? Temperature);
+public sealed record LightStatus(string Id, string Name, string State, string? ErrorKind, bool? On, int? Brightness, int? Temperature, string Target);
 
 /// <summary>The answer to Settings › Lights › Test: the product's own name, or the kind of failure.</summary>
 public sealed record LightTestResult(bool Ok, string? ErrorKind, string? Product);
@@ -72,12 +74,12 @@ public sealed class LightsMonitor : BackgroundService
     public sealed record Refusal(int Status, string Code, string Error);
     internal static readonly Refusal NotAllowed = new(StatusCodes.Status403Forbidden, "not-allowed", "This light is not on a Lights widget that may control it.");
     internal static readonly Refusal BadValue = new(StatusCodes.Status400BadRequest, "value", "Send one of on, brightness (1 to 100) or temperature (2900 to 7000).");
+    internal static readonly Refusal Changed = new(StatusCodes.Status409Conflict, "changed", "This is not the light the panel showed.");
     internal static readonly Refusal TooFast = new(StatusCodes.Status429TooManyRequests, "rate", $"At most {ValueRateGate.PerSecond} changes a second for one light.");
     internal static readonly Refusal NotTaken = new(StatusCodes.Status502BadGateway, "refused", "The light did not take the change.");
 
-    private sealed class Slot(string address)
+    private sealed class Slot
     {
-        public readonly string Address = address;
         /// <summary>One request at a time, so an answer from before a change never lands after it.</summary>
         public readonly SemaphoreSlim Turn = new(1, 1);
         public volatile Reading Last = new(Connecting, null, null, null, null);
@@ -89,7 +91,8 @@ public sealed class LightsMonitor : BackgroundService
     private readonly ConfigStore _config;
     private readonly ILogger<LightsMonitor> _log;
     private readonly HttpClient _http;
-    private readonly ConcurrentDictionary<string, Slot> _slots = new(StringComparer.Ordinal);
+    private readonly byte[] _key = RandomNumberGenerator.GetBytes(32);
+    private readonly ConcurrentDictionary<(string Id, string Address), Slot> _slots = new(); // one queue per light and address
 
     internal TimeSpan PollEvery { get; init; } = TimeSpan.FromSeconds(3);
     internal TimeSpan ConfigCheck { get; init; } = TimeSpan.FromSeconds(1);
@@ -128,11 +131,24 @@ public sealed class LightsMonitor : BackgroundService
     /// <summary>Every light in the settings, in their order; "off" for one that no widget shows.</summary>
     public IReadOnlyList<LightStatus> Snapshot(LightsConfig c) => c.Elgato.Select(l =>
     {
-        var slot = c.Enabled ? _slots.GetValueOrDefault(l.Id!) : null;
+        var slot = c.Enabled ? _slots.GetValueOrDefault(KeyOf(l)) : null;
         // an address changed a moment ago: the last reading is another light's
-        var r = slot is null ? new(Off, null, null, null, null) : slot.Address != Address(l) ? new(Connecting, null, null, null, null) : slot.Last;
-        return new LightStatus(l.Id!, l.Name!, r.State, r.ErrorKind, r.On, r.Brightness, r.Temperature);
+        var r = slot?.Last ?? new(c.Enabled && _slots.Keys.Any(k => k.Id == l.Id) ? Connecting : Off, null, null, null, null);
+        return new LightStatus(l.Id!, l.Name!, r.State, r.ErrorKind, r.On, r.Brightness, r.Temperature, TargetOf(l));
     }).ToList();
+
+    /// <summary>
+    /// Which light at which address, of this run of this agent, without telling the address. A change made on what another
+    /// computer showed, or before the address was edited, has another one.
+    /// </summary>
+    internal string TargetOf(ElgatoLight l) => Convert.ToHexString(HMACSHA256.HashData(_key, Encoding.UTF8.GetBytes(l.Id + "\n" + Address(l))), 0, 8);
+
+    /// <summary>What one phone gets: the lights its own Lights widgets show, not the names of the others.</summary>
+    internal IReadOnlyList<LightStatus> ForPhone(AgentConfig c, string? deviceId)
+    {
+        var ids = PanelWidgets.OnPagesOf(c, deviceId, WidgetType).SelectMany(w => ShownBy(w, c.Lights)).Select(l => l.Id).ToHashSet();
+        return Snapshot(c.Lights).Where(l => ids.Contains(l.Id)).ToList();
+    }
 
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
@@ -140,7 +156,7 @@ public sealed class LightsMonitor : BackgroundService
         {
             while (!ct.IsCancellationRequested)
             {
-                await PollOnce(ct);
+                _ = PollOnce(ct); // not waited for: a light that takes its time must not hold back the others
                 await Task.Delay(ConfigCheck, ct);
             }
         }
@@ -148,23 +164,40 @@ public sealed class LightsMonitor : BackgroundService
         finally { _slots.Clear(); }
     }
 
-    /// <summary>Reads each shown light whose turn it is, all at once, and forgets the ones no longer shown.</summary>
+    /// <summary>Reads each shown light whose turn it is and that is not busy, all at once, and forgets the ones no longer shown.</summary>
     internal Task PollOnce(CancellationToken ct)
     {
         var shown = Shown(_config.Get());
-        foreach (var id in _slots.Keys)
-            if (!shown.Any(l => l.Id == id)) _slots.TryRemove(id, out _);
+        // a busy one stays until it is done: a light shown again meanwhile keeps its one queue, so changes stay in order
+        var keys = shown.Select(KeyOf).ToHashSet();
+        foreach (var (key, old) in _slots)
+        {
+            if (keys.Contains(key) || !old.Turn.Wait(0, CancellationToken.None)) continue;
+            _slots.TryRemove(key, out _);
+            old.Turn.Release(); // whoever got it just before finds it gone and takes the new one (TurnOf)
+        }
         return Task.WhenAll(shown.Select(async l =>
         {
             var slot = SlotOf(l);
-            if (DateTime.UtcNow < slot.Due) return;
-            await slot.Turn.WaitAsync(ct);
+            if (DateTime.UtcNow < slot.Due || !slot.Turn.Wait(0, CancellationToken.None)) return; // busy: being read, or changed and then read
             try { await Read(l, slot, ct); } finally { slot.Turn.Release(); }
         }));
     }
 
-    private Slot SlotOf(ElgatoLight l) =>
-        _slots.AddOrUpdate(l.Id!, _ => new Slot(Address(l)), (_, old) => old.Address == Address(l) ? old : new Slot(Address(l)));
+    private static (string, string) KeyOf(ElgatoLight l) => (l.Id!, Address(l));
+    private Slot SlotOf(ElgatoLight l) => _slots.GetOrAdd(KeyOf(l), _ => new Slot());
+
+    /// <summary>Waits for the light's turn. A queue that was forgotten in between is not used: another change may have the new one.</summary>
+    private async Task<Slot> TurnOf(ElgatoLight l, CancellationToken ct)
+    {
+        while (true)
+        {
+            var slot = SlotOf(l);
+            await slot.Turn.WaitAsync(ct);
+            if (ReferenceEquals(_slots.GetValueOrDefault(KeyOf(l)), slot)) return slot;
+            slot.Turn.Release();
+        }
+    }
 
     private async Task Read(ElgatoLight l, Slot slot, CancellationToken ct)
     {
@@ -185,17 +218,21 @@ public sealed class LightsMonitor : BackgroundService
         }
     }
 
-    /// <summary>The whole check and the change: the asking widget, the value, the rate, then the light.</summary>
+    /// <summary>The whole check and the change: the asking widget, the value, that it is the light the panel showed, the rate, then the light.</summary>
     /// <returns>Null when the light took it, or why not.</returns>
-    public async Task<Refusal?> Set(string? deviceId, string? widget, string id, bool? on, int? brightness, int? temperature, ValueRateGate gate, CancellationToken ct)
+    public async Task<Refusal?> Set(string? deviceId, string? widget, string id, bool? on, int? brightness, int? temperature, string? target, ValueRateGate gate, CancellationToken ct)
     {
         if (Controlled(_config.Get(), deviceId, widget, id) is not { } light) return NotAllowed;
         if (LightChange.From(on, brightness, temperature) is not { } change) return BadValue;
+        // none at all: a phone app of 0.13.2, which does not send it yet. It keeps working as it did, by the id alone
+        if (target is not null && target != TargetOf(light)) return Changed;
         if (!gate.TryTake("light:" + id)) return TooFast;
-        var slot = SlotOf(light);
-        await slot.Turn.WaitAsync(ct);
+        var slot = await TurnOf(light, ct);
         try
         {
+            // Settings may have changed while this waited: what was taken away then is not sent any more. Read past the
+            // short cache, which an edit of the file by hand does not clear
+            if (Controlled(_config.GetLive().Config, deviceId, widget, id) is not { } still || Address(still) != Address(light)) return NotAllowed;
             await Ask(light, HttpMethod.Put, "elgato/lights", ElgatoReport.Body(change), ct);
             await Read(light, slot, ct); // what the light made of it
             return null;

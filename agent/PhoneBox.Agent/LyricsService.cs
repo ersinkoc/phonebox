@@ -10,9 +10,17 @@ namespace PhoneBox.Agent;
 /// <param name="Source">"file" for the user's own .lrc file (<see cref="LyricsFiles"/>), "server" for their own LRCLIB-compatible
 /// server (<see cref="LyricsConfig.Server"/>), or the provider name ("LRCLIB", "Lyrics.ovh", etc.).</param>
 /// <param name="Synced">LRC text ("[mm:ss.xx] line") when a provider has timed lyrics; the phone follows the position with it.</param>
+/// <param name="Words">When the words of the timed lines are sung, where the user's own file says so; null otherwise.</param>
 public sealed record LyricsResult(string Status, string? Title = null, string? Artist = null, string? Synced = null,
-    string? Plain = null, bool Instrumental = false, string? Source = null, IReadOnlyList<LyricCue[]>? Cues = null);
+    string? Plain = null, bool Instrumental = false, string? Source = null, IReadOnlyList<LyricWords>? Words = null,
+    IReadOnlyList<LyricCue[]>? Cues = null);
 public sealed record LyricCue(long Ms, string Text);
+
+/// <summary>The word times of the line that starts at <paramref name="At"/> (ms). Its pieces joined are the line's text; an
+/// empty last piece is where the line ends.</summary>
+public sealed record LyricWords(long At, IReadOnlyList<LyricPiece> Pieces);
+/// <summary>A piece of a line, one word or a syllable of one with the space after it, and when it starts (ms).</summary>
+public sealed record LyricPiece(long At, string Text);
 
 /// <summary>
 /// Lyrics from LRCLIB (https://lrclib.net), followed by Lyrics.ovh (https://api.lyrics.ovh) when LRCLIB has no usable

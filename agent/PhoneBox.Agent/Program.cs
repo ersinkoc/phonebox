@@ -156,6 +156,7 @@ builder.Services.AddSingleton<PlexControl>();
 builder.Services.AddSingleton<JellyfinMonitor>();
 builder.Services.AddSingleton<KodiMonitor>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<KodiMonitor>());
+AddMonitor<SonosMonitor>(builder.Services);
 builder.Services.AddSingleton<FreeboxMonitor>();
 builder.Services.AddSingleton<ControlDeck>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<ControlDeck>());
@@ -239,6 +240,7 @@ AddMonitor<PrivacyMonitor>(builder.Services);
 AddMonitor<CalendarMonitor>(builder.Services);
 AddMonitor<DockerMonitor>(builder.Services);
 AddMonitor<ObsMonitor>(builder.Services);
+builder.Services.AddSingleton<ComputerState>();
 AddMonitor<DiscordMonitor>(builder.Services);
 AddMonitor<SteamMonitor>(builder.Services);
 AddMonitor<SlackMonitor>(builder.Services);
@@ -255,6 +257,7 @@ AddMonitor<WebsiteMonitor>(builder.Services);
 AddMonitor<TrelloMonitor>(builder.Services);
 AddMonitor<GitHubTaskLists>(builder.Services);
 AddMonitor<GiteaMonitor>(builder.Services);
+AddMonitor<JiraMonitor>(builder.Services);
 AddMonitor<MailMonitor>(builder.Services);
 AddMonitor<ComputerTime>(builder.Services);
 builder.Services.AddSingleton<SteamLibrary>();
@@ -285,8 +288,9 @@ if (UsbTrust.Migrate(configStore, configExisted, configRanBefore, usb.KnownSeria
         app.Services.GetRequiredService<ILogger<UsbTrust>>()))
     app.Services.GetRequiredService<UsbTrust>().StartGrace();
 
-// Now playing shows a Kodi on the local network too (#1278)
-app.Services.GetRequiredService<ControlDeck>().OtherPlayer = app.Services.GetRequiredService<KodiMonitor>().Peek;
+// Now playing shows a Kodi (#1278) and a Sonos speaker (#2555) on the local network too
+var (kodiPlayer, sonosPlayer) = (app.Services.GetRequiredService<KodiMonitor>(), app.Services.GetRequiredService<SonosMonitor>());
+app.Services.GetRequiredService<ControlDeck>().OtherPlayer = () => ControlDeck.FirstPlaying(kodiPlayer.Peek(), sonosPlayer.Peek());
 // Spectrum bars in Now playing mode follow the shown player's own sound (ControlDeck maps it to its processes or, on Linux, its streams)
 {
     var spectrumDeck = app.Services.GetRequiredService<ControlDeck>();
@@ -326,6 +330,7 @@ if (portProblem is "in-use" or "reserved")
 }
 
 var adbReverse = app.Services.GetRequiredService<AdbReverse>();
+Shortcuts.Computer = app.Services.GetRequiredService<ComputerState>();
 Shortcuts.OnLocked = cfgNow =>
 {
     if (cfgNow.Display.LockPhoneWithShortcut)
@@ -1537,13 +1542,13 @@ app.MapGet("/api/klipper", (KlipperMonitor klipper, ConfigStore cfg) =>
 });
 // Lights widget: each light's id, name and how it is set (never its address), and one change to one light, which the agent
 // checks against the asking widget. The test, which asks the address typed in Settings, stays local.
-app.MapGet("/api/lights", (LightsMonitor lights, ConfigStore cfg) =>
+app.MapGet("/api/lights", (HttpRequest req, LightsMonitor lights, ConfigStore cfg) =>
 {
-    var l = cfg.Get().Lights; // one read: the switch and the lights come from the same save
-    return Results.Json(new { enabled = l.Enabled, lights = lights.Snapshot(l) });
+    var c = cfg.Get(); // one read: the switch and the lights come from the same save
+    return Results.Json(new { enabled = c.Lights.Enabled, configured = c.Lights.Elgato.Count > 0, lights = lights.ForPhone(c, req.Headers["X-PhoneBox-Device"].ToString()) });
 });
-app.MapPost("/api/lights/set/{id}", async (string id, string? widget, bool? on, int? brightness, int? temperature, HttpRequest req, LightsMonitor lights, CancellationToken ct) =>
-    await lights.Set(req.Headers["X-PhoneBox-Device"].ToString(), widget, id, on, brightness, temperature, ValueRateGate.Shared, ct) is { } refused
+app.MapPost("/api/lights/set/{id}", async (string id, string? widget, bool? on, int? brightness, int? temperature, string? target, HttpRequest req, LightsMonitor lights, CancellationToken ct) =>
+    await lights.Set(req.Headers["X-PhoneBox-Device"].ToString(), widget, id, on, brightness, temperature, target, ValueRateGate.Shared, ct) is { } refused
         ? Results.Json(new { error = refused.Error, code = refused.Code }, statusCode: refused.Status)
         : Results.Json(new { ok = true }));
 app.MapPost("/api/lights/test", async (ElgatoLight body, LightsMonitor lights, CancellationToken ct) => Results.Json(await lights.Test(body, ct)));
@@ -1630,6 +1635,15 @@ app.MapGet("/api/task-lists", (string? widget, HttpRequest req, GitHubTaskLists 
 // Ticks or unticks one of those tasks on GitHub (only with the asking widget's own option on), by the ids in the answer above
 app.MapPost("/api/task-lists/tick", async (string? widget, string? list, string? task, bool done, HttpRequest req, GitHubTaskLists tasks) =>
     Results.Json(await tasks.SetDone(req.Headers["X-PhoneBox-Device"].ToString(), widget, list, task, done)));
+// Task board with Jira as its source: the last issues read, for the widget that asks (a phone request never asks Jira)
+app.MapGet("/api/jira", (string? widget, HttpRequest req, JiraMonitor jira, HttpResponse res) =>
+{
+    res.Headers.CacheControl = "no-store";
+    return jira.Board(req.Headers["X-PhoneBox-Device"].ToString(), widget) is { } board ? Results.Json(board) : Results.NotFound();
+});
+// Opens one of those issues in this computer's browser by its key (only with the asking widget's own option on)
+app.MapPost("/api/jira/open", (string? widget, string? key, string? list, HttpRequest req, JiraMonitor jira) =>
+    jira.Open(req.Headers["X-PhoneBox-Device"].ToString(), widget, key, list) ? Results.Ok(new { ok = true }) : Results.BadRequest(new { ok = false }));
 // Gitea: the cached pull requests only (a phone request never calls Gitea). The address and the token stay on the computer.
 app.MapGet("/api/gitea", (GiteaMonitor gitea, ConfigStore cfg, HttpResponse res) =>
 {
@@ -1907,8 +1921,7 @@ app.MapPost("/api/steam/launch", (string? id, string? widget, HttpRequest req, S
 // is never looked up): the phone sends no text that could reach LRCLIB.
 app.MapGet("/api/lyrics", async (string? widget, HttpRequest req, MediaMonitor media, ControlDeck deck, LyricsService lyrics, CancellationToken ct) =>
 {
-    var shown = deck.EffectiveMedia(media.Snapshot());
-    if (shown?.App == "Internet Radio" || shown is { NotMusic: true }) shown = null;
+    var shown = MediaSnapshot.AsSong(deck.EffectiveMedia(media.Snapshot()));
     return Results.Json(await lyrics.ForAsync(shown, req.Headers["X-PhoneBox-Device"].ToString(), widget, ct));
 });
 // settings page only (not in Lan.AllowedOverLan): how many .lrc files the typed folder has; null when it can't be used
@@ -2804,8 +2817,9 @@ app.MapPost("/api/phones/{id}/allow", (string id, HttpRequest req, ConfigStore c
     return PhoneAccessResponse(PhoneAccess.SetBlocked(cfg, id, blocked: false, expected, usbLink), cfg);
 });
 
-app.MapGet("/api/art", (int? id, MediaMonitor media, KodiMonitor kodi) =>
-    id >= KodiMonitor.FirstArtId ? (kodi.Art(id.Value) is { } picture ? Results.File(picture.Bytes, picture.Mime) : Results.NotFound())
+app.MapGet("/api/art", (int? id, MediaMonitor media, KodiMonitor kodi, SonosMonitor sonos) =>
+    id >= SonosMonitor.FirstArtId ? (sonos.Art(id.Value) is { } cover ? Results.File(cover.Bytes, cover.Mime) : Results.NotFound())
+    : id >= KodiMonitor.FirstArtId ? (kodi.Art(id.Value) is { } picture ? Results.File(picture.Bytes, picture.Mime) : Results.NotFound())
     : media.Art is { } art ? Results.File(art.Bytes, art.Mime) : Results.NotFound());
 
 // A Now playing or Synced lyrics widget on screen asks every few seconds: the agent reads the players every second
@@ -2815,13 +2829,15 @@ app.MapGet("/api/art", (int? id, MediaMonitor media, KodiMonitor kodi) =>
 app.MapGet("/api/media/apps", (HttpRequest req, MediaMonitor media) =>
     req.HttpContext.Connection.LocalPort != Port ? Results.NotFound()
         : Results.Json(new { apps = media.Players().Select(p => new { key = p.Key, name = p.Name }) }));
-app.MapGet("/api/media", (MediaMonitor media, ControlDeck deck, KodiMonitor kodi) =>
+app.MapGet("/api/media", (HttpRequest req, MediaMonitor media, ControlDeck deck, KodiMonitor kodi, SonosMonitor sonos, ConfigStore cfg) =>
 {
     kodi.Want();
+    if (SonosMonitor.ShownOn(cfg.Get(), req.Headers["X-PhoneBox-Device"].ToString())) sonos.Want();
     return Results.Json(new { media = deck.EffectiveMedia(media.Snapshot()) });
 });
 // settings page only (not in Lan.AllowedOverLan): whether a Kodi answers at what is typed
 app.MapPost("/api/kodi/test", async (KodiConfig body, KodiMonitor kodi, CancellationToken ct) => Results.Json(await kodi.Test(body, ct)));
+app.MapPost("/api/sonos/test", async (SonosConfig body, SonosMonitor sonos, CancellationToken ct) => Results.Json(await sonos.Test(body, ct)));
 app.MapPost("/api/media/{action}", async (string action, long? ms, MediaMonitor media, ControlDeck deck, CancellationToken ct) =>
 {
     var outcome = await deck.RunWithMediaFocusAsync(async token =>

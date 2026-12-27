@@ -14,6 +14,8 @@ namespace PhoneBox.Agent;
 /// <para>
 /// Network serials are not asked about: adb only has one after <c>adb connect</c> on this computer, and
 /// <see cref="AdbAutoConnect.Choose"/> takes one only when "Phone to use" names it or it is a phone remembered here.
+/// That a serial looks like one is not enough, since a phone on the cable picks its own: adb has to confirm the kind of
+/// connection first (<see cref="AdbTransports"/>).
 /// The trust is in the adb serial alone, never in the serial number a phone reports about itself (<c>ro.serialno</c>).
 /// </para>
 /// </summary>

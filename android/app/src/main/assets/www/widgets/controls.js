@@ -719,8 +719,11 @@ function mediaView(box, options, mode, heading) {
   const call = (op, value) => current ? deckCommand('media', { id: current.id, op, value }) : Promise.reject(new Error(t('w.noMediaSelected')));
   const controls = h('div', 'deck-toolbar'); box.append(controls);
   let seek = null, shuffle = null, repeat = null, playPause = null;
-  if (mode === 'seek') { seek = slider(tp('Playback position'), value => call('seek', value)); box.append(seek.input, seek.number); }
-  else if (mode === 'modes') {
+  if (mode === 'seek') {
+    // Playback keeps advancing after a seek. Only an active drag should hold the thumb in place.
+    seek = slider(tp('Playback position'), value => call('seek', value), 100, true);
+    box.append(seek.input, seek.number);
+  } else if (mode === 'modes') {
     shuffle = button(tp('Shuffle'), () => call('shuffle', current.shuffle ? 0 : 1));
     repeat = button(tp('Repeat'), () => call('repeat', current.repeat === 'None' ? 1 : current.repeat === 'Track' ? 2 : 0));
     controls.append(shuffle, repeat);

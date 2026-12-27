@@ -29,7 +29,8 @@ namespace PhoneBox.Agent;
 /// mirrored networking on; otherwise a connection without an owner is refused. With it on, a Windows program that opens a
 /// connection, writes and resets it at once may also leave no client row behind by the time the check runs, so that
 /// setting widens the door a little beyond WSL.
-/// A table that can't be read at all lets the connection through with a Warning, so the user is never locked out.
+/// A table that can't be read, twice in a row, says nothing about the other end, so the connection is refused with a
+/// Warning: the check must not depend on what another account can do to the table.
 /// </summary>
 internal static class LocalPeer
 {
@@ -44,7 +45,7 @@ internal static class LocalPeer
         NoClient,
         /// <summary>Neither end is in the table: the connection closed already.</summary>
         Gone,
-        /// <summary>The system's table could not be read at all; nothing says the program is another account's.</summary>
+        /// <summary>The system's table could not be read at all; nothing says whose program it is.</summary>
         Failed,
     }
 
@@ -71,7 +72,6 @@ internal static class LocalPeer
             if (connection.RemoteEndPoint is IPEndPoint client && connection.LocalEndPoint is IPEndPoint server)
             {
                 var verdict = await DecideAsync(() => lookup(client, server), mirroredWsl, Task.Delay);
-                if (verdict.Verdict.Owner == Owner.Failed) logged.Failed(log());
                 if (!verdict.Allowed)
                 {
                     logged.Refused(log(), verdict);
@@ -88,9 +88,8 @@ internal static class LocalPeer
 
     /// <summary>
     /// Looks once, and once more after <see cref="Retry"/> when the table did not show the client's end (the table and
-    /// the accept can race). <see cref="Owner.Same"/> passes, <see cref="Owner.NoClient"/> passes only with mirrored WSL,
-    /// and so does <see cref="Owner.Failed"/>: a table that can't be read says nothing about the other end, and refusing
-    /// then would lock the user out of their own settings page. Everything else is refused.
+    /// the accept can race). <see cref="Owner.Same"/> passes, <see cref="Owner.NoClient"/> passes only with mirrored WSL.
+    /// Everything else is refused, a table that can't be read (<see cref="Owner.Failed"/>) included.
     /// </summary>
     internal static async Task<Decision> DecideAsync(Func<Verdict> lookup, Func<bool> mirroredWsl, Func<TimeSpan, Task> wait)
     {
@@ -100,7 +99,7 @@ internal static class LocalPeer
             await wait(Retry);
             verdict = Safe(lookup);
         }
-        var allowed = verdict.Owner is Owner.Same or Owner.Failed || (verdict.Owner == Owner.NoClient && SafeBool(mirroredWsl));
+        var allowed = verdict.Owner is Owner.Same || (verdict.Owner == Owner.NoClient && SafeBool(mirroredWsl));
         return new Decision(allowed, verdict);
     }
 
@@ -123,12 +122,6 @@ internal static class LocalPeer
         private readonly ConcurrentDictionary<string, byte> _seen = new(StringComparer.Ordinal);
         private long _lastOther, _lastFailed;
 
-        public void Failed(ILogger log)
-        {
-            if (Once(ref _lastFailed))
-                log.LogWarning("Local port: the system's connection table could not be read; a connection was let through unchecked");
-        }
-
         /// <summary>True at most once a minute per field.</summary>
         private static bool Once(ref long last)
         {
@@ -141,6 +134,12 @@ internal static class LocalPeer
         public void Refused(ILogger log, Decision decision)
         {
             var verdict = decision.Verdict;
+            if (verdict.Owner == Owner.Failed)
+            {
+                if (Once(ref _lastFailed))
+                    log.LogWarning("Local port: refused a connection because the system's connection table could not be read; reload the page to try again");
+                return;
+            }
             if (verdict.Owner == Owner.Other && verdict.Who is { } who)
             {
                 if (_seen.Count >= MaxKeys) _seen.Clear(); // bounded: process ids never run out

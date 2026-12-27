@@ -101,7 +101,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 .tone-row .btn:disabled { opacity: .55; }
 .ha-row { padding: 8px 0; border-bottom: 1px solid var(--line, rgba(255,255,255,.08)); }
 .ha-row input[type=text] { min-width: 0; }
-.klipper-printer input[type=password], .octoprint-printer input[type=password], .truenas-server input[type=password], .cam-onvif input[type=password], #jellyfinKey { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; outline: none; }
+.klipper-printer input[type=password], .octoprint-printer input[type=password], .truenas-server input[type=password], .cam-onvif input[type=password], #jellyfinKey, #jiraToken { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; outline: none; }
 #mqttSubs input[aria-invalid="true"] { border-color: var(--danger); }
 
 /* switch */
@@ -664,6 +664,10 @@ nav a.on::before { color: var(--accent); }
 .idx-group a .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .idx-group a .st { flex: none; font-size: 11px; color: var(--muted); max-width: 92px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .idx-group a .st.warn { color: var(--warn); }
+.idx-caption { flex: 1; min-width: 0; }
+.idx-caption .nm, .idx-match { display: block; }
+.idx-match { margin-top: 2px; font-size: 11px; font-weight: 400; color: var(--muted); overflow-wrap: anywhere; }
+.idx-match:empty { display: none; }
 .idx-group a[hidden], .idx-group[hidden], .idx-rest[hidden], .idx-rest a[hidden] { display: none; }
 /* focus mode hides through a class, never the hidden attribute: loadInfo() already uses that attribute per system */
 .card.solo-off { display: none; }
@@ -1271,7 +1275,7 @@ body:not(.show-all-nav) #crumb { display: none; }
       </div>
 
       <!-- the id stays: the card's address (#s/data/mediaArtwork) and its search words ("artwork") are the ones it had -->
-      <div class="card" data-area="data" id="mediaArtworkCard" data-keywords="artwork cover album art now playing media player apps follow ignore spotify browser lyrics lrc kodi libreelec">
+      <div class="card" data-area="data" id="mediaArtworkCard" data-keywords="artwork cover album art now playing media player apps follow ignore spotify browser lyrics lrc kodi libreelec sonos speaker">
         <h3 data-i18n="s.mediaApps.title">Now playing</h3>
         <div class="field">
           <label for="mediaAppsMode" data-i18n="s.mediaApps.mode">Apps on this computer</label>
@@ -1312,6 +1316,12 @@ body:not(.show-all-nav) #crumb { display: none; }
               <button class="btn sm" id="kodiPasswordRemove" data-i18n="s.mqtt.removePassword" hidden>Remove the saved password</button></div>
           </div>
           <div class="row" style="margin-bottom:12px"><button class="btn sm" id="kodiTest" data-i18n="s.test">Test</button><span class="hint" id="kodiState" role="status"></span></div>
+        </div>
+        <div class="row" style="margin:14px 0 8px"><label class="switch"><input type="checkbox" data-bind="sonos.enabled" aria-labelledby="sonosEnabledLabel"><span></span></label> <span id="sonosEnabledLabel" data-i18n="s.sonos.enable">Show what a Sonos speaker plays too</span></div>
+        <div id="sonosFields" hidden>
+          <p class="hint" style="margin:0 0 12px" data-i18n="s.sonos.hint">For a Sonos speaker on your local network. Enter its IP address, as your router or the Sonos app lists it; for a group, the speaker that leads it. What plays on this computer comes first. The buttons of Now playing do not control Sonos.</p>
+          <div class="field"><label for="sonosHost" data-i18n="s.ha.address">Address</label><input id="sonosHost" type="text" data-bind="sonos.host" maxlength="253" placeholder="192.168.1.40" autocomplete="off" spellcheck="false"></div>
+          <div class="row" style="margin-bottom:12px"><button class="btn sm" id="sonosTest" data-i18n="s.test">Test</button><span class="hint" id="sonosState" role="status"></span></div>
         </div>
         <div id="mediaArtworkRow" hidden>
           <div class="field" style="margin-top:12px">
@@ -1463,6 +1473,19 @@ body:not(.show-all-nav) #crumb { display: none; }
           <div class="field"><label for="trelloToken" data-i18n="s.trello.token">Token</label><input id="trelloToken" type="password" autocomplete="new-password" spellcheck="false">
             <button class="btn sm" id="trelloTokenRemove" data-i18n="s.trello.removeToken" hidden>Remove the saved token</button></div>
         </div>
+      </div>
+
+      <div class="card" data-status="jira.enabled" data-area="connections">
+        <h3>Jira</h3>
+        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="jira.enabled" aria-labelledby="jiraEnabledLabel"><span></span></label> <span id="jiraEnabledLabel" data-i18n="s.jira.enable">Connect Jira Cloud (for the Task board widget)</span></div>
+        <p class="hint" style="margin:0 0 12px" data-i18n="s.jira.hint">Read-only: every 5 minutes the agent reads the issues that are assigned to you and not done, only while a Task board widget with Jira as its source is on an enabled page, and never changes anything in Jira. Enter your site's address, your Atlassian account's email and an API token. The token is write-only: it goes only to Atlassian, never to the phone or the log. Step by step: docs/JIRA.md.</p>
+        <div class="grid2">
+          <div class="field"><label for="jiraSite" data-i18n="s.jira.site">Site address</label><input id="jiraSite" type="text" autocomplete="off" spellcheck="false" placeholder="https://example.atlassian.net"></div>
+          <div class="field"><label for="jiraEmail" data-i18n="s.jira.email">Account email</label><input id="jiraEmail" type="text" inputmode="email" autocomplete="off" spellcheck="false"></div>
+          <div class="field"><label for="jiraToken" data-i18n="s.trello.token">Token</label><input id="jiraToken" type="password" autocomplete="new-password" spellcheck="false">
+            <button class="btn sm" id="jiraTokenRemove" data-i18n="s.trello.removeToken" hidden>Remove the saved token</button></div>
+        </div>
+        <div class="row"><label class="switch"><input type="checkbox" data-bind="jira.scoped" aria-labelledby="jiraScopedLabel"><span></span></label> <span id="jiraScopedLabel" data-i18n="s.jira.scoped">The token has scopes (it can be limited to reading; recommended)</span></div>
       </div>
 
       <div class="card" data-status="gitea.enabled" data-area="connections">
@@ -2495,6 +2518,7 @@ codex</pre>
 <script src="../panel/locale-zz-metric-details.js"></script>
 <script src="../panel/locale-zz-disk-metric.js"></script>
 <script src="../panel/locale-zz-disk-rates.js"></script>
+<script src="../panel/locale-zz-macro-conditions.js"></script>
 <script src="../panel/locale-zz-disk-temp.js"></script>
 <script src="../panel/locale-zz-sensor-sources.js"></script>
 <script src="../panel/locale-zz-any-sensor.js"></script>
@@ -2550,6 +2574,7 @@ codex</pre>
 <script src="../panel/locale-zz-computernotifications.js"></script>
 <script src="../panel/locale-zz-wifiadb.js"></script>
 <script src="../panel/locale-zz-kodi.js"></script>
+<script src="../panel/locale-zz-sonos.js"></script>
 <script src="../panel/locale-zz-notify-with.js"></script>
 <script src="../panel/locale-zz-phonechoice.js"></script>
 <script src="../panel/locale-zz-tones.js"></script>
@@ -2658,6 +2683,7 @@ codex</pre>
 <script src="../panel/locale-zz-notify-sound-key.js"></script>
 <script src="../panel/locale-zz-eink-contrast.js"></script>
 <script src="../panel/locale-zz-quota-active-hours.js"></script>
+<script src="../panel/locale-zz-jira.js"></script>
 <script src="../panel/i18n.js"></script>
 <script src="../panel/translation-notes.js"></script>
 <script src="../panel/appearance.js"></script>
@@ -6787,6 +6813,25 @@ $('giteaToken').oninput = () => {
   changed();
 };
 $('giteaTokenRemove').onclick = () => { markRemoving(cfg.gitea); cfg.gitea.token = ''; $('giteaToken').value = ''; renderGitea(); changed(); };
+// Jira: the API token is write-only like the Gitea one ("tokenSet" instead); "Remove" sends an empty one
+function renderJira() {
+  const saved = !!cfg.jira.tokenSet && cfg.jira.token !== '';
+  if (cfg.jira.tokenSet && cfg.jira.token === '') markRemoving(cfg.jira);
+  $('jiraSite').value = typeof cfg.jira.site === 'string' ? cfg.jira.site : '';
+  $('jiraEmail').value = typeof cfg.jira.email === 'string' ? cfg.jira.email : '';
+  $('jiraToken').value = typeof cfg.jira.token === 'string' ? cfg.jira.token : '';
+  $('jiraToken').placeholder = saved ? '••••••••' : '';
+  $('jiraTokenRemove').hidden = !saved;
+}
+$('jiraSite').oninput = () => { cfg.jira.site = $('jiraSite').value; changed(); };
+$('jiraEmail').oninput = () => { cfg.jira.email = $('jiraEmail').value; changed(); };
+$('jiraToken').oninput = () => {
+  if ($('jiraToken').value) cfg.jira.token = $('jiraToken').value;
+  else if (cfg.jira.tokenSet && cfg.jira.removing) cfg.jira.token = '';
+  else delete cfg.jira.token;
+  changed();
+};
+$('jiraTokenRemove').onclick = () => { markRemoving(cfg.jira); cfg.jira.token = ''; $('jiraToken').value = ''; renderJira(); changed(); };
 // Remove was pressed for this section's saved secret: kept on the object but never saved (not enumerable), and gone with
 // it when the settings are loaded again. A redraw that shows Remove again (typing a new key, then something else
 // redrawing the form) must not turn an emptied field back into "keep the stored one".
@@ -7464,6 +7509,21 @@ $('jellyfinConnect').onclick = async () => {
     changed();
   }
   $('jellyfinState').textContent = r.ok ? t('s.jellyfin.connected', { n: r.users.length }) : jellyfinError(r.errorKind);
+};
+
+// Sonos in Now playing (#2555)
+let sonosSeq = 0; // the newest test: an older answer, or one for another address, is dropped
+const renderSonos = () => { $('sonosFields').hidden = cfg.sonos.enabled !== true; };
+const sonosChanged = () => { sonosSeq++; $('sonosState').textContent = ''; renderSonos(); };
+$('sonosHost').addEventListener('input', () => setTimeout(sonosChanged)); // once data-bind has written it
+document.querySelector('[data-bind="sonos.enabled"]').addEventListener('change', () => setTimeout(sonosChanged));
+$('sonosTest').onclick = async () => {
+  const seq = ++sonosSeq, form = cfg;
+  $('sonosState').textContent = t('panel.connecting');
+  let r;
+  try { r = await (await fetch('/api/sonos/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ host: cfg.sonos.host }) })).json(); } catch (_) { r = {}; }
+  if (seq !== sonosSeq) return;
+  $('sonosState').textContent = form !== cfg ? '' : r.ok ? t('s.sonos.ok') : t('s.sonos.err.' + (['config', 'follower', 'notSonos'].includes(r.errorKind) ? r.errorKind : 'unreachable'));
 };
 
 // Kodi in Now playing (#1278): the password is write-only ("passwordSet" instead), and the agent keeps it only for the
@@ -9613,7 +9673,7 @@ function actionFields(s, upd, text, cmdIn, preset) {
   } else {
     fields.push(h('div', { class: 'field' }, h('label', {}, t('s.k.steps')),
       area((s.steps || []).join('\n'), 'keys:ctrl+c\nwait:200\ntext:Hello\nshortcut:terminal', 6, (e) => { upd('steps', e.target.value.split('\n').map((x) => x.trim()).filter(Boolean), false); renderChargeShortcuts(); }),
-      h('span', { class: 'hint macro-help' }, t('s.k.macroHint')), h('span', { class: 'hint' }, t('s.k.clipboardWarn'))));
+      h('span', { class: 'hint macro-help' }, t('s.k.macroHint')), h('span', { class: 'hint', dir: 'auto' }, t('s.k.macroMore')), h('span', { class: 'hint' }, t('s.k.clipboardWarn'))));
   }
   if (osName === 'macos' && kind !== 'run' && kind !== 'cycle') fields.push(h('p', { class: 'hint' }, t('s.k.macosPermission')));
   if (osName === 'linux' && kind !== 'run' && kind !== 'cycle') fields.push(h('p', { class: 'hint' }, t('s.k.linuxNeedsXdotool')));
@@ -10223,7 +10283,7 @@ function appearanceEditor(owner, parents, label, widget = false) {
       fields.push(h('div', { class: 'field' },
         h('div', { class: 'row', style: { gap: '8px' } },
           h('label', { class: 'switch' }, cutout, h('span')),
-          h('span', { id: 'pageEdgesCutoutLabel' }, t('s.display.pageEdgesCutout'))),
+          h('span', { id: 'pageEdgesCutoutLabel', 'data-i18n': 's.display.pageEdgesCutout' }, t('s.display.pageEdgesCutout'))),
         h('span', { class: 'hint', id: 'pageEdgesCutoutHint' }, t('s.display.pageEdgesCutoutHint'))));
     }
     // A page's own album art tint (#1802): pages only. The global level is Display's, and a widget has no background.
@@ -10534,11 +10594,13 @@ function bindForm() {
   renderMail();
   renderJellyfin();
   renderKodi();
+  sonosChanged(); // another form (Revert, a reload, Apply JSON): what Test said was about the one before
   readFreeboxPairing();
   renderComputerTimeApps();
   renderSlack();
   renderTrello();
   renderGitea();
+  renderJira();
   renderOllamaKey();
   renderBasaltKey();
   renderZaiKey();
@@ -11016,6 +11078,8 @@ function fillDefaults() {
   cfg.slack ??= { enabled: false };
   cfg.trello ??= { enabled: false };
   cfg.gitea ??= { enabled: false };
+  cfg.jira ??= { enabled: false };
+  cfg.jira.scoped ??= true;
   cfg.ollama ??= {};
   cfg.basalt ??= { url: '', refreshSeconds: 30 };
   cfg.zai ??= {};
@@ -11029,6 +11093,7 @@ function fillDefaults() {
   cfg.websites ??= { enabled: false, everySec: 60, sites: [] };
   cfg.jellyfin ??= { enabled: false };
   cfg.kodi ??= { enabled: false, port: 8080 };
+  cfg.sonos ??= { enabled: false };
   cfg.isp ??= {};
   cfg.isp.freebox ??= { enabled: false };
   cfg.lights ??= { enabled: false, elgato: [] };
@@ -11450,7 +11515,7 @@ const trI18n = () => window.PhoneBoxI18n;
 const TR_WIDGETS = { a: 'Audio', bambu: 'Bambu Lab', camera: 'Camera', checklist: 'Checklist', computerTime: 'Computer time', console: 'App console',
   dictate: 'Dictate', discord: 'Discord', gh: 'GitHub', ghstars: 'GitHub stars', haVoice: 'Home Assistant voice', hermes: 'Hermes', jellyfin: 'Jellyfin', isp: 'Internet box', freebox: 'Freebox',
   klipper: 'Klipper', lyrics: 'Lyrics', mail: 'Mail', note: 'Note', octoprint: 'OctoPrint', spl: 'Spotify playlists', steam: 'Steam friends',
-  steamlib: 'Steam library', trello: 'Trello', websites: 'Websites' };
+  steamlib: 'Steam library', trello: 'Trello', jira: 'Jira', websites: 'Websites' };
 
 // every string of the interface: the dictionary keys, then the catalog and panel entries by their English text
 function trKeys() {
@@ -13294,8 +13359,68 @@ function currentRoute() {
   return { legacy: '', area, slug: asked ? parts[2] : (area === 'layout' ? '' : (first?.dataset.slug || '')) };
 }
 
+// These lists use labels for the user's own devices, accounts, apps and pages, not setting names.
+const indexPrivateLists = '#netAdapters, #mediaAppsList, #rotationPages, .phone-pages, #githubHosts, #cdOutputs';
+// Switches draw the translated caption beside the slider.
+const indexLabelSelector = 'label:not(.switch), label.switch + span[data-i18n], label.switch + span[data-i18n-html], h1, h2, h3, h4, h5, h6';
+const indexLabels = new Map();
+let labelObserver;
+
+function cardLabels(card) {
+  const title = card.querySelector('h3');
+  const labels = new Set();
+  // Routing can hide the whole card with solo-off. Check only the content inside it.
+  const visible = (el) => {
+    for (; el && el !== card; el = el.parentElement) {
+      if (el.hidden || el.matches('details:not([open]), [aria-hidden="true"]')) return false;
+      const style = getComputedStyle(el);
+      if (style.display === 'none' || style.visibility === 'hidden') return false;
+    }
+    return true;
+  };
+  for (const el of card.querySelectorAll(indexLabelSelector)) {
+    if (el === title || el.closest(indexPrivateLists) || !visible(el)) continue;
+    // Read only the caption. A label can wrap a form control, output or live brightness value.
+    const text = [...el.childNodes].filter((n) => {
+      if (n.nodeType === Node.TEXT_NODE) return true;
+      if (n.nodeType !== Node.ELEMENT_NODE || n.childElementCount) return false;
+      // Translated captions such as OBS can emphasize a word within the sentence.
+      const inline = el.hasAttribute('data-i18n-html') && n.matches('b, i, strong, em, code');
+      return (inline || n.matches('span:not(.hint):not(#nbv)')) && visible(n);
+    }).map((n) => n.textContent).join('').replace(/\s+/g, ' ').trim();
+    if (text) labels.add(text);
+  }
+  return [...labels].map((text) => ({ text, lower: text.toLowerCase() }));
+}
+
+// A renderer can replace fields or reveal a platform-specific option after buildIndex.
+// Revisit only the affected cards, once per batch, never while typing in the filter.
+function observeIndexLabels() {
+  const containsLabel = (node) => node.matches?.(indexLabelSelector) || node.querySelector?.(indexLabelSelector);
+  const observer = new MutationObserver((changes) => {
+    const cards = new Set();
+    for (const change of changes) {
+      const el = change.type === 'characterData' ? change.target.parentElement : change.target;
+      const card = el?.closest('.card');
+      if (!card || cards.has(card) || el.closest(indexPrivateLists)) continue;
+      if (change.type === 'attributes' && el === card) continue; // opening another card
+      const affected = change.type === 'attributes' ? containsLabel(el)
+        : [...change.addedNodes, ...change.removedNodes].some(containsLabel);
+      if (affected || el.closest(indexLabelSelector)) cards.add(card);
+    }
+    for (const card of cards) indexLabels.set(card.dataset.slug, cardLabels(card));
+    if (cards.size && $('idxFilter').value) filterIndex($('idxFilter').value);
+  });
+  observer.observe($('general'), { subtree: true, childList: true, characterData: true,
+    attributeFilter: ['hidden', 'style', 'class', 'open', 'aria-hidden'] });
+  return observer;
+}
+
+const indexAreas = [];
 function indexRow(href, slug, title) {
-  const a = h('a', { href }, h('span', { class: 'nm' }, title), h('span', { class: 'st' }));
+  const name = h('span', { class: 'nm' }, title);
+  const caption = slug ? h('span', { class: 'idx-caption' }, name, h('small', { class: 'idx-match' })) : name;
+  const a = h('a', { href }, caption, h('span', { class: 'st' }));
   if (slug) a.dataset.slug = slug; else a.dataset.section = href.slice(1);
   return a;
 }
@@ -13320,13 +13445,18 @@ function indexGroup(id, title, more = false) {
 function buildIndex({ keepView = false } = {}) {
   const host = $('idxList');
   if (!host) return;
-  const query = $('idxFilter')?.value || '';
   const nav = $('nav');
   const focusedIndex = host.contains(document.activeElement) ? document.activeElement : null;
   const focusedHref = focusedIndex?.getAttribute('href');
   const focusedId = focusedIndex?.id;
   const navTop = nav ? nav.scrollTop : 0;
-  for (const card of generalCards()) card.dataset.slug = slugOf(card);
+  labelObserver.takeRecords(); // the full rebuild below already sees pending changes
+  indexLabels.clear();
+  indexAreas.length = 0;
+  for (const card of generalCards()) {
+    card.dataset.slug = slugOf(card);
+    indexLabels.set(card.dataset.slug, cardLabels(card));
+  }
   host.textContent = '';
   for (const area of AREAS) {
     const { group, items } = indexGroup(area.id, t(area.key));
@@ -13347,8 +13477,17 @@ function buildIndex({ keepView = false } = {}) {
   const { group: rest, items } = indexGroup('more', t('s.idx.more'), true);
   for (const id of LEGACY_ROWS) items.append(indexRow('#' + id, '', t('s.nav.' + id)));
   host.append(rest);
+  for (const group of host.children) {
+    const items = group.lastElementChild;
+    const heading = h('button', { class: 'idx-title', disabled: true, 'aria-expanded': 'true' }, group.firstElementChild.textContent);
+    const overflow = h('div', { class: 'idx-group', 'data-area': group.dataset.area }, heading, h('div', { class: 'idx-links' }));
+    const rows = [...items.children].map((link) => ({
+      link, title: link.querySelector('.nm').textContent.toLowerCase(),
+      status: link.querySelector('.st'), hint: link.querySelector('.idx-match'),
+    }));
+    indexAreas.push({ group, items, rows, overflow });
+  }
   refreshIndexStatus();
-  filterIndex(query);
   markIndex({ reveal: !keepView });
   if (keepView) {
     if (nav) nav.scrollTop = navTop;
@@ -13404,34 +13543,63 @@ function revealIndexRow(row) {
   else if (bottom + pad > nav.scrollTop + nav.clientHeight) nav.scrollTop = bottom + pad - nav.clientHeight;
 }
 
+// Keep the same links (and keyboard order) when label-only hits move below all title hits.
+function showIndexRows(items, rows) {
+  rows.forEach((row, i) => {
+    if (items.children[i] !== row) items.insertBefore(row, items.children[i] || null);
+  });
+}
+
 function filterIndex(query) {
+  const focused = document.activeElement?.closest('#idxList a');
   const needle = (query || '').trim().toLowerCase();
-  let shown = 0;
-  document.querySelectorAll('#idxList .idx-group, #idxList .idx-rest').forEach((group) => {
-    let visible = 0;
+  const wordStart = (text) => text.startsWith(needle) || text.includes(' ' + needle);
+  const main = [], extra = [];
+  let laterDirect = false;
+  for (const { group, items, rows, overflow } of [...indexAreas].reverse()) {
     const toggle = group.firstElementChild;
-    // an area's name matches only from the start of one of its words, so "on" doesn't list every Connections row
-    const matchesGroup = !needle || (toggle.textContent || '').toLowerCase().split(/\s+/).some((w) => w.startsWith(needle));
-    group.querySelectorAll('a').forEach((a) => {
-      // a row the page keeps off this system matches nothing, whatever it says
-      const hit = !a.classList.contains('idx-off') && (matchesGroup || (a.textContent || '').toLowerCase().includes(needle)
-        || (a.dataset.keywords || '').includes(needle));
-      a.hidden = !hit;
-      if (hit) visible++;
-    });
-    group.hidden = visible === 0;
+    const matchesGroup = !needle || wordStart(toggle.textContent.toLowerCase().replace(/\s+/g, ' '));
+    const primary = [], secondary = [];
+    for (const { link, title, status, hint } of rows) {
+      const available = !link.classList.contains('idx-off');
+      const direct = matchesGroup || title.includes(needle) || status.textContent.toLowerCase().includes(needle)
+        || (link.dataset.keywords || '').includes(needle);
+      const label = available && !direct && indexLabels.get(link.dataset.slug)?.find((l) => wordStart(l.lower));
+      if (hint && hint.textContent !== (label?.text || '')) hint.textContent = label?.text || '';
+      link.hidden = !available || !(direct || label);
+      (label ? secondary : primary).push(link);
+    }
+    const directHit = primary.some((a) => !a.hidden);
+    // Split a mixed area only if another area's direct matches still have to come first.
+    if (directHit && secondary.length && laterDirect) {
+      showIndexRows(overflow.lastElementChild, secondary);
+      extra.unshift(overflow);
+    } else {
+      overflow.remove();
+      primary.push(...secondary);
+    }
+    showIndexRows(items, primary);
+    group.hidden = !directHit && !secondary.length;
+    (directHit || group.hidden ? main : extra).unshift(group);
+    if (directHit) laterDirect = true;
     const expanded = !!needle || group.dataset.area === revealedIndexGroup || !collapsedIndexGroups.has(group.dataset.area);
     // Keep matches open during search and preserve the manual state for when the filter clears.
     toggle.setAttribute('aria-expanded', String(expanded));
     toggle.disabled = !!needle;
-    group.querySelector('.idx-links').hidden = !expanded;
-    shown += visible;
-  });
+    items.hidden = !expanded;
+  }
+  showIndexRows($('idxList'), [...main, ...extra]);
   const empty = $('idxEmpty');
-  if (empty) empty.hidden = shown > 0 || !needle;
+  if (empty) empty.hidden = !needle || laterDirect || extra.length > 0;
+  // A live caption update can move the focused link or its group and drop focus to the body.
+  if (focused && document.activeElement === document.body && focused.isConnected
+      && !focused.closest('[hidden]') && focused.getClientRects().length) {
+    focused.focus({ preventScroll: true });
+  }
 }
 
 function bindIndex() {
+  labelObserver = observeIndexLabels();
   // a link to a section is handled here: the browser's own jump runs before the section is shown and can stop short under
   // the header. The hash is still set, so Back and Forward keep working through hashchange.
   $('nav')?.addEventListener('click', (e) => {
