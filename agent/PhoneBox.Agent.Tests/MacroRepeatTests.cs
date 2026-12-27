@@ -222,6 +222,22 @@ public sealed class MacroRepeatTests : IDisposable
         Assert.Equal(["f", "o"], _events);
     }
 
+    [Theory(DisplayName = "An 'off' turned away before anything was done leaves no note; after a step was done the note stays, whatever the labels")]
+    [InlineData(false, "Other")]
+    [InlineData(true, "Other")]
+    [InlineData(false, "Off")]
+    [InlineData(true, "Off")]
+    public async Task BatteryCareOffThroughABusyMacro(bool actsFirst, string label)
+    {
+        await using var f = new ChargeRecoveryFixture(gateOff: false);
+        var steps = (actsFirst ? "\"keys:f\"," : "\"wait:1\",") + "\"shortcut:other\"";
+        f.ConfigureShortcuts($$"""[{"id":"on","label":"On","cmd":"builtin:macro","steps":["keys:o"]},{"id":"off","label":"Off","cmd":"builtin:macro","steps":[{{steps}}]},{"id":"other","label":"{{label}}","cmd":"builtin:macro","steps":["repeat:1","keys:x","endrepeat"]}]""", on: "on", off: "off");
+        using (MacroFlow.Enter(new Shortcut { Id = "other" }))
+            Assert.Equal($"'{label}' is still running", await f.Guard.Switch(f.Settings, "off"));
+        Assert.Equal(actsFirst, f.OffNoted);
+        Assert.Equal(actsFirst ? ["f"] : [], _events);
+    }
+
     [Fact(DisplayName = "It is refused when the settings are saved, with the key and the step")]
     public void RefusedOnSave()
     {
