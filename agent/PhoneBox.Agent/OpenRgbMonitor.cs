@@ -35,7 +35,7 @@ public sealed class OpenRgbMonitor : BackgroundService
     private DateTime _due;
     private TimeSpan _wait;
     private volatile Reading _last = Waiting;
-    private volatile IReadOnlySet<string> _kept = new HashSet<string>(); // the ids in _before, for the phone's answer
+    private volatile IReadOnlyDictionary<string, Before> _kept = new Dictionary<string, Before>(); // a copy of _before, for the phone's answer
 
     internal TimeSpan PollEvery { get; init; } = TimeSpan.FromSeconds(3);
     /// <summary>For one reading or one change with its reading; with <see cref="TurnLimit"/> less than the 10 seconds after
@@ -70,7 +70,7 @@ public sealed class OpenRgbMonitor : BackgroundService
         {
             var on = IsOn(d.Device);
             // the id is of this run and this port already, so there is no other target to tell apart
-            return new LightStatus(d.Id, d.Device.Name, last.State, null, on, null, null, "") { Locked = on ? Dark(d.Device) is null ? NoOff : null : kept.Contains(d.Id) ? null : NoOn };
+            return new LightStatus(d.Id, d.Device.Name, last.State, null, on, null, null, "") { Locked = on ? Dark(d.Device) is null ? NoOff : null : Fits(d.Device, kept.GetValueOrDefault(d.Id)) ? null : NoOn };
         }).ToList();
     }
 
@@ -113,6 +113,9 @@ public sealed class OpenRgbMonitor : BackgroundService
         var off = Array.FindIndex(d.Modes, IsOffMode);
         return off < 0 ? null : (off, d.Modes[off].Raw, null);
     }
+
+    /// <summary>Whether what was kept can be set again: the same mode and as many LEDs as before.</summary>
+    private static bool Fits(OpenRgbDevice d, Before? b) => b is not null && d.Modes.ElementAtOrDefault(b.Mode)?.Name == b.ModeName && d.Colors.Length == b.Colors.Length;
 
     private static async Task Apply(OpenRgbClient client, OpenRgbDevice d, int mode, byte[] raw, uint[]? leds, CancellationToken ct)
     {
@@ -192,7 +195,7 @@ public sealed class OpenRgbMonitor : BackgroundService
             listed.Add((id, d));
             if (IsOn(d)) _before.Remove(id); // on again, by whoever: the next "off" keeps what it shows then
         }
-        _kept = _before.Keys.ToHashSet(StringComparer.Ordinal);
+        _kept = new Dictionary<string, Before>(_before, StringComparer.Ordinal);
         _last = new(LightsMonitor.Connected, null, listed, profiles.Select(p => new LightProfile(IdOf("profile", p), p)).ToList());
         _wait = TimeSpan.Zero;
         _due = DateTime.UtcNow + PollEvery;
@@ -222,8 +225,7 @@ public sealed class OpenRgbMonitor : BackgroundService
             if (IsOn(device) == want) return true;
             if (want)
             {
-                // the same mode and as many LEDs as before, else this is not what was kept
-                if (_before.GetValueOrDefault(id) is not { } b || device.Modes.ElementAtOrDefault(b.Mode)?.Name != b.ModeName || device.Colors.Length != b.Colors.Length) return false;
+                if (_before.GetValueOrDefault(id) is not { } b || !Fits(device, b)) return false;
                 await Apply(client, device, b.Mode, b.Raw, b.Colors, limit);
             }
             else

@@ -298,6 +298,17 @@ public sealed class OpenRgbTests
     }
 
     [Fact]
+    public async Task ADeviceWhoseLedsChangedWhileItWasOffSaysItCannotBeSwitchedOn()
+    {
+        using var f = await new Fixture().Ready();
+        Assert.Null(await f.Switch("Keyboard", false));
+        f.Server.Devices[0].Leds = [0, 0, 0];
+        await f.Monitor.PollOnce(default);
+        Assert.Equal((false, "noOn"), (f.Row("Keyboard").On, f.Row("Keyboard").Locked));
+        Assert.Equal(LightsMonitor.NotTaken, await f.Switch("Keyboard", true));
+    }
+
+    [Fact]
     public async Task TwoOfTheSameDeviceAreTwoLights()
     {
         using var f = new Fixture();
