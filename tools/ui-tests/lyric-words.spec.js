@@ -120,6 +120,21 @@ test('lines with the same start and text are estimated, and the same text at ano
   expect(out).toEqual([[1000, false], [1000, false], [4000, true]]);
 });
 
+test('a long text that thousands of lines share is not copied for each of them', async ({ page }) => {
+  await page.goto('/panel/');
+  const out = await page.evaluate(async () => {
+    const m = await import('/panel/widgets/lyrics.js');
+    const text = 'One' + ' '.repeat(200_000) + 'two';
+    const lines = m.parseLrc(Array.from({ length: 400 }, (_, i) => `[${String(Math.floor(i / 60)).padStart(2, '0')}:${String(i % 60).padStart(2, '0')}.00]`).join('') + text);
+    const real = Map.prototype.set; // counts the letters of every key that is not the line's own text
+    let letters = 0;
+    Map.prototype.set = function (k, v) { if (typeof k === 'string' && k !== lines[0].text) letters += k.length; return real.call(this, k, v); };
+    try { m.addWordTimes(lines, [{ at: 1000, pieces: [{ at: 1000, text: 'One' + ' '.repeat(200_000) }, { at: 1100, text: 'two' }] }]); } finally { Map.prototype.set = real; }
+    return { lines: lines.length, timed: lines.filter((l) => l.pieces).map((l) => l.ms), letters };
+  });
+  expect(out).toEqual({ lines: 400, timed: [1000], letters: 0 });
+});
+
 test('a style lights the words by the times from the file, and by the estimate without them', async ({ page }) => {
   // one line from the start of the song, whose second word comes only after ten minutes
   const show = async (words) => {

@@ -217,14 +217,21 @@ export function timedWords(lines, i) {
  */
 export function addWordTimes(lines, words) {
   if (!Array.isArray(words)) return lines;
-  const byLine = new Map(), key = (ms, text) => ms + '\n' + text;
+  // by start, then by text: a long text that many lines share is not copied for each
+  const rows = new Map();
+  const row = (ms, text) => {
+    let texts = rows.get(ms);
+    if (!texts) rows.set(ms, texts = new Map());
+    let r = texts.get(text);
+    if (!r) texts.set(text, r = { count: 0, pieces: undefined });
+    return r;
+  };
+  for (const l of lines) row(l.ms, l.text).count++;
   for (const w of words) if (w && Array.isArray(w.pieces)) {
-    const k = key(w.at, w.pieces.map((p) => p.text).join('').trim());
-    if (!byLine.has(k)) byLine.set(k, w.pieces);
+    const r = row(w.at, w.pieces.map((p) => p.text).join('').trim());
+    if (!r.pieces) r.pieces = w.pieces;
   }
-  const count = new Map();
-  for (const l of lines) { const k = key(l.ms, l.text); count.set(k, (count.get(k) || 0) + 1); }
-  for (const l of lines) { const k = key(l.ms, l.text); l.pieces = count.get(k) === 1 ? byLine.get(k) : undefined; }
+  for (const l of lines) { const r = row(l.ms, l.text); l.pieces = r.count === 1 ? r.pieces : undefined; }
   return lines;
 }
 
