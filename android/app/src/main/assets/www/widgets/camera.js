@@ -390,14 +390,14 @@ W.camera = {
       let chain = Promise.resolve(), typing = 0;
       // one that failed: what follows it was worked out from text the computer may not have
       const lost = () => { typing++; reseed(); };
-      const post = (query) => {
+      const post = (query, explicit = false) => {
         const mine = typing;
         chain = chain.then(async () => {
-          if (over || mine !== typing) return;
+          if (over || (!explicit && mine !== typing)) return;
           try {
             const r = await fetch(`${API}/dictate?${wq}&${query}`, { method: 'POST', cache: 'no-store', headers: PANEL_HEADERS });
-            if (!r.ok) { lost(); await failed(r); }
-          } catch (_) { lost(); toast(t('w.offline')); }
+            if (!r.ok) { if (!explicit) lost(); await failed(r); }
+          } catch (_) { if (!explicit) lost(); toast(t('w.offline')); }
         });
       };
       const held = new Set(); // Ctrl, Alt, Shift, Win held for the next key
@@ -412,14 +412,35 @@ W.camera = {
       };
       const release = () => { for (const m of [...held]) if (!locked.has(m)) held.delete(m); paintMods(); };
       const unlock = () => { locked.clear(); held.clear(); paintMods(); };
-      const press = (key) => { if (held.size) jumped = true; post(`key=${encodeURIComponent(key)}${held.size ? '&mods=' + [...held].join(',') : ''}`); release(); };
+      const press = (key, explicit = false) => { if (held.size) jumped = true; post(`key=${encodeURIComponent(key)}${held.size ? '&mods=' + [...held].join(',') : ''}`, explicit); release(); };
+      // split long input into whole-code-point chunks that fit both the agent's 1000-char cap and the URL query cap
+      const MAX_TYPE_CHARS = 500, MAX_TYPE_QUERY = 2000;
+      const typeChunks = (part) => {
+        const out = [];
+        let chunk = '', encodedLen = 0;
+        for (const ch of part) {
+          const enc = encodeURIComponent(ch);
+          if (chunk && (chunk.length + ch.length > MAX_TYPE_CHARS || encodedLen + enc.length > MAX_TYPE_QUERY)) {
+            out.push(chunk);
+            chunk = '';
+            encodedLen = 0;
+          }
+          chunk += ch;
+          encodedLen += enc.length;
+        }
+        if (chunk) out.push(chunk);
+        return out;
+      };
       const type = (text) => {
         for (const [i, part] of text.split('\n').entries()) {
           if (i > 0) press('enter');
           if (!part) continue;
           // a held modifier makes the next letter a shortcut (Ctrl and C), not text
           if (held.size && part.length === 1 && /[a-z0-9]/i.test(part)) press(part.toLowerCase());
-          else { if (held.size) release(); post('text=' + encodeURIComponent(part)); }
+          else {
+            if (held.size) release();
+            for (const chunk of typeChunks(part)) post('text=' + encodeURIComponent(chunk));
+          }
         }
       };
 
@@ -462,11 +483,11 @@ W.camera = {
         b.addEventListener('click', (e) => { e.stopPropagation(); haptic(); act(b); if (rowMode === 'type') field.focus(); });
         return b;
       };
-      for (const [label, key] of [['Esc', 'esc'], ['Tab', 'tab']]) keyRow.append(keyButton(tp(label), () => { press(key); reseed(); }));
+      for (const [label, key] of [['Esc', 'esc'], ['Tab', 'tab']]) keyRow.append(keyButton(tp(label), () => { press(key, true); reseed(); }));
       for (const [label, mod] of [['Ctrl', 'ctrl'], ['Alt', 'alt'], ['Shift', 'shift'], ['Win', 'win']]) {
         const b = keyButton(tp(label), () => {
           // Win twice is the Win key on its own (the Start menu)
-          if (mod === 'win' && held.has('win') && held.size === 1) { release(); post('key=win'); reseed(); return; }
+          if (mod === 'win' && held.has('win') && held.size === 1) { release(); post('key=win', true); reseed(); return; }
           // Ctrl, Alt and Shift: a tap for the next key, a second tap keeps it held (Shift and the arrows select), a third
           // lets go
           if (locked.has(mod)) { locked.delete(mod); held.delete(mod); } else if (held.has(mod) && mod !== 'win') locked.add(mod);
@@ -478,12 +499,12 @@ W.camera = {
         keyRow.append(b);
       }
       for (const [label, key] of [['←', 'left'], ['↑', 'up'], ['↓', 'down'], ['→', 'right'], ['Del', 'delete'], ['Enter', 'enter']])
-        keyRow.append(keyButton(/^\w/.test(label) ? tp(label) : label, () => { press(key); reseed(); }));
+        keyRow.append(keyButton(/^\w/.test(label) ? tp(label) : label, () => { press(key, true); reseed(); }));
       // With Keys, the computer's own shortcuts one tap away. A held Ctrl, Alt or Shift joins them (Shift and Alt+Tab
       // goes back). Win+D and the letters are the screen keyboard's (Dictation.ScreenKeys), not the Dictation widget's.
       const comboRow = h('div', 'cam-keys');
       comboRow.hidden = true;
-      const pressWith = (key, extra) => { for (const m of extra) held.add(m); press(key); };
+      const pressWith = (key, extra) => { for (const m of extra) held.add(m); press(key, true); };
       for (const [label, key, extra] of [['\u232b', 'backspace', []], [`${tp('Alt')}+${tp('Tab')}`, 'tab', ['alt']],
         [`${tp('Win')}+${tp('Tab')}`, 'tab', ['win']], [`${tp('Win')}+D`, 'd', ['win']], [`${tp('Ctrl')}+C`, 'c', ['ctrl']],
         [`${tp('Ctrl')}+V`, 'v', ['ctrl']], [`${tp('Ctrl')}+Z`, 'z', ['ctrl']]])
@@ -632,6 +653,7 @@ W.camera = {
         : fetch(`${API}/dictate/clipboard?${wq}`, { method: 'POST', cache: 'no-store',
           headers: { ...PANEL_HEADERS, 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
       const pasteHere = () => {
+        reseed();
         chain = chain.then(async () => {
           if (over) return;
           let text = null;
@@ -642,7 +664,6 @@ W.camera = {
           if (text.length > 100000) { toast(tp('The text is too long to paste')); return; }
           try {
             const r = await sendText(text);
-            reseed();
             if (r.ok) toast(tp('Pasted on the computer')); else await failed(r);
           } catch (_) { toast(t('w.offline')); }
         });
