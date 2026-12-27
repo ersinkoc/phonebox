@@ -369,6 +369,38 @@ test('the joystick, its held button and a scroll all end when the display change
   expect(await sent(page)).toEqual([]);
 });
 
+test('two fingers moving sideways in parallel scroll horizontally instead of zooming', async ({ page }) => {
+  const view = await control(page);
+  const steps = [['pointerdown', 1, 300, 150], ['pointerdown', 2, 400, 150]];
+  for (let dx = 10; dx <= 80; dx += 10) steps.push(['pointermove', 1, 300 + dx, 150], ['pointermove', 2, 400 + dx, 150]);
+  steps.push(['pointerup', 1, 380, 150], ['pointerup', 2, 480, 150]);
+  await touch(view, steps);
+  const scale = await view.locator('img.cam-img').first().evaluate((i) => new DOMMatrix(getComputedStyle(i).transform).a);
+  expect(scale).toBe(1);
+  expect((await sent(page)).filter((t) => t === 'hscroll').length).toBeGreaterThan(0);
+});
+
+test('a second finger on a joystick button neither re-presses nor releases the first finger\'s hold', async ({ page }) => {
+  const view = await control(page);
+  await view.getByRole('button', { name: 'Joystick' }).click();
+  const leftBtn = view.locator('.cam-pad-btn').first();
+  const sendPad = (type, pointerId) => leftBtn.evaluate((el, [type, pointerId]) => {
+    const r = el.getBoundingClientRect();
+    el.dispatchEvent(new PointerEvent(type, { pointerId, pointerType: 'touch', bubbles: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }));
+  }, [type, pointerId]);
+
+  await sendPad('pointerdown', 1);
+  await sendPad('pointerdown', 2);
+  await sendPad('pointerup', 2);
+  await sendPad('pointercancel', 2);
+  expect(await sent(page)).toEqual(['mousedown']);
+  await expect(leftBtn).toHaveClass(/on/);
+
+  await sendPad('pointerup', 1);
+  expect(await sent(page)).toEqual(['mousedown', 'mouseup']);
+  await expect(leftBtn).not.toHaveClass(/on/);
+});
+
 test('a scroll the phone takes away does not keep turning', async ({ page }) => {
   const view = await control(page);
   const steps = [['pointerdown', 1, 300, 80], ['pointerdown', 2, 400, 80]];

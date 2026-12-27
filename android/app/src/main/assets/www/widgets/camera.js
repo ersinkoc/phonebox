@@ -583,17 +583,21 @@ W.camera = {
         t.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="${half}" fill="currentColor"/><path d="M12 3a6 6 0 0 1 6 6v6a6 6 0 0 1 -12 0v-6a6 6 0 0 1 6 -6z|M12 3v7|M6 10h12"/></svg>`.replace(/\|/g, '"/><path d="');
         return t.content.firstElementChild;
       };
+      const padClear = [];
       const padButton = (side, label, down, up) => {
         const b = h('button', 'cam-pad-btn', mouseButton(side));
         b.type = 'button';
         b.setAttribute('aria-label', label);
+        let owner = null;
+        padClear.push(() => { owner = null; b.classList.remove('on'); });
         b.addEventListener('pointerdown', (e) => {
           e.preventDefault();
-          if (!picture()) return;
+          if (owner !== null || !picture()) return;
+          owner = e.pointerId;
           try { b.setPointerCapture(e.pointerId); } catch (_) {}
           b.classList.add('on'); haptic(); reseed(); down();
         });
-        const end = () => { if (!b.classList.contains('on')) return; b.classList.remove('on'); up?.(); };
+        const end = (e) => { if (e.pointerId !== owner) return; owner = null; b.classList.remove('on'); up?.(); };
         b.addEventListener('pointerup', end);
         b.addEventListener('pointercancel', end);
         return b;
@@ -784,7 +788,7 @@ W.camera = {
       // Fingers on the picture
       const fingers = new Map(); // pointerId -> { x, y } where it is now
       let start = null, moved = false, dragging = false, pair = false, cancelled = false, travel = 0, holdTimer = 0, pending = null, frame = 0;
-      let gesture = null, axis = 'y', spread = 0, shift = { x: 0, y: 0 };
+      let gesture = null, axis = 'y', startDist = 0, shift = { x: 0, y: 0 };
       const SLOP = 10, HOLD_MS = 550;
       const flush = () => { frame = 0; if (pending) { moveTo(pending); pending = null; } };
       const queue = (p) => { pending = p; if (!frame) frame = requestAnimationFrame(flush); };
@@ -799,7 +803,7 @@ W.camera = {
         if (wheelFrame) { cancelAnimationFrame(wheelFrame); wheelFrame = 0; }
         if (dragging || pressing) link.send({ type: 'mouseup' });
         dragging = false; pressing = false;
-        leftPad.classList.remove('on');
+        for (const clear of padClear) clear();
       };
       // the field keeps the phone's keyboard up while the picture is used; a touch elsewhere would close it
       view.addEventListener('touchstart', (e) => { if (!e.target.closest('.cam-tools, .cam-pad, .cam-meter')) e.preventDefault(); }, { passive: false });
@@ -819,7 +823,9 @@ W.camera = {
           }, HOLD_MS);
         } else if (fingers.size === 2) {
           pair = true; travel = 0; stopHold();
-          gesture = cancelled ? 'done' : null; spread = 0; shift = { x: 0, y: 0 }; flicks.length = 0;
+          const [a, b] = [...fingers.values()];
+          startDist = Math.hypot(a.x - b.x, a.y - b.y);
+          gesture = cancelled ? 'done' : null; shift = { x: 0, y: 0 }; flicks.length = 0;
           if (dragging) { link.send({ type: 'mouseup' }); dragging = false; }
         }
       });
@@ -838,7 +844,8 @@ W.camera = {
           if (travel > SLOP) moved = true;
           // spreading or pinching zooms; both fingers going the same way scroll, along the way they started
           if (!gesture) {
-            spread += Math.abs(d1 - d0); shift.x += m1.x - m0.x; shift.y += m1.y - m0.y;
+            const spread = Math.abs(d1 - startDist);
+            shift.x += m1.x - m0.x; shift.y += m1.y - m0.y;
             const along = Math.hypot(shift.x, shift.y);
             if (spread > 24 && spread > along) gesture = 'zoom';
             else if (along > 16) { gesture = 'scroll'; axis = Math.abs(shift.y) >= Math.abs(shift.x) ? 'y' : 'x'; }
