@@ -32,7 +32,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.display.standbyGraceHint": "Acoperă o repornire sau o scurtă întrerupere a rețelei.",
       "s.phoneMic.title": "Microfonul telefonului",
       "s.phoneMic.enable": "Folosește microfonul telefonului ca microfon al computerului",
-      "s.phoneMic.hint": "Microfonul telefonului redă într-un cablu virtual, cum ar fi VB-CABLE; aplicațiile aleg celălalt capăt al cablului (CABLE Output) ca microfon. Configurarea verifică dacă există cablul, descarcă scrcpy-server 5.0.1 de pe GitHub dacă lipsește și pornește microfonul. Telefonul trebuie să fie pe USB. Mai multe opțiuni: Avansat › JSON (phoneMic).",
+      "s.phoneMic.hint": "Microfonul telefonului redă într-un cablu virtual, cum ar fi VB-CABLE; aplicațiile aleg celălalt capăt al cablului (CABLE Output) ca microfon. Configurarea verifică dacă există cablul, descarcă scrcpy-server 5.0.1 de pe GitHub dacă lipsește și pornește microfonul. Telefonul trebuie să fie pe USB. Are nevoie de Android 11 sau mai nou. Mai multe opțiuni: Avansat › JSON (phoneMic).",
       "s.phoneMic.setup": "Configurează",
       "s.phoneMic.settingUp": "Se configurează…",
       "s.phoneMic.saveFirst": "Salvează sau anulează mai întâi celelalte modificări, apoi apasă Configurează.",
