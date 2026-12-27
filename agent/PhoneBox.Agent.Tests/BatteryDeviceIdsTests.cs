@@ -63,6 +63,26 @@ public sealed class BatteryDeviceIdsTests : IDisposable
     }
 
     [Fact]
+    public void StartsAtTheSameMomentNeverReplaceEachOthersKey()
+    {
+        // one round in a few hundred went wrong
+        for (var round = 0; round < 1500; round++)
+        {
+            var directory = _directory.CreateSubdirectory(round.ToString()).FullName;
+            using var together = new Barrier(8);
+            var ids = new string?[8];
+            var starts = Enumerable.Range(0, 8).Select(i => new Thread(() =>
+            {
+                together.SignalAndWait();
+                ids[i] = new BatteryDeviceIds(directory).ForPanel(Mouse).Id;
+            })).ToList();
+            starts.ForEach(t => t.Start());
+            starts.ForEach(t => t.Join());
+            Assert.NotNull(Assert.Single(ids.Distinct()));
+        }
+    }
+
+    [Fact]
     public void AnonymousDevicesDoNotCreateAKeyAndDamagedKeysDoNotProduceIds()
     {
         Assert.Null(Start().ForPanel(new("Mouse", 67, "mouse", false)).Id);
