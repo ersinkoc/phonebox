@@ -648,7 +648,7 @@ Last updated: 2026-12-27 (PhoneBox 0.13.2).
   to the phone. `if:mic` and `if:camera` read which apps use the microphone or the camera, never any sound or picture:
   about every two seconds while such a macro's key is on an enabled page or an enabled rule runs it, otherwise once when
   it runs. While they are watched, the names of those apps are part of the state your phones get, as with the On air
-  widget and the microphone and camera rules.
+  widget and the microphone and camera rules, and a change is noted with those names in the agent's log on this computer.
 - **Computer time** (Windows only, off by default; **Settings › General › Computer time**): while it is on, the agent
   looks every 5 seconds at which program's window is in front and adds up the time, unless the computer is idle,
   locked or was asleep. It keeps each program's process name, its display name and its seconds per day in

@@ -16,11 +16,12 @@ public sealed record PrivacySnapshot(bool? Mic, bool? Camera, IReadOnlyList<stri
 /// </summary>
 public sealed class PrivacyMonitor(ILogger<PrivacyMonitor> log, ConfigStore? config = null) : BackgroundService
 {
-    private volatile PrivacySnapshot? _snap;
+    /// <summary>A snapshot and which of the two it was read for, in one piece, so nobody sees the one without the other.</summary>
+    private sealed record Reading(PrivacySnapshot Snapshot, bool Mic, bool Camera);
+    private volatile Reading? _reading;
 
-    public PrivacySnapshot? Snapshot() => _snap;
+    public PrivacySnapshot? Snapshot() => _reading?.Snapshot;
 
-    private volatile Tuple<bool, bool>? _read; // whether the snapshot has the microphone and the camera: Linux reads only what is wanted
     /// <summary>For tests: the apps, instead of the computer's.</summary>
     internal Func<bool, bool, (List<string> Mic, List<string> Camera)>? Probe;
 
@@ -30,7 +31,7 @@ public sealed class PrivacyMonitor(ILogger<PrivacyMonitor> log, ConfigStore? con
     /// </summary>
     internal IReadOnlyList<string>? Apps(bool camera, TimeSpan? once)
     {
-        if (_snap is { } s && _read is { } read && (camera ? read.Item2 : read.Item1)) return camera ? s.CameraApps : s.MicApps;
+        if (_reading is { } r && (camera ? r.Camera : r.Mic)) return camera ? r.Snapshot.CameraApps : r.Snapshot.MicApps;
         if (once is not { } limit) return null;
         var now = Task.Run(() => (Probe ?? Read)(!camera, camera));
         try { return now.Wait(limit) ? camera ? now.Result.Camera : now.Result.Mic : null; }
@@ -47,16 +48,16 @@ public sealed class PrivacyMonitor(ILogger<PrivacyMonitor> log, ConfigStore? con
                 var (wantMic, wantCamera) = config is null ? (true, true) : Wanted(config.Get());
                 if (!wantMic && !wantCamera)
                 {
-                    _read = null;
-                    _snap = null;
+                    _reading = null;
                     lastLog = null;
                     await Task.Delay(2000, ct);
                     continue;
                 }
                 var (mic, cam) = (Probe ?? Read)(wantMic, wantCamera);
-                _read = null; // never the new parts with the old snapshot
-                _snap = new(mic.Count > 0, cam.Count > 0, mic, cam);
-                _read = new(wantMic, wantCamera);
+                // Windows and macOS read both together: what nobody asked for goes no further than here
+                if (!wantMic) mic = [];
+                if (!wantCamera) cam = [];
+                _reading = new(new(mic.Count > 0, cam.Count > 0, mic, cam), wantMic, wantCamera);
                 var line = $"mic: {(mic.Count > 0 ? string.Join(", ", mic) : "off")}, camera: {(cam.Count > 0 ? string.Join(", ", cam) : "off")}";
                 if (line != lastLog) { if (lastLog is not null) log.LogInformation("{State}", line); lastLog = line; }
             }
