@@ -118,3 +118,39 @@ test('the beat waits while the panel is not visible', async ({ page }) => {
   await page.clock.runFor(750); // three ticks: beat-2 and beat-3 are on by then
   expect(await page.evaluate(() => document.documentElement.className)).not.toBe(before);
 });
+// Reading a rect forces a layout, so the beat probes the pulsing elements once a second instead of on every 250 ms tick,
+// and probes at once when the number of pulses or the active stack card changes. Both halves need a test: a pulse that
+// appears while the beat is idle must not wait for the next probe, and a pulse that only comes into view must not be
+// left out of the beat for longer than a probe.
+test('a pulse that appears once the beat is idle starts on the next tick', async ({ page }) => {
+  await load(page);
+  await mount(page, '<div class="sess idle"><span class="st"></span></div>');
+  await page.clock.runFor(1000); // the beat has probed and found nothing to pulse
+  const idle = await page.evaluate(() => document.documentElement.className);
+  await mount(page, DOT); // one more pulse than the probe last saw
+  await page.clock.runFor(500); // two ticks: the first step of the beat is the one that turns beat-2 on
+  expect(await page.evaluate(() => document.documentElement.className)).not.toBe(idle);
+});
+test('a pulse that comes into view starts within a second, the beat never waits longer', async ({ page }) => {
+  await load(page);
+  await mount(page, DOT, 'left: 2000px; top: 0'); // counted by the selector, off screen, so nothing pulses
+  await page.clock.runFor(3000);
+  const idle = await page.evaluate(() => document.documentElement.className);
+  await page.evaluate(() => { document.getElementById('pulse-fixture').style.left = '0'; });
+  await page.clock.runFor(1000); // at most one probe away, and a probe is a second apart
+  expect(await page.evaluate(() => document.documentElement.className)).not.toBe(idle);
+});
+test('the beat probes the pulsing elements once a second, not on every tick', async ({ page }) => {
+  await load(page);
+  await mount(page, DOT);
+  await page.clock.runFor(250); // the first tick probes and starts the beat
+  await page.evaluate(() => {
+    window.__probeCount = 0;
+    const el = document.querySelector('#pulse-fixture .sess');
+    const read = el.getBoundingClientRect.bind(el);
+    el.getBoundingClientRect = () => { window.__probeCount++; return read(); };
+  });
+  await page.clock.runFor(4000); // 16 ticks
+  const count = await page.evaluate(() => window.__probeCount);
+  expect(count, 'EXPECTED: at most a probe a second | ACTUAL: ' + count + ' rect reads in 4 s').toBeLessThanOrEqual(5);
+});
