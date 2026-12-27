@@ -194,7 +194,7 @@ internal sealed partial class LyricsFiles(Func<long>? clock = null)
     /// <summary>
     /// The word times of the lines that have usable ones. A line is left out, and the panel estimates it as before, when a
     /// time runs backwards, comes before the line or reaches past the next one, when it has too many, or when the file's offset
-    /// puts the line before the song: lines moved to the start together could not be told apart.
+    /// puts the line before the song, or right at its start with others: those could not be told apart.
     /// </summary>
     private static List<LyricWords>? WordTimes(string marked, int offset)
     {
@@ -219,7 +219,7 @@ internal sealed partial class LyricsFiles(Func<long>? clock = null)
             {
                 var next = starts.BinarySearch(start) + 1;
                 var end = next < starts.Count ? starts[next] : long.MaxValue;
-                if (start < offset || sung.First < start || sung.Last > end || sung.LastWord >= end) continue;
+                if ((start <= offset && starts[0] < offset) || sung.First < start || sung.Last > end || sung.LastWord >= end) continue;
                 size += length;
                 if (size > MaxWordsSize) return found.Count > 0 ? found : null; // the rest of the song is estimated
                 found.Add(new(start - offset, before.Length > 0 ? [new(start - offset, before), .. moved] : moved));

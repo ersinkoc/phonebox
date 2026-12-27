@@ -146,11 +146,15 @@ public sealed class LyricsFilesTests : IDisposable
         Assert.InRange(GC.GetAllocatedBytesForCurrentThread() - before, 0, 100_000_000); // a copy for each start is 2 GB
     }
 
+    [Theory]
+    [InlineData("[00:01.00]<00:01.00>One <00:01.50>two<00:02.00>\n[00:03.00]<00:03.00>One <00:06.00>two<00:07.00>\n[00:08.00]")]
+    [InlineData("[00:05.00]<00:05.00>One <00:06.00>two<00:07.00>\n[00:03.00]<00:03.00>One <00:04.00>two<00:04.50>\n[00:08.00]")] // the first lands right at the start
+    public void LinesTheOffsetPutsTogetherAtTheStartOfTheSongAreEstimated(string lines) =>
+        Assert.Equal("3000: 3000 next", Times("[offset:+5000]\n" + lines + "<00:08.00>next"));
+
     [Fact]
-    public void ALineTheOffsetPutsBeforeTheSongIsEstimated() =>
-        // the first two are at 0 with the same text; the last starts just there
-        Assert.Equal("0: 0 One |500 two|1000 ", Times("[offset:+5000]\n[00:01.00]<00:01.00>One <00:01.50>two<00:02.00>\n[00:03.00]<00:03.00>One <00:06.00>two<00:07.00>\n"
-            + "[00:08.00][00:05.00]<00:05.00>One <00:05.50>two<00:06.00>"));
+    public void ALineAloneAtTheStartOfTheSongKeepsItsWordTimes() =>
+        Assert.Equal("0: 0 One |500 two", Times("[offset:+5000]\n[00:05.00]<00:05.00>One <00:05.50>two"));
 
     [Fact]
     public void TheWordTimesHaveLimits()
