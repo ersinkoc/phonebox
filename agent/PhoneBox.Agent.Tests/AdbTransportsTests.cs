@@ -46,6 +46,9 @@ public class AdbTransportsTests
         Assert.Equal([Cable, "second"], await Filter([Cable, "second"], [Net, Net2]));
         await Filter([Cable], [Net, Net2]);
         Assert.Equal([Cable, Net, Net2], await Filter([Cable, "x:1"], [Net, Net2]));
+        _transports.Forget(); // another adb server: its numbers start from 1 again
+        Assert.Equal([Cable], await Filter([Cable, "x:1"], [Net, Net2]));
+        await Filter([Cable], [Net, Net2]);
         // the same names, but the connection is another one: a phone on the cable may have taken its place
         _connections = _ => new Dictionary<string, string> { [Cable] = "of " + Cable, ["x:1"] = "of x:1", [Net] = "another", [Net2] = "of " + Net2 };
         Assert.Equal([Cable, Net2], await Filter([Cable, "x:1"], [Net, Net2]));

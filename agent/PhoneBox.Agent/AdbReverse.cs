@@ -320,7 +320,7 @@ public sealed partial class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log,
 
         async Task CloseTrackerAsync()
         {
-            if (trackStream is not null) trackerLost = true;
+            if (trackStream is not null) { trackerLost = true; _transports.Forget(); } // the server that comes next may be another one
             try { trackCts?.Cancel(); }
             catch (ObjectDisposedException) { }
             trackStream?.Dispose();
@@ -459,6 +459,7 @@ public sealed partial class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log,
                     {
                         // the connect failed: the server may be gone because the session is ending, so the grace applies here too
                         trackerLost = true;
+                        _transports.Forget(); // the server that comes next may be another one
                         await CloseTrackerAsync();
                         if (ex is SocketException && !_stopping) await StartDetachedServer(preflightAdb, rounds.Token);
                         await FallbackRoundAsync();
@@ -797,6 +798,7 @@ public sealed partial class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log,
         _reverseSet.Clear();
         ForgetChecks();
         _transport.Clear();
+        _transports.Forget();
         _hw.Clear(); // for the same reason: a phone's serial number is read again on the new server's connection
         _hwTransport.Clear();
         _hwRetry.Clear();

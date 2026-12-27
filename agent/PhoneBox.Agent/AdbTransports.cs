@@ -27,6 +27,10 @@ internal sealed class AdbTransports
 
     private Dictionary<string, string> _network = new(StringComparer.Ordinal); // confirmed, each with adb's number of its connection
     private string[] _asked = [];
+    private volatile bool _forget;
+
+    /// <summary>The adb server is another one now, or may be: it numbers its connections from 1 again, so no earlier answer counts.</summary>
+    internal void Forget() => _forget = true;
 
     /// <summary>
     /// Those of <paramref name="serials"/> that may be used as what they look like. adb is asked only while one looks like a
@@ -39,6 +43,7 @@ internal sealed class AdbTransports
     internal async Task<string[]> Filter(string[] serials, bool changed, Func<string, Task<Kind>> ask,
         Func<Task<IReadOnlyDictionary<string, string>?>> connections)
     {
+        if (_forget) { _forget = false; _network.Clear(); _asked = []; }
         var looks = serials.Where(AgentConfig.IsNetworkSerial).ToArray();
         if (looks.Length == 0) { _network.Clear(); _asked = []; return serials; }
         if (changed || looks.Any(s => !_network.ContainsKey(s)) || !serials.SequenceEqual(_asked, StringComparer.Ordinal))
