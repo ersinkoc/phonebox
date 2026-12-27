@@ -119,6 +119,37 @@ public sealed class MacroComputerConditionTests : IDisposable
     }
 
     [Fact]
+    public async Task WhatIsNoLongerAskedForGoesAlsoWhenTheNextReadingFails()
+    {
+        string Json(string source) => """{"pages":[{"id":"p","widgets":[{"id":"o","type":"onair","options":{"source":"SOURCE"}}]}]}""".Replace("SOURCE", source);
+        var store = Store();
+        Assert.Null(store.Save(Json("both")));
+        using var privacy = new PrivacyMonitor(NullLogger<PrivacyMonitor>.Instance, store);
+        privacy.Probe = (_, camera) => camera ? (["Teams"], ["Zoom"]) : throw new IOException("no sound system");
+        await privacy.StartAsync(default);
+        for (var i = 0; i < 200 && privacy.Snapshot() is null; i++) await Task.Delay(10);
+        Assert.Equal(["Zoom"], privacy.Snapshot()!.CameraApps);
+        Assert.Null(store.Save(Json("mic")));
+        for (var i = 0; i < 1000 && privacy.Snapshot()!.CameraApps.Count > 0; i++) await Task.Delay(10);
+        Assert.Empty(privacy.Snapshot()!.CameraApps);
+        Assert.Equal(["Teams"], privacy.Snapshot()!.MicApps);
+        await privacy.StopAsync(default);
+    }
+
+    [Fact]
+    public void ASlowReadingIsNotStartedASecondTime()
+    {
+        using var slow = new ManualResetEventSlim();
+        var started = 0;
+        _privacy.Probe = (_, _) => { Interlocked.Increment(ref started); slow.Wait(TimeSpan.FromSeconds(20)); return (["Teams"], []); };
+        Assert.Null(_privacy.Apps(camera: false, TimeSpan.FromMilliseconds(500)));
+        Assert.Null(_privacy.Apps(camera: false, TimeSpan.FromMilliseconds(50)));
+        slow.Set();
+        Assert.Equal(["Teams"], _privacy.Apps(camera: false, TimeSpan.FromSeconds(10)));
+        Assert.InRange(started, 1, 2); // the third may come just after the first has ended
+    }
+
+    [Fact]
     public void AMacroThatThisSaveBreaksIsRefused()
     {
         var store = Store();
@@ -164,6 +195,9 @@ public sealed class MacroComputerConditionTests : IDisposable
         { """[{"id":"w","type":"macro-pad","options":{"ids":["shortcut:m"]}}]""", "[]", true },
         { """[{"id":"w","type":"macro-pad"}]""", "[]", true }, // every macro
         { """[{"id":"w","type":"macro-pad","options":{"ids":["other"]}}]""", "[]", false },
+        { """[{"id":"w","type":"app-dock","options":{"ids":["shortcut:cycle"]}}]""", "[]", true }, // a cycle that leads to it
+        { """[{"id":"w","type":"script-pad"}]""", "[]", true },
+        { """[{"id":"w","type":"script-pad","options":{"ids":["shortcut:m"]}}]""", "[]", false }, // it shows no macros
         { """[{"id":"w","type":"steam-library","options":{"games":["m"]}}]""", "[]", true },
         { """[{"id":"w","type":"steam-library"}]""", "[]", false },
         { """[{"id":"w","type":"text","options":{"text":"m"}}]""", "[]", false }, // a text that happens to be its id
@@ -181,7 +215,8 @@ public sealed class MacroComputerConditionTests : IDisposable
             {"pages":[{"id":"p","enabled":{{(page ? "true" : "false")}},"widgets":{{widgets}}}],"rules":{{rules}},"shortcuts":[
               {"id":"other","label":"o","cmd":"x"},{"id":"m","label":"m","cmd":"builtin:macro","steps":["if:!mic","keys:a","endif"]},
               {"id":"folder","label":"f","folder":["m"]},{"id":"hold","label":"h","cmd":"x","longPress":"m"},
-              {"id":"outer","label":"u","cmd":"builtin:macro","steps":["shortcut:m"]}]}
+              {"id":"outer","label":"u","cmd":"builtin:macro","steps":["shortcut:m"]},
+              {"id":"cycle","label":"c","cmd":"builtin:cycle","cycle":["m","other"]}]}
             """, ConfigStore.ReadOpts)!;
         Assert.Equal((watched, false), PrivacyMonitor.Wanted(Config(page: true)));
         Assert.Equal((watched && rules != "[]", false), PrivacyMonitor.Wanted(Config(page: false)));
