@@ -183,11 +183,11 @@ internal sealed partial class LyricsFiles(Func<long>? clock = null)
         var lines = text.Split('\n').Select(l => l.TrimEnd('\r', ' ', '\t')).Where(l => !Tag().IsMatch(l)).ToList();
         if (lines.Any(l => Stamped().IsMatch(l)))
         {
-            if (!lines.Any(l => Stamped().Replace(l, "").Trim().Length > 0)) return null;
+            if (!lines.Any(l => AnyStamped().Replace(l, "").Trim().Length > 0)) return null;
             if (offset != 0) lines = lines.Select(l => Stamped().Replace(l, all => Stamp().Replace(all.Value, s => Shift(s, offset)))).ToList();
             return new("ok", Synced: string.Join('\n', lines).Trim('\n'), Source: "file", Words: marked.Length == text.Length ? null : WordTimes(marked, offset));
         }
-        var plain = string.Join('\n', lines).Trim('\n', ' ');
+        var plain = string.Join('\n', lines.Select(l => AnyStamped().Replace(l, ""))).Trim('\n', ' ');
         return plain.Length > 0 ? new("ok", Plain: plain, Source: "file") : null;
     }
 
@@ -319,4 +319,6 @@ internal sealed partial class LyricsFiles(Func<long>? clock = null)
     [GeneratedRegex(@"^\s*\[[a-z#][a-z_#]*:[^\]]*\]\s*$", RegexOptions.IgnoreCase)] private static partial Regex Tag();
     [GeneratedRegex(@"\[([0-9]{1,3}):([0-9]{1,2}(?:[.:][0-9]{1,3})?)\]")] private static partial Regex Stamp();
     [GeneratedRegex(@"^\s*(?:\[[0-9]{1,3}:[0-9]{1,2}(?:[.:][0-9]{1,3})?\]\s*)+")] private static partial Regex Stamped();
+    /// <summary>Line marks with digits of any script: no words either, but their times are not read.</summary>
+    [GeneratedRegex(@"^\s*(?:\[\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?\]\s*)+")] private static partial Regex AnyStamped();
 }

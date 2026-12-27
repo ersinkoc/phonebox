@@ -133,6 +133,8 @@ public sealed class LyricsFilesTests : IDisposable
         var odd = LyricsFiles.Parse("[00:02.00]<00:02.00>One <00:0\u0663.00>two")!;
         Assert.Equal(("[00:02.00]One two", null), (odd.Synced, odd.Words)); // out of the text as before, and the line is estimated
         Assert.Null(LyricsFiles.Parse("[00:02.00]<00:0\u0661.00>")); // no words: the next file or lookup has its turn
+        foreach (var empty in new[] { "[00:0\u0661.00]", "[00:0\u0661.00]\n[00:02.00]" }) Assert.Null(LyricsFiles.Parse(empty));
+        Assert.Equal("One\nTwo", LyricsFiles.Parse("[00:0\u0661.00]One\n[00:0\u0662.00]Two")!.Plain);
         Assert.Equal("1500: 1500 Two", Times("[offset:+500]\n[00:0\u0661.00]One\n[00:02.00]<00:02.00>Two"));
     }
 
