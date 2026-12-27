@@ -95,12 +95,27 @@ function artUrlFor(m) {
 }
 
 // Prefer explicit gap markers and timed word endings. Estimate only when a long break is left.
+function hasWords(line) {
+  return !!line?.text?.trim() && !/^(?:[♪♫♬\s]+|\[(?:instrumental|music|interlude|solo)\])$/i.test(line.text.trim());
+}
+
+function breakContext({ lines = [], at = -1 }) {
+  function nearest(i, step) {
+    while (i >= 0 && i < lines.length) {
+      if (hasWords(lines[i])) return lines[i].text.trim();
+      i += step;
+    }
+    return '';
+  }
+  return [nearest(at, -1), nearest(at + 1, 1)];
+}
+
 function instrumentalGap(state) {
   if (!state) return false;
   if (state.instrumental) return true;
   const { line, pos, next, cues } = state;
   if (!Number.isFinite(pos)) return false;
-  if (!line || !line.text.trim() || /^(?:[♪♫♬\s]+|\[(?:instrumental|music|interlude|solo)\])$/i.test(line.text.trim())) return true;
+  if (!hasWords(line)) return true;
   const pieces = line.pieces || cues;
   const last = pieces?.[pieces.length - 1];
   const end = last?.at ?? last?.ms;
@@ -140,7 +155,22 @@ function paintWave(wave, st, show, playing) {
 }
 
 function updateGap(host, wave, engine, st) {
-  const gap = st.waveStyle !== 'off' && instrumentalGap(engine?.gapState?.());
+  const state = st.waveStyle !== 'off' && engine?.gapState?.();
+  const gap = instrumentalGap(state);
+  if (gap) {
+    if (!wave.contextLines) {
+      wave.contextLines = ['previous', 'next'].map(side => {
+        const row = h('div', 'ly-break-line ' + side);
+        row.dir = 'auto';
+        return row;
+      });
+      wave.after(...wave.contextLines);
+    }
+    breakContext(state).forEach((text, i) => {
+      const row = wave.contextLines[i];
+      if (row.textContent !== text) row.textContent = text;
+    });
+  }
   host.classList.toggle('ly-instrumental', gap);
   paintWave(wave, st, gap, media?.playing);
 }
@@ -160,14 +190,17 @@ async function findCanvas(song, current) {
   const player = await api('/controls/spotify/panel/player', 'GET', 12000).catch(() => null);
   if (!current()) return '';
   let id = matchingTrack(song, player?.track);
-  if (!player?.track) {
+  if (!id) {
     const state = await api('/controls/spotify/state', 'GET', 10000).catch(() => null);
     id = matchingTrack(song, state?.current);
   }
   if (!id || !current()) return '';
-  let result = await api('/lyrics-studio/canvas/' + id, 'GET', 8500).catch(() => null);
-  if (current() && !result?.url && location.hostname === 'appassets.androidplatform.net') {
+  let result;
+  if (location.hostname === 'appassets.androidplatform.net') {
     result = await api('/lyrics-studio/device-canvas/' + id, 'GET', 8500).catch(() => null);
+  }
+  if (current() && !result?.url) {
+    result = await api('/lyrics-studio/canvas/' + id, 'GET', 8500).catch(() => null);
   }
   if (result?.id !== id || !result.url) return '';
   const url = new URL(result.url);
@@ -188,7 +221,7 @@ function videoLayer(parent, before, caption) {
   parent.insertBefore(cover, before);
   parent.insertBefore(video, before);
   let key = '', generation = 0, enabled = false, visible = false, speed, disposed = false;
-  let pending = false, failed = false, timer;
+  let pending = false, failed = false, timer, retries = 0;
   const note = text => { if (caption && caption.textContent !== text) caption.textContent = text; };
   function reset() {
     generation++;
@@ -199,7 +232,16 @@ function videoLayer(parent, before, caption) {
     if (video.hasAttribute('src')) { video.removeAttribute('src'); video.load(); }
   }
   function fallback() {
+    if (disposed || failed) return;
     failed = true;
+    clearTimeout(timer);
+    if (retries < 2) {
+      timer = setTimeout(() => {
+        if (disposed) return;
+        reset();
+        sync();
+      }, ++retries * 15000);
+    }
     cover.hidden = !cover.hasAttribute('src');
     video.classList.remove('ready');
     note('Cover art');
@@ -207,6 +249,7 @@ function videoLayer(parent, before, caption) {
   video.onerror = () => { if (video.hasAttribute('src')) fallback(); };
   video.onplaying = () => {
     if (!failed && video.hasAttribute('src')) {
+      clearTimeout(timer);
       video.classList.add('ready');
       cover.hidden = true;
       note('Spotify Canvas');
@@ -214,9 +257,9 @@ function videoLayer(parent, before, caption) {
   };
   function sync() {
     if (disposed) return;
-    const next = enabled && media?.title && !media.phone && speed !== 'off'
+    const next = enabled && media?.title && speed !== 'off'
       ? JSON.stringify([media.app, media.title, media.artist, media.album]) : '';
-    if (key !== next) { reset(); key = next; }
+    if (key !== next) { reset(); retries = 0; key = next; }
     const art = enabled ? artUrlFor(media) : '';
     if (art && cover.getAttribute('src') !== art) cover.src = art;
     cover.hidden = !art || video.classList.contains('ready');
@@ -241,6 +284,9 @@ function videoLayer(parent, before, caption) {
         pending = false;
         if (!url) { fallback(); return; }
         video.src = url;
+        timer = setTimeout(() => {
+          if (current() && visible && !document.hidden && media?.playing && !video.classList.contains('ready')) fallback();
+        }, 12000);
         sync();
       }, 650);
       return;

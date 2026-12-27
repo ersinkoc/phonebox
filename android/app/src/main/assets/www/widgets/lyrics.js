@@ -622,7 +622,7 @@ function createStandardLyrics(box, ctx) {
         if (!timedShown) return null;
         const pos = mediaPosMs(media) + offsetFor(perPlayer, media.app, offset);
         const at = lyricAt(lines, pos);
-        return { pos, line: lines[at], next: lines[at + 1]?.ms ?? media.durMs, cues: result.cues?.[at] };
+        return { pos, lines, at, line: lines[at], next: lines[at + 1]?.ms ?? media.durMs, cues: result.cues?.[at] };
       },
       update(kind) {
         // a setting that came after the widget was built (Reduced motion, the e-ink theme, Graphics: Safe) takes the look away: the list

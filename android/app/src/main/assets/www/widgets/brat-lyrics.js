@@ -532,7 +532,7 @@ export const bratLyrics = {
         if (!timedShown) return null;
         const pos = (stage ? lyricPosition(media) : mediaPosMs(media)) + offsetFor(perPlayer, media.app, offset);
         const at = lyricAt(lines, pos);
-        return { pos, line: lines[at], next: lines[at + 1]?.ms ?? media.durMs, cues: result.cues?.[at] };
+        return { pos, lines, at, line: lines[at], next: lines[at + 1]?.ms ?? media.durMs, cues: result.cues?.[at] };
       },
       update(kind) {
         const key = trackKey(media);
