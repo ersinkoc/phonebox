@@ -45,7 +45,7 @@ internal static class MacroFlow
     /// </summary>
     internal static void Check(IEnumerable<string> steps, AgentConfig? cfg = null)
     {
-        var open = new Stack<bool>(); // one entry per open if: has its else been seen
+        var open = new Stack<(int Step, bool Else)>(); // one entry per open if: its step, and whether its else has been seen
         var n = 0;
         foreach (var step in steps)
         {
@@ -54,12 +54,13 @@ internal static class MacroFlow
             {
                 case Word.If:
                     CheckCondition(condition, n, cfg);
-                    open.Push(false);
+                    open.Push((n, false));
                     break;
                 case Word.Else:
                     if (open.Count == 0) throw new InvalidOperationException($"step {n}: else without a matching if:");
-                    if (open.Pop()) throw new InvalidOperationException($"step {n}: a second else for the same if:");
-                    open.Push(true);
+                    var opened = open.Pop();
+                    if (opened.Else) throw new InvalidOperationException($"step {n}: a second else for the same if:");
+                    open.Push(opened with { Else = true });
                     break;
                 case Word.EndIf:
                     if (open.Count == 0) throw new InvalidOperationException($"step {n}: endif without a matching if:");
@@ -67,7 +68,7 @@ internal static class MacroFlow
                     break;
             }
         }
-        if (open.Count > 0) throw new InvalidOperationException("an if: has no endif");
+        if (open.TryPeek(out var last)) throw new InvalidOperationException($"step {last.Step}: this if: has no endif");
     }
 
     private static (bool Negate, string Name, string Arg) Split(string condition)
@@ -138,12 +139,17 @@ internal static class MacroFlow
         var next = new Stack<string>(cfg.Rules.Where(r => r.Enabled && r.Then == "shortcut" && r.Shortcut is not null).Select(r => r.Shortcut!));
         foreach (var w in cfg.Widgets(enabledPagesOnly: true))
         {
-            // without a choice the grid shows every key, and the big button the first one
-            if (w.Type == "shortcuts" && !(w.Opt("ids") is { ValueKind: JsonValueKind.Array } ids && ids.GetArrayLength() > 0))
-                foreach (var id in known.Keys) next.Push(id);
-            else if (w.Type == "button" && !known.ContainsKey(w.Str("id") ?? "") && cfg.Shortcuts.Count > 0) next.Push(cfg.Shortcuts[0].Id);
-            foreach (var text in (w.Options?.Values ?? Enumerable.Empty<JsonElement>()).SelectMany(Texts))
-                next.Push(text.StartsWith("shortcut:", StringComparison.Ordinal) ? text["shortcut:".Length..] : text);
+            // only the options that hold keys: other text (a label, a page of HTML) can be the same as a key's id by chance
+            if (w.Type is "shortcuts" or "steam-library" || DeckPads.Contains(w.Type))
+            {
+                var ids = w.Opt(w.Type == "steam-library" ? "games" : "ids") is { ValueKind: JsonValueKind.Array } list
+                    ? list.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.String).Select(e => e.GetString()!).ToList() : [];
+                // without a choice the grid shows every key and a pad every macro
+                if (ids.Count == 0 && w.Type != "steam-library") ids = [.. known.Keys];
+                foreach (var id in ids) next.Push(id.StartsWith("shortcut:", StringComparison.Ordinal) ? id["shortcut:".Length..] : id);
+            }
+            else if (w.Type == "button" && cfg.Shortcuts.Count > 0)
+                next.Push(w.Str("id") is { } id && known.ContainsKey(id) ? id : cfg.Shortcuts[0].Id); // as the phone does
         }
         while (next.TryPop(out var id))
         {
@@ -157,13 +163,8 @@ internal static class MacroFlow
         return (used.Any(m => m.Asks.Contains("mic")), used.Any(m => m.Asks.Contains("camera")));
     }
 
-    private static IEnumerable<string> Texts(JsonElement e) => e.ValueKind switch
-    {
-        JsonValueKind.String => [e.GetString()!],
-        JsonValueKind.Array => e.EnumerateArray().SelectMany(Texts),
-        JsonValueKind.Object => e.EnumerateObject().SelectMany(p => Texts(p.Value)),
-        _ => [],
-    };
+    /// <summary>The Control Deck pads that show macros.</summary>
+    private static readonly string[] DeckPads = ["macro-pad", "focus-profile", "meeting-profile"];
 
     private static string ProgramName(string program) => program.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? program[..^4].Trim() : program;
 
