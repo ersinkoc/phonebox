@@ -26,13 +26,14 @@ public sealed class ComputerState(PrivacyMonitor privacy, ObsMonitor obs) : IDis
     private long _frontAt;
 
     /// <summary>The name of the app that owns the foreground window, or null when it cannot be told. With
-    /// <paramref name="once"/>, a reader that has only just been started gets a moment to answer.</summary>
+    /// <paramref name="once"/> it is read now, as the next step of a macro can type into that window, and a reader that
+    /// has only just been started gets a moment to answer; otherwise it can be 1.5 seconds old.</summary>
     internal string? FrontApp(bool once = false)
     {
         if (FrontProbe is not null) return FrontProbe();
         lock (_frontLock)
         {
-            if (_frontAt != 0 && Environment.TickCount64 - _frontAt < 1500 && !(once && _front is null)) return _front;
+            if (!once && _frontAt != 0 && Environment.TickCount64 - _frontAt < 1500) return _front;
             // timed from the end of the probe: osascript or xdotool can take up to 2 s, and every app-in-front rule in
             // the same pass must reuse that answer instead of starting its own probe
             _front = Read(null);

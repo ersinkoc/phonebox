@@ -72,6 +72,22 @@ public sealed class MacroComputerConditionTests : IDisposable
     }
 
     [Fact]
+    public void AMacroReadsTheAppInFrontAgainAndNotWhatARuleJustSaw()
+    {
+        string? front = "code";
+        var probes = 0;
+        _computer.FrontReader = limit => { if (limit is null) probes++; return front; };
+        Assert.Equal("code", _computer.FrontApp());
+        front = "chat";
+        Assert.Equal("code", _computer.FrontApp()); // the rules share one reading for a moment
+        Assert.Equal(1, probes);
+        Assert.False(Holds("app-in-front:code")); // but a macro would type into the chat
+        Assert.True(Holds("app-in-front:chat"));
+        front = null;
+        Assert.False(Holds("app-in-front:chat")); // can't be told any more
+    }
+
+    [Fact]
     public void TheMicrophoneAndTheCameraAreReadOnTheirOwn()
     {
         _mic = ["Teams"];
