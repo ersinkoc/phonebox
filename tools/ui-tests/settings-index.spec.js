@@ -229,6 +229,22 @@ test('the call filter is off by default, picks the source Android filters, and g
   await expect(filter).toBeChecked();
 });
 
+test('Revert also forgets a microphone source that was never saved', async ({ page }) => {
+  const filter = page.getByLabel("Use the phone's call filter", { exact: true });
+  await openOn(page, 'linux', '#s/device/phoneMic');
+  await page.evaluate(() => {
+    cfg.phoneMic.source = 'mic-voice-communication';
+    saved = JSON.stringify(cfg);
+    cfg.phoneMic.source = 'mic-unprocessed';
+    bindForm(); changed();
+  });
+  await expect(filter).not.toBeChecked();
+  await page.locator('#revert').click();
+  await expect(filter).toBeChecked();
+  await filter.evaluate((el) => el.click());
+  expect(await page.evaluate(() => cfg.phoneMic.source)).toBe('mic-camcorder');
+});
+
 test('a filter with no match says so and keeps a way back', async ({ page }) => {
   await page.goto('/settings/#s/device/display');
   await page.locator('#idxFilter').fill('zzzz');

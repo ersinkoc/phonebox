@@ -11683,7 +11683,7 @@ function trDrawList() {
 
 $('save').onclick = save;
 // one step in the pictures' queue: a picture chosen while it waits is uploaded after it, never halfway through
-$('revert').onclick = () => !phoneActionPending && queuePicture(() => { cfg = JSON.parse(saved); forgetDeckPics(); renderPages(); renderDeck(); renderRules(); renderCalendars(); renderFeeds(); renderMediaApps(); renderCameras(); renderConsole(); renderNetAdapters(); renderPhones(); renderCharge(); renderTranslations(); bindForm(); if (githubHostsWanted) loadGitHubHosts(true); else resetGitHubHosts(); changed(); return restorePictures(); });
+$('revert').onclick = () => !phoneActionPending && queuePicture(() => { cfg = JSON.parse(saved); delete document.querySelector('[data-type="callFilter"]').dataset.plain; forgetDeckPics(); renderPages(); renderDeck(); renderRules(); renderCalendars(); renderFeeds(); renderMediaApps(); renderCameras(); renderConsole(); renderNetAdapters(); renderPhones(); renderCharge(); renderTranslations(); bindForm(); if (githubHostsWanted) loadGitHubHosts(true); else resetGitHubHosts(); changed(); return restorePictures(); });
 // With two or more phones connected, the arrow next to Open on phone lists them (#1320). The ticks last until the page
 // is reloaded and are never saved: nothing ticked opens on every phone, as before.
 let openPhoneIds = new Set();
