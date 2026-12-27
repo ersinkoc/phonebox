@@ -255,3 +255,46 @@ test('the widget speaks the chosen language', async ({ page }) => {
   await expect(row(page, 'Key Light').getByLabel('Farbtemperatur')).toBeVisible();
   await expect(row(page, 'Key Light')).toContainText('An');
 });
+
+const RGB = { ...LIGHTS, openRgb: { enabled: true, port: 6742 } };
+
+test('an OpenRGB device has a switch, and one that cannot be switched on says why', async ({ page }) => {
+  await open(page, config({ control: true }, { lights: RGB }));
+  const keyboard = row(page, 'Keyboard').getByRole('button'), memory = row(page, 'Memory');
+  await expect(keyboard).toHaveAttribute('aria-pressed', 'true');
+  await expect(row(page, 'Keyboard').getByLabel('Brightness')).toBeHidden();
+  await keyboard.click();
+  await expect(keyboard).toHaveAttribute('aria-pressed', 'false');
+  await expect(memory).toContainText('Off · PhoneBox did not switch this off. Load a profile, or set it in OpenRGB');
+  await expect(memory.getByRole('button')).toBeDisabled();
+  expect(await memory.locator('.lt-state').evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1); // all of it can be read
+});
+
+test('a saved profile is loaded with a tap, by its id', async ({ page }) => {
+  await open(page, config({ control: true }, { lights: RGB }));
+  const group = page.getByRole('group', { name: 'Profiles' });
+  await expect(group.getByRole('button')).toHaveText(['Evening', 'Work']);
+  await group.getByRole('button', { name: 'Work' }).click();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('pb-demo-light-profile')))).toBe('rgb:work');
+});
+
+test('profiles are not offered by a widget that only shows the lights, or that is for one light', async ({ page }) => {
+  await open(page, config({}, { lights: RGB }));
+  await expect(row(page, 'Memory')).toContainText('Off');
+  await expect(row(page, 'Memory')).not.toContainText('OpenRGB');
+  await expect(page.locator('.lt-profiles')).toHaveCount(0);
+  await open(page, config({ control: true, light: 'keyboard' }, { lights: RGB }));
+  await expect(row(page, 'Keyboard')).toBeVisible();
+  await expect(page.locator('.lt-row')).toHaveCount(1);
+  await expect(page.locator('.lt-profiles')).toHaveCount(0);
+});
+
+test('OpenRGB is switched on with its port in Settings, and is off at first', async ({ page }) => {
+  await open(page, config({}), '/settings/#s/connections/lights');
+  const card = page.locator('#lightsCard');
+  await expect(card.getByLabel('Read OpenRGB on this computer')).not.toBeChecked();
+  await card.locator('label.switch', { has: page.locator('[data-bind="lights.openRgb.enabled"]') }).click();
+  await card.locator('#openRgbPort').fill('6800');
+  await page.locator('#save').click();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('pb-demo-config')).lights.openRgb)).toEqual({ enabled: true, port: 6800 });
+});
