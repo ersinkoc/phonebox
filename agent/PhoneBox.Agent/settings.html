@@ -2360,6 +2360,7 @@ codex</pre>
 <script src="../panel/locale-zz-notify-sound-key.js"></script>
 <script src="../panel/locale-zz-eink-contrast.js"></script>
 <script src="../panel/locale-zz-quota-active-hours.js"></script>
+<script src="../panel/locale-zz-battery-gauge.js"></script>
 <script src="../panel/i18n.js"></script>
 <script src="../panel/translation-notes.js"></script>
 <script src="../panel/appearance.js"></script>
@@ -4369,8 +4370,7 @@ function outputEdit(w, stack, id) {
 function syncOutputPictureControls() {
   for (const el of document.querySelectorAll('[data-output-picture]')) el.disabled = !!saving;
 }
-function outputDeviceRow(check, name, value, edit, choose) {
-  const title = t('s.output.icon') + ' · ' + name;
+function devicePictureRow(check, title, value, edit, choose, choices = outputChoices) {
   const picker = h('div', { class: 'output-picker', hidden: true });
   const toggle = h('button', { class: 'btn sm', type: 'button', title, 'aria-label': title, 'aria-expanded': 'false',
     onclick: () => { picker.hidden = !picker.hidden; toggle.setAttribute('aria-expanded', String(!picker.hidden)); } });
@@ -4414,15 +4414,15 @@ function outputDeviceRow(check, name, value, edit, choose) {
   } });
   function render(current) {
     let preview = icon('image');
-    if (outputChoices.includes(current)) preview = emo(current);
+    if (choices.includes(current)) preview = emo(current);
     else if (typeof current === 'string' && /^[a-f0-9]{64}$/.test(current)) {
       preview = h('img', { alt: '', src: outputPreviews.get(current) || '/api/shortcuts/icon?output=true&id=' + current,
         onerror: (e) => e.target.replaceWith(icon('image')) });
     }
     toggle.replaceChildren(preview, icon('chevron-down'));
-    picker.replaceChildren(h('div', { class: 'opts' }, outputChoices.map((symbol) =>
+    picker.replaceChildren(choices.length ? h('div', { class: 'opts' }, choices.map((symbol) =>
       h('button', { type: 'button', class: 'icon-btn', title: symbol, 'aria-label': symbol, 'aria-pressed': String(symbol === current),
-        onclick: () => select(symbol) }, emo(symbol)))),
+        onclick: () => select(symbol) }, emo(symbol)))) : '',
       h('div', { class: 'row' }, file,
         h('button', { type: 'button', class: 'btn sm', 'data-output-picture': '', disabled: !!saving, onclick: () => file.click() }, t('s.k.upload') + '…'),
         h('button', { type: 'button', class: 'btn sm', disabled: !current, onclick: () => select(null) }, t('s.k.remove')),
@@ -4439,22 +4439,31 @@ function outputIconMap(widget) {
 
 // A slow upload can outlive its inspector. Never call the old stack editor's save callback: it would
 // write back its entire snapshot, undoing any card moves, removals or changes made in the meantime.
-function finishDetachedOutputUpload(page, output, stack, id, previous, next) {
-  const original = stack?.parent || output;
+function finishDetachedPictureUpload(page, owner, stack, id, previous, next) {
+  const original = stack?.parent || owner;
   if (!cfg.pages.includes(page)) return;
   // New widgets have no id until the first save.
   const widget = page.widgets.find(w => original.id ? w.id === original.id : w === original);
   if (!widget || widget.type !== original.type) return;
   const cards = stack && getStackItems(widget, stack.option);
   const target = stack ? cards.find(card => card.id === stack.cardId) : widget;
-  if (target?.type !== 'audio-outputs') return;
-  const icons = outputIconMap(target);
-  if (icons.get(id) !== previous) return; // a newer choice wins
-  icons.set(id, next);
+  if (target?.type !== owner.type) return;
+  let key, value;
+  if (target.type === 'batteries') {
+    if ((target.options?.picture || '') !== (previous || '')) return;
+    key = 'picture';
+    value = next;
+  } else {
+    const icons = outputIconMap(target);
+    if (icons.get(id) !== previous) return; // a newer choice wins
+    icons.set(id, next);
+    key = 'outputIcons';
+    value = Object.fromEntries(icons);
+  }
   if (stack) {
-    target.options = { ...target.options, outputIcons: Object.fromEntries(icons) };
+    target.options = { ...target.options, [key]: value };
     setWOpt(widget, stack.option.key, cards);
-  } else setWOpt(widget, 'outputIcons', Object.fromEntries(icons));
+  } else setWOpt(widget, key, value);
   if (curPage()?.widgets[selWidget] === widget) renderInspector();
 }
 
@@ -4465,6 +4474,42 @@ function nasServerType(w) {
   const s = want ? servers.find((x) => String(x.name || '').trim().toLowerCase() === want) : servers[0];
   return ['unraid', 'synology'].includes(s?.type) ? s.type : 'truenas';
 }
+// Battery reports carry a kind and a name, not a hardware id. Retain previously seen choices
+// while Settings is open, and always keep the saved choice even if the device is asleep.
+const seenBatteries = new Map();
+function batteryDeviceField(label, selected, choose) {
+  const select = h('select', { 'aria-label': label,
+    onchange: () => choose(select.value) });
+  const fill = (live) => {
+    const value = live ? select.value : typeof selected === 'string' ? selected : '';
+    const devices = new Map(seenBatteries);
+    if (value && value !== 'phone' && !devices.has(value)) devices.set(value, value.slice(value.indexOf(':') + 1));
+    select.replaceChildren(h('option', { value: '' }, t('s.batteries.choose')),
+      h('option', { value: 'phone' }, window.PhoneBoxI18n.tp('This phone')),
+      ...[...devices].map(([id, name]) => h('option', { value: id },
+        live && !live.has(id) ? name + ' (' + t('s.js.unavailable') + ')' : name)));
+    select.value = value;
+  };
+  const refresh = h('button', { type: 'button', class: 'btn sm', onclick: load }, t('s.js.refresh'));
+  async function load() {
+    refresh.disabled = true;
+    try {
+      const res = await fetch('/api/batteries');
+      const live = new Set();
+      if (res.ok) for (const device of (await res.json()).devices || []) {
+        const id = device.kind + ':' + device.name;
+        seenBatteries.set(id, device.name);
+        live.add(id);
+      }
+      fill(live);
+    } catch (_) { fill(new Set()); }
+    finally { refresh.disabled = false; }
+  }
+  fill(null);
+  load();
+  return h('div', { class: 'row', style: { gap: '8px' } }, select, refresh);
+}
+
 function optionField(w, o, onValChange, stack) {
   const field = buildOptionField(w, o, onValChange, stack);
   field.dataset.inspectorField = stack ? 'card:' + o.key : 'option:' + o.key;
@@ -4806,6 +4851,16 @@ function buildOptionField(w, o, onValChange, stack) {
       load();
       return field(h('div', { class: 'row', style: { gap: '8px' } }, select, h('button', { class: 'btn sm', onclick: load }, t('s.js.refresh'))));
     }
+    case 'battery-device':
+      return field(batteryDeviceField(label, v, value => set(o.key, value)));
+    case 'battery-picture': {
+      const page = curPage();
+      const row = devicePictureRow(h('span', {}, label), label, v, outputEdit(w, stack, o.key), (next, replaced, previous) => {
+        if (replaced) return finishDetachedPictureUpload(page, w, stack, o.key, previous, next);
+        set(o.key, next || '');
+      }, []);
+      return h('div', { class: 'field' }, row);
+    }
     case 'device-list': {
       // The audio devices of the option's direction (o.group): the ticked ones are the only ones the widget shows,
       // and none ticked shows them all.
@@ -4827,8 +4882,8 @@ function buildOptionField(w, o, onValChange, stack) {
         const live = new Set((items || []).map((item) => item.id));
         devices = items;
         const icons = outputs ? outputIconMap(w) : new Map();
-        const deviceRow = (id, text) => outputs ? outputDeviceRow(check(id, text), text, icons.get(id), outputEdit(w, stack, id), (next, replaced, previous) => {
-          if (!list.isConnected) return finishDetachedOutputUpload(page, w, stack, id, previous, next);
+        const deviceRow = (id, text) => outputs ? devicePictureRow(check(id, text), t('s.output.icon') + ' · ' + text, icons.get(id), outputEdit(w, stack, id), (next, replaced, previous) => {
+          if (!list.isConnected) return finishDetachedPictureUpload(page, w, stack, id, previous, next);
           const updated = outputIconMap(w);
           if (replaced && updated.get(id) !== previous) return;
           if (next) updated.set(id, next); else updated.delete(id);
