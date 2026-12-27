@@ -206,12 +206,67 @@ public sealed class ScreenControlTests : IDisposable
         DisplayLayout.Fake = () => [Main, moved];
         Send("moveto"); Send("mousedown"); Send("rightClick"); Send("click");
         Assert.Equal(2, _calls.Count);
-        // another phone, whose picture is of now, is not held back
+        // another phone, whose picture is of now, is not held back and does not clear phone a's rejected moveto
         Send("moveto", "b"); Send("click", "b");
+        Assert.Equal(4, _calls.Count);
+        Send("click", "a");
         Assert.Equal(4, _calls.Count);
         DisplayLayout.Show("a", 2, moved);
         Send("moveto"); Send("click");
         Assert.Equal(6, _calls.Count);
+    }
+
+    [Fact]
+    public async Task ClosingAnotherPhonesSocketDoesNotReleaseAHeldButton()
+    {
+        var store = Store();
+        var holder = new FakeSocket(["{\"type\":\"mousedown\"}"]);
+        var bystander = new FakeSocket([]);
+        var holderTask = TrackpadHandler.HandleWebSocketAsync(holder, store, null, default, deviceId: "holder");
+        await holder.Drained.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(["mouseDown"], _calls.Select(c => c.Action));
+
+        // another phone's socket opens and closes: the holder's drag stays held
+        bystander.CloseNow();
+        await TrackpadHandler.HandleWebSocketAsync(bystander, store, null, default, deviceId: "other");
+        Assert.Equal(["mouseDown"], _calls.Select(c => c.Action));
+
+        // closing the holding socket itself releases the button
+        holder.CloseNow();
+        await holderTask.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(["mouseDown", "mouseUp"], _calls.Select(c => c.Action));
+    }
+
+    private sealed class FakeSocket(IEnumerable<string> messages) : System.Net.WebSockets.WebSocket
+    {
+        private readonly Queue<byte[]> _inbox = new(messages.Select(System.Text.Encoding.UTF8.GetBytes));
+        private readonly TaskCompletionSource _close = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private System.Net.WebSockets.WebSocketState _state = System.Net.WebSockets.WebSocketState.Open;
+        public TaskCompletionSource Drained { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public void CloseNow() => _close.TrySetResult();
+
+        public override System.Net.WebSockets.WebSocketCloseStatus? CloseStatus => null;
+        public override string? CloseStatusDescription => null;
+        public override System.Net.WebSockets.WebSocketState State => _state;
+        public override string? SubProtocol => null;
+        public override void Abort() => _state = System.Net.WebSockets.WebSocketState.Aborted;
+        public override Task CloseAsync(System.Net.WebSockets.WebSocketCloseStatus s, string? d, CancellationToken ct) { _state = System.Net.WebSockets.WebSocketState.Closed; return Task.CompletedTask; }
+        public override Task CloseOutputAsync(System.Net.WebSockets.WebSocketCloseStatus s, string? d, CancellationToken ct) { _state = System.Net.WebSockets.WebSocketState.Closed; return Task.CompletedTask; }
+        public override void Dispose() { }
+        public override Task SendAsync(ArraySegment<byte> b, System.Net.WebSockets.WebSocketMessageType t, bool e, CancellationToken ct) => Task.CompletedTask;
+        public override async Task<System.Net.WebSockets.WebSocketReceiveResult> ReceiveAsync(ArraySegment<byte> buffer, CancellationToken ct)
+        {
+            if (_inbox.Count > 0)
+            {
+                var bytes = _inbox.Dequeue();
+                bytes.CopyTo(buffer.Array!, buffer.Offset);
+                return new(bytes.Length, System.Net.WebSockets.WebSocketMessageType.Text, true);
+            }
+            Drained.TrySetResult();
+            await _close.Task.WaitAsync(ct);
+            _state = System.Net.WebSockets.WebSocketState.CloseReceived;
+            return new(0, System.Net.WebSockets.WebSocketMessageType.Close, true);
+        }
     }
 
     [Fact]
