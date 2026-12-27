@@ -2,15 +2,15 @@ import { LOCALE, api, curPage, h, haptic, pages, t, toast, tp } from '../main.js
 import { W } from '../registry.js';
 import { every } from './helpers.js';
 
-// ---------------------------------------------------------------- lights (Elgato, Philips Hue)
+// ---------------------------------------------------------------- lights (Elgato, Philips Hue, OpenRGB)
 // The agent asks the lights in Settings › Connections › Lights only while a Lights widget shows them. This reads /api/lights:
 // ids, names and how each light is set, never an address. With the widget's control option on (off by default) a change goes
 // back as the light's id and one value, and the agent checks the asking widget again.
 
 const RANGES = { brightness: [1, 100, 1], temperature: [2900, 7000, 50] };
 const show = { brightness: (v) => (v / 100).toLocaleString(LOCALE, { style: 'percent' }), temperature: (v) => v.toLocaleString(LOCALE, { useGrouping: false }) + ' K' };
-const BRIDGE = 'hue:'; // the row that stands for a Hue bridge's lights while it has not listed them
-const ERR = (kind) => 'w.lights.err.' + (['network', 'notLocal', 'notLight', 'hue', 'hueAgain', 'hueOther'].includes(kind) ? kind : 'network');
+const WHOLE = ['hue:', 'rgb:']; // the row that stands for a Hue bridge's lights, or OpenRGB's, while they are not listed
+const ERR = (kind) => 'w.lights.err.' + (['network', 'notLocal', 'notLight', 'hue', 'hueAgain', 'hueOther', 'openRgb', 'openRgbOther'].includes(kind) ? kind : 'network');
 
 W.lights = {
   needs: ['tick'],
@@ -21,18 +21,34 @@ W.lights = {
     const rows = new Map(); // light id → its row, updated in place so a poll never ends a drag
     const sent = new Map(); // light id → its changes without an answer yet: they hold that light only
     const busy = (id) => sent.get(id) > 0;
-    let shown = '';
+    let shown = '', offered = '';
+    // the profiles saved in OpenRGB: the agent sends them only to a phone with a widget that may load them
+    const profiles = h('div', 'lt-profiles');
+    profiles.setAttribute('role', 'group');
+    profiles.setAttribute('aria-label', t('w.lights.profiles'));
 
-    const send = async (light, field, value, target = rows.get(light)?.target) => {
+    const change = async (key, path, query) => {
       haptic();
-      sent.set(light, (sent.get(light) || 0) + 1);
+      sent.set(key, (sent.get(key) || 0) + 1);
       try {
-        const q = new URLSearchParams({ widget: `${page.id}/${w.id}`, [field]: String(value), target: target || '' });
-        await api(`/lights/set/${encodeURIComponent(light)}?${q}`, 'POST', 10000); // a light that is off the network takes the agent a few seconds
+        await api(`/lights/${path}?${new URLSearchParams({ widget: `${page.id}/${w.id}`, ...query })}`, 'POST', 10000); // a light that is off the network takes the agent a few seconds
       } catch (e) {
         toast(e.status === 429 ? tp('Too many taps. Try again in a moment.') : t(e.status ? 'w.lights.refused' : 'panel.pcNoAnswer'), 'err');
-      } finally { sent.set(light, sent.get(light) - 1); }
+      } finally { sent.set(key, sent.get(key) - 1); }
       await load(); // what the light made of it, or its old state after a refusal
+    };
+    const send = (light, field, value, target = rows.get(light)?.target) =>
+      change(light, `set/${encodeURIComponent(light)}`, { [field]: String(value), target: target || '' });
+    const offer = (list) => {
+      const key = JSON.stringify(list);
+      if (key === offered) return;
+      offered = key;
+      if (list.length) body.append(profiles); else profiles.remove();
+      profiles.replaceChildren(...list.map((p) => {
+        const b = h('button', 'lt-profile', p.name);
+        b.addEventListener('click', () => { if (!busy('profile')) change('profile', `profile/${encodeURIComponent(p.id)}`, {}); });
+        return b;
+      }));
     };
 
     const slider = (light, field) => {
@@ -80,10 +96,11 @@ W.lights = {
       r.on = ok ? l.on : null;
       r.name.textContent = l.name;
       r.state.textContent = l.state === 'error' ? t(ERR(l.errorKind)) : !ok ? t('panel.connecting')
-        : [t(l.on ? 'w.lights.on' : 'w.lights.off'), ...(control ? [] : ['brightness', 'temperature'].map((f) => (l[f] == null ? null : show[f](l[f]))))].filter(Boolean).join(' · ');
+        : [t(l.on ? 'w.lights.on' : 'w.lights.off'), ...(control ? [] : ['brightness', 'temperature'].map((f) => (l[f] == null ? null : show[f](l[f])))), control && l.locked ? t('w.lights.locked.' + (l.locked === 'noOff' ? 'noOff' : 'noOn')) : null].filter(Boolean).join(' · ');
       r.el.classList.toggle('on', r.on === true);
       r.el.classList.toggle('error', l.state === 'error');
-      if (control) { r.head.disabled = !ok; r.head.setAttribute('aria-pressed', String(r.on === true)); }
+      r.el.classList.toggle('locked', control && !!l.locked);
+      if (control) { r.head.disabled = !ok || !!l.locked; r.head.setAttribute('aria-pressed', String(r.on === true)); }
       for (const [field, s] of Object.entries(r.sliders)) s.set(ok ? l[field] : null, ...(field === 'temperature' ? [l.minTemperature ?? undefined, l.maxTemperature ?? undefined] : []));
     };
     const say = (key) => { shown = ''; rows.clear(); body.replaceChildren(h('div', 'empty', t(key))); };
@@ -93,7 +110,7 @@ W.lights = {
       // configured, but none for this phone: a widget not saved yet, or a name no light has
       if (!a.lights.length) return say(!a.configured ? 'w.lights.none' : want ? 'w.lights.notFound' : 'w.loading');
       let list = a.lights.filter((l) => !want || l.name.toLowerCase() === want);
-      if (!list.length) list = a.lights.filter((l) => l.id === BRIDGE); // the light may be one of the bridge's
+      if (!list.length) list = a.lights.filter((l) => WHOLE.includes(l.id)); // the light may be one of theirs
       const key = JSON.stringify(list.map((l) => l.id));
       if (!list.length) return say('w.lights.notFound');
       const fresh = key !== shown;
@@ -102,7 +119,9 @@ W.lights = {
         rows.clear();
         for (const l of list) rows.set(l.id, build(l.id));
         body.replaceChildren(...[...rows.values()].map((r) => r.el));
+        offered = '';
       }
+      offer(control && !want && a.profiles || []);
       for (const l of list) if (fresh || !busy(l.id)) draw(l);
     };
 

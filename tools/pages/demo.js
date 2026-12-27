@@ -1480,7 +1480,7 @@
       store.set('pb-demo-hue', hue.asked ? { on: true, host } : { ...hue, asked: true });
       return json(hue.asked ? { paired: true, host, errorKind: null } : { paired: !!hue.on, host: null, errorKind: 'button' });
     }
-    if (path === '/api/lights' || (path.startsWith('/api/lights/set/') && method === 'POST')) {
+    if (path === '/api/lights' || (/^\/api\/lights\/(set|profile)\//.test(path) && method === 'POST')) {
       const c = await config(), l = c.lights || { enabled: true, elgato: [{ name: 'Key Light' }, { name: 'Fill Light' }] };
       const set = { 'key-light': { on: true, brightness: 42, temperature: 4700 }, 'fill-light': { on: false, brightness: 20, temperature: 3400 },
         'hue:sofa': { on: true, brightness: 64, temperature: 2700 }, 'hue:shelf': { on: false, brightness: 30, temperature: null }, ...store.get('pb-demo-lights', {}) };
@@ -1491,8 +1491,18 @@
       if (l.enabled && store.get('pb-demo-hue', {}).on) {
         for (const [id, name, range] of [['hue:shelf', 'Shelf', {}], ['hue:sofa', 'Sofa', { minTemperature: 2000, maxTemperature: 6500 }]]) lights.push({ id, name, state: 'connected', errorKind: null, ...set[id], ...range, target: 'demo-' + id });
       }
-      if (path === '/api/lights') return json({ enabled: !!l.enabled, configured: lights.length > 0, lights });
+      if (l.enabled && l.openRgb?.enabled) {
+        for (const [id, name, locked] of [['rgb:keyboard', 'Keyboard', null], ['rgb:memory', 'Memory', 'noOn']]) lights.push({ id, name, state: 'connected', errorKind: null, on: !locked, ...set[id], brightness: null, temperature: null, locked, target: '' });
+      }
+      const profiles = l.enabled && l.openRgb?.enabled ? [{ id: 'rgb:evening', name: 'Evening' }, { id: 'rgb:work', name: 'Work' }] : [];
+      if (path === '/api/lights') return json({ enabled: !!l.enabled, configured: lights.length > 0, lights, profiles });
       const w = panelWidget(c, q.get('widget'), 'lights'), want = String(w?.options?.light || '').trim().toLowerCase();
+      if (path.startsWith('/api/lights/profile/')) {
+        const profile = profiles.find((x) => x.id === decodeURIComponent(path.slice('/api/lights/profile/'.length)));
+        if (!profile || want || w?.options?.control !== true) return json({ error: 'This light is not on a Lights widget that may control it.', code: 'not-allowed' }, 403);
+        store.set('pb-demo-light-profile', profile.id);
+        return json({ ok: true });
+      }
       const light = lights.find((x) => x.id === decodeURIComponent(path.slice('/api/lights/set/'.length)) && (!want || x.name.toLowerCase() === want));
       if (!l.enabled || !light || w?.options?.control !== true) return json({ error: 'This light is not on a Lights widget that may control it.', code: 'not-allowed' }, 403);
       if (q.get('target') !== light.target) return json({ error: 'This is not the light the panel showed.', code: 'changed' }, 409);
