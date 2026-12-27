@@ -1,5 +1,6 @@
-/* Hybrid Lyrics Studio: true edge-to-edge fullscreen Android stage + scrollable PWA Studio Controller with Live Preview & Apply. */
+/* Hybrid Lyrics Studio: true edge-to-edge fullscreen Android stage + scrollable PWA Studio Controller with Live Preview, Lyrics Pic Studio & Apply. */
 import { API, api, h, haptic, media } from '../main.js';
+import { createLyricsCardStudio } from './lyrics-card.js';
 
 const DEFAULT_STUDIO = {
   mode: 'wallpaper',
@@ -740,7 +741,41 @@ export function createPwaLyricsController(box, ctx, createStandard, createBrat) 
     h('div', 'lyc-row', h('label', '', 'Speed'), choices('waveSpeed', { slow: 'Slow', medium: 'Normal', fast: 'Fast' })),
     h('div', 'lyc-row', h('label', '', 'Size', sizeLabel), waveSize),
     h('div', 'lyc-row', h('label', '', 'Color'), waveColor));
-  scroller.append(mediaBar, previewCard, actionsBar, comboCard, waveCard, mixCard, canvasBox, tuneCard, fileInput);
+
+  // Top mode switcher: Live Stage (Android controller) vs Lyrics Pic (Lyrics Card Studio)
+  let activeTab = 'stage';
+  const stageTabBtn = document.createElement('button');
+  stageTabBtn.type = 'button';
+  stageTabBtn.className = 'lyc-tab on';
+  stageTabBtn.innerHTML = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg><span>Live Stage</span>';
+  const picTabBtn = document.createElement('button');
+  picTabBtn.type = 'button';
+  picTabBtn.className = 'lyc-tab';
+  picTabBtn.innerHTML = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg><span>Lyrics Pic</span>';
+  const tabBar = h('div', 'lyc-tabs', stageTabBtn, picTabBtn);
+
+  const stagePane = h('div', 'lyc-pane', previewCard, actionsBar, comboCard, waveCard, mixCard, canvasBox, tuneCard, fileInput);
+  const picStudio = createLyricsCardStudio(ctx, () => draft);
+  picStudio.el.hidden = true;
+
+  const setTab = (tab) => {
+    if (activeTab === tab) return;
+    haptic();
+    if (tab === 'pic' && viewer) stopViewer();
+    activeTab = tab;
+    stageTabBtn.classList.toggle('on', tab === 'stage');
+    picTabBtn.classList.toggle('on', tab === 'pic');
+    stageTabBtn.setAttribute('aria-pressed', String(tab === 'stage'));
+    picTabBtn.setAttribute('aria-pressed', String(tab === 'pic'));
+    stagePane.hidden = tab !== 'stage';
+    picStudio.el.hidden = tab !== 'pic';
+    scroller.scrollTop = 0;
+    if (tab === 'pic') picStudio.activate();
+  };
+  stageTabBtn.onclick = () => setTab('stage');
+  picTabBtn.onclick = () => setTab('pic');
+
+  scroller.append(mediaBar, tabBar, stagePane, picStudio.el);
   box.append(scroller);
 
   let lastArt = '';
@@ -882,12 +917,13 @@ export function createPwaLyricsController(box, ctx, createStandard, createBrat) 
   return {
     update(kind) {
       paintMedia();
+      if (activeTab === 'pic') picStudio.update();
       if (viewer) {
         viewer.update?.(kind);
         updateGap(stage, viewerWave, viewer, draft);
       }
     },
-    destroy() { movie.destroy(); stopViewer(); window.removeEventListener('phonebox-lyrics-studio', onStudioEvent); },
+    destroy() { movie.destroy(); stopViewer(); picStudio.destroy(); window.removeEventListener('phonebox-lyrics-studio', onStudioEvent); },
   };
 }
 
