@@ -144,9 +144,16 @@ public sealed class MacroComputerConditionTests : IDisposable
 
         // the phones keep the last reading, a condition goes by it only for a while
         Assert.Equal(["Teams"], privacy.Apps(camera: false, TimeSpan.FromSeconds(10)));
+        using var computer = new ComputerState(privacy, new ObsMonitor(store, NullLogger<ObsMonitor>.Instance));
+        Shortcuts.Computer = computer;
+        Assert.True(Holds("mic"));
+        Assert.True(Holds("mic:teams"));
         privacy.Now = () => Environment.TickCount64 + PrivacyMonitor.StaleMs + 1;
         Assert.Null(privacy.Apps(camera: false, TimeSpan.FromSeconds(10)));
         Assert.Null(privacy.Apps(camera: false, null)); // what the rules ask
+        Assert.False(Holds("mic")); // too old, and it can't be read again
+        Assert.False(Holds("mic:teams"));
+        Assert.Equal(["Teams"], privacy.Snapshot()!.MicApps);
         await privacy.StopAsync(default);
     }
 
