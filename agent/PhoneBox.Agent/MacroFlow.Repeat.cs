@@ -76,7 +76,8 @@ internal static partial class MacroFlow
         if (i > 0 && !step[..i].Trim().Equals("keys", StringComparison.OrdinalIgnoreCase)) return false;
         try
         {
-            return KeySender.Parse(step[(i > 0 ? i + 1 : 0)..]).Any(c => c.Contains("win") && (c.Count == 2 && c.Contains("l") || c.Count == 3 && c.Contains("ctrl") && c.Contains("q")));
+            return KeySender.Parse(step[(i > 0 ? i + 1 : 0)..]).Select(c => c.ToHashSet()) // a key named twice is still one key
+                .Any(c => c.SetEquals(["win", "l"]) || c.SetEquals(["win", "ctrl", "q"]));
         }
         catch (ArgumentException) { return false; } // no keys: it says so when it runs
     }
@@ -96,8 +97,8 @@ internal static partial class MacroFlow
         return new Leave(() => { _ends = outer; lock (InRun) InRun.Remove(macro.Id); });
     }
 
-    /// <summary>Whether this is a macro that repeats and has not ended yet.</summary>
-    internal static bool IsRunning(Shortcut sc) { lock (InRun) return sc.Cmd == "builtin:macro" && InRun.Contains(sc.Id); }
+    /// <summary>The answer for a macro that already runs, for a caller that has to know its own run did not happen.</summary>
+    internal static string Busy(Shortcut macro) => $"'{macro.Label}' is still running";
 
     private sealed class Leave(Action leave) : IDisposable { public void Dispose() => leave(); }
 
@@ -106,7 +107,11 @@ internal static partial class MacroFlow
     {
         if (_ends is not { } ends) return wait;
         var left = ends - Environment.TickCount64;
-        if (left <= 0) throw new InvalidOperationException($"stopped: a macro with a repeat: may run for {MaxRepeatMs / 1000.0:0.#} seconds");
-        return (int)Math.Min(wait, left);
+        return left > 0 ? (int)Math.Min(wait, left) : throw OutOfTime();
     }
+
+    /// <summary>How long the macro on this thread may still run (ms), or null when it has no limit.</summary>
+    internal static int? Left => _ends is { } ends ? (int)Math.Max(0, ends - Environment.TickCount64) : null;
+
+    internal static InvalidOperationException OutOfTime() => new($"stopped: a macro with a repeat: may run for {MaxRepeatMs / 1000.0:0.#} seconds");
 }

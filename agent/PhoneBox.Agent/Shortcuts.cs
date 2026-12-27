@@ -67,7 +67,9 @@ public static class Shortcuts
 
     /// <returns>An error message, or null on success.</returns>
     /// <param name="number">A number for a key that takes one (see <see cref="ShortcutValues"/>); only a checked value gets here.</param>
-    public static string? Run(AgentConfig cfg, string id, ILogger log, PushStore? push = null, AudioControl? audio = null, bool hold = false, CheckedValue? number = null)
+    /// <param name="press">Somebody pressed the key: while its macro still repeats, a second press does nothing and is no
+    /// error. A rule or battery care leaves this out: it has to know that its run did not happen.</param>
+    public static string? Run(AgentConfig cfg, string id, ILogger log, PushStore? push = null, AudioControl? audio = null, bool hold = false, CheckedValue? number = null, bool press = false)
     {
         var sc = cfg.Shortcuts.FirstOrDefault(s => s.Id == id);
         if (sc is null) return $"no such shortcut: {id}";
@@ -78,23 +80,26 @@ public static class Shortcuts
             if (number is not null) return "a long press takes no value";
             sc = held;
         }
-        return RunCore(cfg, sc, log, push, audio, 0, number);
+        return RunCore(cfg, sc, log, push, audio, 0, number, press);
     }
 
-    private static string? RunCore(AgentConfig? cfg, Shortcut sc, ILogger log, PushStore? push, AudioControl? audio, int depth, CheckedValue? number = null)
+    private static string? RunCore(AgentConfig? cfg, Shortcut sc, ILogger log, PushStore? push, AudioControl? audio, int depth, CheckedValue? number = null, bool press = false)
     {
-        if (MacroFlow.IsRunning(sc))
+        // a macro that repeats runs once at a time and for a limited time; around an on / off key's state too, so a second
+        // press does not switch it
+        var repeats = MacroFlow.Repeats(sc, cfg);
+        using var run = repeats ? MacroFlow.Enter(sc) : null;
+        if (repeats && run is null)
         {
-            // a second press does nothing, not even to an on / off key; a macro that calls this one can't go on as if it had run
-            if (depth > 0) return $"'{sc.Label}' is still running";
+            if (!press) return MacroFlow.Busy(sc);
             log.LogInformation("shortcut: {Label} is still running, so it is not started again", sc.Label);
             return null;
         }
-        if (!sc.Toggle) return Execute(sc, log, cfg, depth, push, audio, number);
+        if (!sc.Toggle) return ExecuteCore(sc, log, cfg, depth, push, audio, number);
         if (number is not null) return "an on / off key takes no value";
         var on = State(sc, push, audio) ?? false;
-        var target = on && (sc.OffCmd ?? sc.OffArgs) is not null ? new Shortcut { Id = sc.Id, Label = sc.Label, Cmd = sc.OffCmd ?? sc.Cmd, Args = sc.OffArgs, Cwd = sc.Cwd, Steps = sc.OffCmd is null ? sc.Steps : null, SubPage = sc.SubPage } : sc;
-        var err = Execute(target, log, cfg, depth, push, audio);
+        var target = on && (sc.OffCmd ?? sc.OffArgs) is not null ? new Shortcut { Label = sc.Label, Cmd = sc.OffCmd ?? sc.Cmd, Args = sc.OffArgs, Cwd = sc.Cwd, Steps = sc.OffCmd is null ? sc.Steps : null, SubPage = sc.SubPage } : sc;
+        var err = ExecuteCore(target, log, cfg, depth, push, audio);
         if (err is null && sc.StateKey is null && !HasOwnState(sc.Cmd)) Remembered[sc.Id] = !on;
         return err;
     }
@@ -268,8 +273,17 @@ public static class Shortcuts
     /// <summary>Tests record what a shortcut would press or type instead of sending it to the computer.</summary>
     internal static Action<string>? TestKeys, TestType;
 
-    private static void PressKeys(string spec) { if (TestKeys is { } t) t(spec); else KeySender.SendKeys(spec); }
-    private static void TypeOut(string text) { if (TestType is { } t) t(text); else KeySender.TypeText(text); }
+    private static void PressKeys(string spec) { if (TestKeys is { } t) t(spec); else KeySender.SendKeys(spec, () => MacroFlow.InTime()); }
+    private static void TypeOut(string text)
+    {
+        if (TestType is { } t) { t(text); return; }
+        if (MacroFlow.Left is not { } left) { KeySender.TypeText(text); return; }
+        using var limit = new CancellationTokenSource(left);
+        var typed = KeySender.TryTypeText(text, limit.Token);
+        if (limit.IsCancellationRequested) throw MacroFlow.OutOfTime();
+        // Windows does not report a refused typing without a limit either
+        if (!typed && !OperatingSystem.IsWindows()) throw new InvalidOperationException("the computer refused the typing");
+    }
 
     private const string ClipboardTag = "{clipboard}";
     private const int MaxClipboardChars = 10_000;
@@ -335,6 +349,13 @@ public static class Shortcuts
     /// <returns>An error message, or null on success.</returns>
     public static string? Execute(Shortcut sc, ILogger log, AgentConfig? cfg = null, int depth = 0, PushStore? push = null, AudioControl? audio = null, CheckedValue? number = null)
     {
+        if (!MacroFlow.Repeats(sc, cfg)) return ExecuteCore(sc, log, cfg, depth, push, audio, number);
+        using var run = MacroFlow.Enter(sc);
+        return run is null ? MacroFlow.Busy(sc) : ExecuteCore(sc, log, cfg, depth, push, audio, number);
+    }
+
+    private static string? ExecuteCore(Shortcut sc, ILogger log, AgentConfig? cfg, int depth, PushStore? push, AudioControl? audio, CheckedValue? number = null)
+    {
         try
         {
             if (number is not null && (sc.Value is null || !ShortcutValues.CanTake(sc))) throw new InvalidOperationException("this shortcut takes no value");
@@ -356,10 +377,7 @@ public static class Shortcuts
                 case "builtin:macro":
                     if (depth > MaxDepth) throw new InvalidOperationException("macros call each other too deeply");
                     MacroFlow.Check(sc.Steps ?? [], cfg);
-                    if (!MacroFlow.Repeats(sc, cfg)) { RunSteps(sc, log, cfg, depth, push, audio); break; }
-                    // a macro that repeats runs once at a time and for a limited time
-                    using (MacroFlow.Enter(sc) ?? throw new InvalidOperationException($"'{sc.Label}' is still running"))
-                        RunSteps(sc, log, cfg, depth, push, audio);
+                    RunSteps(sc, log, cfg, depth, push, audio);
                     break;
                 case "builtin:wake":
                     // "packets sent", never "the machine is up"
@@ -477,6 +495,7 @@ public static class Shortcuts
             }
             Thread.Sleep(40);
         }
+        MacroFlow.InTime(); // a last wait cut short by the limit is no finished run
     }
 
     /// <summary>A test sees what a key would start instead of starting it (per test: an AsyncLocal, so parallel tests don't mix).</summary>

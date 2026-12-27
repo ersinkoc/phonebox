@@ -3061,7 +3061,7 @@ public partial class Program
             if (!(gate ?? ValueRateGate.Shared).TryTake(id))
                 return Results.Json(new { error = $"At most {ValueRateGate.PerSecond} values a second for one shortcut." }, statusCode: StatusCodes.Status429TooManyRequests);
         }
-        return Shortcuts.Run(cfg, id, log, push, audio, hold, number) is { } error ? Results.Problem(HintOrGeneric(error)) : Results.Ok();
+        return Shortcuts.Run(cfg, id, log, push, audio, hold, number, press: true) is { } error ? Results.Problem(HintOrGeneric(error)) : Results.Ok();
     }
 
     /// <summary>

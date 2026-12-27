@@ -122,12 +122,15 @@ public static class KeySender
     /// </summary>
     internal static bool WinExtended(string k) => k is "numpadenter" or "numpaddivide" or "numlock";
 
-    public static void SendKeys(string spec)
+    /// <param name="beforeEach">Called before each combo; a macro with a time limit throws here once it is over.</param>
+    public static void SendKeys(string spec, Action? beforeEach = null) => SendEach(Parse(spec), Send, beforeEach);
+
+    internal static void SendEach(List<List<string>> combos, Action<List<string>> send, Action? beforeEach)
     {
-        var combos = Parse(spec);
         foreach (var combo in combos)
         {
-            Send(combo);
+            beforeEach?.Invoke();
+            send(combo);
             if (combos.Count > 1) Thread.Sleep(60);
         }
     }

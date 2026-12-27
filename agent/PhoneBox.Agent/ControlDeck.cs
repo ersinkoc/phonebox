@@ -840,7 +840,7 @@ public sealed partial class ControlDeck : BackgroundService
             var focused = await _native.PlatformAction("focus", shortcut.Cmd, null, 0, ct);
             return new(focused, focused ? null : "Windows could not focus the running application");
         }
-        var error = Shortcuts.Run(config, id, _log, _push, _master);
+        var error = Shortcuts.Run(config, id, _log, _push, _master, press: true);
         return new(error is null, error is null ? null : "Configured shortcut failed");
     }
 
