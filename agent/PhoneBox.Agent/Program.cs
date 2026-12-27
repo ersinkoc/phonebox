@@ -267,6 +267,7 @@ builder.Services.AddSingleton(sp => new GameCovers(sp.GetRequiredService<ILogger
 builder.Services.AddSingleton<OtherGames>();
 builder.Services.AddSingleton(sp => new LyricsService(sp.GetRequiredService<ConfigStore>(), sp.GetRequiredService<ILogger<LyricsService>>()));
 AddMonitor<BatteryMonitor>(builder.Services);
+AddMonitor<SpotifyRemoteMonitor>(builder.Services);
 AddMonitor<RuleEngine>(builder.Services);
 AddMonitor<RuleScreenOff>(builder.Services);
 AddMonitor<ChargeGuard>(builder.Services);
@@ -288,9 +289,13 @@ if (UsbTrust.Migrate(configStore, configExisted, configRanBefore, usb.KnownSeria
         app.Services.GetRequiredService<ILogger<UsbTrust>>()))
     app.Services.GetRequiredService<UsbTrust>().StartGrace();
 
-// Now playing shows a Kodi (#1278) and a Sonos speaker (#2555) on the local network too
-var (kodiPlayer, sonosPlayer) = (app.Services.GetRequiredService<KodiMonitor>(), app.Services.GetRequiredService<SonosMonitor>());
-app.Services.GetRequiredService<ControlDeck>().OtherPlayer = () => ControlDeck.FirstPlaying(kodiPlayer.Peek(), sonosPlayer.Peek());
+// Now playing shows active Spotify Connect (iPhone/PWA), Kodi (#1278), and Sonos (#2555) too
+var (spotifyRemote, kodiPlayer, sonosPlayer) = (
+    app.Services.GetRequiredService<SpotifyRemoteMonitor>(),
+    app.Services.GetRequiredService<KodiMonitor>(),
+    app.Services.GetRequiredService<SonosMonitor>());
+app.Services.GetRequiredService<ControlDeck>().OtherPlayer = () =>
+    ControlDeck.FirstPlaying(spotifyRemote.Peek(), kodiPlayer.Peek(), sonosPlayer.Peek());
 // Spectrum bars in Now playing mode follow the shown player's own sound (ControlDeck maps it to its processes or, on Linux, its streams)
 {
     var spectrumDeck = app.Services.GetRequiredService<ControlDeck>();
@@ -2874,10 +2879,11 @@ app.MapPost("/api/phones/{id}/allow", (string id, HttpRequest req, ConfigStore c
     return PhoneAccessResponse(PhoneAccess.SetBlocked(cfg, id, blocked: false, expected, usbLink), cfg);
 });
 
-app.MapGet("/api/art", (int? id, string? t, HttpResponse res, MediaMonitor media, KodiMonitor kodi, SonosMonitor sonos) =>
+app.MapGet("/api/art", (int? id, string? t, HttpResponse res, MediaMonitor media, KodiMonitor kodi, SonosMonitor sonos, SpotifyRemoteMonitor spotifyRemote) =>
 {
     if (!string.IsNullOrWhiteSpace(t)) res.Headers.CacheControl = "private, max-age=86400";
-    return id >= SonosMonitor.FirstArtId ? (sonos.Art(id.Value) is { } cover ? Results.File(cover.Bytes, cover.Mime) : Results.NotFound())
+    return id >= SpotifyRemoteMonitor.FirstArtId ? (spotifyRemote.Art(id.Value) is { } spCover ? Results.File(spCover.Bytes, spCover.Mime) : Results.NotFound())
+        : id >= SonosMonitor.FirstArtId ? (sonos.Art(id.Value) is { } cover ? Results.File(cover.Bytes, cover.Mime) : Results.NotFound())
         : id >= KodiMonitor.FirstArtId ? (kodi.Art(id.Value) is { } picture ? Results.File(picture.Bytes, picture.Mime) : Results.NotFound())
         : media.Art is { } art ? Results.File(art.Bytes, art.Mime) : Results.NotFound();
 });
@@ -2898,13 +2904,19 @@ app.MapGet("/api/media", (HttpRequest req, MediaMonitor media, ControlDeck deck,
 // settings page only (not in Lan.AllowedOverLan): whether a Kodi answers at what is typed
 app.MapPost("/api/kodi/test", async (KodiConfig body, KodiMonitor kodi, CancellationToken ct) => Results.Json(await kodi.Test(body, ct)));
 app.MapPost("/api/sonos/test", async (SonosConfig body, SonosMonitor sonos, CancellationToken ct) => Results.Json(await sonos.Test(body, ct)));
-app.MapPost("/api/media/{action}", async (string action, long? ms, MediaMonitor media, ControlDeck deck, CancellationToken ct) =>
+app.MapPost("/api/media/{action}", async (string action, long? ms, MediaMonitor media, ControlDeck deck, SpotifyRemoteMonitor spotifyRemote, CancellationToken ct) =>
 {
     var outcome = await deck.RunWithMediaFocusAsync(async token =>
     {
         var sysSnapshot = media.Snapshot();
+        var effective = deck.EffectiveMedia(sysSnapshot);
         // the buttons act on the player that is shown, and this one takes none: not on another one behind it
-        if (deck.EffectiveMedia(sysSnapshot) is { ReadOnly: true } shown) return (Ok: false, Media: shown);
+        if (effective is { ReadOnly: true } shown) return (Ok: false, Media: shown);
+        if (effective?.SourceId == SpotifyRemoteMonitor.SourceTag)
+        {
+            var remoteOk = await spotifyRemote.ControlAsync(action, ms, token);
+            return (Ok: remoteOk, Media: deck.EffectiveMedia(media.Snapshot()));
+        }
         if (await deck.TryControlRadioMediaCoreAsync(action, sysSnapshot, token) is { } radioHandled)
             return (Ok: radioHandled, Media: deck.EffectiveMedia(media.Snapshot()));
         var starting = action is "next" or "prev" || (action == "playpause" && sysSnapshot?.Playing != true);
