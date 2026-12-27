@@ -237,6 +237,19 @@ public sealed class ControlDeckCommandTests
         Assert.False((await f.Act("power-plan","unknown")).Ok);
     }
     [Fact]
+    public async Task AProfileEndsAtAMacroThatIsStillRunningButATapOnItsKeyIsFine()
+    {
+        var id = "busy-" + Guid.NewGuid().ToString("N");
+        using var f = new Fixture("""{"profiles":[{"id":"profile","actions":["shortcut:ID"]}]}""".Replace("ID", id),
+            ""","shortcuts":[{"id":"ID","label":"Busy","cmd":"builtin:macro","steps":["repeat:1","endrepeat"]}]""".Replace("ID", id));
+        using (MacroFlow.Enter(new Shortcut { Id = id }))
+        {
+            Assert.False((await f.Act("profile", "profile")).Ok);
+            Assert.True((await f.Act("action", "shortcut:" + id)).Ok);
+        }
+        Assert.True((await f.Act("profile", "profile")).Ok);
+    }
+    [Fact]
     public async Task MissingExplicitProfileDeviceDoesNotWriteAnyLevels()
     {
         using var f=new Fixture("""{"profiles":[{"id":"profile","output":"unplugged","levels":[{"kind":"device","id":"speaker","volume":20,"muted":false}]}]}""");
