@@ -4564,8 +4564,9 @@ function batteryDeviceField(label, selected, choose) {
       }
       fill(live, anonymous, scanned);
       // Give an initial scan time to finish without polling a closed editor or retrying indefinitely.
-      if (scanned === false && attempt < 10) {
-        retry = setTimeout(() => { if (select.isConnected) load(attempt + 1); }, 1000);
+      // Back off after ten seconds to cover two more regular receiver polls.
+      if (scanned === false && attempt < 20) {
+        retry = setTimeout(() => { if (select.isConnected) load(attempt + 1); }, attempt < 10 ? 1000 : 5000);
       }
     } catch (_) { fill(null); }
     finally { refresh.disabled = false; }

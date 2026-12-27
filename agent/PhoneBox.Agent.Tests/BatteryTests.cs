@@ -1638,6 +1638,24 @@ public class BatteryTests
         Assert.True(monitor.Scanned);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void InitialBatteryScanWaitsForReceiverDiscoveryButStopsAfterThreePasses(bool completesOnSecondPass)
+    {
+        using var monitor = new BatteryMonitor(Microsoft.Extensions.Logging.Abstractions.NullLogger<BatteryMonitor>.Instance);
+        monitor.ObserveLogitechDiscovery(false);
+        monitor.TrackFirstScan(Task.CompletedTask);
+        Assert.False(monitor.Scanned);
+
+        monitor.ObserveLogitechDiscovery(completesOnSecondPass);
+        Assert.Equal(completesOnSecondPass, monitor.Scanned);
+        monitor.ObserveLogitechDiscovery(false);
+        Assert.True(monitor.Scanned);
+        monitor.ObserveLogitechDiscovery(false);
+        Assert.True(monitor.Scanned);
+    }
+
     [Fact]
     public void LogitechEnabled_IsOffWithoutTheSetting()
         => Assert.False(new BatteryMonitor(

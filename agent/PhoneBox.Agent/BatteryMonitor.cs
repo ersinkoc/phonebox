@@ -55,7 +55,18 @@ public sealed partial class BatteryMonitor(ILogger<BatteryMonitor> log, ConfigSt
 
     // An empty snapshot is conclusive only after all enabled readers have published.
     // Keep serving partial results while the slower USB queries finish in the background.
-    internal bool Scanned => _firstScan?.IsCompletedSuccessfully == true;
+    private volatile bool _discoveryPending;
+    private int _discoveryAttempts;
+    internal bool Scanned => _firstScan?.IsCompletedSuccessfully == true && !_discoveryPending;
+
+    // One receiver sweep can span several normal 20-second polls. Only delay the
+    // picker's initial availability labels, and only for the first three passes.
+    internal void ObserveLogitechDiscovery(bool complete)
+    {
+        if (_discoveryAttempts > 0 && !_discoveryPending) return;
+        _discoveryAttempts++;
+        _discoveryPending = !complete && _discoveryAttempts < 3;
+    }
 
     internal void TrackFirstScan(params Task?[] readers)
     {
@@ -189,6 +200,7 @@ public sealed partial class BatteryMonitor(ILogger<BatteryMonitor> log, ConfigSt
                         _logitechSeen.Clear();
                         _logitechDevices = _logitechKept = [];
                         PublishWindowsDevices();
+                        ObserveLogitechDiscovery(true);
                     }
                 }
                 else if (_logitechTask is null || _logitechTask.IsCompleted)
@@ -200,13 +212,16 @@ public sealed partial class BatteryMonitor(ILogger<BatteryMonitor> log, ConfigSt
                         lock (_publishLock)
                         {
                             // turned off while the devices were read: nothing of it is shown
-                            if (LogitechEnabled)
+                            var enabled = LogitechEnabled;
+                            if (enabled)
                             {
                                 _logitechDevices = logitech;
                                 _logitechKept = LogitechKeepRecent(logitech, _logitechSeen, Environment.TickCount64);
                             }
                             else { _logitechSeen.Clear(); _logitechDevices = _logitechKept = []; }
                             PublishWindowsDevices();
+                            if (_discoveryAttempts == 0 || _discoveryPending)
+                                ObserveLogitechDiscovery(!enabled || LogitechInterfaces.Values.All(s => s.SweepComplete));
                         }
                     }, ct);
                 }

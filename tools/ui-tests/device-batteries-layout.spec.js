@@ -230,6 +230,25 @@ test('Settings waits for the first complete battery scan before marking a saved 
   await expect(saved).toContainText(/MX Master 3S.*Unavailable/);
 });
 
+test('Settings keeps checking while receiver discovery spans multiple battery polls', async ({ page }) => {
+  await page.clock.install();
+  const { probe, devices } = await batteryEditor(page);
+  await devices.selectOption({ label: 'MX Master 3S' });
+  await page.evaluate(() => {
+    const original = window.fetch;
+    const started = Date.now();
+    window.fetch = (url, init) => url === '/api/batteries?individual=true'
+      ? Promise.resolve(Response.json({ scanned: Date.now() - started >= 40000, devices: [] })) : original(url, init);
+  });
+  const refresh = probe.getByRole('button', { name: 'Refresh' });
+  await refresh.click();
+  await expect(refresh).toBeEnabled();
+  await page.clock.runFor(25000);
+  await expect(devices.locator('option:checked')).toHaveText('MX Master 3S');
+  await page.clock.runFor(21000);
+  await expect(devices.locator('option:checked')).toContainText(/MX Master 3S.*Unavailable/);
+});
+
 test('anonymous readings stay in the list but cannot be mistaken for a saved device', async ({ page }) => {
   const anonymous = { ...mouse, id: null };
   const list = await showBatteries(page, [anonymous, { ...anonymous, level: 87 }], 4, 2);
