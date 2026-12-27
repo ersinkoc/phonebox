@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.13.5 — 2026-12-27
+
+- **All apps: now on Windows too** ([#2582](https://github.com/ersinkoc/phonebox/pull/2582), thanks @kabelan-10): the apps of the Start menu with their icons, searched and opened from the phone.
+- **Lights: Philips Hue** ([#2554](https://github.com/ersinkoc/phonebox/issues/2554), [#2602](https://github.com/ersinkoc/phonebox/pull/2602), thanks @sammyyakk): connect one bridge with its button in Settings › Connections › Lights. Off by default. Not yet tried with a real bridge: please tell us how it goes.
+- **Lights: OpenRGB** ([#2607](https://github.com/ersinkoc/phonebox/issues/2607), [#2620](https://github.com/ersinkoc/phonebox/pull/2620), thanks @sammyyakk): the RGB devices of this computer on and off, and the profiles saved in OpenRGB 0.9 or newer. Off by default. Not yet tried with a real OpenRGB: please tell us how it goes.
+- **Lights: colors** ([#2625](https://github.com/ersinkoc/phonebox/pull/2625), thanks @sammyyakk): eight colors to tap, for Hue color lamps and OpenRGB devices, where the widget may control the lights.
+- **NAS: Proxmox VE** ([#2609](https://github.com/ersinkoc/phonebox/issues/2609), [#2611](https://github.com/ersinkoc/phonebox/pull/2611), thanks @sammyyakk): nodes, storages, virtual machines and containers of a server or cluster, read only. Not yet tried with a real server: please tell us how it goes.
+- **Device batteries: one device as a gauge** ([#2037](https://github.com/ersinkoc/phonebox/issues/2037), [#2598](https://github.com/ersinkoc/phonebox/pull/2598), thanks @metergames), with a picture of your own if you like.
+- **Phone microphone on Linux** ([#2612](https://github.com/ersinkoc/phonebox/issues/2612), [#2616](https://github.com/ersinkoc/phonebox/pull/2616), thanks @sammyyakk): meeting apps find it as **PhoneBox Mic**. Needs PipeWire, and a phone with Android 11 or later. On Windows and Linux, **Use the phone's call filter** ([#2626](https://github.com/ersinkoc/phonebox/pull/2626)) records with Android's own filter against noise and echo.
+- **Quotas: the Claude card says when its sign-in has ended** ([#1121](https://github.com/ersinkoc/phonebox/issues/1121), [#2605](https://github.com/ersinkoc/phonebox/pull/2605), thanks @Akram-Atassi), and has a ↻ to read again when its numbers are old.
+- **Settings search: a result goes to its setting** ([#2549](https://github.com/ersinkoc/phonebox/issues/2549), [#2629](https://github.com/ersinkoc/phonebox/pull/2629), thanks @metergames) and marks it for a moment.
+- **Task board: Linear** ([#2563](https://github.com/ersinkoc/phonebox/issues/2563), [#2603](https://github.com/ersinkoc/phonebox/pull/2603), thanks @sammyyakk): the open Linear issues assigned to you, read only. Off by default.
+- **Task board: tick Microsoft To Do tasks** ([#2283](https://github.com/ersinkoc/phonebox/issues/2283), [#2604](https://github.com/ersinkoc/phonebox/pull/2604), thanks @Sudeesh07), if you allow it in Settings; you then sign in again. A ↻ reads the tasks at once.
+- **Macros: repeat steps** ([#2588](https://github.com/ersinkoc/phonebox/issues/2588), [#2615](https://github.com/ersinkoc/phonebox/pull/2615), thanks @sammyyakk) with `repeat:5` … `endrepeat`, for at most 30 seconds.
+- **Chart: a title of your own** ([#2617](https://github.com/ersinkoc/phonebox/issues/2617), [#2623](https://github.com/ersinkoc/phonebox/pull/2623), thanks @tznOG and @departure05), to tell two disk charts apart.
+- **Rules: text you typed is shown as you typed it** ([#2622](https://github.com/ersinkoc/phonebox/pull/2622), thanks @tznOG), also when it looks like `{then}`.
+- **WorkBuddy: its own helper no longer shows as a busy session** ([#2596](https://github.com/ersinkoc/phonebox/pull/2596), thanks @elong365).
+- **Task board: a wait that Jira asks for is kept** ([#2628](https://github.com/ersinkoc/phonebox/pull/2628), thanks @sammyyakk), also when Jira is turned off and on in Settings.
+- **Docs**: the guide shows how to save the last seconds of a game or the screen with a key ([#2621](https://github.com/ersinkoc/phonebox/issues/2621), [#2627](https://github.com/ersinkoc/phonebox/pull/2627), thanks @sammyyakk).
+
 ## 0.13.4 — 2026-12-27
 
 - **Update soon if others use your computer or can plug in a phone** ([#2613](https://github.com/ersinkoc/phonebox/pull/2613)): stricter checks of who opens a connection to the agent's local port and of phones that look like a Wi-Fi debugging connection. If the settings page doesn't load once, load it again. Wrong codes sent by others no longer end the pairing of your phone over Wi-Fi.
