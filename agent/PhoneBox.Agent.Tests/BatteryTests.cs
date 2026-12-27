@@ -1544,6 +1544,25 @@ public class BatteryTests
     }
 
     [Fact]
+    public void LogitechReusedSlotDoesNotInheritThePreviousModelOrGauge()
+    {
+        var state = new BatteryMonitor.LogitechInterfaceState();
+        state.Devices[1] = new() { Name = "G502", Kind = "mouse", LooksKnown = true };
+        state.BeginSweep();
+        state.Found(1);
+        state.EndSweep(1000);
+        Assert.False(state.Devices.ContainsKey(1));
+
+        var mouse = new DeviceBattery("G502", 25, "mouse", false);
+        string? Id(DeviceBattery device) => BatteryMonitor.IdentifyLogitech(device, "receiver", 1).Id;
+        Assert.NotNull(Id(mouse));
+        Assert.Equal(Id(mouse), Id(mouse with { Level = 42, Charging = true }));
+        Assert.NotEqual(Id(mouse), Id(mouse with { Name = "G305" }));
+        Assert.NotEqual(Id(mouse), Id(mouse with { Kind = "keyboard" }));
+        Assert.NotEqual(Id(mouse), BatteryMonitor.IdentifyLogitech(mouse, "receiver", 2).Id);
+    }
+
+    [Fact]
     public void QueryLogitechDevice_CachesTheFeatureIndexesAndTheNameBetweenReads()
     {
         var device = new FakeLogitechDevice();

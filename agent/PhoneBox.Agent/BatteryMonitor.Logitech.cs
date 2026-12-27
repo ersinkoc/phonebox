@@ -112,7 +112,9 @@ public sealed partial class BatteryMonitor
             ProbedAt = now;
             SweptTo = 0;
             SweepComplete = true;
-            foreach (var gone in Devices.Keys.Where(k => !Indices.Contains(k)).ToList()) Devices.Remove(gone);
+            // A replacement may already have answered in a reused slot without an intervening
+            // empty sweep. Refresh its model and feature indexes after each completed discovery.
+            Devices.Clear();
         }
     }
 
@@ -442,6 +444,11 @@ public sealed partial class BatteryMonitor
         return new DeviceBattery(name ?? LogitechUnnamed, level.Value, kind ?? KindOf(name ?? ""), charging);
     }
 
+    // A receiver index can be reassigned. Bind it to the model and kind before any display-only
+    // numbering, so a different model cannot inherit the previous gauge.
+    internal static DeviceBattery IdentifyLogitech(DeviceBattery device, string path, byte index) =>
+        device.IdentifiedBy("logitech", $"{path}:{index}:{device.Kind}:{device.Name}");
+
     /// <summary>
     /// Tells two devices of the same model apart: the same Logitech device on two receivers has the same name, and
     /// the merge that follows would keep only one of them.
@@ -662,7 +669,7 @@ public sealed partial class BatteryMonitor
             var cache = state.Devices.TryGetValue(index, out var known) ? known : state.Devices[index] = new LogitechDeviceCache();
             if (QueryLogitechDevice(index, (feature, function, parameters) =>
                     LogitechStopped(stillEnabled) || Environment.TickCount64 >= deadline ? null : LogitechAsk(handle, caps, index, feature, function, parameters, deadline, out _), cache) is { } device)
-                found.Add(device.IdentifiedBy("logitech", $"{path}:{index}"));
+                found.Add(IdentifyLogitech(device, path, index));
         }
         return found;
     }
