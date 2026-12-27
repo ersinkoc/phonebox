@@ -36,7 +36,8 @@ internal static class HueReport
             var cool = Number(Get(schema, "mirek_minimum")) is >= MinMired and <= MaxMired and { } a ? (int)a : MinMired;
             var warm = Number(Get(schema, "mirek_maximum")) is >= MinMired and <= MaxMired and { } b && b > cool ? (int)b : MaxMired;
             (min, max) = ((int)Math.Ceiling(1_000_000.0 / warm / Step) * Step, (int)Math.Floor(1_000_000.0 / cool / Step) * Step);
-            if (Number(Get(ct, "mirek")) is > 0 and { } mired) now = Math.Clamp((int)Math.Round(1_000_000.0 / mired / Step) * Step, min.Value, max.Value);
+            if (min > max) (min, max) = (null, null); // too narrow for a step: nothing to choose
+            else if (Number(Get(ct, "mirek")) is > 0 and { } mired) now = Math.Clamp((int)Math.Round(1_000_000.0 / mired / Step) * Step, min.Value, max.Value);
         }
         return new(id.ToString("D"), name.Length == 0 ? "Light" : name, on.ValueKind == JsonValueKind.True,
             Number(Get(Get(l, "dimming"), "brightness")) is { } level ? (int)Math.Clamp(Math.Round(level), 1, 100) : null, now, min, max);

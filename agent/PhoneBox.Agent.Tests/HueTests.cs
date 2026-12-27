@@ -237,6 +237,19 @@ public sealed class HueTests
     }
 
     [Fact]
+    public void ARangeWithoutAStepInItIsNoRangeAndNoError()
+    {
+        static string Lamp(int cool, int warm) => $$$$$"""{"data":[{"id":"{{{{{Sofa}}}}}","metadata":{"name":"Sofa"},"on":{"on":true},"color_temperature":{"mirek":{{{{{cool}}}}},"mirek_schema":{"mirek_minimum":{{{{{cool}}}}},"mirek_maximum":{{{{{warm}}}}}}}}]}""";
+        var narrow = HueReport.Parse(Lamp(328, 329)).Single();
+        Assert.Equal((true, null, null, null), (narrow.On, narrow.Temperature, narrow.MinTemperature, narrow.MaxTemperature));
+        for (var cool = 153; cool < 500; cool++)
+        {
+            var l = HueReport.Parse(Lamp(cool, cool + 1)).Single();
+            Assert.True(l.MinTemperature is null && l.Temperature is null || l.MinTemperature <= l.Temperature && l.Temperature <= l.MaxTemperature);
+        }
+    }
+
+    [Fact]
     public async Task OnlyTheKeyFileIsLeftAfterConnecting()
     {
         var f = new Fixture();
