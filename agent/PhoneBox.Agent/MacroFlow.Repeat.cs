@@ -113,7 +113,7 @@ internal static partial class MacroFlow
     /// <summary>How long the macro on this thread may still run (ms), or null when it has no limit.</summary>
     internal static int? Left => _ends is { } ends ? (int)Math.Max(0, ends - Environment.TickCount64) : null;
 
-    internal static InvalidOperationException OutOfTime() => new($"stopped: a macro with a repeat: may run for {MaxRepeatMs / 1000.0:0.#} seconds");
+    internal static InvalidOperationException OutOfTime() => new(string.Create(CultureInfo.InvariantCulture, $"stopped: a macro with a repeat: may run for {MaxRepeatMs / 1000.0:0.#} seconds"));
 }
 
 /// <summary>What a run of a shortcut got to, for battery care and rules, which may try a run again.</summary>
