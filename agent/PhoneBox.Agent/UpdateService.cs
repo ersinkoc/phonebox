@@ -906,20 +906,32 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
         return restored;
     }
 
-    /// <summary>Tidies what the previous update put aside (RemoveOldCopies), plus old downloads.</summary>
+    /// <summary>Tidies what the previous update put aside (RemoveOldCopies) unless a package manager owns the install folder, plus old downloads.</summary>
     private void CleanupOldFiles()
     {
+        foreach (var file in CleanupOldFiles(InstallDir, Downloads, PackageMarker.ManagedBy))
+            log.LogWarning("update: {File} was missing after an update that could not be put back; its earlier copy is in place again",
+                Path.GetRelativePath(InstallDir, file));
+    }
+
+    internal static IReadOnlyList<string> CleanupOldFiles(string installDir, string downloadsDir, string? managedBy, DateTime? nowUtc = null)
+    {
+        IReadOnlyList<string> restored = Array.Empty<string>();
+        if (managedBy is null)
+            try
+            {
+                if (Directory.Exists(installDir)) restored = RemoveOldCopies(installDir);
+            }
+            catch { }
         try
         {
-            if (Directory.Exists(InstallDir))
-                foreach (var file in RemoveOldCopies(InstallDir))
-                    log.LogWarning("update: {File} was missing after an update that could not be put back; its earlier copy is in place again",
-                        Path.GetRelativePath(InstallDir, file));
-            if (Directory.Exists(Downloads))
-                foreach (var f in Directory.EnumerateFileSystemEntries(Downloads).Where(f => File.GetLastWriteTimeUtc(f) < DateTime.UtcNow.AddDays(-7)))
+            var cutoff = (nowUtc ?? DateTime.UtcNow).AddDays(-7);
+            if (Directory.Exists(downloadsDir))
+                foreach (var f in Directory.EnumerateFileSystemEntries(downloadsDir).Where(f => File.GetLastWriteTimeUtc(f) < cutoff))
                     try { if (Directory.Exists(f)) Directory.Delete(f, true); else File.Delete(f); } catch { }
         }
         catch { }
+        return restored;
     }
 
     /// <summary>True when this agent runs as a self-contained single file (the release builds).</summary>
