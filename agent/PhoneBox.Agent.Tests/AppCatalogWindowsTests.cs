@@ -73,6 +73,7 @@ public sealed class AppCatalogWindowsTests
     public void StaWorkerSharesOneTimeoutBetweenGateWaitAndExecution()
     {
         using var blocker = new ManualResetEventSlim();
+        using var release = new Releases(blocker); // a failed test must not hold the worker for the others
         using var started = new ManualResetEventSlim();
         var first = Task.Run(() => StaWorker.Invoke(() =>
         {
@@ -97,6 +98,7 @@ public sealed class AppCatalogWindowsTests
     public void StaWorkerTimesOutWhileWaitingAndDuringExecution()
     {
         using var blocker = new ManualResetEventSlim();
+        using var release = new Releases(blocker); // a failed test must not hold the worker for the others
         using var started = new ManualResetEventSlim();
         var first = Task.Run(() => StaWorker.Invoke(() =>
         {
@@ -141,6 +143,7 @@ public sealed class AppCatalogWindowsTests
     public void StaWorkerDoesNotReleaseTimedOutOperationGatePrematurely()
     {
         using var blocker = new ManualResetEventSlim();
+        using var release = new Releases(blocker); // a failed test must not hold the worker for the others
         using var started = new ManualResetEventSlim();
         Assert.Throws<TimeoutException>(() => StaWorker.Invoke(() =>
         {
@@ -190,6 +193,25 @@ public sealed class AppCatalogWindowsTests
         var pixels = new byte[8];
         try { Marshal.Copy(bits.Scan0, pixels, 0, 8); } finally { image.UnlockBits(bits); }
         Assert.Equal([4, 5, 6, 255, 1, 2, 3, 255], pixels);
+    }
+
+    [Fact]
+    public async Task AFailedScanKeepsTheListAndWaitsLikeAnyOther()
+    {
+        var shell = new FakeWindowsAppsShell([new WindowsShellApp("Calculator", "Calculator!App")]);
+        var catalog = new AppCatalog(null!, Microsoft.Extensions.Logging.Abstractions.NullLogger<AppCatalog>.Instance)
+        {
+            WindowsShell = shell, Roots = [], WarmIcons = false
+        };
+        Assert.Single(catalog.List());
+        await Task.Delay(2200); // the list is older than the limit below
+        shell.Fails = true;
+        catalog.Rescan();
+        var scans = shell.Scans;
+        catalog.RescanMs = 2000;
+        for (var i = 0; i < 5; i++) Assert.Single(catalog.List());
+        await Task.Delay(100);
+        Assert.Equal(scans, shell.Scans);
     }
 
     [Theory]
@@ -345,12 +367,16 @@ public sealed class AppCatalogWindowsTests
         Assert.Null(shell.Icon("Microsoft.WindowsCalculator_!App"));
     }
 
+    private sealed class Releases(ManualResetEventSlim blocker) : IDisposable { public void Dispose() => blocker.Set(); }
+
     private sealed class FakeWindowsAppsShell(IReadOnlyList<WindowsShellApp> apps) : IWindowsAppsShell
     {
         internal IReadOnlyList<WindowsShellApp> Apps { get; } = apps;
         internal List<string> Launched { get; } = [];
 
-        public IReadOnlyList<WindowsShellApp> Discover() => Apps;
+        internal bool Fails { get; set; }
+        internal int Scans { get; private set; }
+        public IReadOnlyList<WindowsShellApp> Discover() { Scans++; return Fails ? throw new TimeoutException() : Apps; }
         internal Exception? IconFailure { get; init; }
         internal int IconCalls { get; private set; }
         public byte[]? Icon(string appUserModelId)

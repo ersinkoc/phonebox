@@ -16,7 +16,8 @@ public sealed record AppEntry(string Id, string Name, string Path);
 public sealed partial class AppCatalog(ConfigStore config, ILogger<AppCatalog> log)
 {
     public const string WidgetType = "apps";
-    private const long RescanMs = 5 * 60_000;
+    /// <summary>How old the list may get before it is read again. A test changes it.</summary>
+    internal long RescanMs { get; set; } = 5 * 60_000;
 
     private readonly Lock _lock = new();
     private IReadOnlyList<AppEntry> _apps = [];
@@ -117,7 +118,10 @@ public sealed partial class AppCatalog(ConfigStore config, ILogger<AppCatalog> l
         lock (_lock)
         {
             if (WindowsCatalogAfterDiscovery(_apps, list, windowsDiscoveryFailed) is { } kept && !ReferenceEquals(kept, list))
+            {
+                _scannedAt = Environment.TickCount64; // tried again after the usual wait, not with every request
                 return;
+            }
             _apps = list;
             _byId = found;
             _linuxIcons = icons;
