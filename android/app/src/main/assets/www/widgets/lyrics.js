@@ -186,6 +186,40 @@ export function lineSpanMs(lines, i) {
   return Math.min(Math.max(500, Math.min(est, 7000)), gap * 0.9);
 }
 
+/**
+ * The words of line `i` with their own times, from the word times of the user's .lrc file: { ws, span } as the estimate gives them
+ * (lineWords and lineSpanMs), or null when the line has none that fit it. The line is cut into words as always, and a word starts where
+ * its first letter stands in the file's pieces, so a file may time syllables, words or several words at once.
+ */
+export function timedWords(lines, i) {
+  const line = lines[i], next = lines[i + 1], pieces = line.pieces;
+  if (!Array.isArray(pieces) || pieces.map((p) => p.text).join('').trim() !== line.text) return null;
+  const ws = splitWords(line.text), sung = pieces.filter((p) => p.text), closing = pieces[pieces.length - 1];
+  if (!ws.length || !sung.length) return null;
+  const last = sung[sung.length - 1];
+  // the file's own end, or a guess for the last piece alone, inside the gap to the next line
+  const end = closing.text ? Math.min(last.at + lineSpanMs([{ ms: 0, text: last.text }], 0), next ? next.ms : Infinity) : closing.at;
+  const span = Math.max(1, end - line.ms);
+  let from = 0, p = 0, before = 0; // the place in the text; the piece there and the letters before it
+  return { span, ws: ws.map((w) => {
+    const at = Math.max(from, line.text.indexOf(w.text, from));
+    from = at + w.text.length;
+    while (p < sung.length - 1 && at >= before + sung[p].text.length) before += sung[p++].text.length;
+    const till = p < sung.length - 1 ? sung[p + 1].at : end;
+    const ms = sung[p].at + Math.max(0, till - sung[p].at) * (at - before) / sung[p].text.length;
+    return { text: w.text, glue: w.glue, at: Math.max(0, ms - line.ms) / span };
+  }) };
+}
+
+/** Gives the timed lines the word times that came with them (the agent's `words`), each by its start. */
+export function addWordTimes(lines, words) {
+  if (!Array.isArray(words)) return lines;
+  const byStart = new Map();
+  for (const w of words) if (w && Array.isArray(w.pieces)) byStart.set(w.at, [...(byStart.get(w.at) || []), w.pieces]);
+  for (const l of lines) l.pieces = (byStart.get(l.ms) || []).find((ps) => ps.map((p) => p.text).join('').trim() === l.text);
+  return lines;
+}
+
 /** Per-player timing offsets from lines like "Apple Music=1000" (ms) as a Map of lower-case player name → clamped ms. */
 export function parsePlayerOffsets(list) {
   const map = new Map();
@@ -241,7 +275,7 @@ export function createLyricFetcher(wq, lookupOn) {
       instrumental = !!res.instrumental;
       plain = res.plain || '';
       source = res.source || null; // 'file': the user's own .lrc file (#669)
-      lines = res.synced ? parseLrc(res.synced) : [];
+      lines = res.synced ? addWordTimes(parseLrc(res.synced), res.words) : [];
       done = true;
       return snapshot(true);
     })();
@@ -448,7 +482,7 @@ W.lyrics = {
     const timingOf = (i) => {
       const l = lines[i];
       let t = timing.get(l);
-      if (!t) timing.set(l, t = { ws: lineWords(l.text), span: lineSpanMs(lines, i) });
+      if (!t) timing.set(l, t = timedWords(lines, i) || { ws: lineWords(l.text), span: lineSpanMs(lines, i) });
       return t;
     };
     const wordsAtLine = (i, pos) => {
