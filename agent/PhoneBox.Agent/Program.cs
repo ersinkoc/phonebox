@@ -237,6 +237,7 @@ builder.Services.AddSingleton<BambuCamera>();
 AddMonitor<OctoPrintMonitor>(builder.Services);
 AddMonitor<TrueNasMonitor>(builder.Services);
 AddMonitor<UnraidMonitor>(builder.Services);
+AddMonitor<ProxmoxMonitor>(builder.Services);
 AddMonitor<WebsiteMonitor>(builder.Services);
 AddMonitor<TrelloMonitor>(builder.Services);
 AddMonitor<GitHubTaskLists>(builder.Services);
@@ -1270,10 +1271,10 @@ app.MapPost("/api/octoprint/test", async (OctoPrintPrinter body, ConfigStore cfg
 // pools and live figures; an Unraid server's array, pools, disks, notifications and containers), for the NAS widget (never
 // the address, the user, the key or a serial number). The test, which reads the server's certificate to pin it and then
 // sends the key, stays local.
-app.MapGet("/api/truenas", (TrueNasMonitor truenas, UnraidMonitor unraid, ConfigStore cfg) =>
+app.MapGet("/api/truenas", (TrueNasMonitor truenas, UnraidMonitor unraid, ProxmoxMonitor proxmox, ConfigStore cfg) =>
 {
     var n = cfg.Get().TrueNas; // one read: the switch and the servers come from the same save
-    return Results.Json(new { enabled = n.Enabled, servers = TrueNasMonitor.Snapshot(n, truenas, unraid), at = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() });
+    return Results.Json(new { enabled = n.Enabled, servers = TrueNasMonitor.Snapshot(n, truenas, unraid, proxmox), at = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() });
 });
 // The picture of an Unraid container in the answer above, by its id; any other id is not found, so the phone can't fetch anything else
 app.MapGet("/api/truenas/icon", async (string? id, UnraidMonitor unraid, HttpResponse res, CancellationToken ct) =>
