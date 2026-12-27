@@ -2131,8 +2131,9 @@ reminder once for that event.
 
 **Device batteries** shows a list by default. For a 2×2 gauge, choose **Layout › One device** and
 select a device or **This phone**. You can upload a **Device picture** (PNG, WebP or SVG, up to
-512 KB) to replace the symbol inside the gauge. The picture stays on the computer. If the device
-stops reporting, the gauge shows a dash until it returns. Use separate widgets for several gauges.
+512 KB) to replace the symbol inside the gauge. The computer stores the picture and sends it to
+the paired panel for display. If the device stops reporting, the gauge shows a dash until it
+returns. Use separate widgets for several gauges.
 
 **Device batteries** (Settings › General, Windows) can also show Corsair wireless headsets, mice and keyboards on
 the Device batteries widget. This is off by default: while it is on, PhoneBox asks their USB receiver, or the device

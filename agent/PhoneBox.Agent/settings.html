@@ -4481,7 +4481,7 @@ function batteryDeviceField(label, selected, choose) {
   const select = h('select', { 'aria-label': label,
     onchange: () => choose(select.value) });
   const fill = (live) => {
-    const value = live ? select.value : typeof selected === 'string' ? selected : '';
+    const value = select.options.length ? select.value : typeof selected === 'string' ? selected : '';
     const devices = new Map(seenBatteries);
     if (value && value !== 'phone' && !devices.has(value)) devices.set(value, value.slice(value.indexOf(':') + 1));
     select.replaceChildren(h('option', { value: '' }, t('s.batteries.choose')),
@@ -4495,14 +4495,16 @@ function batteryDeviceField(label, selected, choose) {
     refresh.disabled = true;
     try {
       const res = await fetch('/api/batteries');
+      const devices = res.ok && (await res.json()).devices;
+      if (!Array.isArray(devices)) return fill(null);
       const live = new Set();
-      if (res.ok) for (const device of (await res.json()).devices || []) {
+      for (const device of devices) {
         const id = device.kind + ':' + device.name;
         seenBatteries.set(id, device.name);
         live.add(id);
       }
       fill(live);
-    } catch (_) { fill(new Set()); }
+    } catch (_) { fill(null); }
     finally { refresh.disabled = false; }
   }
   fill(null);

@@ -159,9 +159,21 @@ test('battery settings keep a sleeping device selected and store only the upload
   await devices.selectOption({ label: 'MX Master 3S' });
   await page.evaluate(() => {
     const original = window.fetch;
-    window.fetch = (url, init) => url === '/api/batteries' ? Promise.resolve(Response.json({ devices: [] })) : original(url, init);
+    let attempt = 0;
+    window.fetch = async (url, init) => {
+      if (url !== '/api/batteries') return original(url, init);
+      if (++attempt === 1) return new Response(null, { status: 503 });
+      if (attempt === 2) throw new Error('Offline');
+      return Response.json({ devices: [] });
+    };
   });
-  await probe.getByRole('button', { name: 'Refresh' }).click();
+  const refresh = probe.getByRole('button', { name: 'Refresh' });
+  for (let i = 0; i < 2; i++) {
+    await refresh.click();
+    await expect(refresh).toBeEnabled();
+    await expect(devices.locator('option:checked')).toHaveText('MX Master 3S');
+  }
+  await refresh.click();
   await expect(devices.locator('option:checked')).toContainText(/MX Master 3S.*Unavailable/);
   await probe.getByRole('button', { name: 'Device picture' }).click();
   await probe.locator('input[type=file]').setInputFiles({
