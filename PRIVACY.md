@@ -655,6 +655,14 @@ Last updated: 2026-12-27 (PhoneBox 0.13.3).
   front, private windows included, and compares it with the rule on this computer. The title and the address are kept in
   memory only while that window is in front and such a rule is on, never written to a file or the log and never sent to the phone, which only learns
   that the rule holds.
+- **Conditions in a macro** (only for a macro you gave one, in **Settings › Shortcuts**): `if:app-in-front:` reads the name
+  of the app in front when the macro runs. That name is compared on this computer, and is never written to a file or sent
+  to the phone. `if:mic` and `if:camera` read which apps use the microphone or the camera, never any sound or picture:
+  about every two seconds while such a macro can be started from an enabled page or by an enabled rule, otherwise once when
+  it runs. That counts its own key and whatever leads to it: another macro, a folder, a long press, a cycle, or a control
+  or profile of the control deck, also when the macro itself has not run yet. To stop it, take the condition out of the
+  macro, or remove or disable every key, widget and rule that leads to it. While they are watched, the names of those apps are part of the state your phones get, as with the On air
+  widget and the microphone and camera rules, and a change is noted with those names in the agent's log on this computer.
 - **Computer time** (Windows only, off by default; **Settings › General › Computer time**): while it is on, the agent
   looks every 5 seconds at which program's window is in front and adds up the time, unless the computer is idle,
   locked or was asleep. It keeps each program's process name, its display name and its seconds per day in
@@ -951,10 +959,15 @@ WorkBuddy sessions* and *Show today's totals* are on. It reads the same two fold
 `~/.workbuddy/tasks` and `~/.workbuddy/changes-index`, and their international edition counterparts under
 `~/.workbuddy-ai` — and
 adds up, for the computer's local day, how many tasks reached *completed*, how many files turns changed, and the
-added and removed line totals. Only those five numbers (the four totals and how many chats are working right now)
+added and removed line totals. Each edition is summed on its own as well, so the sessions widget's edition filter
+(All / China Edition / Global Edition) can show the picked edition's figures; only the same numbers are sent, once
+for the machine and once per edition. Only those five numbers (the four totals and how many chats are working right now)
 reach the phone: no task subject, no file path or name, and no folder is ever carried. A file last written before
-midnight is skipped with one stat, a file over 4 MB is skipped unread, and one pass reads at most 300 files —
-past that the counts carry a "+" and the next pass finishes the walk; nothing is written to disk.
+midnight is skipped with one stat, a file over 4 MB is skipped unread, and one pass reads at most 300 files per
+edition (up to 600 across both in one refresh) —
+past that the counts carry a "+" and the next pass continues the walk; nothing is written to disk. Each edition keeps
+its own cache of at most 512 parsed files (kept by write time and length), so an edition with more eligible files than
+that can keep re-reading some and leave the "+" on its counts.
 
 The per-task usage block in a WorkBuddy chat's details panel is gated by two switches: until both *Show
 token and credit totals in the session details* and **Show WorkBuddy sessions** are on, the phone's `/api/work/usage`

@@ -6302,7 +6302,12 @@ export function applyDisplay() {
   fitApproval();
   applyToastLook(d);
   applyPageSwipe();
-  if (langChanged) { buildLayout(); renderApproval(); }
+  if (langChanged) {
+    // Clear layoutKey so widgets that render their text once rebuild with the new translation overrides (#2578).
+    if (textChanged) layoutKey = '';
+    buildLayout();
+    renderApproval();
+  }
   ringSettle(); // the ring switched on or off, or reduced motion changed under it
   setActive(); // and pages that just became (or stopped being) neighbours catch up
   renderRulesBtn();

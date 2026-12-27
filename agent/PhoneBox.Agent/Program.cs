@@ -225,6 +225,7 @@ AddMonitor<PrivacyMonitor>(builder.Services);
 AddMonitor<CalendarMonitor>(builder.Services);
 AddMonitor<DockerMonitor>(builder.Services);
 AddMonitor<ObsMonitor>(builder.Services);
+builder.Services.AddSingleton<ComputerState>();
 AddMonitor<DiscordMonitor>(builder.Services);
 AddMonitor<SteamMonitor>(builder.Services);
 AddMonitor<SlackMonitor>(builder.Services);
@@ -314,6 +315,7 @@ if (portProblem is "in-use" or "reserved")
 }
 
 var adbReverse = app.Services.GetRequiredService<AdbReverse>();
+Shortcuts.Computer = app.Services.GetRequiredService<ComputerState>();
 Shortcuts.OnLocked = cfgNow =>
 {
     if (cfgNow.Display.LockPhoneWithShortcut)

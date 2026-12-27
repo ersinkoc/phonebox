@@ -728,7 +728,7 @@ public sealed partial class ControlDeck : BackgroundService
         switch (action.Kind)
         {
             case "task": case "server": return _tasks.Start(action, op == "stop");
-            case "shortcut": case "macro": case "snippet": case "meeting": case "discord": case "project": case "app": case "focus":
+            case var kind when RunsShortcut(kind):
                 return await ShortcutAction(c, action.Target, op, ct);
             case "keys": KeySender.SendKeys(action.Target); return new(true);
             case "text": KeySender.TypeText(action.Target); return new(true);
@@ -795,8 +795,42 @@ public sealed partial class ControlDeck : BackgroundService
         }
         catch { return false; }
     }
-    private static DeckItem DescribeShortcut(Shortcut s) => new(s.Id, s.Label, s.Cmd switch
-    { "builtin:keys" => "keys", "builtin:text" => "text", "builtin:macro" => "macro", _ when s.Cmd.StartsWith("builtin:", StringComparison.Ordinal) => "shortcut", _ => "app" }, ShortcutRunning(s) ? "Running" : null);
+    private static DeckItem DescribeShortcut(Shortcut s) => new(s.Id, s.Label, ShortcutKind(s), ShortcutRunning(s) ? "Running" : null);
+    /// <summary>What kind of control a shortcut is to the pads, which show only their own kinds.</summary>
+    internal static string ShortcutKind(Shortcut s) => s.Cmd switch
+    { "builtin:keys" => "keys", "builtin:text" => "text", "builtin:macro" => "macro", _ when s.Cmd.StartsWith("builtin:", StringComparison.Ordinal) => "shortcut", _ => "app" };
+
+    /// <summary>The kinds each pad shows, for the pads whose controls can run a shortcut (<c>groups</c> in controls.js).</summary>
+    private static readonly Dictionary<string, string[]> PadKinds = new()
+    {
+        ["app-dock"] = ["app", "shortcut"], ["macro-pad"] = ["macro"], ["project-launcher"] = ["project", "app"], ["snippets"] = ["snippet"],
+        ["focus-profile"] = ["focus", "macro"], ["meeting-controls"] = ["meeting"], ["discord-controls"] = ["discord"],
+        ["meeting-profile"] = ["meeting", "macro"], ["script-pad"] = ["shortcut"], ["audio-profiles"] = [],
+    };
+
+    /// <summary>
+    /// The shortcuts a pad's controls run: the ones it shows itself (chosen as shortcut:&lt;id&gt;), the targets of its enabled
+    /// actions, and what the profiles on it start. Without a choice a pad shows everything of its kinds.
+    /// </summary>
+    internal static IEnumerable<string> ShortcutsOn(AgentConfig cfg, WidgetConfig w)
+    {
+        if (!PadKinds.TryGetValue(w.Type, out var kinds)) return [];
+        var all = w.Type == "audio-profiles" || !w.HasChoice("ids");
+        var chosen = w.Strings("ids");
+        bool Shown(string id) => all || chosen.Contains(id);
+        var targets = cfg.Controls.Actions.Where(a => a.Enabled && RunsShortcut(a.Kind)).ToList();
+        var profiles = w.Type is "focus-profile" or "meeting-profile" or "audio-profiles" ? cfg.Controls.Profiles.Where(p => Shown(p.Id)) : [];
+        var started = profiles.SelectMany(p => p.Actions).ToHashSet(StringComparer.Ordinal);
+        return [
+            .. cfg.Shortcuts.Where(s => kinds.Contains(ShortcutKind(s)) && Shown("shortcut:" + s.Id)).Select(s => s.Id),
+            .. targets.Where(a => kinds.Contains(a.Kind) && Shown(a.Id) || started.Contains(a.Id)).Select(a => a.Target),
+            .. started.Where(id => id.StartsWith("shortcut:", StringComparison.Ordinal)).Select(id => id[9..]),
+        ];
+    }
+
+    /// <summary>The kinds of action whose target is a shortcut.</summary>
+    private static bool RunsShortcut(string kind) => kind is "shortcut" or "macro" or "snippet" or "meeting" or "discord" or "project" or "app" or "focus";
+
     private async Task<DeckResult> ShortcutAction(AgentConfig config, string id, string op, CancellationToken ct)
     {
         var shortcut = config.Shortcuts.FirstOrDefault(s => s.Id == id);

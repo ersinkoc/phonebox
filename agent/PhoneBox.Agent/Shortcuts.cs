@@ -47,6 +47,9 @@ public static class Shortcuts
     /// </summary>
     public static Action<AgentConfig>? OnLocked { get; set; }
 
+    /// <summary>What a macro's if: reads about the computer; null in tests, where such a condition does not hold.</summary>
+    internal static ComputerState? Computer { get; set; }
+
     /// <summary>Locks the computer for builtin:lock. A test replaces it, so running the tests never locks the machine.</summary>
     internal static Action LockComputer { get; set; } = PlatformLock;
 
@@ -161,6 +164,9 @@ public static class Shortcuts
                 return map;
     }
 
+    /// <summary>How many times a macro or a cycle can lead to another one before it is refused.</summary>
+    internal const int MaxDepth = 3;
+
     /// <summary>
     /// A tap on a cycle key: run the next key of its list (the first one after the last). The slot is claimed before the
     /// key runs, so two taps at the same moment (the phone and a rule, say) run two different keys; the lock covers only
@@ -169,7 +175,7 @@ public static class Shortcuts
     /// </summary>
     private static string? RunCycle(AgentConfig? cfg, Shortcut sc, ILogger log, PushStore? push, AudioControl? audio, int depth)
     {
-        if (depth > 3) return "keys call each other too deeply";
+        if (depth > MaxDepth) return "keys call each other too deeply";
         var ids = sc.Cycle ?? [];
         if (cfg is null || ids.Count == 0) return null;
         var list = ListOf(sc);
@@ -341,7 +347,7 @@ public static class Shortcuts
                     TypeOut(WithClipboard(sc.Args ?? ""));
                     break;
                 case "builtin:macro":
-                    if (depth > 3) throw new InvalidOperationException("macros call each other too deeply");
+                    if (depth > MaxDepth) throw new InvalidOperationException("macros call each other too deeply");
                     MacroFlow.Check(sc.Steps ?? [], cfg);
                     // one entry per open if:, with the state outside it; "active" is whether the steps here run
                     var open = new Stack<(bool Outer, bool Holds)>();
@@ -352,7 +358,7 @@ public static class Shortcuts
                         {
                             case MacroFlow.Word.If:
                                 // a condition inside a block that is skipped is not even looked at
-                                var holds = active && MacroFlow.Evaluate(condition, cfg, push, audio);
+                                var holds = active && MacroFlow.Evaluate(condition, cfg, push, audio, Computer);
                                 open.Push((active, holds));
                                 active = holds;
                                 continue;

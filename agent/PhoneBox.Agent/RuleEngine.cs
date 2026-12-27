@@ -13,8 +13,13 @@ namespace PhoneBox.Agent;
 public sealed class RuleEngine(ConfigStore config, PushStore push, SessionMonitor sessions, MediaMonitor media, SystemMonitor system,
     PrivacyMonitor privacy, CalendarMonitor calendar, ObsMonitor obs, QuotaMonitor quotas, GitHubMonitor github, BatteryMonitor batteries,
     PingMonitor ping, AudioControl audio, ILogger<RuleEngine> log, WebsiteMonitor? websites = null, TrelloMonitor? trello = null, MailMonitor? mail = null,
-    DiscordMonitor? discord = null) : BackgroundService
+    DiscordMonitor? discord = null, ComputerState? computer = null) : BackgroundService
 {
+    // what a macro's if: reads too, so both always agree
+    private readonly ComputerState _computer = computer ?? new(privacy, obs);
+    /// <summary>For tests: a fake front-app reader instead of the OS probes.</summary>
+    internal Func<string?>? FrontProbe { get => _computer.FrontProbe; set => _computer.FrontProbe = value; }
+
     /// <summary>CPU spikes are normal; the CPU rule waits this long unless the rule sets its own "for" time.</summary>
     private const int CpuSustainSec = 15;
     /// <summary>A condition has to stay off this long before a rule ends, so a flickering condition does not flap.</summary>
@@ -594,7 +599,7 @@ public sealed class RuleEngine(ConfigStore config, PushStore push, SessionMonito
             }
             case "app-in-front":
             {
-                var front = FrontApp();
+                var front = _computer.FrontApp();
                 var hit = front is not null && names.Any(n => front.Contains(n, StringComparison.OrdinalIgnoreCase));
                 return hit ? (true, front!) : (false, "");
             }
@@ -606,8 +611,7 @@ public sealed class RuleEngine(ConfigStore config, PushStore push, SessionMonito
             case "mic-in-use":
             case "camera-in-use":
             {
-                var p = privacy.Snapshot();
-                var apps = (r.When == "mic-in-use" ? p?.MicApps : p?.CameraApps) ?? [];
+                var apps = (r.When == "mic-in-use" ? _computer.MicApps() : _computer.CameraApps()) ?? [];
                 var hit = apps.FirstOrDefault(a => names.Length == 0 || names.Any(n => a.Contains(n, StringComparison.OrdinalIgnoreCase)));
                 return hit is null ? (false, "") : (true, hit);
             }
@@ -853,6 +857,10 @@ public sealed class RuleEngine(ConfigStore config, PushStore push, SessionMonito
         return from <= to ? now >= from && now < to : now >= from || now < to;
     }
 
+    /// <summary>Whether <see cref="InWindow"/> can read this at all.</summary>
+    internal static bool ValidWindow(string window) =>
+        window.Split('-', StringSplitOptions.TrimEntries) is { Length: 1 or 2 } parts && parts.All(p => Clock(p, out _));
+
     /// <summary>A time of day; "24:00" is the end of the day (TimeSpan.TryParse rejects it).</summary>
     private static bool Clock(string text, out TimeSpan time)
     {
@@ -875,24 +883,6 @@ public sealed class RuleEngine(ConfigStore config, PushStore push, SessionMonito
         if (Environment.TickCount64 - _idleAt < 5000) return _idle;
         _idleAt = Environment.TickCount64;
         return _idle = Idle.Seconds();
-    }
-
-    /// <summary>For tests: a fake front-app reader instead of the OS probes.</summary>
-    internal Func<string?>? FrontProbe;
-
-    private string? _front;
-    private long _frontAt;
-
-    /// <summary>The name of the app that owns the foreground window, or null when it cannot be told.</summary>
-    private string? FrontApp()
-    {
-        if (FrontProbe is not null) return FrontProbe();
-        if (_frontAt != 0 && Environment.TickCount64 - _frontAt < 1500) return _front;
-        // timed from the end of the probe: osascript or xdotool can take up to 2 s, and every app-in-front rule in
-        // the same pass must reuse that answer instead of starting its own probe
-        _front = FrontAppOs();
-        _frontAt = Environment.TickCount64;
-        return _front;
     }
 
     /// <summary>For tests: a fake window title and browser address instead of the OS probes.</summary>
@@ -941,24 +931,7 @@ public sealed class RuleEngine(ConfigStore config, PushStore push, SessionMonito
         if (!_urlRead) (_url, _urlRead) = (_browser.Address(front, title), true);
         return _url;
     }
-
-    private static string? FrontAppOs() => FrontWindow.Current()?.Process;
 #else
-    /// <summary>KDE Plasma under Wayland: KWin reports the window in front. Made on an ask; while this isn't (yet) such a
-    /// session it is looked for again every 30 s, since an agent started at login can see the session only later.</summary>
-    private KWinFrontWindow? _kwin;
-    private long _kwinLookedAt = long.MinValue / 2;
-
-    private KWinFrontWindow? KWin()
-    {
-        if (_kwin is null && Environment.TickCount64 - _kwinLookedAt >= 30_000)
-        {
-            _kwinLookedAt = Environment.TickCount64;
-            _kwin = KWinFrontWindow.TryCreate();
-        }
-        return _kwin;
-    }
-
     private string? _title;
     private long _titleAt;
 
@@ -981,24 +954,6 @@ public sealed class RuleEngine(ConfigStore config, PushStore push, SessionMonito
         if (OperatingSystem.IsMacOS())
             return Sh.Run("osascript", "-e", "tell application \"System Events\" to get name of front window of (first process whose frontmost is true)")?.Trim();
         return Environment.GetEnvironmentVariable("WAYLAND_DISPLAY") is null ? Sh.Run("xdotool", "getactivewindow", "getwindowname")?.Trim() : null;
-    }
-
-    private string? FrontAppOs()
-    {
-        // macOS: System Events, same Accessibility permission as sending keys. Linux: xdotool on X11; under Wayland
-        // KDE Plasma's KWin tells (a script loaded only while a rule asks); other Wayland desktops have no
-        // desktop-wide frontmost-app query, so the rule simply stays off.
-        if (OperatingSystem.IsMacOS())
-            return Sh.Run("osascript", "-e", "tell application \"System Events\" to get name of first process whose frontmost is true")?.Trim() is { Length: > 0 } app ? app : null;
-        if (Environment.GetEnvironmentVariable("WAYLAND_DISPLAY") is null)
-            return Sh.Run("xdotool", "getactivewindow", "getwindowclassname")?.Trim() is { Length: > 0 } cls ? cls : null;
-        return KWin()?.Current() is { Length: > 0 } front ? front : null;
-    }
-
-    public override void Dispose()
-    {
-        _kwin?.Dispose(); // unloads the KWin script when the agent stops
-        base.Dispose();
     }
 #endif
 }
