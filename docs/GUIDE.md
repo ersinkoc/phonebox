@@ -860,6 +860,10 @@ next to your settings, readable by your user only; it is never shown and never s
 deletes it here; the bridge itself keeps PhoneBox in its own list of apps. A **Connect** that fails after the press of the
 button, or connecting another bridge, can leave an entry there too; you can remove them in the Hue app.
 
+Color lamps, and RGB devices of OpenRGB (below), also have a row of **colors** when the control option is on: a tap gives the
+whole light that color and switches it on. **White** on a Hue lamp that has its own white uses that one, at 4000 K. A color set
+elsewhere has no mark in the row.
+
 For the **RGB devices of this computer** (keyboard, memory, fans...), PhoneBox uses [OpenRGB](https://openrgb.org) 0.9 or newer:
 start its SDK server (**SDK Server** tab), then turn on **Read OpenRGB on this computer** in the same card. The port is 6742
 unless you changed it in OpenRGB. PhoneBox connects to this computer only, and only while an enabled page shows a Lights
@@ -867,7 +871,7 @@ widget. Each device is a light with the name it has in OpenRGB.
 
 - **Off** makes the device dark: black in its Direct, Custom or Static mode, or its own Off mode when it has none of them.
   **On** brings back the mode and the colors it had. They are kept in memory, so after a restart of PhoneBox, or for a device
-  that was dark already, the row says that it can't be switched on; load a profile or set it in OpenRGB.
+  that was dark already, the row says that it can't be switched on; choose a color, load a profile or set it in OpenRGB.
 - **Profiles**: a widget with the control option on and **Light name** empty also has a button for each profile you saved in
   OpenRGB. A profile sets every device it was saved with.
 - What the widget shows is what OpenRGB has set. Most devices can't be asked, so one that was set by another program can
