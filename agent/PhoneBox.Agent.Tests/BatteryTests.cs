@@ -198,10 +198,10 @@ public class BatteryTests
         var one = BatteryMonitor.IdentifyUpower(mouse, "mouse_0", "native-path: /org/bluez/hci0/dev_00_11_22_AA_BB_CC");
         var two = BatteryMonitor.IdentifyUpower(mouse, "mouse_1", "serial: 00:11:22:AA:BB:DD");
         var renamed = BatteryMonitor.IdentifyUpower(mouse with { Name = "Office", Level = 70 }, "mouse_2", "serial: 00:11:22:aa:bb:cc");
-        Assert.Matches("^[0-9a-f]{32}$", one.Id);
-        Assert.Equal(one.Id, renamed.Id);
-        Assert.NotEqual(one.Id, two.Id);
-        Assert.NotEqual(BatteryMonitor.IdentifyUpower(mouse, "a", "").Id, BatteryMonitor.IdentifyUpower(mouse, "b", "").Id);
+        Assert.NotNull(one.SourceKey);
+        Assert.Equal(one.SourceKey, renamed.SourceKey);
+        Assert.NotEqual(one.SourceKey, two.SourceKey);
+        Assert.NotEqual(BatteryMonitor.IdentifyUpower(mouse, "a", "").SourceKey, BatteryMonitor.IdentifyUpower(mouse, "b", "").SourceKey);
     }
 
     [Fact]
@@ -239,7 +239,7 @@ public class BatteryTests
             new(@"BTHLE\DEV_123456AABBDD\four", null, "Unknown connection mouse", 80),
         ]);
         Assert.Equal([new("Galaxy Buds4 Pro", 93, "headphones", null),
-            new("M720 Triathlon", 100, "mouse", null), new("Unknown connection mouse", 80, "mouse", null)], devices.Select(d => d with { Id = null }));
+            new("M720 Triathlon", 100, "mouse", null), new("Unknown connection mouse", 80, "mouse", null)], devices.Select(d => d with { SourceKey = null }));
     }
 
     [Fact]
@@ -260,9 +260,9 @@ public class BatteryTests
         var alone = Assert.Single(BatteryMonitor.WindowsBluetoothBatteries([
             new(@"BTHLE\DEV_123456abcdec\other", true, "Bose headphones", 62),
         ]));
-        Assert.NotNull(alone.Id);
-        Assert.NotEqual(devices[0].Id, alone.Id);
-        Assert.Equal(devices[1].Id, alone.Id);
+        Assert.NotNull(alone.SourceKey);
+        Assert.NotEqual(devices[0].SourceKey, alone.SourceKey);
+        Assert.Equal(devices[1].SourceKey, alone.SourceKey);
     }
 
     [Theory]
@@ -425,9 +425,9 @@ public class BatteryTests
         Assert.Equal([cable, sleeping], both.List);
         Assert.Equal([receiver, other, cable], both.Individual);
         var unplugged = BatteryMonitor.WindowsBatteryViews([], [other, receiver], []);
-        Assert.Equal(40, Assert.Single(unplugged.Individual, d => d.Id == receiver.Id).Level);
+        Assert.Equal(40, Assert.Single(unplugged.Individual, d => d.SourceKey == receiver.SourceKey).Level);
         var missing = BatteryMonitor.WindowsBatteryViews([], [other], []);
-        Assert.DoesNotContain(missing.Individual, d => d.Id == receiver.Id);
+        Assert.DoesNotContain(missing.Individual, d => d.SourceKey == receiver.SourceKey);
     }
 
     [Fact]
@@ -1566,12 +1566,12 @@ public class BatteryTests
     public void LogitechGaugeIdFollowsTheSlotModelAndKind()
     {
         var mouse = new DeviceBattery("G502", 25, "mouse", false);
-        string? Id(DeviceBattery device) => BatteryMonitor.IdentifyLogitech(device, "receiver", 1).Id;
+        string? Id(DeviceBattery device) => BatteryMonitor.IdentifyLogitech(device, "receiver", 1).SourceKey;
         Assert.NotNull(Id(mouse));
         Assert.Equal(Id(mouse), Id(mouse with { Level = 42, Charging = true }));
         Assert.NotEqual(Id(mouse), Id(mouse with { Name = "G305" }));
         Assert.NotEqual(Id(mouse), Id(mouse with { Kind = "keyboard" }));
-        Assert.NotEqual(Id(mouse), BatteryMonitor.IdentifyLogitech(mouse, "receiver", 2).Id);
+        Assert.NotEqual(Id(mouse), BatteryMonitor.IdentifyLogitech(mouse, "receiver", 2).SourceKey);
     }
 
     [Fact]

@@ -1,6 +1,4 @@
 using System.Runtime.InteropServices;
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
@@ -9,12 +7,11 @@ namespace PhoneBox.Agent;
 /// <param name="Kind">headphones, mouse, keyboard, controller, laptop or other (for the icon).</param>
 public sealed record DeviceBattery(string Name, int Level, string Kind, bool? Charging)
 {
-    // Display names and their duplicate suffixes can change between scans. Keep raw device paths,
-    // addresses and serial numbers out of the panel response and saved widget settings.
-    public string? Id { get; init; }
+    // Only for matching local readings. The panel receives a keyed ID from BatteryDeviceIds.
+    [System.Text.Json.Serialization.JsonIgnore]
+    internal string? SourceKey { get; init; }
 
-    internal DeviceBattery IdentifiedBy(string source, string key) =>
-        this with { Id = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(source + ":" + key)))[..32] };
+    internal DeviceBattery IdentifiedBy(string source, string key) => this with { SourceKey = source + ":" + key };
 }
 
 /// <summary>
@@ -601,7 +598,7 @@ public sealed partial class BatteryMonitor(ILogger<BatteryMonitor> log, ConfigSt
                         && MacAddress(address.GetString()) is { } key) reading = reading.IdentifiedBy("mac-bt", key);
                     // Prefer the HID reading for the same address. A name alone cannot disprove
                     // a distinct address. Keep the old fallback for two anonymous reports.
-                    if (!list.Any(d => reading.Id != null ? d.Id == reading.Id : d.Id == null && d.Name == reading.Name))
+                    if (!list.Any(d => reading.SourceKey != null ? d.SourceKey == reading.SourceKey : d.SourceKey == null && d.Name == reading.Name))
                         list.Add(reading);
                 }
             }

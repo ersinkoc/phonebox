@@ -18,8 +18,8 @@ public sealed class BatteryParsingTests
               "Product" = "Magic Mouse"
             """).ToList();
         Assert.Equal([30, 40], devices.Select(d => d.Level));
-        Assert.All(devices, d => Assert.Matches("^[0-9a-f]{32}$", d.Id));
-        Assert.NotEqual(devices[0].Id, devices[1].Id);
+        Assert.All(devices, d => Assert.NotNull(d.SourceKey));
+        Assert.NotEqual(devices[0].SourceKey, devices[1].SourceKey);
     }
 
     [Theory]
@@ -40,15 +40,15 @@ public sealed class BatteryParsingTests
               {"Magic Mouse":{"device_address":"01:23:45:67:89:CD","device_batteryLevelMain":"80%"}}
             ]}]}
             """);
-        var selected = Assert.Single(devices).Id;
+        var selected = Assert.Single(devices).SourceKey;
         Assert.NotNull(selected);
         BatteryMonitor.AddMacBluetoothBatteries(doc.RootElement, devices);
         Assert.Equal([30, 80], devices.Select(d => d.Level));
-        Assert.NotEqual(devices[0].Id, devices[1].Id);
+        Assert.NotEqual(devices[0].SourceKey, devices[1].SourceKey);
 
         devices.Clear();
         BatteryMonitor.AddMacBluetoothBatteries(doc.RootElement, devices);
-        Assert.Equal(32, Assert.Single(devices, d => d.Id == selected).Level);
+        Assert.Equal(32, Assert.Single(devices, d => d.SourceKey == selected).Level);
     }
 
     [Fact]
@@ -65,9 +65,9 @@ public sealed class BatteryParsingTests
               "BatteryPercent" = 70
             """;
         var both = BatteryMonitor.MacHidBatteries(first + "\n" + second).ToList();
-        Assert.All(both, d => Assert.Matches("^[0-9a-f]{32}$", d.Id));
-        Assert.NotEqual(both[0].Id, both[1].Id);
-        Assert.Equal(both[1].Id, Assert.Single(BatteryMonitor.MacHidBatteries(second)).Id);
+        Assert.All(both, d => Assert.NotNull(d.SourceKey));
+        Assert.NotEqual(both[0].SourceKey, both[1].SourceKey);
+        Assert.Equal(both[1].SourceKey, Assert.Single(BatteryMonitor.MacHidBatteries(second)).SourceKey);
     }
 
     [Fact]
@@ -82,7 +82,7 @@ public sealed class BatteryParsingTests
         var devices = new List<DeviceBattery>();
         BatteryMonitor.AddMacBluetoothBatteries(doc.RootElement, devices);
         Assert.Equal([35, 80], devices.Select(d => d.Level));
-        Assert.NotEqual(devices[0].Id, devices[1].Id);
+        Assert.NotEqual(devices[0].SourceKey, devices[1].SourceKey);
     }
 
     [Fact]
