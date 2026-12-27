@@ -230,7 +230,7 @@ export const bratLyrics = {
     }
     // Measure the actual glyphs. A narrow "i" should never be widened to a square.
     const measure = stage && document.createElement('canvas').getContext('2d');
-    if (measure) measure.font = '400 100px Arial, Helvetica, sans-serif';
+    if (measure) measure.font = '800 100px Manrope, system-ui, sans-serif';
     function balancedRows(words) {
       const widths = words.map(wordWidth);
       const space = wordWidth(' ');

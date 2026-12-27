@@ -894,6 +894,10 @@ body:not(.show-all-nav) #crumb { display: none; }
 #general > .card hr { border: 0; border-top: 1px solid rgba(255,255,255,.08); margin: 14px 0; }
 #general > .card .grid,
 #general > .card .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px 16px; }
+#general > .card input[type="range"],
+#general > .card input[type="checkbox"],
+#general > .card input[type="radio"] { accent-color: #ffffff !important; }
+#general > .card input[type="color"] { height: 36px; border-radius: 9px; background: #141417; border: 1px solid rgba(255,255,255,.18); padding: 3px; cursor: pointer; }
 #general > .card input[type="text"],
 #general > .card input[type="number"],
 #general > .card input[type="password"],
@@ -901,6 +905,30 @@ body:not(.show-all-nav) #crumb { display: none; }
 #general > .card select { min-height: 36px; border-radius: 9px; background: #141417; border: 1px solid rgba(255,255,255,.12); font-size: 13px; }
 #general > .card textarea { border-radius: 9px; background: #141417; border: 1px solid rgba(255,255,255,.12); font-size: 13px; }
 #general > .card .btn { min-height: 34px; border-radius: 9px; }
+
+/* Balanced 2-column Studio Bento layout for Display & dense Settings cards */
+#displayCard:not(.solo-off) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; align-items: start; }
+#displayCard > h3 { grid-column: 1 / -1; margin-bottom: 4px; }
+#displayCard > .row { grid-column: 1 / -1; margin: 0 !important; padding: 14px 16px; border-radius: 12px; background: #050506; border: 1px solid rgba(255,255,255,.08); display: grid !important; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px 16px; align-items: end !important; }
+#displayCard > .row > .field { margin: 0 !important; min-width: 0; }
+#displayCard > .row > .field > select,
+#displayCard > .row > .field > input:not([type="color"]) { width: 100%; }
+#displayCard > .field { max-width: none !important; margin: 0 !important; padding: 13px 15px; border-radius: 12px; background: #050506; border: 1px solid rgba(255,255,255,.08); display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+#displayCard > .field:has(#wallpaperUpload) { grid-column: 1 / -1; }
+#displayCard > .field:has(#wallpaperUpload) > .row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; }
+#displayCard > .field:has(#wallpaperUpload) .pic-crop { width: 112px; height: 64px; border-radius: 10px; overflow: hidden; border: 1px solid rgba(255,255,255,.16); flex: none; }
+#displayCard > .field > label { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0; font-size: 12.5px; font-weight: 650; color: #d4d4d8; }
+#displayCard > .field > label output { font-weight: 750; color: #ffffff; font-variant-numeric: tabular-nums; }
+#displayCard > .field > input[type="range"] { width: 100%; margin: 2px 0 0; }
+#displayCard > .field > select,
+#displayCard > .field > input[type="number"],
+#displayCard > .field > input[type="text"] { width: 100%; }
+#displayCard > label.check { margin: 0 !important; padding: 11px 14px; border-radius: 11px; background: #050506; border: 1px solid rgba(255,255,255,.08); display: flex !important; align-items: center; gap: 10px; min-height: 44px; box-sizing: border-box; font-size: 13px; color: #e4e4e7; }
+#displayCard > p.hint,
+#displayCard > span.hint { grid-column: 1 / -1; margin: -6px 4px 2px !important; max-width: none; }
+@media (max-width: 960px) {
+  #displayCard:not(.solo-off) { grid-template-columns: minmax(0, 1fr); }
+}
 
 /* Dedicated Studio Mixer Page (#mixer) */
 #mixer.on { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(380px, .85fr); gap: 14px; align-items: start; }
@@ -1599,7 +1627,7 @@ body:not(.show-all-nav) #crumb { display: none; }
         <label class="check"><input type="checkbox" data-bind="display.proximityWake"> <span data-i18n="s.display.proximityWake">A hand near the phone wakes the night screen</span></label>
       </div>
 
-      <div class="card" data-area="device">
+      <div class="card" data-area="device" id="displayCard">
         <h3 data-i18n="s.display.title">Display</h3>
         <div class="row" style="gap:16px;margin-bottom:12px;align-items:flex-end;flex-wrap:wrap">
           <div class="field" style="margin:0"><label data-i18n="lang.label">Language</label>

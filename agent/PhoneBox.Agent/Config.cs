@@ -233,6 +233,8 @@ public sealed class AgentConfig
     public PhoneMicConfig PhoneMic { get; set; } = new();
     /// <summary>Multi-device phone speakers (Windows loopback streamed to Android + PWA clients with Left/Right/Stereo routing).</summary>
     public SpeakerConfig Speaker { get; set; } = new();
+    /// <summary>Live Lyrics Studio appearance (mode, 3-photo moving canvas, dim, font scale, offset) synced from PWA to Android.</summary>
+    public LyricsStudioConfig LyricsStudio { get; set; } = new();
     /// <summary>The user's corrections of the shipped interface text (Settings › System › Translations), by language and
     /// key: dictionary keys as they are, catalog and panel entries as "tc:" or "tp:" and their English text. Text only
     /// (<see cref="TranslationOverrides"/>); the settings page, the panel preview and the phones show them.</summary>
@@ -1064,6 +1066,21 @@ public sealed class SpeakerConfig
     public bool Enabled { get; set; } = true;
     public Dictionary<string, SpeakerDeviceConfig> Devices { get; set; } = new(StringComparer.Ordinal);
 }
+
+public sealed class LyricsStudioConfig
+{
+    /// <summary>default | brat | wallpaper | canvas</summary>
+    public string Mode { get; set; } = "default";
+    /// <summary>slow | medium | fast</summary>
+    public string Speed { get; set; } = "medium";
+    public int Dim { get; set; } = 52;
+    public int FontScale { get; set; } = 100;
+    public int OffsetMs { get; set; }
+    /// <summary>Up to 3 custom photo URLs or data URIs for the 3-photo canvas; empty strings auto-use the playing song's cover art.</summary>
+    public List<string> Photos { get; set; } = ["", "", ""];
+}
+
+public sealed record LyricsStudioPatch(string? Mode, string? Speed, int? Dim, int? FontScale, int? OffsetMs, List<string>? Photos);
 
 public sealed class UpdateConfig
 {
@@ -2723,6 +2740,21 @@ public sealed partial class ConfigStore(string path)
             if (KeepIgnoredLocked() is { } notKept) return notKept;
             var cfg = JsonSerializer.Deserialize<AgentConfig>(JsonSerializer.Serialize(_config, WriteOpts), ReadOpts)!;
             mutate(cfg.Speaker);
+            try { WriteLocked(cfg); }
+            catch (Exception ex) { return ex.Message; }
+            return null;
+        }
+    }
+
+    public string? SetLyricsStudio(Action<LyricsStudioConfig> mutate)
+    {
+        lock (_lock)
+        {
+            RefreshLocked();
+            if (UnreadableLocked()) return "The settings file could not be read; lyrics studio settings were not changed.";
+            if (KeepIgnoredLocked() is { } notKept) return notKept;
+            var cfg = JsonSerializer.Deserialize<AgentConfig>(JsonSerializer.Serialize(_config, WriteOpts), ReadOpts)!;
+            mutate(cfg.LyricsStudio);
             try { WriteLocked(cfg); }
             catch (Exception ex) { return ex.Message; }
             return null;

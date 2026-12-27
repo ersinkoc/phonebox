@@ -42,10 +42,11 @@ internal static class SettingsSave
         // script that leaves them out, keeps them as they are
         if (UsbTrustApi.KeepTrusted(proposed, current))
             body = JsonSerializer.Serialize(proposed, ConfigStore.WriteOpts);
-        // PhoneSpeaker updates cfg.Speaker directly via /api/speaker/action; keep the latest live speaker config on Settings save
+        // PhoneSpeaker and LyricsStudio update directly via their live APIs; keep them on Settings save
         if (proposed is not null)
         {
             proposed.Speaker = current.Speaker;
+            proposed.LyricsStudio = current.LyricsStudio;
             body = JsonSerializer.Serialize(proposed, ConfigStore.WriteOpts);
         }
         // after the stored keys are back in: a webhook key equal to a Wi-Fi key that was left out counts too

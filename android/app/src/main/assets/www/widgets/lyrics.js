@@ -1,6 +1,7 @@
 import { bratLyrics } from './brat-lyrics.js';
 export { bratCues, openLyricsView } from './brat-lyrics.js';
-import { API, D, api, cfg, coverGlowColours, eInk, h, haptic, icon, idle, media, mediaPosMs, mediaRate, nightOn, pulseShown, scrollBehavior, seekMedia, t } from '../main.js';
+import { createAndroidLyricsStudio, createPwaLyricsController } from './lyrics-studio.js';
+import { API, BROWSER, D, api, cfg, coverGlowColours, eInk, h, haptic, icon, idle, media, mediaPosMs, mediaRate, nightOn, pulseShown, scrollBehavior, seekMedia, t } from '../main.js';
 import { W } from '../registry.js';
 import { emptyHider } from './helpers.js';
 import { LOOKS, createStage, paintColours } from './lyric-styles.js';
@@ -273,7 +274,12 @@ export function offsetFor(perPlayer, app, general) {
 W.lyrics = {
   needs: ['state', 'fast', 'media'],
   create(box, ctx) {
-    if (ctx.o.theme === 'brat' || ctx.o.wallpaperOnly) return bratLyrics.create(box, ctx);
+    if (BROWSER) return createPwaLyricsController(box, ctx);
+    return createAndroidLyricsStudio(box, ctx, createStandardLyrics, bratLyrics.create);
+  },
+};
+
+function createStandardLyrics(box, ctx) {
     const { o, page, w } = ctx;
     const hideWhenEmpty = emptyHider(ctx);
     const wq = 'widget=' + encodeURIComponent(`${page.id}/${w.id}`);
@@ -600,5 +606,4 @@ W.lyrics = {
       },
       destroy() { destroyed = true; if (tickTimer) clearTimeout(tickTimer); tickTimer = 0; document.removeEventListener('visibilitychange', onVisible); resetCover(); },
     };
-  },
-};
+}

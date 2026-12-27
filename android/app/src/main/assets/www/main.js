@@ -3,6 +3,7 @@
 // (the start section at the end runs after every module has loaded).
 import { designGrid, gridForViewport, hasUprightLayout, landscapePlace, placeWidget, portraitLayout, uprightPlace, UPRIGHT_COLS, UPRIGHT_ROWS, widgetsOnGrid } from './grid.js';
 import { installSpeakerUi } from './speaker.js';
+import { applyLyricsStudioEvent } from './widgets/lyrics-studio.js';
 import { W, widgetDef, typeClass } from './registry.js';
 import './appearance.js';
 import { depthMotion } from './theme-depth.js';
@@ -3571,6 +3572,7 @@ export function handleEvent(e) {
   if (PREVIEW && (e.kind === 'goto' || e.kind === 'back' || e.kind === 'reload')) return; // the editor picks the page
   if (e.kind === 'approval' || e.kind === 'approval-done') loadApprovals();
   else if (e.kind === 'push' && e.data) applyPushChange(e.data);
+  else if (e.kind === 'lyrics-studio' && e.data) applyLyricsStudioEvent(e.data);
   else if (e.kind === 'speaker' && e.data && bridge?.speakerSetEnabled) {
     const targetId = e.data.id || '';
     if (targetId === '*' || targetId === bridge.speakerDeviceId?.()) {
@@ -4201,10 +4203,39 @@ export function showPagePauseFeedback(paused) {
   }, 2000);
 }
 
+let lockPeekTimer = 0;
+let lockPeekZone = null;
+function ensureLockPeekZone() {
+  if (lockPeekZone || BROWSER) return;
+  lockPeekZone = document.createElement('div');
+  lockPeekZone.id = 'lockPeekZone';
+  lockPeekZone.setAttribute('aria-hidden', 'true');
+  lockPeekZone.addEventListener('pointerdown', (e) => {
+    if (!pagePaused) return;
+    e.stopPropagation();
+    document.body.classList.add('page-locked-peek');
+    clearTimeout(lockPeekTimer);
+    lockPeekTimer = setTimeout(() => {
+      document.body.classList.remove('page-locked-peek');
+      lockPeekTimer = 0;
+    }, 4500);
+  });
+  document.body.append(lockPeekZone);
+}
+
 /** Syncs the #dots bar and .page-pause button state with `pagePaused`. */
 export function syncPagePauseUi() {
   const dots = $('dots');
   if (dots) dots.classList.toggle('paused', pagePaused);
+  if (!BROWSER) {
+    ensureLockPeekZone();
+    document.body.classList.toggle('page-locked', pagePaused);
+    if (!pagePaused) {
+      clearTimeout(lockPeekTimer);
+      lockPeekTimer = 0;
+      document.body.classList.remove('page-locked-peek');
+    }
+  }
   if (pagePauseBtn) {
     pagePauseBtn.classList.toggle('on', pagePaused);
     pagePauseBtn.setAttribute('aria-label', t('panel.pagePause'));

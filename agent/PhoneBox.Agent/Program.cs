@@ -1197,6 +1197,45 @@ app.Map("/api/speaker/ws", async (HttpContext ctx, string? id, string? name, str
     using var linked = CancellationTokenSource.CreateLinkedTokenSource(ctx.RequestAborted, life.ApplicationStopping);
     await speaker.ServeWebSocketAsync(ws, id, name, kind ?? "pwa", linked.Token);
 });
+
+// Live Lyrics Studio mode & 3-photo moving canvas controller (synced between PWA controller and Android display)
+app.MapGet("/api/lyrics-studio", (ConfigStore cfg) => Results.Json(cfg.Get().LyricsStudio));
+app.MapPost("/api/lyrics-studio", async (HttpRequest req, ConfigStore cfg, PushStore push, CancellationToken ct) =>
+{
+    LyricsStudioPatch? patch = null;
+    try { patch = await req.ReadFromJsonAsync<LyricsStudioPatch>(ct); }
+    catch (JsonException) { return Results.BadRequest(new { error = "Invalid JSON." }); }
+    if (patch is null) return Results.BadRequest(new { error = "Missing body." });
+
+    cfg.SetLyricsStudio(ls =>
+    {
+        if (patch.Mode is { } m)
+            ls.Mode = m.Trim().ToLowerInvariant() is "brat" or "wallpaper" or "canvas" ? m.Trim().ToLowerInvariant() : "default";
+        if (patch.Speed is { } sp)
+            ls.Speed = sp.Trim().ToLowerInvariant() is "slow" or "fast" ? sp.Trim().ToLowerInvariant() : "medium";
+        if (patch.Dim.HasValue) ls.Dim = Math.Clamp(patch.Dim.Value, 15, 85);
+        if (patch.FontScale.HasValue) ls.FontScale = Math.Clamp(patch.FontScale.Value, 75, 145);
+        if (patch.OffsetMs.HasValue) ls.OffsetMs = Math.Clamp(patch.OffsetMs.Value, -3000, 3000);
+        if (patch.Photos is not null)
+        {
+            var next = new List<string>(3);
+            for (var i = 0; i < 3; i++)
+            {
+                var p = i < patch.Photos.Count ? (patch.Photos[i] ?? "").Trim() : "";
+                // Accept only safe data:image/* (<= 450 KB) or http(s) URLs, else empty (= auto song art)
+                if (p.Length > 460_000 || (p.Length > 0 && !p.StartsWith("data:image/", StringComparison.OrdinalIgnoreCase)
+                    && !p.StartsWith("https://", StringComparison.OrdinalIgnoreCase) && !p.StartsWith("http://", StringComparison.OrdinalIgnoreCase)))
+                    p = "";
+                next.Add(p);
+            }
+            ls.Photos = next;
+        }
+    });
+
+    var current = cfg.Get().LyricsStudio;
+    push.Emit("lyrics-studio", JsonSerializer.SerializeToElement(current, ConfigStore.WriteOpts));
+    return Results.Json(current);
+});
 app.MapPost("/api/phone/open", async (AdbReverse adb) => { await adb.OpenPanelAsync(); return Results.Ok(); });
 
 // Widget types and page templates for the settings page's layout editor.
