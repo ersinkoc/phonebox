@@ -109,7 +109,11 @@ jobs:
           apk=app/build/outputs/apk/release/app-release.apk
           signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
           "$signer" verify --print-certs "$apk" > "$RUNNER_TEMP/phonebox-certs"
-          grep -Fxi 'Signer #1 certificate SHA-256 digest: c1a6d3fcdf77d60ce0f5790c4893ee2b79e2047cbd6947fdd74a6e1a5edf1ade' "$RUNNER_TEMP/phonebox-certs" || {
+          expected=c1a6d3fcdf77d60ce0f5790c4893ee2b79e2047cbd6947fdd74a6e1a5edf1ade
+          actual=$(awk '/certificate SHA-256 digest:/ {print tolower($NF)}' "$RUNNER_TEMP/phonebox-certs" | tr -d ':\r' | sort -u)
+          echo "APK SHA-256 certificate fingerprint: $actual"
+          [[ "$actual" == "$expected" ]] || {
+            grep -i 'sha-256' "$RUNNER_TEMP/phonebox-certs" || true
             echo "::error::APK signing certificate differs from the installed PhoneBox build."
             exit 1
           }
