@@ -2520,14 +2520,14 @@ app.MapPost("/api/run/{id}", (string id, bool? hold, string? value, ConfigStore 
 // icon, when its command is an actual file on disk. 404 when neither exists (shell addresses, protocol handlers,
 // URLs, builtin: commands, and App Execution Alias stubs with no icon of their own), so the phone shows the emoji.
 // upload=true: the upload only (see ShortcutIcons.Picture).
-// output=true: a saved Output selection picture, never a program icon.
+// output=true: a saved Output selection or Device batteries picture, never a program icon.
 app.MapGet("/api/shortcuts/icon", (string id, bool? upload, bool? output, ConfigStore cfg, ShortcutIconUploads icons, OutputIcons outputIcons, HttpResponse res) =>
 {
     var config = cfg.Get();
     var picture = output == true ? outputIcons.Read(id, config)
         : config.Shortcuts.FirstOrDefault(s => s.Id == id) is { } sc ? ShortcutIcons.Picture(sc, icons, upload == true) : null;
     if (picture is not { } found) return Results.NotFound();
-    // Only output pictures are addressed by content hash. A shortcut id can keep its name across uploads.
+    // Only device pictures are addressed by content hash. A shortcut id can keep its name across uploads.
     if (output == true) res.Headers.CacheControl = "private, max-age=31536000, immutable";
     res.Headers["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
     res.Headers["X-Content-Type-Options"] = "nosniff";
@@ -2542,14 +2542,14 @@ app.MapPost("/api/settings/shortcut-icon", (string id, HttpRequest req, ConfigSt
 
 // Immutable uploads need no version bump. A successful settings save publishes the chosen pictures and
 // discards unused ones under the same lock, so a stale tab cannot upload against an already replaced config.
-app.MapPost("/api/settings/output-icon", async (HttpRequest req, ConfigStore cfg, OutputIcons outputIcons) =>
+app.MapPost("/api/settings/output-icon", async (bool? battery, HttpRequest req, ConfigStore cfg, OutputIcons outputIcons) =>
 {
     var bytes = await ShortcutIconUploads.ReadBounded(req.Body);
     lock (IconCommit)
     {
         if (cfg.VersionConflict(req.Headers["X-Config-Version"]))
             return Results.Json(new { error = ConfigStore.Conflict }, statusCode: StatusCodes.Status409Conflict);
-        var err = outputIcons.Save(req.ContentType, bytes, out var id);
+        var err = outputIcons.Save(req.ContentType, bytes, out var id, battery == true);
         return err is null ? Results.Ok(new { id }) : Results.BadRequest(new { error = err });
     }
 });

@@ -44,7 +44,7 @@ public sealed class OutputIconsTests : IDisposable
     [Fact]
     public void BatteryPictureFollowsTheSavedWidgetAndIsReleasedWhenRemoved()
     {
-        Assert.Null(_icons.Save("image/svg+xml", Svg, out var id));
+        Assert.Null(_icons.Save("image/svg+xml", Svg, out var id, battery: true));
         var widget = new WidgetConfig { Type = "batteries", W = 2, H = 2 };
         widget.Set("layout", "single");
         widget.Set("device", "mouse:Desk mouse");
@@ -58,6 +58,10 @@ public sealed class OutputIconsTests : IDisposable
         var options = panel.GetProperty("pages")[0].GetProperty("widgets")[0].GetProperty("options");
         Assert.Equal("mouse:Desk mouse", options.GetProperty("device").GetString());
         Assert.Equal(id, options.GetProperty("picture").GetString());
+
+        // A previous release only knows about audio outputs and sees no live files here.
+        new ShortcutIconUploads(_dir).Cleanup(() => []);
+        Assert.Equal(Svg, new OutputIcons(_dir).Read(id, saved)?.Bytes);
 
         widget.Set("picture", "");
         Assert.Null(_icons.Read(id, config));

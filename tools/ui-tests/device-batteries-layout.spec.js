@@ -142,7 +142,7 @@ test('battery settings keep a sleeping device selected and store only the upload
   await page.waitForFunction(() => typeof cfg === 'object' && cfg && widgetDef('batteries'));
   await page.evaluate(() => {
     const original = window.fetch;
-    window.fetch = (url, init) => url === '/api/settings/output-icon'
+    window.fetch = (url, init) => url === '/api/settings/output-icon?battery=true'
       ? Promise.resolve(Response.json({ id: 'a'.repeat(64) })) : original(url, init);
     const p = curPage();
     p.widgets.push({ id: 'batteries', type: 'batteries', x: 0, y: 0, w: 2, h: 2, options: {} });

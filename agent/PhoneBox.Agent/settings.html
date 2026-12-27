@@ -4370,7 +4370,9 @@ function outputEdit(w, stack, id) {
 function syncOutputPictureControls() {
   for (const el of document.querySelectorAll('[data-output-picture]')) el.disabled = !!saving;
 }
-function devicePictureRow(check, title, value, edit, choose, choices = outputChoices) {
+function devicePictureRow(check, title, value, edit, choose, { battery = false } = {}) {
+  const choices = battery ? [] : outputChoices;
+  const uploadUrl = battery ? '/api/settings/output-icon?battery=true' : '/api/settings/output-icon';
   const picker = h('div', { class: 'output-picker', hidden: true });
   const toggle = h('button', { class: 'btn sm', type: 'button', title, 'aria-label': title, 'aria-expanded': 'false',
     onclick: () => { picker.hidden = !picker.hidden; toggle.setAttribute('aria-expanded', String(!picker.hidden)); } });
@@ -4400,7 +4402,7 @@ function devicePictureRow(check, title, value, edit, choose, choices = outputCho
       try {
         if (!current()) return;
         const headers = cfgVersion ? { 'X-Config-Version': cfgVersion } : {};
-        const res = await fetch('/api/settings/output-icon', { method: 'POST', headers, body: picture });
+        const res = await fetch(uploadUrl, { method: 'POST', headers, body: picture });
         const j = await res.json().catch(() => ({}));
         if (!current()) return;
         if (!res.ok || !/^[a-f0-9]{64}$/.test(j.id)) throw new Error(j.error || t('s.k.uploadFailed'));
@@ -4860,7 +4862,7 @@ function buildOptionField(w, o, onValChange, stack) {
       const row = devicePictureRow(h('span', {}, label), label, v, outputEdit(w, stack, o.key), (next, replaced, previous) => {
         if (replaced) return finishDetachedPictureUpload(page, w, stack, o.key, previous, next);
         set(o.key, next || '');
-      }, []);
+      }, { battery: true });
       return h('div', { class: 'field' }, row);
     }
     case 'device-list': {
