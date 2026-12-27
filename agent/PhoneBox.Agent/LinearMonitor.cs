@@ -38,6 +38,7 @@ public sealed partial class LinearMonitor : BackgroundService
     private string? _list; // a new one for each key, so a tap on an older list opens nothing
     private string? _refused; // the key Linear refused: it stays refused when Linear is turned off and on
     private DateTimeOffset _nextPoll = DateTimeOffset.MinValue;
+    private (string Key, DateTimeOffset Until)? _asked; // the wait Linear asked for: it holds for its key when Linear is turned off and on
     private int _failures;
 
     /// <summary>Test seam: opens an issue's page on this computer.</summary>
@@ -119,7 +120,7 @@ public sealed partial class LinearMonitor : BackgroundService
             _published = new(JiraMonitor.Empty("refused"), key, null, NoLinks);
             return;
         }
-        if (_time.GetUtcNow() < _nextPoll) return;
+        if (_time.GetUtcNow() < _nextPoll || (_asked is { } wait && wait.Key == key && _time.GetUtcNow() < wait.Until)) return;
         try
         {
             // null: turned off, the widget removed or another key while it read: the next turn starts over
@@ -136,6 +137,7 @@ public sealed partial class LinearMonitor : BackgroundService
             var refused = answer is { Status: HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden };
             // it counts even when Linear was turned off meanwhile: turning it on again must not send that key again
             if (refused) (_refused, _published) = (key, new(JiraMonitor.Empty("refused"), key, null, NoLinks));
+            if (answer?.RetryAfter is { } asked) _asked = (key, _time.GetUtcNow() + JiraMonitor.RetryDelay(_failures + 1, asked));
             if (!IsActive(_config.Get(), key)) return;
             _failures++;
             _nextPoll = _time.GetUtcNow() + JiraMonitor.RetryDelay(_failures, answer?.RetryAfter);

@@ -224,8 +224,14 @@ public sealed class LinearMonitorTests : IDisposable
     public async Task TheWaitLinearAsksForIsKept()
     {
         _linear.Answer = _ => { var r = Ok("", HttpStatusCode.TooManyRequests); r.Headers.RetryAfter = new(TimeSpan.FromMinutes(40)); return r; };
-        var (_, monitor, _) = Start(Json());
+        var (store, monitor, _) = Start(Json());
         await Tick(monitor);
+        // also when Linear is turned off, or its widget removed, and put back meanwhile
+        foreach (var json in new[] { Json(enabled: false), Json(), Json(source: "trello"), Json() })
+        {
+            Save(store, json);
+            await Tick(monitor);
+        }
         _time.Now += TimeSpan.FromMinutes(39);
         await Tick(monitor);
         Assert.Single(_linear.Calls);
