@@ -1282,6 +1282,8 @@ app.MapPost("/api/lyrics-studio", async (HttpRequest req, ConfigStore cfg, PushS
             ls.Align = al.Trim().ToLowerInvariant() == "left" ? "left" : "center";
         if (patch.ShowHeader.HasValue) ls.ShowHeader = patch.ShowHeader.Value;
         if (patch.ShowSideArt.HasValue) ls.ShowSideArt = patch.ShowSideArt.Value;
+        if (patch.CanvasLayout is { } cl)
+            ls.CanvasLayout = cl.Trim().ToLowerInvariant() == "triptych" ? "triptych" : "drift";
         if (patch.Speed is { } sp)
             ls.Speed = sp.Trim().ToLowerInvariant() is "off" or "slow" or "fast" ? sp.Trim().ToLowerInvariant() : "medium";
         if (patch.WaveStyle is "off" or "bars" or "dots" or "ripple") ls.WaveStyle = patch.WaveStyle;

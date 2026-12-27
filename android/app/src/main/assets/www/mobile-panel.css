@@ -1,6 +1,6 @@
 /* Pure OLED black palette across all PWA pages */
 :root {--bg:#000000}
-body::before,.album-tint {display:none !important}
+body::before,.album-tint,#wallpaper {display:none !important}
 #pbLaunch {position:fixed;inset:0;z-index:2147483645;background:#000000;color:#f4f4f5;display:grid;place-content:center;justify-items:center;gap:18px;font:700 23px Manrope,system-ui;letter-spacing:-.03em;transition:opacity .26s}
 #pbLaunch img {width:96px;border-radius:24px;box-shadow:0 12px 48px rgba(0,0,0,.5)}
 #pbLaunch i {height:3px;width:120px;background:rgba(255,255,255,.13);border-radius:999px;overflow:hidden}
@@ -34,7 +34,66 @@ body.controls-top:has(#pbPower) #dots:not(.pb-vertical) {
 }
 body.controls-top:has(#pbPower) #ptitle {top:max(56px,calc(env(safe-area-inset-top) + 48px))}
 #pager,#pager>.page {height:100dvh}
-#pager>.page {padding:max(56px,calc(env(safe-area-inset-top) + 50px)) max(14px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+#pager>.page {padding:max(54px,calc(env(safe-area-inset-top) + 48px)) env(safe-area-inset-right) 0 env(safe-area-inset-left);background:#000000;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain;scrollbar-width:none}
+#pager>.page::-webkit-scrollbar {display:none}
+#pager>.page:has(>.grid>.w:only-child) {overflow:hidden}
+#pager>.page:has(.lyc-viewing),
+#pager>.page.page-lyrics-full {padding:0 !important;overflow:hidden !important}
+#pager>.page>.grid {gap:1px;background:rgba(255,255,255,.08);min-height:100%;padding-bottom:max(82px,calc(env(safe-area-inset-bottom) + 74px));box-sizing:border-box}
+#pager>.page:has(>.grid>.w:only-child)>.grid {gap:0;background:transparent;height:100%;min-height:0;padding-bottom:0}
+#pager>.page:has(>.grid>.w:only-child)>.grid>.w {grid-column:1 / -1 !important;grid-row:1 / -1 !important;width:100%;height:100%}
+#pager>.page .w,
+#pager>.page .w.card {border-radius:0 !important;border:0 !important;box-shadow:none !important}
+#pager>.page .w.card:not(.w-lyrics-studio):not(.w-lyrics-ctrl):not(.bare-card) {background:#000000}
+#pager>.page:has(>.grid>.w:only-child) .w {background:#000000}
+#pager>.page .w-hadash,
+#pager>.page .w-web {padding:0}
+#pager>.page .control-deck {padding:12px 16px max(88px,calc(env(safe-area-inset-bottom) + 80px));background:#000000}
+#pager>.page .deck-channel {background:rgba(255,255,255,.045) !important;border:0 !important;border-radius:12px;box-shadow:none !important}
+#pager>.page .deck-button,
+#pager>.page .deck-hold {background:rgba(255,255,255,.07) !important;border:1px solid rgba(255,255,255,.10) !important}
+#pager>.page .sq-now {background:transparent;border:0;border-bottom:1px solid rgba(255,255,255,.08);border-radius:0;box-shadow:none;padding:8px 0 12px}
+#pager>.page .deck-trackpad {border:0;border-radius:0;box-shadow:none;background:#050507}
+#pager>.page .radio-card {border:0;background:rgba(255,255,255,.05);box-shadow:none}
+#pager>.page .w-sessions,
+#pager>.page .w-github,
+#pager>.page .w-gitea,
+#pager>.page .w-apps,
+#pager>.page .w-spotify-library {padding:12px 16px max(88px,calc(env(safe-area-inset-bottom) + 80px))}
+#pager>.page .w-shortcuts {padding:12px 14px max(88px,calc(env(safe-area-inset-bottom) + 80px))}
+#pager>.page .w-media {padding:14px 16px}
+#pager>.page .w-clock {padding:10px 16px}
+#pager>.page .w-stat {padding:10px 14px}
+#pager>.page .w-gpu {padding:12px 16px}
+#pager>.page .w-chart,
+#pager>.page .w-meters {padding:12px 16px 6px}
+
+/* Full-bleed flat scrollable page styling for PWA Lyrics Studio & Lyrics Pic (no box-in-box, no cramped sticky box) */
+#pager>.page .w.w-lyrics-ctrl {background:#000000 !important}
+#pager>.page .w-lyrics-ctrl .lyc-scroll {padding:0 0 max(96px,calc(env(safe-area-inset-bottom) + 88px))}
+#pager>.page .w-lyrics-ctrl .lyc-scroll>* {margin-bottom:0}
+#pager>.page .w-lyrics-ctrl .lyc-now {padding:10px 16px;border-radius:0;border:0;border-bottom:1px solid rgba(255,255,255,.08);background:#000000}
+#pager>.page .w-lyrics-ctrl .lyc-tabs {border-radius:0;border:0;border-bottom:1px solid rgba(255,255,255,.1);background:#000000;padding:0 16px;gap:4px}
+#pager>.page .w-lyrics-ctrl .lyc-tab {min-height:44px;border-radius:0;border-bottom:2px solid transparent;color:#8e8e93;background:transparent}
+#pager>.page .w-lyrics-ctrl .lyc-tab.on {background:transparent;color:#ffffff;border-bottom-color:#ffffff}
+#pager>.page .w-lyrics-ctrl .lyc-pane {gap:0}
+#pager>.page .w-lyrics-ctrl .lyc-pv-wrap {position:static !important;padding:0;background:#000000;border-bottom:1px solid rgba(255,255,255,.08)}
+#pager>.page .w-lyrics-ctrl .lyc-pv-screen {border-radius:0;box-shadow:none;max-height:34dvh}
+#pager>.page .w-lyrics-ctrl .lyc-apply-row {padding:10px 16px;margin-top:0}
+#pager>.page .w-lyrics-ctrl .lyc-status:not(:empty) {padding:0 16px 10px;margin-top:0}
+#pager>.page .w-lyrics-ctrl .lyc-acts {padding:12px 16px;border-bottom:1px solid rgba(255,255,255,.08)}
+#pager>.page .w-lyrics-ctrl .lyc-card {padding:16px;border-radius:0;border:0;border-bottom:1px solid rgba(255,255,255,.08);background:transparent}
+#pager>.page .w-lyrics-ctrl .lyc-card.active {border-bottom-color:rgba(255,255,255,.22)}
+#pager>.page .w-lyrics-ctrl .lyp-root {gap:0}
+#pager>.page .w-lyrics-ctrl .lyp-preview-card {position:static !important;padding:0 0 14px;background:#000000;border-bottom:1px solid rgba(255,255,255,.1)}
+#pager>.page .w-lyrics-ctrl .lyp-stage-frame {border-radius:0;border:0;background:#050507;padding:12px 16px;min-height:200px;max-height:50dvh}
+#pager>.page .w-lyrics-ctrl .lyp-canvas {max-height:calc(50dvh - 24px);border-radius:8px}
+#pager>.page .w-lyrics-ctrl .lyp-export-row {padding:12px 16px 0}
+#pager>.page .w-lyrics-ctrl .lyp-status:not(:empty) {padding:6px 16px 0}
+#pager>.page .w-lyrics-ctrl.lyc-viewing {position:fixed !important;inset:0 !important;z-index:30 !important;width:100vw !important;height:100dvh !important;background:#000000 !important}
+#pager>.page .w-lyrics-ctrl.lyc-viewing .lyc-pv-wrap {border-bottom:0;height:100dvh}
+#pager>.page .w-lyrics-ctrl.lyc-viewing .lyc-pv-screen {max-height:none;height:100dvh;width:100vw}
+#pager>.page .w-lyrics-ctrl.lyc-viewing .lyc-expand {bottom:max(18px,calc(env(safe-area-inset-bottom) + 12px));right:max(16px,env(safe-area-inset-right));backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
 /* Ensure all PWA dialogs, backdrops, and fixed bars clear the Dynamic Island / notch and Home indicator */
 body:has(#pbPower).page-edges-cutout .page {--pad-l:max(14px,env(safe-area-inset-left));--pad-r:max(14px,env(safe-area-inset-right))}
 body:has(#pbPower) .session-backdrop,
@@ -147,17 +206,19 @@ body:has(#pbPower) .battery-reminder {top:max(56px,calc(env(safe-area-inset-top)
   #pbAndroid {right:calc(max(8px,env(safe-area-inset-right)) + 100px)}
   #pbSpeaker {right:calc(max(8px,env(safe-area-inset-right)) + 150px)}
   #pbSpeaker.live {background:#ffffff;color:#000000;border-color:#ffffff}
-  #pager>.page {padding-top:max(56px,calc(env(safe-area-inset-top) + 52px));padding-bottom:max(78px,calc(env(safe-area-inset-bottom) + 74px));padding-inline:max(10px,env(safe-area-inset-left)) max(10px,env(safe-area-inset-right));gap:8px;height:100dvh}
+  #pager>.page {padding-top:max(54px,calc(env(safe-area-inset-top) + 48px));padding-bottom:0;padding-inline:env(safe-area-inset-left) env(safe-area-inset-right);gap:0;height:100dvh}
+  #pager>.page:has(.lyc-viewing),
+  #pager>.page.page-lyrics-full {padding:0 !important}
   .toast {bottom:calc(env(safe-area-inset-bottom) + 82px)}
-  #pager>.page .w {border-radius:16px;overflow:hidden}
-  #pager>.page .w-clock {padding:6px 12px}
+  #pager>.page .w {border-radius:0 !important;overflow:hidden}
+  #pager>.page .w-clock {padding:10px 16px}
   #pager>.page .w-clock .clock {font-size:min(16vw,64px);line-height:.94}
-  #pager>.page .w-media {padding:10px 12px;gap:6px}
+  #pager>.page .w-media {padding:12px 16px;gap:6px}
   #pager>.page .w-media .m-play {width:46px;height:46px}
   #pager>.page .w-media .m-art {width:60px;height:60px}
-  #pager>.page .w-gpu {padding:8px 12px;gap:3px}
+  #pager>.page .w-gpu {padding:10px 16px;gap:3px}
   #pager>.page .w-gpu .gd-big {font-size:18px}
-  #pager>.page .w-stat {padding:8px 11px}
+  #pager>.page .w-stat {padding:10px 14px}
   #pager>.page .shortcut-dashboard {grid-template-rows:auto auto;align-content:center;gap:clamp(16px,4dvh,38px)}
   #pager>.page .shortcut-dashboard.picker-open {grid-template-rows:minmax(0,1fr);align-content:stretch;gap:0}
   .shortcut-dashboard .shortcut-apps-rail {grid-auto-columns:clamp(92px,30%,146px);height:clamp(112px,19dvh,170px);flex:none}

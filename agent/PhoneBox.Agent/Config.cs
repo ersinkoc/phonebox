@@ -1085,6 +1085,8 @@ public sealed class LyricsStudioConfig
     public bool ShowHeader { get; set; } = true;
     /// <summary>Show the song cover art beside the lyrics (split view, works in classic/basic and other modes).</summary>
     public bool ShowSideArt { get; set; } = false;
+    /// <summary>3-Photo Canvas layout: drift (floating cards) | triptych (3 side-by-side horizontal panels)</summary>
+    public string CanvasLayout { get; set; } = "drift";
     /// <summary>Motion speed for animated backgrounds: off | slow | medium | fast</summary>
     public string Speed { get; set; } = "medium";
     public string WaveStyle { get; set; } = "bars";
@@ -1113,7 +1115,8 @@ public sealed record LyricsStudioPatch(
     string? WaveColor = null,
     string? WaveSpeed = null,
     int? WaveSize = null,
-    bool? ShowSideArt = null);
+    bool? ShowSideArt = null,
+    string? CanvasLayout = null);
 
 public sealed class UpdateConfig
 {

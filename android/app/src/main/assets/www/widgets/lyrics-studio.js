@@ -9,6 +9,7 @@ const DEFAULT_STUDIO = {
   align: 'center',
   showHeader: true,
   showSideArt: false,
+  canvasLayout: 'drift',
   speed: 'medium',
   dim: 25,
   fontScale: 100,
@@ -40,6 +41,7 @@ function normalizeStudio(raw) {
   const align = raw?.align === 'left' ? 'left' : 'center';
   const showHeader = raw?.showHeader !== false;
   const showSideArt = raw?.showSideArt === true;
+  const canvasLayout = raw?.canvasLayout === 'triptych' ? 'triptych' : 'drift';
   const speed = ['off', 'slow', 'medium', 'fast'].includes(raw?.speed) ? raw.speed : 'medium';
   const dim = Math.max(0, Math.min(85, Number(raw?.dim ?? 25)));
   const fontScale = Math.max(75, Math.min(145, Number(raw?.fontScale ?? 100) || 100));
@@ -50,13 +52,13 @@ function normalizeStudio(raw) {
   const waveColor = /^#[a-f0-9]{6}$/i.test(raw?.waveColor) ? raw.waveColor.toLowerCase() : '#a5ead7';
   const waveSpeed = ['slow', 'medium', 'fast'].includes(raw?.waveSpeed) ? raw.waveSpeed : 'medium';
   const waveSize = Math.min(150, Math.max(50, Math.round(Number(raw?.waveSize) || 100)));
-  return { waveStyle, waveColor, waveSpeed, waveSize, mode, textStyle, bg, align, showHeader, showSideArt, speed, dim: Number.isFinite(dim) ? dim : 25, fontScale, offsetMs, photos };
+  return { waveStyle, waveColor, waveSpeed, waveSize, mode, textStyle, bg, align, showHeader, showSideArt, canvasLayout, speed, dim: Number.isFinite(dim) ? dim : 25, fontScale, offsetMs, photos };
 }
 
 function sameStudio(a, b) {
   if (!a || !b) return false;
   return a.textStyle === b.textStyle && a.bg === b.bg && a.align === b.align
-    && a.showHeader === b.showHeader && a.showSideArt === b.showSideArt && a.speed === b.speed && a.dim === b.dim
+    && a.showHeader === b.showHeader && a.showSideArt === b.showSideArt && a.canvasLayout === b.canvasLayout && a.speed === b.speed && a.dim === b.dim
     && a.fontScale === b.fontScale && a.offsetMs === b.offsetMs
     && a.waveStyle === b.waveStyle && a.waveColor === b.waveColor && a.waveSpeed === b.waveSpeed && a.waveSize === b.waveSize
     && a.photos[0] === b.photos[0] && a.photos[1] === b.photos[1] && a.photos[2] === b.photos[2];
@@ -453,8 +455,15 @@ export function createPwaLyricsController(box, ctx, createStandard, createBrat) 
   const viewerWave = makeWave();
   const stageLyricsCol = h('div', 'ly-lyrics-col', stage, viewerWave);
   const stageWrap = h('div', 'ly-stage-wrap', pvStageSide, stageLyricsCol);
-  const expand = h('button', 'lyc-expand', 'Show lyrics');
+  const expand = document.createElement('button');
+  expand.className = 'lyc-expand';
   expand.type = 'button';
+  const setExpandLabel = (open) => {
+    expand.innerHTML = open
+      ? '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg><span>Close</span>'
+      : '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg><span>Full Screen</span>';
+  };
+  setExpandLabel(false);
   pvScreen.append(caption, stageWrap, expand);
   let viewer, viewerKey;
   function stopViewer() {
@@ -464,7 +473,8 @@ export function createPwaLyricsController(box, ctx, createStandard, createBrat) 
     stage.replaceChildren();
     viewerWave.hidden = true;
     box.classList.remove('lyc-viewing');
-    expand.textContent = 'Show lyrics';
+    document.body.classList.remove('lyrics-only');
+    setExpandLabel(false);
   }
   expand.onclick = () => {
     if (viewer) { stopViewer(); return; }
@@ -472,8 +482,9 @@ export function createPwaLyricsController(box, ctx, createStandard, createBrat) 
     const brat = draft.textStyle === 'brat';
     stage.className = 'ly-studio-host w-lyrics ' + (brat ? 'w card brat' : 'w-lyrics-inner');
     box.classList.add('lyc-viewing');
+    document.body.classList.add('lyrics-only');
     scroller.scrollTop = 0;
-    expand.textContent = 'Back to controls';
+    setExpandLabel(true);
     if (document.fullscreenEnabled && box.requestFullscreen) {
       box.requestFullscreen().then(() => {
         if (document.fullscreenElement === box && viewer) return screen.orientation?.lock?.('landscape');
@@ -585,7 +596,8 @@ export function createPwaLyricsController(box, ctx, createStandard, createBrat) 
     { name: 'Basic + Cover', patch: { textStyle: 'classic', bg: 'black', showSideArt: true, align: 'left', dim: 0 } },
     { name: 'Wall Float', patch: { textStyle: 'classic', bg: 'wallpaper', showSideArt: false, dim: 15, showHeader: true } },
     { name: 'Brat × Canvas', patch: { textStyle: 'brat', bg: 'canvas', showSideArt: false, dim: 42, speed: 'medium', showHeader: false } },
-    { name: '3-Photo Studio', patch: { textStyle: 'classic', bg: 'canvas', showSideArt: false, dim: 45, speed: 'medium', showHeader: true } },
+    { name: '3-Photo Studio', patch: { textStyle: 'classic', bg: 'canvas', canvasLayout: 'drift', showSideArt: false, dim: 45, speed: 'medium', showHeader: true } },
+    { name: '3 Side-by-Side', patch: { textStyle: 'classic', bg: 'canvas', canvasLayout: 'triptych', showSideArt: false, dim: 35, speed: 'slow', showHeader: true } },
     { name: 'Focus Ambient', patch: { textStyle: 'focus', bg: 'ambient', showSideArt: false, dim: 48, speed: 'slow', showHeader: true } },
     { name: 'Pure OLED', patch: { textStyle: 'classic', bg: 'black', showSideArt: false, dim: 0, showHeader: true } },
   ];
@@ -708,8 +720,18 @@ export function createPwaLyricsController(box, ctx, createStandard, createBrat) 
       setDraft({ bg: 'canvas', photos: next });
     } catch (_) { statusEl.textContent = 'Could not load photo'; }
   };
+  const canvasLayoutBtns = new Map();
+  const canvasLayoutRow = h('div', 'lyc-pills', ...[['drift', 'Floating'], ['triptych', '3 Side-by-Side']].map(([val, lbl]) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = lbl;
+    b.onclick = () => { haptic(); setDraft({ bg: 'canvas', canvasLayout: val }); };
+    canvasLayoutBtns.set(val, b);
+    return b;
+  }));
+
   const canvasBox = h('div', 'lyc-card',
     h('div', 'lyc-sec-head', h('span', '', '3-Photo Canvas Slots'), h('small', '', 'Tap slot to upload · × = Song Art')),
+    h('div', 'lyc-row', h('label', '', 'Layout'), canvasLayoutRow),
     h('div', 'lyc-slots', ...slotEls.map((s) => s.slot)),
   );
 
@@ -856,6 +878,7 @@ export function createPwaLyricsController(box, ctx, createStandard, createBrat) 
     for (const [id, b] of bgBtns) b.classList.toggle('on', st.bg === id);
     for (const [id, b] of alignBtns) b.classList.toggle('on', st.align === id);
     for (const [id, b] of speedBtns) b.classList.toggle('on', st.speed === id);
+    for (const [id, b] of canvasLayoutBtns) b.classList.toggle('on', (st.canvasLayout || 'drift') === id);
     for (const { b, match } of comboBtns) {
       b.classList.toggle('on', Object.entries(match).every(([key, value]) => st[key] === value));
     }
@@ -883,7 +906,7 @@ export function createPwaLyricsController(box, ctx, createStandard, createBrat) 
     }
 
     // Update Live 16:9 Mini Screen Preview!
-    pvScreen.className = `lyc-pv-screen pv-bg-${st.bg} pv-txt-${st.textStyle} pv-al-${st.align}${st.showSideArt ? ' pv-side-on' : ''}`;
+    pvScreen.className = `lyc-pv-screen pv-bg-${st.bg} pv-txt-${st.textStyle} pv-al-${st.align}${st.showSideArt ? ' pv-side-on' : ''}${st.canvasLayout === 'triptych' ? ' pv-canv-triptych' : ''}`;
     pvScreen.dataset.speed = st.speed;
     pvScreen.style.setProperty('--pv-dim', String((st.dim ?? 25) / 100));
     pvScreen.style.setProperty('--pv-scale', String((st.fontScale ?? 100) / 100));
@@ -1104,10 +1127,11 @@ export function createAndroidLyricsStudio(box, ctx, createStandard, createBrat) 
     box.classList.remove(
       'ly-bg-wallpaper', 'ly-bg-black', 'ly-bg-canvas', 'ly-bg-ambient', 'ly-bg-video',
       'ly-text-classic', 'ly-text-brat', 'ly-text-focus',
-      'ly-align-center', 'ly-align-left', 'ly-with-side-art'
+      'ly-align-center', 'ly-align-left', 'ly-with-side-art', 'ly-canv-triptych'
     );
     box.classList.add('ly-bg-' + bg, 'ly-text-' + textStyle, 'ly-align-' + (st.align || 'center'));
     if (st.showSideArt) box.classList.add('ly-with-side-art');
+    if (st.canvasLayout === 'triptych') box.classList.add('ly-canv-triptych');
     box.dataset.lySpeed = st.speed || 'medium';
     box.style.setProperty('--ly-dim', String((st.dim ?? 25) / 100));
     box.style.setProperty('--ly-scale', String((st.fontScale ?? 100) / 100));

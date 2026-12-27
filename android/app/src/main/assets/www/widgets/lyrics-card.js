@@ -57,6 +57,28 @@ const FONTS = [
 ];
 
 const TEXT_SWATCHES = ['#ffffff', '#f5efe6', '#a5ead7', '#8ace00', '#fda4af', '#fde047', '#09090b'];
+const WORD_SWATCHES = ['#ffffff', '#a5ead7', '#fde047', '#fda4af', '#8ace00', '#93c5fd', '#f97316'];
+
+function contrastTextFor(color) {
+  const s = String(color || '').trim();
+  let r = 255, g = 255, b = 255;
+  if (/^#[0-9a-f]{6}$/i.test(s)) {
+    r = parseInt(s.slice(1, 3), 16);
+    g = parseInt(s.slice(3, 5), 16);
+    b = parseInt(s.slice(5, 7), 16);
+  } else {
+    const m = /^rgb\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)$/i.exec(s);
+    if (m) { r = +m[1]; g = +m[2]; b = +m[3]; }
+  }
+  const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  return lum > 0.58 ? '#09090b' : '#ffffff';
+}
+
+function fontForToken(px, fontSpec, ws) {
+  const style = ws?.italic ? 'italic ' : '';
+  const weight = ws?.bold ? '900' : fontSpec.weight;
+  return `${style}${weight} ${px}px ${fontSpec.family}`;
+}
 
 function parseLrcLocal(raw) {
   const out = [];
@@ -249,43 +271,67 @@ function renderLyricsCard(canvas, st, assets) {
     ctx.globalAlpha = 1;
   } else if (st.bgMode === 'collage') {
     const photos = [0, 1, 2].map((i) => assets.studioImgs[i] || assets.coverImg).filter(Boolean);
-    if (photos[0]) {
-      ctx.save();
-      ctx.filter = `blur(${Math.max(18, Math.round(minDim * 0.045))}px) saturate(1.3) brightness(0.58)`;
-      drawCoverImage(ctx, photos[0], -W * 0.1, -H * 0.1, W * 1.2, H * 1.2, 1.15);
-      ctx.restore();
+    if (st.collageLayout === 'triptych') {
+      const panelW = W / 3;
+      for (let i = 0; i < 3; i++) {
+        const im = photos[i % Math.max(1, photos.length)];
+        const px = Math.floor(i * panelW);
+        const pw = i === 2 ? W - px : Math.ceil(panelW);
+        if (im) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(px, 0, pw, H);
+          ctx.clip();
+          if (blurPx > 0) ctx.filter = `blur(${Math.round(blurPx * 0.45)}px) saturate(1.12)`;
+          drawCoverImage(ctx, im, px, 0, pw, H, zoom);
+          ctx.restore();
+        }
+        if (i > 0) {
+          ctx.save();
+          ctx.fillStyle = 'rgba(255,255,255,0.16)';
+          ctx.fillRect(px, 0, Math.max(1, Math.round(minDim * 0.0018)), H);
+          ctx.restore();
+        }
+      }
+    } else {
+      if (photos[0]) {
+        ctx.save();
+        ctx.filter = `blur(${Math.max(18, Math.round(minDim * 0.045))}px) saturate(1.3) brightness(0.58)`;
+        drawCoverImage(ctx, photos[0], -W * 0.1, -H * 0.1, W * 1.2, H * 1.2, 1.15);
+        ctx.restore();
+      }
+      const specs = isWide
+        ? [
+            { x: W * 0.04, y: H * 0.08, s: minDim * 0.62, rot: -0.1 },
+            { x: W * 0.62, y: H * 0.12, s: minDim * 0.56, rot: 0.11 },
+            { x: W * 0.34, y: H * 0.42, s: minDim * 0.52, rot: -0.05 },
+          ]
+        : [
+            { x: W * 0.05, y: H * 0.06, s: minDim * 0.54, rot: -0.11 },
+            { x: W * 0.48, y: H * 0.24, s: minDim * 0.52, rot: 0.1 },
+            { x: W * 0.14, y: H * 0.56, s: minDim * 0.5, rot: -0.06 },
+          ];
+      specs.forEach((sp, i) => {
+        const im = photos[i % Math.max(1, photos.length)];
+        if (!im) return;
+        ctx.save();
+        ctx.translate(sp.x + sp.s / 2, sp.y + sp.s / 2);
+        ctx.rotate(sp.rot);
+        ctx.shadowColor = 'rgba(0,0,0,0.65)';
+        ctx.shadowBlur = minDim * 0.05;
+        ctx.shadowOffsetY = minDim * 0.018;
+        roundRectPath(ctx, -sp.s / 2, -sp.s / 2, sp.s, sp.s, sp.s * 0.08);
+        ctx.fillStyle = '#000';
+        ctx.fill();
+        ctx.shadowColor = 'transparent';
+        ctx.clip();
+        drawCoverImage(ctx, im, -sp.s / 2, -sp.s / 2, sp.s, sp.s, 1.02);
+        ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+        ctx.lineWidth = Math.max(2, minDim * 0.003);
+        ctx.stroke();
+        ctx.restore();
+      });
     }
-    const specs = isWide
-      ? [
-          { x: W * 0.04, y: H * 0.08, s: minDim * 0.62, rot: -0.1 },
-          { x: W * 0.62, y: H * 0.12, s: minDim * 0.56, rot: 0.11 },
-          { x: W * 0.34, y: H * 0.42, s: minDim * 0.52, rot: -0.05 },
-        ]
-      : [
-          { x: W * 0.05, y: H * 0.06, s: minDim * 0.54, rot: -0.11 },
-          { x: W * 0.48, y: H * 0.24, s: minDim * 0.52, rot: 0.1 },
-          { x: W * 0.14, y: H * 0.56, s: minDim * 0.5, rot: -0.06 },
-        ];
-    specs.forEach((sp, i) => {
-      const im = photos[i % Math.max(1, photos.length)];
-      if (!im) return;
-      ctx.save();
-      ctx.translate(sp.x + sp.s / 2, sp.y + sp.s / 2);
-      ctx.rotate(sp.rot);
-      ctx.shadowColor = 'rgba(0,0,0,0.65)';
-      ctx.shadowBlur = minDim * 0.05;
-      ctx.shadowOffsetY = minDim * 0.018;
-      roundRectPath(ctx, -sp.s / 2, -sp.s / 2, sp.s, sp.s, sp.s * 0.08);
-      ctx.fillStyle = '#000';
-      ctx.fill();
-      ctx.shadowColor = 'transparent';
-      ctx.clip();
-      drawCoverImage(ctx, im, -sp.s / 2, -sp.s / 2, sp.s, sp.s, 1.02);
-      ctx.strokeStyle = 'rgba(255,255,255,0.18)';
-      ctx.lineWidth = Math.max(2, minDim * 0.003);
-      ctx.stroke();
-      ctx.restore();
-    });
   } else if (bgImg) {
     ctx.save();
     if (blurPx > 0 || st.bgMode === 'ambient') {
@@ -333,7 +379,7 @@ function renderLyricsCard(canvas, st, assets) {
   const textColor = st.textColor || '#ffffff';
   const accentColor = st.accentColor || palette[0] || '#a5ead7';
 
-  // Helper to draw wrapped lyric lines inside a bounding box (bx, by, bw, bh)
+  // Helper to draw wrapped lyric lines (with per-word styling & highlight pills) inside (bx, by, bw, bh)
   const drawLyricsBlock = (bx, by, bw, bh, opts = {}) => {
     const scaleFactor = (st.fontSize || 100) / 100;
     const lineHeightMult = st.lineHeight || 1.28;
@@ -342,18 +388,59 @@ function renderLyricsCard(canvas, st, assets) {
     );
     const maxPx = Math.max(22, Math.min(Math.round(minDim * 0.14), basePx));
     const minPx = Math.max(14, Math.round(minDim * 0.024));
+    const wordStyles = st.wordStyles || {};
 
     let chosenPx = maxPx;
     let wrapped = [];
     for (let px = maxPx; px >= minPx; px -= Math.max(2, Math.round(px * 0.06))) {
-      ctx.font = `${fontSpec.weight} ${px}px ${fontSpec.family}`;
+      const baseFont = `${fontSpec.weight} ${px}px ${fontSpec.family}`;
+      ctx.font = baseFont;
+      const spaceW = ctx.measureText(' ').width;
+      const pillPadX = Math.round(px * 0.22);
       const out = [];
-      for (const p of displayLines) {
-        const txt = fontSpec.upper ? p.toUpperCase() : p;
-        const sub = wrapParagraph(ctx, txt, bw);
-        for (const s of sub) out.push({ text: s, rtl: isRtlText(s) });
+
+      displayLines.forEach((p, lineIdx) => {
+        const words = String(p || '').trim().split(/\s+/).filter(Boolean);
+        const rtlLine = isRtlText(p);
+        let curTokens = [];
+        let curW = 0;
+        let lineStyled = false;
+
+        const flushLine = () => {
+          if (!curTokens.length) return;
+          out.push({
+            tokens: curTokens,
+            width: curW,
+            rtl: rtlLine,
+            styled: lineStyled,
+            plainText: curTokens.map((tk) => tk.text).join(' '),
+          });
+          curTokens = [];
+          curW = 0;
+          lineStyled = false;
+        };
+
+        words.forEach((rawWord, wordIdx) => {
+          const ws = wordStyles[`${lineIdx}:${wordIdx}`] || null;
+          const hasWs = !!(ws && (ws.color || ws.bg || ws.bold || ws.italic || ws.upper));
+          const text = (fontSpec.upper || ws?.upper) ? rawWord.toUpperCase() : rawWord;
+          ctx.font = hasWs ? fontForToken(px, fontSpec, ws) : baseFont;
+          const tw = ctx.measureText(text).width;
+          const pad = ws?.bg ? pillPadX * 2 : 0;
+          const tokenW = tw + pad;
+          const addW = curTokens.length ? spaceW + tokenW : tokenW;
+          if (curTokens.length && curW + addW > bw) {
+            flushLine();
+          }
+          if (curTokens.length) curW += spaceW;
+          curTokens.push({ text, width: tw, padX: ws?.bg ? pillPadX : 0, style: ws });
+          curW += tokenW;
+          if (hasWs) lineStyled = true;
+        });
+        flushLine();
         out.push({ gap: true });
-      }
+      });
+
       if (out.length && out[out.length - 1].gap) out.pop();
       const totalH = out.reduce((acc, item) => acc + (item.gap ? px * 0.36 : px * lineHeightMult), 0);
       chosenPx = px;
@@ -363,16 +450,24 @@ function renderLyricsCard(canvas, st, assets) {
 
     const totalH = wrapped.reduce((acc, item) => acc + (item.gap ? chosenPx * 0.36 : chosenPx * lineHeightMult), 0);
     let y = opts.vAlign === 'top' ? by : by + Math.max(0, (bh - totalH) / 2);
+    const baseFont = `${fontSpec.weight} ${chosenPx}px ${fontSpec.family}`;
 
     ctx.save();
-    ctx.font = `${fontSpec.weight} ${chosenPx}px ${fontSpec.family}`;
+    ctx.font = baseFont;
     ctx.fillStyle = opts.color || textColor;
     ctx.textBaseline = 'top';
-    if (st.shadow !== false) {
-      ctx.shadowColor = 'rgba(0,0,0,0.58)';
-      ctx.shadowBlur = Math.round(chosenPx * 0.38);
-      ctx.shadowOffsetY = Math.round(chosenPx * 0.08);
-    }
+    const applyShadow = () => {
+      if (st.shadow !== false) {
+        ctx.shadowColor = 'rgba(0,0,0,0.58)';
+        ctx.shadowBlur = Math.round(chosenPx * 0.38);
+        ctx.shadowOffsetY = Math.round(chosenPx * 0.08);
+      } else {
+        ctx.shadowColor = 'transparent';
+        ctx.shadowBlur = 0;
+        ctx.shadowOffsetY = 0;
+      }
+    };
+    applyShadow();
 
     if (st.quotes) {
       ctx.save();
@@ -385,13 +480,71 @@ function renderLyricsCard(canvas, st, assets) {
       ctx.restore();
     }
 
+    ctx.font = baseFont;
+    const spaceW = ctx.measureText(' ').width;
+    const pillPadY = Math.round(chosenPx * 0.08);
+    const pillR = Math.round(chosenPx * 0.24);
+
     for (const item of wrapped) {
       if (item.gap) { y += chosenPx * 0.36; continue; }
-      ctx.direction = item.rtl ? 'rtl' : 'ltr';
-      const drawAlign = align;
-      ctx.textAlign = drawAlign;
-      const x = drawAlign === 'center' ? bx + bw / 2 : drawAlign === 'right' ? bx + bw : bx;
-      ctx.fillText(item.text, x, y, bw);
+      if (!item.styled) {
+        ctx.font = baseFont;
+        ctx.fillStyle = opts.color || textColor;
+        applyShadow();
+        ctx.direction = item.rtl ? 'rtl' : 'ltr';
+        ctx.textAlign = align;
+        const x = align === 'center' ? bx + bw / 2 : align === 'right' ? bx + bw : bx;
+        ctx.fillText(item.plainText, x, y, bw);
+      } else {
+        const ordered = item.rtl ? [...item.tokens].reverse() : item.tokens;
+        const drawW = Math.min(bw, item.width);
+        let curX = align === 'center'
+          ? bx + Math.max(0, (bw - drawW) / 2)
+          : align === 'right'
+            ? bx + Math.max(0, bw - drawW)
+            : bx;
+        const scaleX = item.width > bw && item.width > 0 ? bw / item.width : 1;
+        ctx.save();
+        if (scaleX < 1) {
+          ctx.translate(curX, 0);
+          ctx.scale(scaleX, 1);
+          curX = 0;
+        }
+        ctx.textAlign = 'left';
+        for (let i = 0; i < ordered.length; i++) {
+          const tk = ordered[i];
+          const ws = tk.style;
+          ctx.font = ws ? fontForToken(chosenPx, fontSpec, ws) : baseFont;
+          ctx.direction = isRtlText(tk.text) ? 'rtl' : 'ltr';
+          if (ws?.bg) {
+            const pillColor = ws.color || accentColor || '#a5ead7';
+            const pw = tk.width + tk.padX * 2;
+            const ph = chosenPx * 1.14 + pillPadY;
+            ctx.save();
+            ctx.shadowColor = 'rgba(0,0,0,0.38)';
+            ctx.shadowBlur = Math.round(chosenPx * 0.24);
+            ctx.shadowOffsetY = Math.round(chosenPx * 0.06);
+            roundRectPath(ctx, curX, y - pillPadY * 0.6, pw, ph, pillR);
+            ctx.fillStyle = pillColor;
+            ctx.fill();
+            ctx.restore();
+
+            ctx.save();
+            ctx.shadowColor = 'transparent';
+            ctx.fillStyle = contrastTextFor(pillColor);
+            ctx.textAlign = 'left';
+            ctx.fillText(tk.text, curX + tk.padX, y);
+            ctx.restore();
+            curX += pw + spaceW;
+          } else {
+            applyShadow();
+            ctx.fillStyle = ws?.color || opts.color || textColor;
+            ctx.fillText(tk.text, curX, y);
+            curX += tk.width + spaceW;
+          }
+        }
+        ctx.restore();
+      }
       y += chosenPx * lineHeightMult;
     }
     ctx.restore();
@@ -680,6 +833,7 @@ export function createLyricsCardStudio(ctx, getStudioDraft) {
     useCustomSize: false,
     layout: 'poster',
     bgMode: 'ambient',
+    collageLayout: 'drift',
     font: 'modern',
     align: 'left',
     fontSize: 100,
@@ -696,9 +850,10 @@ export function createLyricsCardStudio(ctx, getStudioDraft) {
     quotes: false,
     showArt: true,
     showMeta: true,
-    watermark: true,
+    watermark: false,
     format: 'png',
     linesText: '',
+    wordStyles: {},
     customTitle: '',
     customArtist: '',
     customPhotoUrl: '',
@@ -707,6 +862,7 @@ export function createLyricsCardStudio(ctx, getStudioDraft) {
   let songLines = []; // [{ ms, text }]
   let selectedIdx = new Set();
   let manualEdit = false;
+  let activeWord = null; // { lineIdx, wordIdx }
   let loadedTrackKey = '';
   let lyricsLoading = false;
   let rafId = 0;
@@ -777,14 +933,120 @@ export function createLyricsCardStudio(ctx, getStudioDraft) {
   customTextarea.hidden = true;
   customTextarea.oninput = () => {
     state.linesText = customTextarea.value;
+    paintWordEditor();
     scheduleRender();
   };
 
+  // Interactive Word-by-Word Editor
+  const wordClearStylesBtn = h('button', 'lyp-mini-btn', 'Clear Styles');
+  wordClearStylesBtn.type = 'button';
+  wordClearStylesBtn.hidden = true;
+  wordClearStylesBtn.onclick = () => {
+    haptic();
+    state.wordStyles = {};
+    paintWordEditor();
+    scheduleRender();
+  };
+
+  const wordInput = document.createElement('input');
+  wordInput.type = 'text';
+  wordInput.className = 'lyp-word-input';
+  wordInput.placeholder = 'Edit word…';
+  wordInput.autocomplete = 'off';
+
+  const wordAddBtn = h('button', 'lyp-word-tool', '+ Word');
+  wordAddBtn.type = 'button';
+  const wordDelBtn = h('button', 'lyp-word-tool danger', 'Delete');
+  wordDelBtn.type = 'button';
+  const wordDoneBtn = h('button', 'lyp-word-tool on', 'Done');
+  wordDoneBtn.type = 'button';
+
+  const mkWordFlagBtn = (label, prop) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'lyp-word-tool';
+    b.textContent = label;
+    b.onclick = () => {
+      if (!activeWord) return;
+      haptic();
+      const k = `${activeWord.lineIdx}:${activeWord.wordIdx}`;
+      const cur = { ...(state.wordStyles[k] || {}) };
+      cur[prop] = !cur[prop];
+      if (!cur.color && !cur.bg && !cur.bold && !cur.italic && !cur.upper) delete state.wordStyles[k];
+      else state.wordStyles[k] = cur;
+      paintWordEditor();
+      scheduleRender();
+    };
+    return { b, prop };
+  };
+  const wordFlagBtns = [
+    mkWordFlagBtn('Highlight', 'bg'),
+    mkWordFlagBtn('B', 'bold'),
+    mkWordFlagBtn('I', 'italic'),
+    mkWordFlagBtn('CAPS', 'upper'),
+  ];
+  const wordResetBtn = h('button', 'lyp-word-tool', 'Reset');
+  wordResetBtn.type = 'button';
+  wordResetBtn.onclick = () => {
+    if (!activeWord) return;
+    haptic();
+    delete state.wordStyles[`${activeWord.lineIdx}:${activeWord.wordIdx}`];
+    paintWordEditor();
+    scheduleRender();
+  };
+
+  const wordColorInp = document.createElement('input');
+  wordColorInp.type = 'color';
+  wordColorInp.value = '#a5ead7';
+  wordColorInp.setAttribute('aria-label', 'Word color');
+  const setActiveWordColor = (hex) => {
+    if (!activeWord) return;
+    const k = `${activeWord.lineIdx}:${activeWord.wordIdx}`;
+    const cur = { ...(state.wordStyles[k] || {}) };
+    if (hex) cur.color = hex;
+    else delete cur.color;
+    if (!cur.color && !cur.bg && !cur.bold && !cur.italic && !cur.upper) delete state.wordStyles[k];
+    else state.wordStyles[k] = cur;
+    paintWordEditor();
+    scheduleRender();
+  };
+  wordColorInp.oninput = () => setActiveWordColor(wordColorInp.value);
+
+  const wordColorDefaultBtn = h('button', 'lyp-word-tool', 'Auto');
+  wordColorDefaultBtn.type = 'button';
+  wordColorDefaultBtn.onclick = () => { haptic(); setActiveWordColor(''); };
+
+  const wordSwatchBtns = WORD_SWATCHES.map((hex) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'lyp-word-swatch';
+    b.style.background = hex;
+    b.setAttribute('aria-label', hex);
+    b.onclick = () => { haptic(); wordColorInp.value = hex; setActiveWordColor(hex); };
+    return { b, hex };
+  });
+
+  const wordBar = h('div', 'lyp-word-bar',
+    h('div', 'lyp-word-bar-top', wordInput, wordAddBtn, wordDelBtn, wordDoneBtn),
+    h('div', 'lyp-word-tools', ...wordFlagBtns.map((x) => x.b), wordResetBtn),
+    h('div', 'lyp-word-colors', wordColorDefaultBtn, ...wordSwatchBtns.map((x) => x.b), wordColorInp),
+  );
+  wordBar.hidden = true;
+
+  const wordRows = h('div', 'lyp-word-rows');
+  const wordEditorSec = h('div', 'lyp-word-sec',
+    h('div', 'lyc-sec-head', h('span', '', 'Edit Words'), h('div', 'lyp-head-acts', h('small', '', 'Tap a word to edit or style'), wordClearStylesBtn)),
+    wordBar,
+    wordRows,
+  );
+  wordEditorSec.hidden = true;
+
   const pickerCard = h('div', 'lyc-card',
-    h('div', 'lyc-sec-head', h('span', '', '1. Pick Lyrics Lines'), pickCount),
+    h('div', 'lyc-sec-head', h('span', '', '1. Pick & Edit Lyrics'), pickCount),
     h('div', 'lyp-mini-row', pickCurrentBtn, clearLinesBtn, editToggleBtn, refreshLyricsBtn),
     linesList,
     customTextarea,
+    wordEditorSec,
   );
 
   // --- 3. Export Size & Orientation Card (Vertical / Horizontal / Square) ---
@@ -893,7 +1155,10 @@ export function createLyricsCardStudio(ctx, getStudioDraft) {
   syncStudioBtn.onclick = () => {
     haptic();
     const st = getStudioDraft?.() || {};
-    if (st.bg === 'canvas') state.bgMode = 'collage';
+    if (st.bg === 'canvas') {
+      state.bgMode = 'collage';
+      state.collageLayout = st.canvasLayout === 'triptych' ? 'triptych' : 'drift';
+    }
     else if (st.bg === 'black') { state.bgMode = 'solid'; state.bgColor1 = '#000000'; state.bgColor2 = '#000000'; }
     else if (st.bg === 'ambient' || st.bg === 'video') state.bgMode = 'ambient';
     else state.bgMode = 'cover';
@@ -941,10 +1206,23 @@ export function createLyricsCardStudio(ctx, getStudioDraft) {
     h('div', 'lyp-color-pair', bgColor1Inp, bgColor2Inp),
   );
 
+  const collageLayoutBtns = new Map();
+  const collageLayoutRow = h('div', 'lyc-row',
+    h('label', '', '3-Photo'),
+    h('div', 'lyc-pills', ...[['drift', 'Floating'], ['triptych', '3 Side-by-Side']].map(([val, lbl]) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = lbl;
+      b.onclick = () => { haptic(); state.collageLayout = val; paintStyleControls(); scheduleRender(); };
+      collageLayoutBtns.set(val, b);
+      return b;
+    })),
+  );
+
   const bgCard = h('div', 'lyc-card',
     h('div', 'lyc-sec-head', h('span', '', '3. Layout & Background'), h('div', 'lyp-head-acts', syncStudioBtn, pickPhotoBtn)),
     layoutGrid,
     bgRow,
+    collageLayoutRow,
     bgColorRow,
     blurCtrl.row,
     dimCtrl.row,
@@ -1040,12 +1318,202 @@ export function createLyricsCardStudio(ctx, getStudioDraft) {
     return list.find((p) => p.id === state.presetId) || list[0];
   }
 
+  function getLinesMatrix() {
+    return (state.linesText || '')
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean)
+      .map((l) => l.split(/\s+/).filter(Boolean));
+  }
+
+  function shiftLineWordStyles(lineIdx, fromWordIdx, delta) {
+    const next = {};
+    for (const [k, v] of Object.entries(state.wordStyles)) {
+      const [li, wi] = k.split(':').map(Number);
+      if (li !== lineIdx) { next[k] = v; continue; }
+      if (delta < 0 && wi === fromWordIdx) continue;
+      if (wi >= fromWordIdx) {
+        const nw = wi + delta;
+        if (nw >= 0) next[`${li}:${nw}`] = v;
+      } else {
+        next[k] = v;
+      }
+    }
+    state.wordStyles = next;
+  }
+
+  function shiftLinesAfterDelete(removedLineIdx) {
+    const next = {};
+    for (const [k, v] of Object.entries(state.wordStyles)) {
+      const [li, wi] = k.split(':').map(Number);
+      if (li === removedLineIdx) continue;
+      next[`${li > removedLineIdx ? li - 1 : li}:${wi}`] = v;
+    }
+    state.wordStyles = next;
+  }
+
+  function commitMatrix(matrix) {
+    state.linesText = matrix.map((words) => words.join(' ')).filter(Boolean).join('\n');
+    customTextarea.value = state.linesText;
+    manualEdit = true;
+    scheduleRender();
+  }
+
+  function paintWordBar() {
+    const matrix = getLinesMatrix();
+    if (!activeWord || !matrix[activeWord.lineIdx] || matrix[activeWord.lineIdx][activeWord.wordIdx] === undefined) {
+      activeWord = null;
+      wordBar.hidden = true;
+      return;
+    }
+    wordBar.hidden = false;
+    const curWord = matrix[activeWord.lineIdx][activeWord.wordIdx];
+    if (document.activeElement !== wordInput) wordInput.value = curWord;
+    const ws = state.wordStyles[`${activeWord.lineIdx}:${activeWord.wordIdx}`] || {};
+    for (const { b, prop } of wordFlagBtns) b.classList.toggle('on', !!ws[prop]);
+    wordColorDefaultBtn.classList.toggle('on', !ws.color);
+    for (const { b, hex } of wordSwatchBtns) {
+      b.classList.toggle('on', !!ws.color && ws.color.toLowerCase() === hex.toLowerCase());
+    }
+    if (ws.color && /^#[0-9a-f]{6}$/i.test(ws.color)) wordColorInp.value = ws.color;
+  }
+
+  function paintWordEditor() {
+    const matrix = getLinesMatrix();
+    wordEditorSec.hidden = matrix.length === 0;
+    wordClearStylesBtn.hidden = Object.keys(state.wordStyles).length === 0;
+    wordRows.replaceChildren();
+    matrix.forEach((words, lineIdx) => {
+      const row = h('div', 'lyp-word-row');
+      row.dir = isRtlText(words.join(' ')) ? 'rtl' : 'ltr';
+      row.append(h('span', 'lyp-word-lnum', String(lineIdx + 1)));
+      words.forEach((word, wordIdx) => {
+        const ws = state.wordStyles[`${lineIdx}:${wordIdx}`] || null;
+        const isSel = !!(activeWord && activeWord.lineIdx === lineIdx && activeWord.wordIdx === wordIdx);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'lyp-word-chip'
+          + (isSel ? ' selected' : '')
+          + (ws ? ' styled' : '')
+          + (ws?.italic ? ' is-italic' : '')
+          + (ws?.bold ? ' is-bold' : '')
+          + (ws?.upper ? ' is-upper' : '');
+        btn.textContent = word;
+        if (!isSel && ws) {
+          if (ws.bg) {
+            const bg = ws.color || state.accentColor || '#a5ead7';
+            btn.style.background = bg;
+            btn.style.color = contrastTextFor(bg);
+            btn.style.borderColor = bg;
+          } else if (ws.color) {
+            btn.style.color = ws.color;
+          }
+        }
+        btn.onclick = () => {
+          haptic();
+          editingSpan = 1;
+          if (isSel) {
+            activeWord = null;
+          } else {
+            activeWord = { lineIdx, wordIdx };
+          }
+          paintWordEditor();
+          if (activeWord) {
+            wordInput.value = word;
+            wordInput.focus();
+            wordInput.select();
+          }
+        };
+        row.append(btn);
+      });
+      wordRows.append(row);
+    });
+    paintWordBar();
+  }
+
+  let editingSpan = 1;
+  wordInput.oninput = () => {
+    if (!activeWord) return;
+    const matrix = getLinesMatrix();
+    const row = matrix[activeWord.lineIdx];
+    if (!row || row[activeWord.wordIdx] === undefined) return;
+    const parts = wordInput.value.trim().split(/\s+/).filter(Boolean);
+    if (!parts.length) return;
+    const delta = parts.length - editingSpan;
+    row.splice(activeWord.wordIdx, editingSpan, ...parts);
+    if (delta !== 0) {
+      shiftLineWordStyles(activeWord.lineIdx, activeWord.wordIdx + editingSpan, delta);
+      editingSpan = parts.length;
+    }
+    commitMatrix(matrix);
+    const chipRow = wordRows.children[activeWord.lineIdx];
+    const chip = chipRow?.children[activeWord.wordIdx + 1];
+    if (chip) chip.textContent = parts.join(' ');
+  };
+  wordInput.onblur = () => {
+    if (editingSpan > 1) {
+      editingSpan = 1;
+      paintWordEditor();
+    }
+  };
+  wordInput.onkeydown = (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      editingSpan = 1;
+      activeWord = null;
+      paintWordEditor();
+      wordInput.blur();
+    }
+  };
+  wordAddBtn.onclick = () => {
+    if (!activeWord) return;
+    haptic();
+    const matrix = getLinesMatrix();
+    const row = matrix[activeWord.lineIdx];
+    if (!row) return;
+    const insertAt = activeWord.wordIdx + 1;
+    row.splice(insertAt, 0, 'word');
+    shiftLineWordStyles(activeWord.lineIdx, insertAt, 1);
+    activeWord = { lineIdx: activeWord.lineIdx, wordIdx: insertAt };
+    commitMatrix(matrix);
+    paintWordEditor();
+    wordInput.value = 'word';
+    wordInput.focus();
+    wordInput.select();
+  };
+  wordDelBtn.onclick = () => {
+    if (!activeWord) return;
+    haptic();
+    const matrix = getLinesMatrix();
+    const row = matrix[activeWord.lineIdx];
+    if (!row) return;
+    row.splice(activeWord.wordIdx, 1);
+    if (row.length === 0) {
+      matrix.splice(activeWord.lineIdx, 1);
+      shiftLinesAfterDelete(activeWord.lineIdx);
+      activeWord = null;
+    } else {
+      shiftLineWordStyles(activeWord.lineIdx, activeWord.wordIdx, -1);
+      activeWord = { lineIdx: activeWord.lineIdx, wordIdx: Math.min(activeWord.wordIdx, row.length - 1) };
+    }
+    commitMatrix(matrix);
+    paintWordEditor();
+  };
+  wordDoneBtn.onclick = () => {
+    haptic();
+    activeWord = null;
+    paintWordEditor();
+  };
+
   function syncSelectedText() {
     if (manualEdit) return;
     const ordered = [...selectedIdx].sort((a, b) => a - b);
     state.linesText = ordered.map((i) => songLines[i]?.text || '').filter(Boolean).join('\n');
     customTextarea.value = state.linesText;
+    state.wordStyles = {};
+    activeWord = null;
     pickCount.textContent = ordered.length ? `${ordered.length} line${ordered.length === 1 ? '' : 's'} selected` : 'Tap lines to select';
+    paintWordEditor();
   }
 
   function paintLinesList() {
@@ -1108,9 +1576,12 @@ export function createLyricsCardStudio(ctx, getStudioDraft) {
     haptic();
     selectedIdx.clear();
     state.linesText = '';
+    state.wordStyles = {};
+    activeWord = null;
     customTextarea.value = '';
     pickCount.textContent = 'Tap lines to select';
     paintLinesList();
+    paintWordEditor();
     scheduleRender();
   };
   editToggleBtn.onclick = () => {
@@ -1151,6 +1622,8 @@ export function createLyricsCardStudio(ctx, getStudioDraft) {
   function paintStyleControls() {
     for (const [id, b] of layoutBtns) b.classList.toggle('on', state.layout === id);
     for (const [id, b] of bgBtns) b.classList.toggle('on', state.bgMode === id);
+    for (const [id, b] of collageLayoutBtns) b.classList.toggle('on', state.collageLayout === id);
+    collageLayoutRow.hidden = state.bgMode !== 'collage';
     for (const [id, b] of fontBtns) b.classList.toggle('on', state.font === id);
     for (const [id, b] of alignBtns) b.classList.toggle('on', state.align === id);
     for (const { b, hex } of swatchBtns) b.classList.toggle('on', state.textColor.toLowerCase() === hex.toLowerCase());
