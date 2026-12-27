@@ -1647,6 +1647,9 @@ public sealed class WidgetConfig
     public bool? LandscapeHidden { get; set; }
 
     public JsonElement? Opt(string key) => Options is not null && Options.TryGetValue(key, out var v) ? v : null;
+    /// <summary>The texts in a list option; empty when it isn't a list.</summary>
+    public List<string> Strings(string key) => Opt(key) is { ValueKind: JsonValueKind.Array } list
+        ? [.. list.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.String).Select(e => e.GetString()!)] : [];
     public string? Str(string key) => Opt(key) is { ValueKind: JsonValueKind.String } v ? v.GetString() : null;
     public int? Int(string key) => Opt(key) is { ValueKind: JsonValueKind.Number } v && v.TryGetDouble(out var d) ? (int)d : null;
     public bool? Bool(string key) => Opt(key) is { } v ? v.ValueKind switch { JsonValueKind.True => true, JsonValueKind.False => false, _ => null } : null;

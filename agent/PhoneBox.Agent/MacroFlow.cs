@@ -140,20 +140,16 @@ internal static class MacroFlow
         foreach (var w in cfg.Widgets(enabledPagesOnly: true))
         {
             // only the options that hold keys: other text (a label, a page of HTML) can be the same as a key's id by chance
-            if (w.Type is "shortcuts" or "steam-library" || DeckPads.ContainsKey(w.Type))
+            if (w.Type is "shortcuts" or "steam-library")
             {
-                var ids = w.Opt(w.Type == "steam-library" ? "games" : "ids") is { ValueKind: JsonValueKind.Array } list
-                    ? list.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.String).Select(e => e.GetString()!).ToList() : [];
-                // without a choice the grid and the pads show every key, a pad only those of its kind
-                var all = ids.Count == 0 && w.Type != "steam-library";
-                if (!DeckPads.TryGetValue(w.Type, out var kind))
-                    foreach (var id in all ? [.. known.Keys] : ids) next.Push(id);
-                else // a pad also shows the Control Deck's own controls, so its choice names a key as shortcut:<id>
-                    foreach (var (id, key) in known)
-                        if (ControlDeck.ShortcutKind(key) == kind && (all || ids.Contains("shortcut:" + id))) next.Push(id);
+                var ids = w.Strings(w.Type == "shortcuts" ? "ids" : "games");
+                // without a choice the grid shows every key
+                foreach (var id in ids.Count == 0 && w.Type == "shortcuts" ? [.. known.Keys] : ids) next.Push(id);
             }
             else if (w.Type == "button" && cfg.Shortcuts.Count > 0)
                 next.Push(w.Str("id") is { } id && known.ContainsKey(id) ? id : cfg.Shortcuts[0].Id); // as the phone does
+            else
+                foreach (var id in ControlDeck.ShortcutsOn(cfg, w)) next.Push(id);
         }
         while (next.TryPop(out var id))
         {
@@ -166,13 +162,6 @@ internal static class MacroFlow
         var used = asking.Where(m => reached.Contains(m.Id)).ToList();
         return (used.Any(m => m.Asks.Contains("mic")), used.Any(m => m.Asks.Contains("camera")));
     }
-
-    /// <summary>The Control Deck pads whose keys can run a macro, and the kind of key they show (<c>groups</c> in
-    /// controls.js): a macro itself, or a key such as a cycle that can lead to one.</summary>
-    private static readonly Dictionary<string, string> DeckPads = new()
-    {
-        ["macro-pad"] = "macro", ["focus-profile"] = "macro", ["meeting-profile"] = "macro", ["app-dock"] = "shortcut", ["script-pad"] = "shortcut",
-    };
 
     private static string ProgramName(string program) => program.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? program[..^4].Trim() : program;
 
