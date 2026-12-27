@@ -34,8 +34,8 @@ internal sealed class AdbTransports
     /// or the last answer left one out.
     /// </summary>
     /// <param name="ask">Runs <c>adb -d get-serialno</c> or <c>adb -e get-serialno</c>.</param>
-    /// <param name="connections">adb's own number of each connection by serial (<c>transport_id</c>), or null when it did not
-    /// answer. A device that is plugged in again has another one; adb before 28 has none.</param>
+    /// <param name="connections">adb's own number of each connection by serial (<see cref="ParseConnections"/>), or null when it
+    /// did not answer. A device that is plugged in again has another one.</param>
     internal async Task<string[]> Filter(string[] serials, bool changed, Func<string, Task<Kind>> ask,
         Func<Task<IReadOnlyDictionary<string, string>?>> connections)
     {
@@ -49,6 +49,19 @@ internal sealed class AdbTransports
         return [.. serials.Where(s => !AgentConfig.IsNetworkSerial(s) || _network.Contains(s))];
     }
 
+    /// <summary>serial -> <c>transport_id</c> from <c>adb devices -l</c>; empty text for a device listed without one (adb before 28).</summary>
+    internal static Dictionary<string, string> ParseConnections(string listed)
+    {
+        var found = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var line in listed.Split('\n').Skip(1))
+        {
+            var parts = line.Split((char[])[' ', '\t', '\r'], StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length < 2) continue;
+            found[parts[0]] = parts.FirstOrDefault(x => x.StartsWith("transport_id:", StringComparison.Ordinal))?["transport_id:".Length..] ?? "";
+        }
+        return found;
+    }
+
     private async Task<HashSet<string>> Network(string[] serials, string[] looks, Func<string, Task<Kind>> ask,
         Func<Task<IReadOnlyDictionary<string, string>?>> connections)
     {
@@ -58,7 +71,6 @@ internal sealed class AdbTransports
         var found = await Confirmed(serials, looks, ask);
         if (found.Length == 0 || await connections() is not { } after) return [];
         // the answers are about the devices of that moment: one that came or went meanwhile is asked about again next time
-        if (before.Count == 0 && after.Count == 0) return [.. found];
         return [.. found.Where(s => before.TryGetValue(s, out var was) && after.TryGetValue(s, out var now) && was == now)];
     }
 

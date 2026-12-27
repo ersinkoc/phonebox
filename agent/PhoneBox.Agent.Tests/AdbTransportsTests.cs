@@ -83,8 +83,17 @@ public class AdbTransportsTests
         }
         _connections = _ => null; // adb did not answer
         Assert.Equal([Cable], await Filter([Cable], [Net]));
-        _connections = _ => new Dictionary<string, string>(); // adb before 28 has no numbers
+        _connections = _ => new Dictionary<string, string>(); // or listed nothing
+        Assert.Equal([Cable], await Filter([Cable], [Net]));
+        _connections = _ => AdbTransports.ParseConnections($"List of devices attached\r\n{Cable}    device\r\n{Net}    device\r\n\r\n"); // adb before 28 has no numbers
         Assert.Equal([Cable, Net], await Filter([Cable], [Net]));
+    }
+
+    [Fact]
+    public void TheNumbersOfTheConnectionsAreRead()
+    {
+        var seen = AdbTransports.ParseConnections($"List of devices attached\n{Cable}   device product:a model:b transport_id:18\n{Net}\toffline transport_id:2\r\n\n");
+        Assert.Equal(new Dictionary<string, string> { [Cable] = "18", [Net] = "2" }, seen);
     }
 
     [Fact]
