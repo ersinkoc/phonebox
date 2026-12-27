@@ -1208,7 +1208,7 @@ app.Map("/api/speaker/ws", async (HttpContext ctx, string? id, string? name, str
 // Optional Canvas metadata lookup. Never send account credentials or accept arbitrary media hosts.
 var canvasClient = new HttpClient(new HttpClientHandler
 {
-    AllowAutoRedirect = false, UseCookies = false,
+    AllowAutoRedirect = false, UseCookies = false, UseProxy = false,
     AutomaticDecompression = DecompressionMethods.All
 })
 {
@@ -1226,23 +1226,21 @@ app.MapGet("/api/lyrics-studio/canvas/{id}", async (string id, HttpResponse resp
         using var reply = await canvasClient.GetAsync("https://spotify-canva.vercel.app/api/canvas?trackId=" + id, ct);
         if (!reply.IsSuccessStatusCode)
             return Results.Json(new { id, url = "", reason = "provider-" + (int)reply.StatusCode });
+        using var doc = JsonDocument.Parse(await reply.Content.ReadAsByteArrayAsync(ct));
+        if (doc.RootElement.ValueKind == JsonValueKind.Object &&
+            doc.RootElement.TryGetProperty("canvasesList", out var list) && list.ValueKind == JsonValueKind.Array)
         {
-            using var doc = JsonDocument.Parse(await reply.Content.ReadAsByteArrayAsync(ct));
-            if (doc.RootElement.ValueKind == JsonValueKind.Object &&
-                doc.RootElement.TryGetProperty("canvasesList", out var list) && list.ValueKind == JsonValueKind.Array)
+            foreach (var entry in list.EnumerateArray())
             {
-                foreach (var entry in list.EnumerateArray())
-                {
-                    if (entry.ValueKind != JsonValueKind.Object ||
-                        !entry.TryGetProperty("trackUri", out var track) || track.ValueKind != JsonValueKind.String ||
-                        track.GetString() != "spotify:track:" + id ||
-                        !entry.TryGetProperty("canvasUrl", out var url) || url.ValueKind != JsonValueKind.String) continue;
-                    var clip = url.GetString();
-                    if (Uri.TryCreate(clip, UriKind.Absolute, out var uri) && uri.Scheme == "https" &&
-                        uri.Host == "canvaz.scdn.co" && uri.IsDefaultPort && uri.UserInfo.Length == 0 &&
-                        uri.AbsolutePath.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase))
-                        return Results.Json(new { id, url = uri.AbsoluteUri });
-                }
+                if (entry.ValueKind != JsonValueKind.Object ||
+                    !entry.TryGetProperty("trackUri", out var track) || track.ValueKind != JsonValueKind.String ||
+                    track.GetString() != "spotify:track:" + id ||
+                    !entry.TryGetProperty("canvasUrl", out var url) || url.ValueKind != JsonValueKind.String) continue;
+                var clip = url.GetString();
+                if (Uri.TryCreate(clip, UriKind.Absolute, out var uri) && uri.Scheme == "https" &&
+                    uri.Host == "canvaz.scdn.co" && uri.IsDefaultPort && uri.UserInfo.Length == 0 &&
+                    uri.AbsolutePath.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase))
+                    return Results.Json(new { id, url = uri.AbsoluteUri });
             }
         }
     }
