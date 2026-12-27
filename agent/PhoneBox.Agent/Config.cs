@@ -1077,7 +1077,7 @@ public sealed class LyricsStudioConfig
     public string Mode { get; set; } = "default";
     /// <summary>Text engine: classic | brat | focus</summary>
     public string TextStyle { get; set; } = "classic";
-    /// <summary>Background layer: wallpaper | black | canvas | ambient</summary>
+    /// <summary>Background layer: wallpaper | black | canvas | ambient | video</summary>
     public string Bg { get; set; } = "wallpaper";
     /// <summary>Text alignment: center | left</summary>
     public string Align { get; set; } = "center";
@@ -1085,6 +1085,10 @@ public sealed class LyricsStudioConfig
     public bool ShowHeader { get; set; } = true;
     /// <summary>Motion speed for animated backgrounds: off | slow | medium | fast</summary>
     public string Speed { get; set; } = "medium";
+    public string WaveStyle { get; set; } = "bars";
+    public string WaveColor { get; set; } = "#a5ead7";
+    public string WaveSpeed { get; set; } = "medium";
+    public int WaveSize { get; set; } = 100;
     public int Dim { get; set; } = 45;
     public int FontScale { get; set; } = 100;
     public int OffsetMs { get; set; }
@@ -1102,7 +1106,11 @@ public sealed record LyricsStudioPatch(
     int? Dim,
     int? FontScale,
     int? OffsetMs,
-    List<string>? Photos);
+    List<string>? Photos,
+    string? WaveStyle = null,
+    string? WaveColor = null,
+    string? WaveSpeed = null,
+    int? WaveSize = null);
 
 public sealed class UpdateConfig
 {

@@ -5618,3 +5618,21 @@ body.page-locked:not(.page-locked-peek) #lockPeekZone { display:block; }
 .ly-video-cover { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; }
 .ly-video-cover[hidden] { display:none; }
 .lyc-viewing:fullscreen .lyc-pv-screen { border-radius:0; }
+
+/* Lyric gaps and the editor use the same motion and color settings. */
+.ly-studio-host.ly-instrumental > :is(.ly-list,.ly-note,.ly-credit,.brat-stage,.ly-haze) { visibility:hidden; }
+.ly-wave { position:absolute; z-index:3; left:50%; top:50%; transform:translate(-50%,-50%) scale(var(--scale)); width:54%; height:26%; display:flex; justify-content:center; align-items:center; gap:1.35%; pointer-events:none; }
+.ly-wave[hidden] { display:none; }
+.ly-wave i { flex:0 0 1.75%; height:calc(96% * var(--amp)); border-radius:999px; background:currentColor; animation:ly-beat var(--period) ease-in-out infinite; animation-delay:calc(var(--period) * var(--phase)); }
+.ly-wave[data-type=dots] i { height:auto; aspect-ratio:1; animation-name:ly-dots; }
+.ly-wave[data-type=ripple] i { height:38%; animation-name:ly-ripple; }
+.ly-wave.paused i { animation-play-state:paused; }
+@keyframes ly-beat { 0%,100% { transform:scaleY(.12); opacity:.62; } 50% { transform:scaleY(1); } }
+@keyframes ly-dots { 0%,100% { transform:translateY(calc(-220% * var(--amp))); } 50% { transform:translateY(calc(220% * var(--amp))); } }
+@keyframes ly-ripple { 0%,100% { transform:translateY(-65%) scaleY(.18); } 50% { transform:translateY(65%) scaleY(.58); } }
+@media (prefers-reduced-motion:reduce) { .ly-wave i { animation:none; } }
+.lyc-wave-demo { position:relative; display:grid; place-items:center; height:88px; background:black; color:#aaa; font-size:12px; border-radius:12px; }
+.lyc-wave-demo .ly-wave { height:56%; }
+.lyc-waves input[type=color] { background:none; border:0; width:68px; height:42px; padding:3px; cursor:pointer; }
+.lyc-waves input[type=color]::-webkit-color-swatch { border-radius:9px; border:1px solid #ffffff40; }
+.lyc-waves .lyc-pills button { padding-inline:4px; }

@@ -526,6 +526,14 @@ export const bratLyrics = {
     paint(); // nothing playing yet: the idle note until the first update brings a track
     return {
       destroy() { cancelCue(); resizeStage?.disconnect(); requestGen++; },
+      gapState() {
+        if (!media || !track || loading || !result) return null;
+        if (!lines.length) return { instrumental: result.instrumental || result.status === 'notfound' };
+        if (!timedShown) return null;
+        const pos = (stage ? lyricPosition(media) : mediaPosMs(media)) + offsetFor(perPlayer, media.app, offset);
+        const at = lyricAt(lines, pos);
+        return { pos, line: lines[at], next: lines[at + 1]?.ms ?? media.durMs, cues: result.cues?.[at] };
+      },
       update(kind) {
         const key = trackKey(media);
         if (key !== track) {

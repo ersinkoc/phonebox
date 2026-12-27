@@ -1274,6 +1274,11 @@ app.MapPost("/api/lyrics-studio", async (HttpRequest req, ConfigStore cfg, PushS
         if (patch.ShowHeader.HasValue) ls.ShowHeader = patch.ShowHeader.Value;
         if (patch.Speed is { } sp)
             ls.Speed = sp.Trim().ToLowerInvariant() is "off" or "slow" or "fast" ? sp.Trim().ToLowerInvariant() : "medium";
+        if (patch.WaveStyle is "off" or "bars" or "dots" or "ripple") ls.WaveStyle = patch.WaveStyle;
+        if (patch.WaveSpeed is "slow" or "medium" or "fast") ls.WaveSpeed = patch.WaveSpeed;
+        if (patch.WaveSize is int size) ls.WaveSize = Math.Clamp(size, 50, 150);
+        if (patch.WaveColor is { Length: 7 } color && color[0] == '#' && color.Skip(1).All(Uri.IsHexDigit))
+            ls.WaveColor = color.ToLowerInvariant();
         if (patch.Dim.HasValue) ls.Dim = Math.Clamp(patch.Dim.Value, 0, 85);
         if (patch.FontScale.HasValue) ls.FontScale = Math.Clamp(patch.FontScale.Value, 75, 145);
         if (patch.OffsetMs.HasValue) ls.OffsetMs = Math.Clamp(patch.OffsetMs.Value, -3000, 3000);

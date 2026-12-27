@@ -12,6 +12,7 @@ const DEFAULT_STUDIO = {
   fontScale: 100,
   offsetMs: 0,
   photos: ['', '', ''],
+  waveStyle: 'bars', waveColor: '#a5ead7', waveSpeed: 'medium', waveSize: 100,
 };
 
 let studioCache = { ...DEFAULT_STUDIO };
@@ -42,7 +43,11 @@ function normalizeStudio(raw) {
   const offsetMs = Math.max(-3000, Math.min(3000, Number(raw?.offsetMs ?? 0) || 0));
   const arr = Array.isArray(raw?.photos) ? raw.photos : [];
   const photos = [0, 1, 2].map((i) => (typeof arr[i] === 'string' ? arr[i] : ''));
-  return { mode, textStyle, bg, align, showHeader, speed, dim: Number.isFinite(dim) ? dim : 25, fontScale, offsetMs, photos };
+  const waveStyle = ['off', 'bars', 'dots', 'ripple'].includes(raw?.waveStyle) ? raw.waveStyle : 'bars';
+  const waveColor = /^#[a-f0-9]{6}$/i.test(raw?.waveColor) ? raw.waveColor.toLowerCase() : '#a5ead7';
+  const waveSpeed = ['slow', 'medium', 'fast'].includes(raw?.waveSpeed) ? raw.waveSpeed : 'medium';
+  const waveSize = Math.min(150, Math.max(50, Math.round(Number(raw?.waveSize) || 100)));
+  return { waveStyle, waveColor, waveSpeed, waveSize, mode, textStyle, bg, align, showHeader, speed, dim: Number.isFinite(dim) ? dim : 25, fontScale, offsetMs, photos };
 }
 
 function sameStudio(a, b) {
@@ -50,6 +55,7 @@ function sameStudio(a, b) {
   return a.textStyle === b.textStyle && a.bg === b.bg && a.align === b.align
     && a.showHeader === b.showHeader && a.speed === b.speed && a.dim === b.dim
     && a.fontScale === b.fontScale && a.offsetMs === b.offsetMs
+    && a.waveStyle === b.waveStyle && a.waveColor === b.waveColor && a.waveSpeed === b.waveSpeed && a.waveSize === b.waveSize
     && a.photos[0] === b.photos[0] && a.photos[1] === b.photos[1] && a.photos[2] === b.photos[2];
 }
 
@@ -86,6 +92,57 @@ function artUrlFor(m) {
   if (!m?.hasArt && !m?.artRev && !m?.title) return '';
   const tag = encodeURIComponent(String(m.artRev || `${m.app || ''}:${m.title || ''}:${m.artist || ''}`));
   return `${API}/art?t=${tag}`;
+}
+
+// Prefer explicit gap markers and timed word endings. Estimate only when a long break is left.
+function instrumentalGap(state) {
+  if (!state) return false;
+  if (state.instrumental) return true;
+  const { line, pos, next, cues } = state;
+  if (!Number.isFinite(pos)) return false;
+  if (!line || !line.text.trim() || /^(?:[♪♫♬\s]+|\[(?:instrumental|music|interlude|solo)\])$/i.test(line.text.trim())) return true;
+  const pieces = line.pieces || cues;
+  const last = pieces?.[pieces.length - 1];
+  const end = last?.at ?? last?.ms;
+  if (Number.isFinite(end) && end >= line.ms) {
+    const boundary = end + (last.text?.trim() ? 1300 : 0);
+    return pos >= boundary && next - boundary >= 650;
+  }
+  const hold = Math.max(4800, Math.min(14000, line.text.trim().split(/\s+/).length * 560 + 1300));
+  return next - line.ms >= hold + 2400 && pos - line.ms >= hold;
+}
+
+function makeWave() {
+  const wave = h('div', 'ly-wave');
+  wave.setAttribute('aria-hidden', 'true');
+  wave.hidden = true;
+  for (let i = 0; i < 31; i++) {
+    const bar = h('i');
+    bar.style.setProperty('--phase', String(-i / 13));
+    bar.style.setProperty('--amp', String(.22 + .78 * Math.sin(Math.PI * i / 30)));
+    wave.append(bar);
+  }
+  return wave;
+}
+
+function paintWave(wave, st, show, playing) {
+  const visible = show && st.waveStyle !== 'off';
+  wave.hidden = !visible;
+  if (!visible) return;
+  wave.classList.toggle('paused', !playing || document.hidden);
+  const signature = [st.waveStyle, st.waveColor, st.waveSpeed, st.waveSize].join('/');
+  if (wave.dataset.settings === signature) return;
+  wave.dataset.settings = signature;
+  wave.dataset.type = st.waveStyle;
+  wave.style.color = st.waveColor;
+  wave.style.setProperty('--period', { slow: '2.1s', medium: '1.25s', fast: '.76s' }[st.waveSpeed]);
+  wave.style.setProperty('--scale', String(st.waveSize / 100));
+}
+
+function updateGap(host, wave, engine, st) {
+  const gap = st.waveStyle !== 'off' && instrumentalGap(engine?.gapState?.());
+  host.classList.toggle('ly-instrumental', gap);
+  paintWave(wave, st, gap, media?.playing);
 }
 
 // A title is never enough to identify a recording. Only use the authenticated player's track URI.
@@ -294,13 +351,15 @@ export function createPwaLyricsController(box, ctx, createStandard, createBrat) 
   const stage = h('div', 'ly-studio-host');
   const expand = h('button', 'lyc-expand', 'Show lyrics');
   expand.type = 'button';
-  pvScreen.append(caption, stage, expand);
+  const viewerWave = makeWave();
+  pvScreen.append(caption, stage, viewerWave, expand);
   let viewer, viewerKey;
   function stopViewer() {
     if (document.fullscreenElement === box) document.exitFullscreen().catch(() => {});
     viewer?.destroy?.();
     viewer = null;
     stage.replaceChildren();
+    viewerWave.hidden = true;
     box.classList.remove('lyc-viewing');
     expand.textContent = 'Show lyrics';
   }
@@ -322,6 +381,7 @@ export function createPwaLyricsController(box, ctx, createStandard, createBrat) 
       offset: (Number(ctx.o?.offset) || 0) + draft.offsetMs,
     } });
     viewer.update?.('state');
+    updateGap(stage, viewerWave, viewer, draft);
   };
 
   const applyBtn = document.createElement('button');
@@ -604,7 +664,34 @@ export function createPwaLyricsController(box, ctx, createStandard, createBrat) 
     h('div', 'lyc-row', h('label', '', 'Sync'), offRow),
   );
 
-  scroller.append(mediaBar, previewCard, actionsBar, comboCard, mixCard, canvasBox, tuneCard, fileInput);
+  const wavePreview = makeWave();
+  const waveButtons = [];
+  const choices = (key, labels) => h('div', 'lyc-pills', ...Object.entries(labels).map(([value, label]) => {
+    const button = h('button', '', label);
+    button.type = 'button';
+    button.onclick = () => { haptic(); setDraft({ [key]: value }); };
+    waveButtons.push({ button, key, value });
+    return button;
+  }));
+  const waveColor = document.createElement('input');
+  waveColor.type = 'color';
+  waveColor.setAttribute('aria-label', 'Wave color');
+  waveColor.oninput = () => setDraft({ waveColor: waveColor.value });
+  const waveSize = document.createElement('input');
+  waveSize.type = 'range';
+  waveSize.min = '50'; waveSize.max = '150'; waveSize.step = '5';
+  waveSize.setAttribute('aria-label', 'Wave size');
+  waveSize.oninput = () => setDraft({ waveSize: Number(waveSize.value) });
+  const sizeLabel = h('span');
+  const waveOff = h('span', '', 'Waves off');
+  const waveCard = h('div', 'lyc-card lyc-waves',
+    h('div', 'lyc-sec-head', h('span', '', 'Instrumental breaks'), h('small', '', 'Between lyrics')),
+    h('div', 'lyc-wave-demo', wavePreview, waveOff),
+    choices('waveStyle', { off: 'Off', bars: 'Bars', dots: 'Dots', ripple: 'Ripple' }),
+    h('div', 'lyc-row', h('label', '', 'Speed'), choices('waveSpeed', { slow: 'Slow', medium: 'Normal', fast: 'Fast' })),
+    h('div', 'lyc-row', h('label', '', 'Size', sizeLabel), waveSize),
+    h('div', 'lyc-row', h('label', '', 'Color'), waveColor));
+  scroller.append(mediaBar, previewCard, actionsBar, comboCard, waveCard, mixCard, canvasBox, tuneCard, fileInput);
   box.append(scroller);
 
   let lastArt = '';
@@ -612,8 +699,14 @@ export function createPwaLyricsController(box, ctx, createStandard, createBrat) 
     const st = draft;
     const coverUrl = artUrlFor(media);
 
-    if (viewer && (st.bg !== 'video' || viewerKey !== st.textStyle + ':' + st.offsetMs)) stopViewer();
-    expand.hidden = caption.hidden = st.bg !== 'video';
+    if (viewer && viewerKey !== st.textStyle + ':' + st.offsetMs) stopViewer();
+    caption.hidden = st.bg !== 'video';
+    paintWave(wavePreview, st, true, true);
+    waveOff.hidden = st.waveStyle !== 'off';
+    for (const { button, key, value } of waveButtons) button.classList.toggle('on', st[key] === value);
+    if (waveColor.value !== st.waveColor) waveColor.value = st.waveColor;
+    waveSize.value = String(st.waveSize);
+    sizeLabel.textContent = st.waveSize + '%';
     movie.update(st);
 
     // Highlight active buttons & combos
@@ -642,7 +735,7 @@ export function createPwaLyricsController(box, ctx, createStandard, createBrat) 
     pvStateTag.textContent = dirty ? 'PREVIEW' : studioLoaded ? 'SAVED' : 'SAMPLE';
     pvStateTag.classList.toggle('dirty', dirty);
     if (!applying) {
-      applyBtn.querySelector('span').textContent = dirty ? (st.bg === 'video' ? 'Save video mode' : 'Apply to Android') : studioLoaded ? 'Saved' : 'Preview only';
+      applyBtn.querySelector('span').textContent = dirty ? 'Apply settings' : studioLoaded ? 'Saved' : 'Preview only';
     }
 
     // Update Live 16:9 Mini Screen Preview!
@@ -738,7 +831,13 @@ export function createPwaLyricsController(box, ctx, createStandard, createBrat) 
   });
 
   return {
-    update(kind) { paintMedia(); viewer?.update?.(kind); },
+    update(kind) {
+      paintMedia();
+      if (viewer) {
+        viewer.update?.(kind);
+        updateGap(stage, viewerWave, viewer, draft);
+      }
+    },
     destroy() { movie.destroy(); stopViewer(); window.removeEventListener('phonebox-lyrics-studio', onStudioEvent); },
   };
 }
@@ -775,7 +874,8 @@ export function createAndroidLyricsStudio(box, ctx, createStandard, createBrat) 
   trackPill.hidden = true;
 
   const host = h('div', 'ly-studio-host');
-  box.append(canvasLayer, trackPill, host);
+  const wave = makeWave();
+  box.append(canvasLayer, trackPill, host, wave);
 
   let activeEngine = '';
   let activeOffset = 0;
@@ -878,6 +978,7 @@ export function createAndroidLyricsStudio(box, ctx, createStandard, createBrat) 
         syncTrackAndPhotos();
       }
       inner?.update?.(kind);
+      updateGap(host, wave, inner, studioCache);
     },
     destroy() {
       movie.destroy();
