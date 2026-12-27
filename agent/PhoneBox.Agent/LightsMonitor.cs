@@ -18,20 +18,24 @@ public sealed record LightStatus(string Id, string Name, string State, string? E
     public int? MaxTemperature { get; init; }
     /// <summary>Why this light can't be switched now (<see cref="OpenRgbMonitor.NoOn"/>), null when it can.</summary>
     public string? Locked { get; init; }
+    /// <summary>Whether it takes the colours of <see cref="LightColors"/>, and the one it shows now, null when it is none of them.</summary>
+    public bool Colors { get; init; }
+    public string? Color { get; init; }
 }
 
 /// <summary>The answer to Settings › Lights › Test: the product's own name, or the kind of failure.</summary>
 public sealed record LightTestResult(bool Ok, string? ErrorKind, string? Product);
 
-/// <summary>One change to a light, as the phone may ask for it: exactly one of the three.</summary>
-internal sealed record LightChange(bool? On, int? Brightness, int? Temperature)
+/// <summary>One change to a light, as the phone may ask for it: exactly one of the four.</summary>
+internal sealed record LightChange(bool? On, int? Brightness, int? Temperature, LightColor? Color = null)
 {
     /// <summary>The checked change; null when there is none, more than one, or a value out of range.</summary>
-    internal static LightChange? From(bool? on, int? brightness, int? temperature, int minKelvin = ElgatoReport.MinKelvin, int maxKelvin = ElgatoReport.MaxKelvin)
+    internal static LightChange? From(bool? on, int? brightness, int? temperature, int minKelvin = ElgatoReport.MinKelvin, int maxKelvin = ElgatoReport.MaxKelvin, string? color = null)
     {
-        if ((on is null ? 0 : 1) + (brightness is null ? 0 : 1) + (temperature is null ? 0 : 1) != 1) return null;
+        if ((on is null ? 0 : 1) + (brightness is null ? 0 : 1) + (temperature is null ? 0 : 1) + (color is null ? 0 : 1) != 1) return null;
         if (brightness is < 1 or > 100 || temperature < minKelvin || temperature > maxKelvin) return null;
-        return new(on, brightness, temperature);
+        if (color is not null && LightColors.Find(color) is null) return null;
+        return new(on, brightness, temperature, LightColors.Find(color));
     }
 }
 

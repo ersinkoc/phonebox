@@ -1251,13 +1251,14 @@ Func<bool> LightsStillAllowed(HttpRequest req)
 }
 IResult LightsAnswer(LightsMonitor.Refusal? refused) =>
     refused is null ? Results.Json(new { ok = true }) : Results.Json(new { error = refused.Error, code = refused.Code }, statusCode: refused.Status);
-app.MapPost("/api/lights/set/{id}", async (string id, string? widget, bool? on, int? brightness, int? temperature, string? target, HttpRequest req, LightsMonitor lights, HueMonitor hue, OpenRgbMonitor rgb, CancellationToken ct) =>
+app.MapPost("/api/lights/set/{id}", async (string id, string? widget, bool? on, int? brightness, int? temperature, string? color, string? target, HttpRequest req, LightsMonitor lights, HueMonitor hue, OpenRgbMonitor rgb, CancellationToken ct) =>
 {
     var device = req.Headers["X-PhoneBox-Device"].ToString();
     return LightsAnswer(id.StartsWith(HueMonitor.IdPrefix, StringComparison.Ordinal)
-        ? await hue.Set(device, widget, id, on, brightness, temperature, target, ValueRateGate.Shared, ct, LightsStillAllowed(req))
+        ? await hue.Set(device, widget, id, on, brightness, temperature, target, ValueRateGate.Shared, ct, LightsStillAllowed(req), color)
         : id.StartsWith(OpenRgbMonitor.IdPrefix, StringComparison.Ordinal)
-        ? await rgb.Set(device, widget, id, on, brightness, temperature, ValueRateGate.Shared, ct, LightsStillAllowed(req))
+        ? await rgb.Set(device, widget, id, on, brightness, temperature, ValueRateGate.Shared, ct, LightsStillAllowed(req), color)
+        : color is not null ? LightsMonitor.BadValue // an Elgato light has none
         : await lights.Set(device, widget, id, on, brightness, temperature, target, ValueRateGate.Shared, ct));
 });
 // one of the profiles saved in OpenRGB, by the id the agent gave it
@@ -2460,6 +2461,14 @@ app.MapGet("/api/quotas", (QuotaMonitor q, string? panel) =>
     // Claude check already follows). A string, not a bool: a bool binds only true/false and answers "1" with a 400,
     // and any other value is simply not the panel's.
     q.Asked(panel == "1");
+    return Results.Json(new { providers = q.Snapshot(), overview = q.Overview() });
+});
+// The refresh button on a Claude card: see QuotaMonitor.ReadClaudeAgain. It takes no parameters and answers like the GET,
+// once the read is done, or after 20 s with what there is.
+app.MapPost("/api/quotas/refresh", async (QuotaMonitor q, HttpContext ctx) =>
+{
+    try { await q.ReadClaudeAgain().WaitAsync(TimeSpan.FromSeconds(20), ctx.RequestAborted); }
+    catch (TimeoutException) { }
     return Results.Json(new { providers = q.Snapshot(), overview = q.Overview() });
 });
 app.MapGet("/api/llamaswap", (LlamaSwapMonitor m) =>

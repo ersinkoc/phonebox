@@ -23,7 +23,7 @@ public sealed class OpenRgbTests
         public readonly string Name = name, Serial = serial;
         public int Active = active;
         public uint[] Leds = leds;
-        public readonly Mode[] Modes = modes;
+        public Mode[] Modes = modes;
 
         public byte[] Bytes()
         {
@@ -331,6 +331,111 @@ public sealed class OpenRgbTests
     }
 
     [Fact]
+    public async Task AColorAfterAnOffThatWasCutShortIsWhatComesBack()
+    {
+        using var f = new Fixture();
+        f.Server.Devices[0].Active = 1; // Rainbow
+        Array.Fill(f.Server.Devices[0].Leds, 0x0000FFu); // all red
+        await f.Ready();
+        f.Server.IgnoreLeds = true;
+        Assert.Equal(LightsMonitor.NotTaken, await f.Switch("Keyboard", false));
+        f.Server.IgnoreLeds = false;
+        Assert.Null(await Paint(f, "Keyboard", "red"));
+        Assert.Null(await f.Switch("Keyboard", false));
+        Assert.Null(await f.Switch("Keyboard", true));
+        Assert.Equal((0, "red"), (f.Server.Devices[0].Active, f.Row("Keyboard").Color));
+    }
+
+    [Fact]
+    public async Task AColorThatWasNotTakenLeavesTheDeviceInItsOwnMode()
+    {
+        using var f = new Fixture();
+        f.Server.Devices[0].Active = 1; // Rainbow
+        await f.Ready();
+        f.Server.IgnoreLeds = true;
+        Assert.Equal(LightsMonitor.NotTaken, await Paint(f, "Keyboard", "blue"));
+        Assert.Equal(1, f.Server.Devices[0].Active);
+
+        f.Server.Calls.Clear();
+        f.Server.TradeAt = 1050; // the devices trade places before the answer is read: the way back goes to the same one
+        Assert.Equal(LightsMonitor.NotTaken, await Paint(f, "Keyboard", "blue"));
+        Assert.Equal(["0 mode Direct", "0 leds", "1 mode Rainbow"], f.Server.Calls);
+        Assert.Equal(("Keyboard", 1), (f.Server.Devices[1].Name, f.Server.Devices[1].Active));
+    }
+
+    [Fact]
+    public async Task AnOffModeThatStillListsAColorShowsNone()
+    {
+        using var f = new Fixture();
+        f.Server.Devices[1].Modes = [new Mode("Off", 2, 0x0000FF), new Mode("Static", 2, 0x0000FF)];
+        f.Server.Devices[1].Active = 0;
+        await f.Ready();
+        Assert.Equal((false, null), (f.Row("Memory").On, f.Row("Memory").Color));
+        f.Server.Ignore = true;
+        Assert.Equal(LightsMonitor.NotTaken, await Paint(f, "Memory", "red"));
+        f.Server.Ignore = false;
+        Assert.Null(await Paint(f, "Memory", "red"));
+        Assert.Equal((true, "red"), (f.Row("Memory").On, f.Row("Memory").Color));
+    }
+
+    [Fact]
+    public async Task AModeChosenInOpenRgbMeanwhileIsLeftAlone()
+    {
+        using var f = new Fixture();
+        var keyboard = f.Server.Devices[0];
+        keyboard.Active = 1; // Rainbow
+        keyboard.Modes = [.. keyboard.Modes, new Mode("Wave", 0)];
+        await f.Ready();
+        var written = false;
+        f.Server.Asked = id => { if (written) keyboard.Active = 2; written |= id == 1050; };
+        Assert.Equal(LightsMonitor.NotTaken, await Paint(f, "Keyboard", "blue"));
+        Assert.Equal((2, 2), (keyboard.Active, f.Server.Calls.Count));
+    }
+
+    [Fact]
+    public async Task ADarkDeviceThatTookNoColorCanStillBeSwitchedOn()
+    {
+        using var f = new Fixture();
+        f.Server.Devices[0].Active = 1; // Rainbow
+        await f.Ready();
+        Assert.Null(await f.Switch("Keyboard", false));
+        await CutOffAfterTheColor(f, "Keyboard", "blue", ignore: true);
+        Assert.Null(await f.Switch("Keyboard", true));
+        Assert.Equal(1, f.Server.Devices[0].Active);
+    }
+
+    /// <summary>The connection ends after the color, before it is read again; then it is back.</summary>
+    private static async Task CutOffAfterTheColor(Fixture f, string name, string color, bool ignore)
+    {
+        var written = false;
+        f.Server.Raw = id => { if (written) return []; written = id == 1050; return null; };
+        f.Server.Ignore = ignore;
+        Assert.Equal(LightsMonitor.NotTaken, await Paint(f, name, color));
+        (f.Server.Raw, f.Server.Ignore) = (null, false);
+        foreach (var on in new[] { false, true }) // off and on in Settings: read again now, not after the wait of a failure
+        {
+            f.Write(enabled: on);
+            await f.Monitor.PollOnce(default);
+        }
+    }
+
+    [Fact]
+    public async Task AColorWhoseReadingFailedIsWhatComesBack()
+    {
+        using var f = new Fixture();
+        f.Server.Devices[0].Active = 1; // Rainbow
+        Array.Fill(f.Server.Devices[0].Leds, 0x0000FFu); // all red
+        await f.Ready();
+        f.Server.IgnoreLeds = true;
+        Assert.Equal(LightsMonitor.NotTaken, await f.Switch("Keyboard", false));
+        f.Server.IgnoreLeds = false;
+        await CutOffAfterTheColor(f, "Keyboard", "red", ignore: false);
+        Assert.Null(await f.Switch("Keyboard", false));
+        Assert.Null(await f.Switch("Keyboard", true));
+        Assert.Equal((0, "red"), (f.Server.Devices[0].Active, f.Row("Keyboard").Color));
+    }
+
+    [Fact]
     public async Task WhatWasTakenAwayDuringTheReadingBeforeAChangeIsNotSent()
     {
         using var f = await new Fixture().Ready();
@@ -386,6 +491,48 @@ public sealed class OpenRgbTests
         Assert.Empty(f.Offers());
         Assert.Equal(LightsMonitor.NotAllowed, await f.Switch("Keyboard", false));
         Assert.Equal(LightsMonitor.NotAllowed, await f.Load(evening));
+        Assert.Empty(f.Server.Calls);
+    }
+
+    private static Task<LightsMonitor.Refusal?> Paint(Fixture f, string name, string color, bool? on = null) =>
+        f.Monitor.Set(null, "desk/l1", f.Row(name).Id, on, null, null, f.Gate, default, null, color);
+
+    [Fact]
+    public async Task AColourFillsTheWholeDeviceInItsPlainMode()
+    {
+        using var f = await new Fixture().Ready();
+        Assert.Equal((true, null), (f.Row("Keyboard").Colors, f.Row("Keyboard").Color)); // two LEDs of different colours
+        Assert.Null(await Paint(f, "Keyboard", "orange"));
+        Assert.Equal([0x50FFu, 0x50FFu], f.Server.Devices[0].Leds); // red in the lowest byte
+        Assert.Null(await Paint(f, "Memory", "blue")); // from Rainbow to Static, which has the colour in the mode itself
+        Assert.Equal((0, 0xFF0000u), (f.Server.Devices[1].Active, f.Server.Devices[1].Modes[0].Colors[0]));
+        Assert.Equal(["orange", "blue"], f.Phone().Select(l => l.Color));
+        Assert.Equal(["0 mode Direct", "0 leds", "1 mode Static"], f.Server.Calls);
+    }
+
+    [Fact]
+    public async Task AColourSwitchesOnADeviceThatWasDarkAlready()
+    {
+        using var f = new Fixture();
+        f.Server.Devices[0].Leds = [0, 0];
+        await f.Ready();
+        Assert.Equal("noOn", f.Row("Keyboard").Locked);
+        Assert.Null(await Paint(f, "Keyboard", "red"));
+        Assert.Equal((true, null, "red"), (f.Row("Keyboard").On, f.Row("Keyboard").Locked, f.Row("Keyboard").Color));
+    }
+
+    [Fact]
+    public async Task OnlyThePresetsAreTakenAndOnlyByADeviceWithAPlainMode()
+    {
+        using var f = new Fixture();
+        f.Server.Devices.Add(new("Fan", "F1", 0, [], new Mode("Rainbow", 0), new Mode("Off", 0)));
+        await f.Ready();
+        Assert.False(f.Row("Fan").Colors);
+        Assert.Equal(LightsMonitor.NotTaken, await Paint(f, "Fan", "red"));
+        foreach (var other in new[] { "#ff0000", "Red", "" }) Assert.Equal(LightsMonitor.BadValue, await Paint(f, "Keyboard", other));
+        Assert.Equal(LightsMonitor.BadValue, await Paint(f, "Keyboard", "red", on: true)); // one thing at a time
+        f.Write(control: false);
+        Assert.Equal(LightsMonitor.NotAllowed, await Paint(f, "Keyboard", "red"));
         Assert.Empty(f.Server.Calls);
     }
 

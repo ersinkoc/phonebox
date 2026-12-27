@@ -663,6 +663,10 @@ nav a.on::before { color: var(--accent); }
 .idx-caption .nm, .idx-match { display: block; }
 .idx-match { margin-top: 2px; font-size: 11px; font-weight: 400; color: var(--muted); overflow-wrap: anywhere; }
 .idx-match:empty { display: none; }
+#general [data-search-hit] {
+  outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px;
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+}
 .idx-group a[hidden], .idx-group[hidden], .idx-rest[hidden], .idx-rest a[hidden] { display: none; }
 /* focus mode hides through a class, never the hidden attribute: loadInfo() already uses that attribute per system */
 .card.solo-off { display: none; }
@@ -1372,6 +1376,8 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <div class="row" style="margin-bottom:8px"><button class="btn sm" id="phoneMicSetup" data-setup="/api/phone-mic/setup" data-i18n="s.phoneMic.setup">Set up</button><span class="hint" id="phoneMicSetupState" aria-live="polite"></span></div>
         <p class="hint" id="phoneMicHint" style="margin:0 0 12px" data-i18n="s.phoneMic.hint">The phone's mic plays into a virtual cable such as VB-CABLE; apps pick the cable's other end (CABLE Output) as their microphone. Set up checks for the cable, downloads scrcpy-server 5.0.1 from GitHub if it is missing, and turns the mic on. The phone must be on USB. More options: Advanced › JSON (phoneMic).</p>
         <div class="row" style="margin:4px 0 8px"><label class="switch"><input type="checkbox" data-bind="phoneMic.startMuted" aria-labelledby="phoneMicMutedLabel"><span></span></label> <span id="phoneMicMutedLabel" data-i18n="s.phoneMic.startMuted">Start muted</span></div>
+        <div class="row" style="margin:4px 0 4px"><label class="switch"><input type="checkbox" data-bind="phoneMic.source" data-type="callFilter" aria-labelledby="phoneMicFilterLabel" aria-describedby="phoneMicFilterHint"><span></span></label> <span id="phoneMicFilterLabel" data-i18n="s.phoneMic.callFilter">Use the phone's call filter</span></div>
+        <p class="hint" id="phoneMicFilterHint" style="margin:0 0 8px" data-i18n="s.phoneMic.callFilterHint">Android's own filter for calls: less noise and echo. What it removes depends on the phone, and the voice can sound quieter or thinner.</p>
         <div class="row" style="margin:4px 0 4px"><label class="switch"><input type="checkbox" data-bind="phoneMic.bluetooth" aria-labelledby="phoneMicBluetoothLabel"><span></span></label> <span id="phoneMicBluetoothLabel" data-i18n="s.phoneMic.bluetooth">Use the Bluetooth headset's microphone</span></div>
         <p class="hint" style="margin:0 0 8px" data-i18n="s.phoneMic.bluetoothHint">While the mic is on and not muted, the phone keeps a call link to the connected Bluetooth headset and records from its microphone. Meanwhile everything the headset plays, computer audio included, has call quality; mute the mic to get music quality back.</p>
         <div class="row"><button class="btn sm" id="phoneMicMute" data-i18n="s.phoneMic.toggle">Mute / unmute</button><span class="hint" id="phoneMicState"></span></div>
@@ -7557,6 +7563,8 @@ async function renderMqttState() {
   } catch (_) { $('mqttState').textContent = ''; }
 }
 setInterval(renderMqttState, 3000);
+// the phone mic's source that Android filters as it does in a call
+const CALL_FILTER_SOURCE = 'mic-voice-communication';
 // Phone mic: live state under the settings (Windows and Linux; the agent leaves it off elsewhere).
 async function renderPhoneMicState() {
   if (document.hidden || !$('phoneMicState')) return;
@@ -10385,7 +10393,8 @@ function bindForm() {
     const p = el.dataset.bind, type = el.dataset.type;
     if (p === 'display.language') return;
     const v = getPath(cfg, p);
-    if (el.type === 'checkbox') el.checked = !!v;
+    if (type === 'callFilter') { el.checked = v === CALL_FILTER_SOURCE; if (v && !el.checked) el.dataset.plain = v; }
+    else if (el.type === 'checkbox') el.checked = !!v;
     else if (type === 'device-serials' || type === 'stock-symbols' || type === 'lines' || type === 'extra-hosts') el.value = (Array.isArray(v) ? v : []).join('\n');
     else if (type === 'hour12') el.value = v === true || v === 'true' ? 'true' : v === 'auto' ? 'auto' : 'false';
     // display.artTint was a switch: true and false stay the subtle and off levels, and are written back as such
@@ -10399,6 +10408,8 @@ function bindForm() {
     if (PERCENT_OUTPUTS[p]) $(PERCENT_OUTPUTS[p]).textContent = el.value + '%';
     el.oninput = el.onchange = () => {
       let val = el.type === 'checkbox' ? el.checked : el.value;
+      // off goes back to the source set in the JSON before, if it was another one than the default
+      if (type === 'callFilter') val = val ? CALL_FILTER_SOURCE : el.dataset.plain || 'mic-camcorder';
       if (type === 'num') val = parseFloat(val);
       if (type === 'int') val = parseInt(val || '0', 10);
       if (p === 'libreHardwareMonitorPort') val = el.valueAsNumber;
@@ -11772,7 +11783,7 @@ function trDrawList() {
 
 $('save').onclick = save;
 // one step in the pictures' queue: a picture chosen while it waits is uploaded after it, never halfway through
-$('revert').onclick = () => !phoneActionPending && queuePicture(() => { cfg = JSON.parse(saved); forgetDeckPics(); renderPages(); renderDeck(); renderRules(); renderCalendars(); renderFeeds(); renderMediaApps(); renderCameras(); renderConsole(); renderNetAdapters(); renderPhones(); renderCharge(); renderTranslations(); bindForm(); if (githubHostsWanted) loadGitHubHosts(true); else resetGitHubHosts(); changed(); return restorePictures(); });
+$('revert').onclick = () => !phoneActionPending && queuePicture(() => { cfg = JSON.parse(saved); delete document.querySelector('[data-type="callFilter"]').dataset.plain; forgetDeckPics(); renderPages(); renderDeck(); renderRules(); renderCalendars(); renderFeeds(); renderMediaApps(); renderCameras(); renderConsole(); renderNetAdapters(); renderPhones(); renderCharge(); renderTranslations(); bindForm(); if (githubHostsWanted) loadGitHubHosts(true); else resetGitHubHosts(); changed(); return restorePictures(); });
 // With two or more phones connected, the arrow next to Open on phone lists them (#1320). The ticks last until the page
 // is reloaded and are never saved: nothing ticked opens on every phone, as before.
 let openPhoneIds = new Set();
@@ -13059,7 +13070,7 @@ let labelObserver;
 
 function cardLabels(card) {
   const title = card.querySelector('h3');
-  const labels = new Set();
+  const labels = new Map();
   // Routing can hide the whole card with solo-off. Check only the content inside it.
   const visible = (el) => {
     for (; el && el !== card; el = el.parentElement) {
@@ -13079,9 +13090,9 @@ function cardLabels(card) {
       const inline = el.hasAttribute('data-i18n-html') && n.matches('b, i, strong, em, code');
       return (inline || n.matches('span:not(.hint):not(#nbv)')) && visible(n);
     }).map((n) => n.textContent).join('').replace(/\s+/g, ' ').trim();
-    if (text) labels.add(text);
+    if (text && !labels.has(text)) labels.set(text, el);
   }
-  return [...labels].map((text) => ({ text, lower: text.toLowerCase() }));
+  return [...labels].map(([text, el]) => ({ text, lower: text.toLowerCase(), el }));
 }
 
 // A renderer can replace fields or reveal a platform-specific option after buildIndex.
@@ -13289,17 +13300,39 @@ function filterIndex(query) {
   }
 }
 
+let searchHitTimer;
+function clearSearchHit() {
+  clearTimeout(searchHitTimer);
+  document.querySelector('#general [data-search-hit]')?.removeAttribute('data-search-hit');
+}
+
 function bindIndex() {
   labelObserver = observeIndexLabels();
   // a link to a section is handled here: the browser's own jump runs before the section is shown and can stop short under
   // the header. The hash is still set, so Back and Forward keep working through hashchange.
   $('nav')?.addEventListener('click', (e) => {
     const a = e.target.closest?.('a[href^="#"]');
-    if (!a || a.getAttribute('href') === location.hash) return;
+    if (!a) return;
     // a modified or non-primary click (open in a new tab or window, download) keeps the browser's own behaviour
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey
       || a.hasAttribute('target') || a.hasAttribute('download')) return;
-    const target = document.getElementById(a.getAttribute('href').slice(1));
+    const href = a.getAttribute('href');
+    const caption = a.querySelector('.idx-match')?.textContent;
+    if (caption) {
+      e.preventDefault();
+      // Repeated searches in the same card have no hashchange. Route before measuring the label.
+      if (href !== location.hash) history.pushState(null, '', location.pathname + location.search + href);
+      route();
+      const hit = indexLabels.get(a.dataset.slug)?.find((label) => label.text === caption)?.el;
+      if (hit?.getClientRects().length) {
+        hit.setAttribute('data-search-hit', '');
+        hit.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+        searchHitTimer = setTimeout(clearSearchHit, 2500);
+      }
+      return;
+    }
+    if (href === location.hash) return;
+    const target = document.getElementById(href.slice(1));
     if (target?.tagName !== 'SECTION') return;
     e.preventDefault();
     history.pushState(null, '', location.pathname + location.search + a.getAttribute('href'));
@@ -13317,6 +13350,7 @@ function bindIndex() {
 // A save or a language change draws the same setting again, and the reader keeps the place and the field they were in:
 // only a real navigation scrolls to the top and moves the focus onto the setting its address names.
 function route({ keepView = false } = {}) {
+  if (!keepView) clearSearchHit();
   // the index row "Setup guide" is the link #guide: it opens the card on Pages and leaves the address at #pages
   const askedGuide = location.hash === '#guide';
   if (askedGuide) { history.replaceState(null, '', location.pathname + location.search + '#pages'); guideOpen(); }

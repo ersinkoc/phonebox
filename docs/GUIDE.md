@@ -436,7 +436,11 @@ stay the same. Active hours are off by default.
 
 **Claude quotas** need the sign-in of the Claude Code command-line tool (run `claude` and sign in). The Claude Desktop
 app keeps its own sign-in to itself, so with only the desktop app the widget shows the plan and says so; its sessions
-still show up in the Sessions widget.
+still show up in the Sessions widget. A Claude card whose numbers are more than 5 minutes old, or that shows an error, has a
+**↻**: a tap reads the sign-in and the usage again now. It never asks Anthropic sooner than the waits under
+[Claude quota](#security--privacy) allow, and it does not renew the sign-in. When the card says to sign in to the
+Claude Code CLI again, the sign-in itself has ended: run `claude` and sign in. For an account
+with a folder of its own, run it with `CLAUDE_CONFIG_DIR` set to that folder.
 
 **Grok quotas** need the Grok CLI sign-in (`grok login`). PhoneBox reads `~/.grok/auth.json`
 (`GROK_HOME` overrides that folder) only while an enabled page shows Grok quotas (a Quotas, CodexBar or Quota ring
@@ -862,6 +866,10 @@ next to your settings, readable by your user only; it is never shown and never s
 deletes it here; the bridge itself keeps PhoneBox in its own list of apps. A **Connect** that fails after the press of the
 button, or connecting another bridge, can leave an entry there too; you can remove them in the Hue app.
 
+Color lamps, and RGB devices of OpenRGB (below) with a Direct, Custom or Static mode, also have a row of **colors** when the
+control option is on: a tap gives the whole light that color and switches it on. **White** on a Hue lamp that has its own white
+uses that one, at 4000 K. A light that shows any other color has no mark in the row.
+
 For the **RGB devices of this computer** (keyboard, memory, fans...), PhoneBox uses [OpenRGB](https://openrgb.org) 0.9 or newer:
 start its SDK server (**SDK Server** tab), then turn on **Read OpenRGB on this computer** in the same card. The port is 6742
 unless you changed it in OpenRGB. PhoneBox connects to this computer only, and only while an enabled page shows a Lights
@@ -869,7 +877,7 @@ widget. Each device is a light with the name it has in OpenRGB.
 
 - **Off** makes the device dark: black in its Direct, Custom or Static mode, or its own Off mode when it has none of them.
   **On** brings back the mode and the colors it had. They are kept in memory, so after a restart of PhoneBox, or for a device
-  that was dark already, the row says that it can't be switched on; load a profile or set it in OpenRGB.
+  that was dark already, the row says that it can't be switched on; choose a color, load a profile or set it in OpenRGB.
 - **Profiles**: a widget with the control option on and **Light name** empty also has a button for each profile you saved in
   OpenRGB. A profile sets every device it was saved with.
 - What the widget shows is what OpenRGB has set. Most devices can't be asked, so one that was set by another program can
@@ -1385,6 +1393,13 @@ adb (USB or Wi-Fi). On Windows it plays into a virtual cable such as VB-CABLE, a
 PipeWire and no cable: while it is on, apps list a microphone called **PhoneBox Mic**. PhoneBox doesn't
 change your default microphone; pick PhoneBox Mic in the app, or in the system's sound settings to use it everywhere. On a
 computer without any other microphone the system may use it by itself. It goes away when the phone mic is turned off. macOS is not supported.
+
+**Use the phone's call filter** (off by default) records with the filter Android uses in calls, against noise and echo. How
+much it does depends on the phone, and the voice can sound quieter or thinner, so try both. With the Bluetooth headset
+option on, it is used anyway. Switching it off goes back to the default source; if you had set another one in
+Advanced › JSON (`phoneMic.source`), set it again there after a reload of the page. On Linux you can also put a noise filter of your own, such as RNNoise, behind the microphone
+with PipeWire's [filter chain](https://docs.pipewire.org/page_module_filter_chain.html): the node to capture from is called
+`phonebox_mic`.
 
 The arguments go to the program as they are and are not read by a shell, so a pipe or a `$(...)` belongs in a small
 script that the key runs. This one copies a region of the screen to the clipboard; it stops if the selection is cancelled
@@ -2422,7 +2437,7 @@ Bytes are hexadecimal, offsets start at zero and unspecified bytes are zero.
   PhoneBox waits until Claude Code renews it. It is asked only while something reads Claude's quota: a widget that
   shows Claude, a pet that reacts to quotas, a Custom HTML widget, a quota rule that can match Claude, or a request
   for `/api/quotas` from the settings page or a script in the last 10 minutes (the panel's own requests count only for
-  what it shows). Coming back never asks sooner than the wait above allows.
+  what it shows). Coming back never asks sooner than the wait above allows, and neither does the **↻** on a Claude card.
 - **Codex quota and sessions** are read from local files in `~/.codex/sessions`. With the opt-in
   **Read live Codex quotas with the Codex CLI** setting (**Settings › General › AI quotas & CodexBar**, off by
   default), PhoneBox also queries `codex app-server` at the **Run these command-line tools every (minutes)** interval (3 to 60, default 3;

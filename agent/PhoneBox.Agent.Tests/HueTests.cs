@@ -96,6 +96,43 @@ public sealed class HueTests
         Assert.Equal(new HueLight(Sofa, "Light", true, null, null, 2000, 6500), light);
     }
 
+    private static string Lamp(string color, string white = "") => $$$$"""{"data":[{"id":"{{{{Sofa}}}}","metadata":{"name":"Sofa"},"on":{"on":true},"color":{"xy":{{{{color}}}}}{{{{white}}}}}]}""";
+    private const string White = ""","color_temperature":{"mirek":null,"mirek_schema":{"mirek_minimum":153,"mirek_maximum":500}}""";
+
+    [Fact]
+    public void AColourLampSaysWhichPresetItShows()
+    {
+        HueLight Read(string color, string white = "") => Assert.Single(HueReport.Parse(Lamp(color, white)));
+        Assert.Equal((true, "red"), (Read("""{"x":0.64,"y":0.33}""").Colors, Read("""{"x":0.64,"y":0.33}""").Color));
+        Assert.Equal("green", Read("""{"x":0.29,"y":0.605}""").Color); // moved a little by the lamp
+        Assert.Null(Read("""{"x":0.45,"y":0.41}""").Color); // a colour from somewhere else
+        Assert.Null(Read("""{"x":0.64,"y":0.33}""", White.Replace("null", "250")).Color); // white now: the colour is an old one
+        Assert.False(Assert.Single(HueReport.Parse(Lights), l => l.Name == "Sofa").Colors);
+        foreach (var c in LightColors.All) Assert.Equal(c, LightColors.Near(c.Xy.X, c.Xy.Y));
+    }
+
+    [Theory]
+    [InlineData("red", "", """{"on":{"on":true},"color":{"xy":{"x":0.6401,"y":0.33}}}""")]
+    [InlineData("white", "", """{"on":{"on":true},"color":{"xy":{"x":0.3127,"y":0.329}}}""")]
+    [InlineData("white", White, """{"on":{"on":true},"color_temperature":{"mirek":250}}""")] // its own white
+    public async Task AColourGoesToTheLampAsAPointOfTheChartAndSwitchesItOn(string color, string white, string body)
+    {
+        var f = await new Fixture { Override = r => r.Method == HttpMethod.Get ? Json(Lamp("""{"x":0.2,"y":0.2}""", white)) : null }.Ready();
+        var light = Assert.Single(f.Phone());
+        Assert.True(light.Colors);
+        Assert.Null(await f.Monitor.Set(null, "desk/l1", light.Id, null, null, null, light.Target, new ValueRateGate(), default, null, color));
+        Assert.Contains(f.Calls, c => c.StartsWith("PUT ", StringComparison.Ordinal) && c.EndsWith(" " + body, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task AColourForALampWithoutColoursIsRefused()
+    {
+        var f = await new Fixture().Ready();
+        var sofa = f.Phone().Single(l => l.Name == "Sofa");
+        Assert.Equal(LightsMonitor.BadValue, await f.Monitor.Set(null, "desk/l1", sofa.Id, null, null, null, sofa.Target, new ValueRateGate(), default, null, "red"));
+        Assert.Empty(f.Calls);
+    }
+
     [Fact]
     public async Task ConnectingNeedsThePressOfTheButtonAndKeepsTheKeyWithTheCertificate()
     {
