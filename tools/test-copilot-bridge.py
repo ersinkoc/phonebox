@@ -122,6 +122,11 @@ class ApproveTests(unittest.TestCase):
         FakeAgent.answers["s-ok"] = "skipped"
         self.assertIsNone(self.out(self.run_bridge(EVENT)))
 
+    def test_a_request_too_long_to_show_is_left_to_copilot_and_not_sent(self):
+        event = {"toolName": "bash", "sessionId": "s-ok", "toolInput": {"command": "x" * (bridge.MAX_TEXT + 1)}}
+        self.assertIsNone(self.out(self.run_bridge(event)))
+        self.assertEqual(FakeAgent.log, [])
+
     def test_mode_off_does_nothing(self):
         result = self.run_bridge(EVENT, PHONEBOX_APPROVAL_MODE="off")
         self.assertIsNone(self.out(result))
@@ -246,7 +251,22 @@ class RedactionTests(unittest.TestCase):
         req = bridge.build_request({"tool_name": "create", "session_id": "s", "tool_input": {"path": "/a", "file_text": "x" * 5000, "mode": "0600"}},
                                    bridge.make_redactor(), 120)
         self.assertEqual(set(req["tool_args"]), {"path", "file_text"})
-        self.assertLessEqual(len(req["tool_args"]["file_text"]), bridge.MAX_CONTENT + 1)
+        self.assertEqual(req["tool_args"]["file_text"], "x" * bridge.MAX_CONTENT + f"… (+{5000 - bridge.MAX_CONTENT} characters)")
+
+    def test_a_command_is_sent_whole_or_not_at_all(self):
+        def build(**args):
+            return bridge.build_request({"toolName": args.pop("tool", "bash"), "toolInput": args}, bridge.make_redactor(), 120)["tool_args"]
+        command = "echo " + "x" * 5000 + " && last"
+        self.assertEqual(build(command=command)["command"], command)
+        many = list(range(60))
+        self.assertEqual(build(tool="custom", items=many)["items"], many)
+        deep = "end"
+        for _ in range(20):
+            deep = [deep]
+        for args in ({"command": "x" * (bridge.MAX_TEXT + 1)}, {"tool": "custom", "deep": deep},
+                     {"tool": "custom", "items": ["y" * 1000] * 40}):
+            with self.subTest(args=list(args)), self.assertRaises(bridge.TooLong):
+                build(**args)
 
     def test_a_custom_pattern_is_applied_and_a_broken_one_is_refused(self):
         with mock.patch.dict(os.environ, {"PHONEBOX_APPROVAL_REDACT": r"customer-\d+"}):

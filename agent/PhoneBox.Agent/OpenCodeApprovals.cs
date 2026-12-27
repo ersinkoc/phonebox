@@ -671,12 +671,12 @@ public sealed class OpenCodeApprovals : BackgroundService
         _ => "Use " + action,
     };
 
-    /// <summary>The message and the resources (command, paths, URLs) as the card shows them, capped like Claude's.</summary>
+    /// <summary>The message and the resources (command, paths, URLs) as the card shows them, whole: a request too long for
+    /// the card gets none (<see cref="ApprovalStore.MaxPermissionDetail"/>).</summary>
     internal static string Detail(OpenCodePermission req)
     {
         var s = (req.Message is { Length: > 0 } m ? m + "\n\n" : "") + string.Join('\n', req.Resources);
-        s = s.TrimEnd();
-        return s.Length > 3000 ? s[..3000] + "…" : s;
+        return s.TrimEnd();
     }
 
     private static string? Str(JsonElement e, string name) =>

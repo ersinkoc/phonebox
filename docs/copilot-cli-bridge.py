@@ -158,9 +158,13 @@ SENSITIVE_VALUE = [
     (re.compile(r"(://[^/\s:@]+:)[^/\s@]+@"), r"\1[redacted]@"),
     (re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}|xox[abprs]-[A-Za-z0-9-]{10,})"), "[redacted]"),
 ]
-MAX_TEXT = 3000
+MAX_TEXT = 12000  # the longest text the phone's card shows; a longer request is asked by Copilot CLI itself
 MAX_CONTENT = 1500
 CONTENT_KEYS = ("file_text", "old_str", "new_str", "content")
+
+
+class TooLong(Exception):
+    """The request cannot be shown whole on the phone: an Allow there would cover something nobody saw."""
 
 
 class Expired(Exception):
@@ -192,7 +196,8 @@ def make_redactor():
         raise BridgeError(f"PHONEBOX_APPROVAL_REDACT is not a valid regular expression: {e}")
     home = str(Path.home())
 
-    def redact(text, limit=MAX_TEXT):
+    def redact(text, limit=None):
+        """The text without secrets. Only with a limit is it cut, which it then says; else a text too long is refused."""
         for pattern, replacement in SENSITIVE_VALUE:
             text = pattern.sub(replacement, text)
         if extra:
@@ -200,7 +205,11 @@ def make_redactor():
         # the user name in the home folder stays on this computer
         if len(home) > 1:
             text = text.replace(home, "~")
-        return text if len(text) <= limit else text[:limit] + "…"
+        if limit is None:
+            if len(text) > MAX_TEXT:
+                raise TooLong()
+            return text
+        return text if len(text) <= limit else f"{text[:limit]}… (+{len(text) - limit} characters)"
 
     return redact
 
@@ -210,13 +219,13 @@ def clean(value, redact, depth=0):
         return redact(value)
     if isinstance(value, (bool, int, float)) or value is None:
         return value
-    if depth >= 4:
-        return "…"
+    if depth >= 12:
+        raise TooLong()
     if isinstance(value, list):
-        return [clean(v, redact, depth + 1) for v in value[:20]]
+        return [clean(v, redact, depth + 1) for v in value]
     if isinstance(value, dict):
-        return {str(k)[:100]: "[redacted]" if SENSITIVE_KEY.search(str(k)) else clean(v, redact, depth + 1)
-                for k, v in list(value.items())[:30]}
+        return {str(k): "[redacted]" if SENSITIVE_KEY.search(str(k)) else clean(v, redact, depth + 1)
+                for k, v in value.items()}
     return redact(str(value))
 
 
@@ -249,11 +258,13 @@ def build_request(event, redact, timeout):
     safe = {}
     for key, value in args.items():
         if SENSITIVE_KEY.search(str(key)):
-            safe[str(key)[:100]] = "[redacted]"
+            safe[str(key)] = "[redacted]"
         elif isinstance(value, str) and key in CONTENT_KEYS:
             safe[key] = redact(value, MAX_CONTENT)
         else:
-            safe[str(key)[:100]] = clean(value, redact)
+            safe[str(key)] = clean(value, redact)
+    if len(json.dumps(safe, ensure_ascii=False)) > 3 * MAX_TEXT:
+        raise TooLong()  # many short values; the agent judges the card's own text
     session = first(event, "sessionId", "session_id")
     cwd = first(event, "cwd")
     now = datetime.now(timezone.utc)
@@ -372,6 +383,10 @@ def approve():
         result = wait_for_decision(dest, req, deadline, interval)
         answered = True
         return result
+    except TooLong:
+        # raised before anything was sent: no decision here, so Copilot CLI asks in its own window
+        print("copilot-cli-bridge: the request is too long for the phone; answer it in Copilot CLI", file=sys.stderr)
+        return None
     except Expired:
         return verdict(False, TIMEOUT_MESSAGE)
     except Terminated:
