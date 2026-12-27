@@ -2156,6 +2156,9 @@ off by default). They answer on their own HID++ 2.0 collection: PhoneBox asks th
 cable, for the battery level and the charging state. Nothing is changed on the device, and G HUB keeps working. A
 mouse that reports only its battery voltage gets a level computed from it, the way the other open-source readers do.
 Headsets such as the G535 and the G733 report a voltage as well, so their level can differ a little from G HUB's.
+A gauge follows the model and device type reported for a Logitech receiver slot. Two units of the same model
+paired to that slot at different times can look identical. Devices on a receiver that report no model appear
+only in the list.
 
 VGN wireless mice (the Dragonfly 3 and F1 V5 families, the 3 MINI and the 3 RT+) can be shown there as well (a fourth
 switch in the same place, also off by default). Their 2.4 GHz dongle answers on a vendor HID collection: PhoneBox asks

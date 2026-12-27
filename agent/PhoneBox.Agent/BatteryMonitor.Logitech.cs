@@ -85,8 +85,12 @@ public sealed partial class BatteryMonitor
         public bool SweepComplete { get; set; }
         /// <summary>The devices the sweep in progress found, in the passes it took so far.</summary>
         public List<byte> SweepFound { get; } = [];
-        /// <summary>What each device index told about its features and its name, kept between the 20-second reads.</summary>
-        public Dictionary<byte, LogitechDeviceCache> Devices { get; } = [];
+        private LogitechDeviceCache? _directDevice;
+
+        // A receiver slot can change hands between any two polls, even during an unfinished
+        // sweep. Only a direct device can reuse its feature indexes, name and type.
+        public LogitechDeviceCache? CacheFor(byte index) =>
+            index == LogitechDirectIndex ? (_directDevice ??= new()) : null;
 
         /// <summary>A new sweep starts: the answers of the last one are forgotten.</summary>
         public void BeginSweep()
@@ -112,15 +116,12 @@ public sealed partial class BatteryMonitor
             ProbedAt = now;
             SweptTo = 0;
             SweepComplete = true;
-            // A replacement may already have answered in a reused slot without an intervening
-            // empty sweep. Refresh its model and feature indexes after each completed discovery.
-            Devices.Clear();
+            _directDevice = null;
         }
     }
 
     /// <summary>
-    /// What one device on a collection told about itself: the feature indexes and its name and kind, kept so that the
-    /// 20-second read does not ask for them again. The battery status itself is asked every time.
+    /// Feature indexes, name and kind of a directly connected device. The battery status is asked every time.
     /// </summary>
     internal sealed class LogitechDeviceCache
     {
@@ -134,10 +135,9 @@ public sealed partial class BatteryMonitor
         public byte? Feature(ushort featureId, LogitechCall call, byte deviceIndex)
         {
             if (Features.TryGetValue(featureId, out var known)) return known;
-            var payload = call(LogitechRootFeature, LogitechFnRootGetFeature, [(byte)(featureId >> 8), (byte)(featureId & 0xFF)]);
-            if (payload is null || payload.Length == 0) return null; // no answer: ask again later
-            Features[featureId] = payload[0];
-            return payload[0];
+            if (LogitechFeatureIndex(call, deviceIndex, featureId) is not { } index) return null;
+            Features[featureId] = index;
+            return index;
         }
     }
 
@@ -353,16 +353,19 @@ public sealed partial class BatteryMonitor
                 text.Append((char)chunk[i]);
             }
         }
-        var kind = call(feature, LogitechFnDeviceType, null) is { Length: > 0 } type ? LogitechKind(type[0]) : null;
-        return (LogitechDeviceName(text.ToString()), kind);
+        // A timeout must not turn a known device into a different gauge. Only an actual
+        // type reply with an unrecognized code should fall back to guessing from the name.
+        if (call(feature, LogitechFnDeviceType, null) is not { Length: > 0 } type) return null;
+        return (LogitechDeviceName(text.ToString()), LogitechKind(type[0]));
     }
 
     /// <summary>
     /// The battery of one device, or null when it has none. The device is asked for the battery feature it has:
     /// the unified one (a percentage), the voltage (a voltage), the plain status or a headset's measured voltage.
     /// </summary>
-    internal static DeviceBattery? QueryLogitechDevice(byte deviceIndex, LogitechCall call, LogitechDeviceCache? cache = null)
+    internal static DeviceBattery? QueryLogitechDevice(byte deviceIndex, LogitechCall call, LogitechInterfaceState? state = null)
     {
+        var cache = state?.CacheFor(deviceIndex);
         byte? Feature(ushort featureId) => cache is null
             ? LogitechFeatureIndex(call, deviceIndex, featureId)
             : cache.Feature(featureId, call, deviceIndex);
@@ -447,10 +450,12 @@ public sealed partial class BatteryMonitor
         return new DeviceBattery(name ?? LogitechUnnamed, level.Value, kind ?? KindOf(name ?? ""), charging);
     }
 
-    // A receiver index can be reassigned. Bind it to the model and kind before any display-only
-    // numbering, so a different model cannot inherit the previous gauge.
+    // A receiver slot alone cannot identify a device. Keep unnamed receivers in the
+    // list and bind named ones to the model and kind before any display-only numbering.
     internal static DeviceBattery IdentifyLogitech(DeviceBattery device, string path, byte index) =>
-        device.IdentifiedBy("logitech", $"{path}:{index}:{device.Kind}:{device.Name}");
+        index != LogitechDirectIndex && device.Name == LogitechUnnamed
+            ? device
+            : device.IdentifiedBy("logitech", $"{path}:{index}:{device.Kind}:{device.Name}");
 
     /// <summary>
     /// Tells two devices of the same model apart: the same Logitech device on two receivers has the same name, and
@@ -669,9 +674,8 @@ public sealed partial class BatteryMonitor
             if (LogitechStopped(stillEnabled)) break;
             // The setting is checked before every question, not only before the device: a setting that is turned off
             // while the device is being asked stops it there, and no later question is asked.
-            var cache = state.Devices.TryGetValue(index, out var known) ? known : state.Devices[index] = new LogitechDeviceCache();
             if (QueryLogitechDevice(index, (feature, function, parameters) =>
-                    LogitechStopped(stillEnabled) || Environment.TickCount64 >= deadline ? null : LogitechAsk(handle, caps, index, feature, function, parameters, deadline, out _), cache) is { } device)
+                    LogitechStopped(stillEnabled) || Environment.TickCount64 >= deadline ? null : LogitechAsk(handle, caps, index, feature, function, parameters, deadline, out _), state) is { } device)
                 found.Add(IdentifyLogitech(device, path, index));
         }
         return found;
