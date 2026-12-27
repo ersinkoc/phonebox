@@ -1338,10 +1338,16 @@ Mute is the built-in key (`builtin:mute`), and a web address as the command open
 on and a tap switches it; with `on` or `off` as its arguments it only sets it. A rule can run it like any other key; it does so
 once, also with *while active*, and leaves the setting as it is afterwards.
 
-`builtin:phone-mic-power` (Windows) does the same for the **phone mic**: a tap starts or stops recording, `on` and `off` set
+`builtin:phone-mic-power` (Windows and Linux) does the same for the **phone mic**: a tap starts or stops recording, `on` and `off` set
 it. Off really ends the recording on the phone, so Android's microphone sign goes away, which `builtin:phone-mic` (mute)
 doesn't do. Add such a key to an **audio profile's actions** to switch the phone mic together with the outputs. The mic has
 to be set up once in Settings first.
+
+The **phone mic** (Settings › General › Phone mic, off by default) makes the phone's microphone one of the computer's, over
+USB. On Windows it plays into a virtual cable such as VB-CABLE, and apps pick the cable's other end. On Linux it needs
+PipeWire and no cable: while it is on, apps list a microphone called **PhoneBox Mic**. Your default microphone stays as it
+is; pick PhoneBox Mic in the app, or in the system's sound settings to use it everywhere. It goes away when the phone mic is
+turned off. macOS is not supported.
 
 The arguments go to the program as they are and are not read by a shell, so a pipe or a `$(...)` belongs in a small
 script that the key runs. This one copies a region of the screen to the clipboard; it stops if the selection is cancelled

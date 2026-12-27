@@ -215,9 +215,9 @@ proposes targets; it does not consolidate anything.
 - **Rule:** a reader states which systems it supports and degrades to an empty state on the others; the phone never
   throws. Platform code lives in `*.Windows.cs`, `*.Linux.cs` and `Unix/`; checks use `OperatingSystem.IsWindows()`
   and friends. The Linux and macOS default pages are in `config.default.linux.json` and `config.default.macos.json`.
-- **Today:** Windows only: `computer-time`, `app-console`, `clipboard`, device batteries, phone mic, the screen
+- **Today:** Windows only: `computer-time`, `app-console`, `clipboard`, device batteries, the screen
   camera source. Linux only: `equalizer` (PipeWire), the artwork card, computer notifications, parec level meters.
-  macOS only: the phone bridge (clipboard, notifications). `spectrum` is Windows and Linux; `apps` is macOS and Linux.
+  macOS only: the phone bridge (clipboard, notifications). `spectrum` and the phone mic are Windows and Linux; `apps` is macOS and Linux.
 - **Gap:** this is in `desc` text and in `osName` branches of `loadInfo` in `settings.html` (hidden cards), not in
   data, so a Linux user can place a Windows-only widget and find an empty state. Target: the `needs` field with a
   `windows`/`linux`/`macos` value in `widgets.json` (SETTINGS-REDESIGN, PR 4) and one hidden-by-system list for cards.
