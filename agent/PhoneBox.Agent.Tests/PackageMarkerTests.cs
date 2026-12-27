@@ -57,6 +57,13 @@ public class PackageMarkerTests : IDisposable
         Assert.Equal(PackageMarker.Unknown, ReadWith(new string('a', 10_000_000)));
 
     [Fact]
+    public void ANameFollowedByLongPaddingAndJunkIsUnknown()
+    {
+        Assert.Equal(PackageMarker.Unknown, ReadWith("   apt" + new string(' ', 80) + "junk\n"));
+        Assert.Equal(PackageMarker.Unknown, ReadWith("apt" + new string(' ', 80) + "\n"));
+    }
+
+    [Fact]
     public void AByteOrderMarkIsNotPartOfTheName()
     {
         File.WriteAllBytes(Path.Combine(_root, PackageMarker.FileName), [0xEF, 0xBB, 0xBF, (byte)'a', (byte)'p', (byte)'t']);
