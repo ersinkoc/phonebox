@@ -2329,6 +2329,10 @@ off by default). They answer on their own HID++ 2.0 collection: PhoneBox asks th
 cable, for the battery level and the charging state. Nothing is changed on the device, and G HUB keeps working. A
 mouse that reports only its battery voltage gets a level computed from it, the way the other open-source readers do.
 Headsets such as the G535 and the G733 report a voltage as well, so their level can differ a little from G HUB's.
+SteelSeries wireless mice, keyboards and headsets can be shown there too (a switch in the same place, off by default).
+PhoneBox asks SteelSeries GG on this computer, so GG has to be running; without it, and while a mouse sleeps, the device
+is not in the list. It is written from the answers GG gives for an Aerox 3 Wireless. SteelSeries doesn't document this
+way of reading, so an update of GG can break it.
 A gauge follows the model and device type reported for a Logitech receiver slot. Two units of the same model
 paired to that slot at different times can look identical. Devices on a receiver that report no model appear
 only in the list.

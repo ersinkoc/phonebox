@@ -849,12 +849,15 @@ Last updated: 2026-12-27 (PhoneBox 0.13.5).
   presses a key (moving between desktops or pages). While you gesture, the agent reads the Mac's Trackpad, `com.apple.dock`
   and `com.apple.symbolichotkeys` preferences (at most once every 2 seconds) to do what your own trackpad would do. Only
   the gesture settings are kept, in memory, and nothing is stored or sent.
-- **Device batteries** (Settings › General › Device batteries, Windows; the Corsair, AULA and AJAZZ, Logitech and VGN
-  switches, each off by default): with a switch on, the agent asks that device — or its USB receiver, the device on
-  its cable, or its 2.4 GHz dongle — for the battery level over USB on this computer. Nothing is sent over the
-  network: no request leaves the computer, and what is carried away is what the widget shows, to paired phones as
-  every other panel value: the device's name and kind, its battery level, whether it is charging and, where
-  available, an opaque identifier to distinguish devices of the same model (`/api/batteries`). The agent uses
+- **Device batteries** (Settings › General › Device batteries, Windows; the Corsair, AULA and AJAZZ, Logitech, VGN and
+  SteelSeries switches, each off by default): with a switch on, the agent asks that device — or its USB receiver, the
+  device on its cable, or its 2.4 GHz dongle — for the battery level over USB on this computer. For SteelSeries it asks
+  SteelSeries GG instead, over HTTPS on 127.0.0.1 only, for the connected devices, the active loadout's id and each
+  device's battery; GG's own certificate is accepted for that address only, and the rest of the answers is dropped.
+  Nothing is sent over the network: no request leaves the computer, and what is carried away is what the widget shows,
+  to paired phones as every other panel value: the device's name and kind, its battery level, whether it is charging
+  and, where available, an opaque identifier to distinguish devices of the same model (`/api/batteries`). The agent
+  uses
   HMAC-SHA256 with a random key in `battery-ids.key` beside the settings, readable only by the current user.
   The key stays on this computer and is excluded from exported pages. The panel can also request a picture
   you assigned to a battery widget.
