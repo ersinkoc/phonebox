@@ -248,7 +248,7 @@ public sealed class OpenRgbMonitor : BackgroundService
     public Task<LightsMonitor.Refusal?> LoadProfile(string? deviceId, string? widget, string id, ValueRateGate gate, CancellationToken ct, Func<bool>? stillAllowed = null)
     {
         if (Offered(_config.Get(), deviceId, widget, id) is null) return Task.FromResult<LightsMonitor.Refusal?>(LightsMonitor.NotAllowed);
-        return Change("profile", c => Offered(c, deviceId, widget, id) is not null, gate, stillAllowed, async (client, limit) =>
+        return Change("profile", c => Controlling(c, deviceId, widget) is { } w && ShowsProfiles(w), gate, stillAllowed, async (client, limit) =>
         {
             if (_last.Profiles.FirstOrDefault(p => p.Id == id) is not { } profile) return false;
             await client.Load(profile.Name, limit);
@@ -268,13 +268,18 @@ public sealed class OpenRgbMonitor : BackgroundService
         if (!await _turn.WaitAsync(TurnLimit, ct)) return LightsMonitor.NotTaken;
         try
         {
-            var now = _config.GetLive().Config; // first: stillAllowed reads the same settings, from the store's short memory
-            if (stillAllowed?.Invoke() == false || !allowed(now) || now.Lights.OpenRgb.Port != _port) return LightsMonitor.NotAllowed;
+            bool Allowed()
+            {
+                var now = _config.GetLive().Config; // first: stillAllowed reads the same settings, from the store's short memory
+                return stillAllowed?.Invoke() != false && allowed(now) && now.Lights.OpenRgb.Port == _port;
+            }
+            if (!Allowed()) return LightsMonitor.NotAllowed;
             // not ended by a phone that hangs up: a device would stay half changed
             using var limit = new CancellationTokenSource(Limit);
             try
             {
                 await Read(limit.Token);
+                if (!Allowed()) return LightsMonitor.NotAllowed; // that can take seconds
                 return await change(_client!, limit.Token) ? null : LightsMonitor.NotTaken;
             }
             catch (Exception e)

@@ -60,6 +60,7 @@ public sealed class OpenRgbTests
         public volatile bool Ignore, IgnoreLeds;
         /// <summary>The request during which the devices trade places, once.</summary>
         public uint? TradeAt;
+        public Action<uint>? Asked;
         /// <summary>Replaces the whole answer to a request, header included; the connection ends after it.</summary>
         public Func<uint, byte[]?>? Raw;
 
@@ -93,6 +94,7 @@ public sealed class OpenRgbTests
                     uint device = Read(header, 4), id = Read(header, 8);
                     var data = new byte[Read(header, 12)];
                     await s.ReadExactlyAsync(data);
+                    Asked?.Invoke(id);
                     if (Raw?.Invoke(id) is { } raw) { await s.WriteAsync(raw); return; }
                     byte[]? answer = null;
                     lock (Calls)
@@ -326,6 +328,22 @@ public sealed class OpenRgbTests
         Assert.Null(await f.Switch("Keyboard", false));
         Assert.Null(await f.Switch("Keyboard", true));
         Assert.Equal(1, f.Server.Devices[0].Active);
+    }
+
+    [Fact]
+    public async Task WhatWasTakenAwayDuringTheReadingBeforeAChangeIsNotSent()
+    {
+        using var f = await new Fixture().Ready();
+        var (evening, allowed) = (f.Offers()[0].Id, true);
+        f.Server.Asked = id => { if (id == 150) allowed = false; }; // the phone is blocked
+        Assert.Equal(LightsMonitor.NotAllowed, await f.Switch("Keyboard", false, () => allowed));
+        f.Server.Asked = id => { if (id == 150) f.Write(control: false); };
+        Assert.Equal(LightsMonitor.NotAllowed, await f.Switch("Keyboard", false));
+        f.Server.Asked = null;
+        f.Write();
+        f.Server.Asked = id => { if (id == 150) f.Write(control: false); };
+        Assert.Equal(LightsMonitor.NotAllowed, await f.Load(evening));
+        Assert.Empty(f.Server.Calls);
     }
 
     [Fact]
