@@ -466,7 +466,8 @@ public sealed partial class BatteryMonitor
     internal static void DisambiguateLogitechNames(List<DeviceBattery> readings)
     {
         var seen = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        for (var i = 0; i < readings.Count; i++)
+        // Assign suffixes in a stable order without moving readings across the fresh/kept boundary.
+        foreach (var i in Enumerable.Range(0, readings.Count).OrderBy(i => readings[i].Id, StringComparer.Ordinal))
         {
             var name = readings[i].Name;
             if (string.IsNullOrWhiteSpace(name)) continue;
@@ -496,24 +497,24 @@ public sealed partial class BatteryMonitor
     /// <summary>How long the last reading of a Logitech device stays on the widget after the device stops answering.</summary>
     internal const long LogitechKeepMs = 10 * 60_000;
 
-    /// <summary>
-    /// A keyboard or mouse that is asleep or busy does not answer one scan, but its battery does not change in a few
-    /// minutes: the last reading stays until <see cref="LogitechKeepMs"/> has passed, so that the widget does not lose
-    /// the device on every missed answer. Readings are kept by name, and two devices of one model are told apart by
-    /// a "(2)" suffix that follows the scan order, not the device: those readings are not kept, so that a twin never
-    /// shows a reading that belongs to the other. Nor is one that has not said its name yet: it would stay next to itself
-    /// once it does. shortcut: the second of two identical devices is not kept while silent; upgrade by keying readings
-    /// on receiver path and index.
-    /// </summary>
-    /// <returns>The kept readings of the devices that did not answer this scan (<paramref name="fresh"/>).</returns>
-    internal static List<DeviceBattery> LogitechKeepRecent(IReadOnlyList<DeviceBattery> fresh,
-        Dictionary<string, (DeviceBattery Reading, long At)> seen, long now)
+    // Remember the original names by device ID. Two identical devices can answer in
+    // alternating scans, so number the combined list before separating the live gauge readings.
+    internal static (List<DeviceBattery> Fresh, List<DeviceBattery> Kept) LogitechKeepRecent(
+        IReadOnlyList<DeviceBattery> fresh, Dictionary<string, (DeviceBattery Reading, long At)> seen, long now)
     {
+        static string Key(DeviceBattery device) => device.Id ?? "name:" + device.Name;
         foreach (var device in fresh)
-            if (device.Name != LogitechUnnamed && !LogitechTwinName().IsMatch(device.Name)) seen[device.Name] = (device, now);
-        foreach (var name in seen.Where(s => now - s.Value.At > LogitechKeepMs).Select(s => s.Key).ToList()) seen.Remove(name);
-        var answered = fresh.Select(d => d.Name).ToHashSet();
-        return seen.Values.Select(s => s.Reading).Where(d => !answered.Contains(d.Name)).ToList();
+        {
+            // Without an ID a display-only suffix cannot tell us which twin answered.
+            if (device.Name == LogitechUnnamed || (device.Id is null && LogitechTwinName().IsMatch(device.Name))) continue;
+            seen[Key(device)] = (device, now);
+        }
+        foreach (var key in seen.Where(s => now - s.Value.At > LogitechKeepMs).Select(s => s.Key).ToList()) seen.Remove(key);
+
+        var answered = fresh.Select(Key).ToHashSet();
+        var combined = fresh.Concat(seen.Where(s => !answered.Contains(s.Key)).Select(s => s.Value.Reading)).ToList();
+        DisambiguateLogitechNames(combined);
+        return (combined.GetRange(0, fresh.Count), combined.GetRange(fresh.Count, combined.Count - fresh.Count));
     }
 
     /// <summary>Adds the kept readings last, and only for a device no source has now: one that Bluetooth reports is newer.</summary>
@@ -662,10 +663,8 @@ public sealed partial class BatteryMonitor
         }
         catch (Exception ex) { lastError ??= ex.Message; }
 
-        // Two devices of the same model have the same name: they are told apart, so that the merge below keeps
-        // both of them.
-        DisambiguateLogitechNames(readings);
-        return (MergeRazerIntoBluetooth([], readings), lastError);
+        // Retain each device's original name until this scan is combined with sleeping devices.
+        return (readings, lastError);
     }
 
     /// <summary>The batteries of the devices on one Logitech collection, or null when it is not one to ask.</summary>

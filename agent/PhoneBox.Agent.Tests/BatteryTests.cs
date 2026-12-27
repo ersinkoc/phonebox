@@ -1732,7 +1732,21 @@ public class BatteryTests
         var second = Assert.Single(Poll(200));
         Assert.Equal(40, second.Level);
         Assert.NotEqual(first.Id, second.Id);
-        Assert.Equal([first, second], Poll(10));
+        var seen = new Dictionary<string, (DeviceBattery Reading, long At)>();
+        Assert.Equal(first, Assert.Single(LogitechListed([first], seen, 0)));
+        var pair = LogitechListed([second], seen, 20_000);
+        Assert.Equal(2, pair.Count);
+        Assert.Equal([first.Name, first.Name + " (2)"], pair.Select(d => d.Name).Order());
+        Assert.Equal(80, pair.Single(d => d.Id == first.Id).Level);
+        Assert.Equal(40, pair.Single(d => d.Id == second.Id).Level);
+
+        var again = LogitechListed([first with { Level = 79 }], seen, 40_000);
+        Assert.Equal(79, again.Single(d => d.Id == first.Id).Level);
+        Assert.Equal(40, again.Single(d => d.Id == second.Id).Level);
+        var full = Poll(10);
+        Assert.Equal([first, second], full);
+        foreach (var scan in new[] { again, LogitechListed(full, seen, 60_000), LogitechListed([], seen, 80_000) })
+            Assert.Equal(pair.OrderBy(d => d.Id).Select(d => d.Name), scan.OrderBy(d => d.Id).Select(d => d.Name));
     }
 
     [Fact]
@@ -1882,8 +1896,31 @@ public class BatteryTests
     }
 
     // what the widget lists after one scan, with nothing on Bluetooth
-    private static List<DeviceBattery> LogitechListed(List<DeviceBattery> fresh, Dictionary<string, (DeviceBattery Reading, long At)> seen, long now) =>
-        BatteryMonitor.AddKept(fresh, BatteryMonitor.LogitechKeepRecent(fresh, seen, now));
+    private static List<DeviceBattery> LogitechListed(List<DeviceBattery> fresh, Dictionary<string, (DeviceBattery Reading, long At)> seen, long now)
+    {
+        var (current, kept) = BatteryMonitor.LogitechKeepRecent(fresh, seen, now);
+        return BatteryMonitor.WindowsBatteryViews([], current, kept).List;
+    }
+
+    [Fact]
+    public void LogitechKeepRecent_OnlyLiveDevicesReachTheGaugeAndBluetoothBeatsASleepingTwin()
+    {
+        var seen = new Dictionary<string, (DeviceBattery Reading, long At)>();
+        var first = new DeviceBattery("G502", 80, "mouse", false) { Id = "a" };
+        var second = first with { Id = "b", Level = 40 };
+        LogitechListed([second, first], seen, 0);
+        var (fresh, kept) = BatteryMonitor.LogitechKeepRecent([second], seen, 20_000);
+        var bluetooth = first with { Id = "bt", Level = 70, Charging = null };
+        var views = BatteryMonitor.WindowsBatteryViews([bluetooth], fresh, kept);
+
+        Assert.Equal([bluetooth, second with { Name = "G502 (2)" }], views.List);
+        Assert.DoesNotContain(views.Individual, d => d.Id == first.Id);
+        Assert.Equal(second.Id, Assert.Single(fresh).Id);
+        Assert.Equal(first, Assert.Single(kept));
+
+        // Once the first has expired, the remaining mouse has one row with its original name.
+        Assert.Equal(second, Assert.Single(LogitechListed([second], seen, BatteryMonitor.LogitechKeepMs + 1)));
+    }
 
     [Fact]
     public void LogitechKeepRecent_KeepsTheLastReadingOfADeviceThatStoppedAnswering()
@@ -1936,7 +1973,7 @@ public class BatteryTests
         LogitechListed([new("MX Keys S", 80, "keyboard", false)], seen, 0);
 
         // the keyboard went over to Bluetooth, which gives no charging state: its reading is the current one
-        var kept = BatteryMonitor.LogitechKeepRecent([], seen, 20_000);
+        var (_, kept) = BatteryMonitor.LogitechKeepRecent([], seen, 20_000);
         Assert.Equal(80, Assert.Single(kept).Level);
         Assert.Equal(70, Assert.Single(BatteryMonitor.AddKept([new("mx keys s", 70, "keyboard", null)], kept)).Level);
     }

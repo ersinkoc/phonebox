@@ -193,8 +193,7 @@ public sealed partial class BatteryMonitor(ILogger<BatteryMonitor> log, ConfigSt
                             // turned off while the devices were read: nothing of it is shown
                             if (LogitechEnabled)
                             {
-                                _logitechDevices = logitech;
-                                _logitechKept = LogitechKeepRecent(logitech, _logitechSeen, Environment.TickCount64);
+                                (_logitechDevices, _logitechKept) = LogitechKeepRecent(logitech, _logitechSeen, Environment.TickCount64);
                             }
                             else { _logitechSeen.Clear(); _logitechDevices = _logitechKept = []; }
                             PublishWindowsDevices();
