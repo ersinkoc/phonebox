@@ -145,7 +145,7 @@ internal static class MacroFlow
             {
                 var ids = w.Strings(w.Type == "shortcuts" ? "ids" : "games");
                 // without a choice the grid shows every key
-                foreach (var id in ids.Count == 0 && w.Type == "shortcuts" ? [.. known.Keys] : ids) next.Push((id, true));
+                foreach (var id in ids.Count == 0 && w.Type == "shortcuts" ? [.. known.Keys] : ids) next.Push((id, w.Type == "shortcuts")); // a game's tile only runs
             }
             else if (w.Type == "button" && cfg.Shortcuts.Count > 0)
                 next.Push((w.Str("id") is { } id && known.ContainsKey(id) ? id : cfg.Shortcuts[0].Id, true)); // as the phone does
