@@ -655,7 +655,13 @@ public sealed class PhoneSpeaker(ConfigStore config, PushStore push, ILogger<Pho
         }
         var (id, _) = DefaultOutputInfo();
         string? cur;
-        lock (_gate) cur = _deviceId;
+        bool running;
+        lock (_gate) { cur = _deviceId; running = _capture is not null; }
+        if (!running)
+        {
+            StartCapture();
+            return;
+        }
         if (id is not null && cur is not null && !string.Equals(id, cur, StringComparison.Ordinal))
         {
             log.LogInformation("phone speaker output device changed, restarting capture");

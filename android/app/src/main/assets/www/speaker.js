@@ -37,6 +37,10 @@ function savePwaName(name) {
   try { localStorage.setItem('pb.speaker.name', name); } catch (_) {}
 }
 
+// Minimal 0.1s silent WAV data URI so iOS Safari switches the hardware audio session to "playback"
+// (bypassing the physical Ring/Silent switch) when played synchronously inside the tap gesture.
+const SILENT_WAV = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=';
+
 /** Web Audio low-latency binary PCM player for Browser / iOS / Android PWAs (supports multiple simultaneous PWAs). */
 class PwaSpeakerPlayer {
   constructor(onState, onStatus) {
@@ -44,33 +48,51 @@ class PwaSpeakerPlayer {
     this.onStatus = onStatus;
     this.ws = null;
     this.ctx = null;
+    this.keepAudio = null;
     this.nextTime = 0;
     this.running = false;
     this.retryTimer = 0;
+    this.pingTimer = 0;
     this.id = getOrCreatePwaId();
     this.name = getSavedPwaName();
   }
 
-  async start() {
-    if (this.running) return;
-    this.running = true;
+  /** MUST be called synchronously inside a user tap/click handler for iOS Safari / PWA audio unlock. */
+  unlockSync() {
+    try {
+      if (navigator.audioSession && 'type' in navigator.audioSession) {
+        navigator.audioSession.type = 'playback';
+      }
+    } catch (_) {}
+    try {
+      if (!this.keepAudio) {
+        const a = document.createElement('audio');
+        a.src = SILENT_WAV;
+        a.loop = true;
+        a.playsInline = true;
+        a.setAttribute('playsinline', '');
+        a.setAttribute('webkit-playsinline', '');
+        a.volume = 0.01;
+        this.keepAudio = a;
+      }
+      const p = this.keepAudio.play();
+      if (p && p.catch) p.catch(() => {});
+    } catch (_) {}
+
     const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) {
-      this.running = false;
-      this.onStatus('Web Audio is not supported in this browser.');
-      return;
-    }
-    if (!this.ctx) {
+    if (!AC) return false;
+    if (!this.ctx || this.ctx.state === 'closed') {
       try {
         this.ctx = new AC({ sampleRate: 48000, latencyHint: 'interactive' });
       } catch (_) {
         this.ctx = new AC();
       }
     }
-    if (this.ctx.state === 'suspended') {
-      try { await this.ctx.resume(); } catch (_) {}
-    }
-    // Unlock iOS Safari audio pipeline with a 1-sample silent buffer inside the user gesture
+    try {
+      const r = this.ctx.resume();
+      if (r && r.catch) r.catch(() => {});
+    } catch (_) {}
+    // Play a 1-sample silent buffer synchronously inside the tap to guarantee WebKit unlocks playback
     try {
       const b = this.ctx.createBuffer(2, 1, this.ctx.sampleRate);
       const s = this.ctx.createBufferSource();
@@ -78,6 +100,19 @@ class PwaSpeakerPlayer {
       s.connect(this.ctx.destination);
       s.start(0);
     } catch (_) {}
+    return true;
+  }
+
+  start() {
+    if (this.running) {
+      this.unlockSync();
+      return;
+    }
+    if (!this.unlockSync()) {
+      this.onStatus('Web Audio is not supported in this browser.');
+      return;
+    }
+    this.running = true;
     this.nextTime = 0;
     this._connect();
   }
@@ -85,12 +120,17 @@ class PwaSpeakerPlayer {
   stop() {
     this.running = false;
     clearTimeout(this.retryTimer);
+    clearInterval(this.pingTimer);
     this.retryTimer = 0;
+    this.pingTimer = 0;
     if (this.ws) {
       try { this.ws.onclose = null; this.ws.close(); } catch (_) {}
       this.ws = null;
     }
     this.nextTime = 0;
+    if (this.keepAudio) {
+      try { this.keepAudio.pause(); } catch (_) {}
+    }
     if (this.ctx && this.ctx.state === 'running') {
       try { this.ctx.suspend(); } catch (_) {}
     }
@@ -121,7 +161,14 @@ class PwaSpeakerPlayer {
       this.ws = ws;
       ws.onopen = () => {
         this.nextTime = 0;
-        this.onStatus('Streaming live PC audio.');
+        clearInterval(this.pingTimer);
+        this.pingTimer = setInterval(() => {
+          if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+            try { this.ws.send(JSON.stringify({ type: 'ping', t: Date.now() })); } catch (_) {}
+          }
+        }, 10000);
+        const audioOk = this.ctx && this.ctx.state === 'running';
+        this.onStatus(audioOk ? 'Streaming live PC audio.' : 'Connected — tap Listen again if audio is muted.');
       };
       ws.onmessage = (e) => {
         if (typeof e.data === 'string') {
@@ -403,17 +450,18 @@ export function installSpeakerUi({ api, headers = {}, isAndroid = false, bridge 
     }));
   }
 
-  listenBtn.onclick = async () => {
+  listenBtn.onclick = () => {
     const next = !isListeningLocal();
     if (isAndroid) {
       bridge?.speakerSetEnabled?.(next);
-      if (next) await sendAction({ op: 'enable' }, true);
+      if (next) sendAction({ op: 'enable' }, true);
       paintLocalButton();
       setTimeout(fetchState, 350);
     } else {
       if (next) {
-        await sendAction({ op: 'enable' }, true);
-        await pwaPlayer.start();
+        // CRITICAL for iOS Safari/PWA: unlock AudioContext SYNCHRONOUSLY before any async fetch!
+        pwaPlayer.start();
+        sendAction({ op: 'enable' }, true);
       } else {
         pwaPlayer.stop();
       }
