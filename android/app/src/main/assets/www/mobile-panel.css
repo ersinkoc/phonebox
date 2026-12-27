@@ -148,13 +148,20 @@ body.controls-top:has(#pbPower) #ptitle {top:max(56px,calc(env(safe-area-inset-t
 #pager>.page .w-lyrics-ctrl .lyp-preview-card.lyp-expanded .lyp-export-row {display:flex}
 #pager>.page .w-lyrics-ctrl .lyp-preview-card.lyp-expanded .lyp-btn.primary {grid-column:auto}
 
-/* Horizontal / Landscape split: 40% Preview on Left, 60% Modifications on Right */
+/* Horizontal / Landscape split: 40% Preview on Left, 60% Modifications on Right — reclaim full screen height */
 @media (orientation: landscape) {
+  #pager>.page:has(.w-lyrics-ctrl) {
+    padding-top:max(6px,env(safe-area-inset-top)) !important;
+    padding-bottom:max(24px,env(safe-area-inset-bottom)) !important;
+  }
   #pager>.page .w-lyrics-ctrl:not(.lyc-viewing) .lyc-scroll {
     display:flex;flex-direction:column;overflow:hidden;padding-bottom:0 !important;height:100%;
   }
-  #pager>.page .w-lyrics-ctrl:not(.lyc-viewing) .lyc-now {padding:6px 14px;flex:none}
-  #pager>.page .w-lyrics-ctrl:not(.lyc-viewing) .lyc-tabs {flex:none}
+  #pager>.page .w-lyrics-ctrl:not(.lyc-viewing) .lyc-now {display:none}
+  #pager>.page .w-lyrics-ctrl:not(.lyc-viewing) .lyc-tabs {
+    flex:none;padding:0 214px 0 10px;border-bottom:1px solid rgba(255,255,255,.1);
+  }
+  #pager>.page .w-lyrics-ctrl:not(.lyc-viewing) .lyc-tab {min-height:38px;font-size:12.5px}
   #pager>.page .w-lyrics-ctrl:not(.lyc-viewing) .lyc-pane,
   #pager>.page .w-lyrics-ctrl:not(.lyc-viewing) .lyp-root {
     flex:1 1 0;min-height:0;display:flex;flex-direction:row;align-items:stretch;gap:0;overflow:hidden;
@@ -162,22 +169,34 @@ body.controls-top:has(#pbPower) #ptitle {top:max(56px,calc(env(safe-area-inset-t
   #pager>.page .w-lyrics-ctrl:not(.lyc-viewing) .lyc-pv-wrap,
   #pager>.page .w-lyrics-ctrl:not(.lyc-viewing) .lyp-preview-card {
     position:static !important;flex:0 0 40%;width:40%;height:100%;
-    display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:8px;
-    padding:10px 12px;border-bottom:0;border-right:1px solid rgba(255,255,255,.12);
-    background:rgba(6,6,10,.45);overflow-y:auto;box-sizing:border-box;
+    display:flex;flex-direction:column;align-items:stretch;justify-content:stretch;gap:6px;
+    padding:8px 10px;border-bottom:0;border-right:1px solid rgba(255,255,255,.12);
+    background:transparent;overflow:hidden;box-sizing:border-box;
   }
-  #pager>.page .w-lyrics-ctrl:not(.lyc-viewing) .lyc-pv-screen {max-height:none;width:100%}
+  #pager>.page .w-lyrics-ctrl:not(.lyc-viewing) .lyc-pv-screen {
+    flex:1 1 0;min-height:0;height:auto;max-height:none;width:100%;aspect-ratio:auto;
+  }
+  #pager>.page .w-lyrics-ctrl:not(.lyc-viewing) .lyc-apply-row {flex:none;margin-top:0}
+  #pager>.page .w-lyrics-ctrl:not(.lyc-viewing) .lyc-apply-row button {min-height:32px;font-size:12px}
   #pager>.page .w-lyrics-ctrl:not(.lyc-viewing) .lyp-stage-frame {
-    flex:1 1 0;min-height:0;max-height:none;width:100%;padding:8px;
+    flex:1 1 0;min-height:0;height:100%;max-height:none;width:100%;padding:2px;
+    background:transparent;border:0;
   }
-  #pager>.page .w-lyrics-ctrl:not(.lyc-viewing) .lyp-canvas {max-height:100%;max-width:100%}
-  #pager>.page .w-lyrics-ctrl:not(.lyc-viewing) .lyp-preview-side {flex:none}
+  #pager>.page .w-lyrics-ctrl:not(.lyc-viewing) .lyp-canvas {
+    max-height:100%;max-width:100%;width:auto;height:auto;object-fit:contain;
+  }
+  #pager>.page .w-lyrics-ctrl:not(.lyc-viewing) .lyp-preview-side {flex:none;gap:4px}
+  #pager>.page .w-lyrics-ctrl:not(.lyc-viewing) .lyp-export-row {display:flex;gap:4px}
+  #pager>.page .w-lyrics-ctrl:not(.lyc-viewing) .lyp-btn {min-height:32px;padding:0 6px;font-size:11px;flex:1}
+  #pager>.page .w-lyrics-ctrl:not(.lyc-viewing) .lyp-btn.primary {grid-column:auto;min-height:32px;flex:1.45}
+  #pager>.page .w-lyrics-ctrl:not(.lyc-viewing) .lyp-btn.fmt {flex:0 0 auto;min-width:40px;font-size:10.5px}
   #pager>.page .w-lyrics-ctrl:not(.lyc-viewing) .lyc-controls-col,
   #pager>.page .w-lyrics-ctrl:not(.lyc-viewing) .lyp-controls-col {
     flex:1 1 0;min-width:0;height:100%;overflow-y:auto;overflow-x:hidden;
     overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;
-    padding-bottom:max(28px,env(safe-area-inset-bottom));
+    padding-bottom:14px;
   }
+  #pager>.page .w-lyrics-ctrl:not(.lyc-viewing) .lyc-card {padding:10px 14px}
 }
 
 /* True 100% edge-to-edge Fullscreen Live Lyrics mode (breaks out of container-type & pager clipping) */

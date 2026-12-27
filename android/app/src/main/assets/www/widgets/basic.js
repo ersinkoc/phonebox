@@ -1620,6 +1620,25 @@ const OC_ERRORS = {
 // The prompt POST is short — the agent answers as soon as it has the text; matched by X-PhoneBox-Timeout.
 const OC_CHAT_TIMEOUT_MS = 20_000;
 
+// Keeps thumbnails of photos sent from this PWA/panel attached to their user bubbles even after the server conversation refreshes.
+const sentPhotoCache = new Map();
+function rememberSentPhotos(sessionId, userIdx, text, images) {
+  if (!sessionId || !Array.isArray(images) || !images.length) return;
+  const list = sentPhotoCache.get(sessionId) || [];
+  list.push({ userIdx, text: String(text || '').trim(), images: images.slice(0, 4) });
+  if (list.length > 20) list.splice(0, list.length - 20);
+  sentPhotoCache.set(sessionId, list);
+}
+function openChatPhotoLightbox(src) {
+  const ov = h('div', 'chat-photo-lightbox');
+  const img = document.createElement('img');
+  img.src = src;
+  img.alt = 'Sent photo';
+  ov.append(img);
+  ov.addEventListener('click', () => ov.remove());
+  document.body.append(ov);
+}
+
 W.sessions = {
   needs: ['work', 'tick'],
   create(box, ctx) {
@@ -2340,6 +2359,7 @@ W.sessions = {
             im.className = 'chat-msg-photo';
             im.src = src;
             im.alt = 'Photo';
+            im.addEventListener('click', (e) => { e.stopPropagation(); openChatPhotoLightbox(src); });
             return im;
           }));
         }
@@ -2395,12 +2415,23 @@ W.sessions = {
         const rawMessages = data?.messages || [];
         const steps = data?.steps || [];
         renderSteps(steps);
-        const userCount = rawMessages.filter((m) => m.role === 'user').length;
+        const cachedPhotos = sentPhotoCache.get(s.id) || [];
+        let seenUser = 0;
+        const enrichedMessages = rawMessages.map((m) => {
+          if (m.role !== 'user') return m;
+          const idx = seenUser++;
+          if (Array.isArray(m.images) && m.images.length) return m;
+          const txt = String(m.text || '').trim();
+          const hit = cachedPhotos.find((c) => c.userIdx === idx)
+            || (txt ? cachedPhotos.find((c) => c.text && c.text === txt) : null);
+          return hit ? { ...m, images: hit.images } : m;
+        });
+        const userCount = seenUser;
         // Drop optimistic messages only once a new user message arrives after send time
         if (optimistic.length) {
           optimistic = optimistic.filter((o) => userCount <= o.baseUserCount);
         }
-        const combined = [...rawMessages, ...optimistic];
+        const combined = [...enrichedMessages, ...optimistic];
         const queued = Array.isArray(data?.queued) ? data.queued : [];
         const liveSession = (D.work?.sessions || []).find((x) => x.id === s.id);
         const working = (liveSession?.status || s.status) === 'busy';
@@ -2485,6 +2516,7 @@ W.sessions = {
         stop: () => { gone = true; clearInterval(timer); },
         addOptimistic: (text, images) => {
           const baseUserCount = (data?.messages || []).filter((m) => m.role === 'user').length;
+          if (Array.isArray(images) && images.length) rememberSentPhotos(s.id, baseUserCount, text, images);
           optimistic.push({ role: 'user', text, images, at: Date.now(), pending: true, baseUserCount });
           render(true);
         },
