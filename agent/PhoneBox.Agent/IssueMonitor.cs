@@ -1,5 +1,7 @@
 using System.Globalization;
 using System.Net;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json.Nodes;
 
 namespace PhoneBox.Agent;
@@ -54,7 +56,7 @@ public abstract class IssueMonitor : BackgroundService
     private string? _list; // a new one for each account, so a tap on an older list opens nothing
     private string? _refused; // the account the service refused: it stays refused when the service is turned off and on
     private DateTimeOffset _nextPoll = DateTimeOffset.MinValue;
-    private readonly Dictionary<string, DateTimeOffset> _asked = []; // until when each account was asked to wait: it holds when the service is turned off and on
+    private readonly Dictionary<string, DateTimeOffset> _asked = []; // until when each account was asked to wait, by its hash: it holds when the service is turned off and on
     private int _failures;
 
     /// <summary>Test seam: opens an issue's page on this computer.</summary>
@@ -138,6 +140,7 @@ public abstract class IssueMonitor : BackgroundService
     /// <summary>One turn of the loop: start, stop or switch account, and read when a reading is due.</summary>
     internal async Task Tick(CancellationToken ct)
     {
+        foreach (var (old, end) in _asked) if (end <= _time.GetUtcNow()) _asked.Remove(old);
         var c = _config.Get();
         if (!IsOn(c))
         {
@@ -156,7 +159,7 @@ public abstract class IssueMonitor : BackgroundService
             _published = Nothing("refused", account);
             return;
         }
-        if (_time.GetUtcNow() < _nextPoll || (_asked.TryGetValue(account, out var until) && _time.GetUtcNow() < until)) return;
+        if (_time.GetUtcNow() < _nextPoll || (_asked.TryGetValue(Hash(account), out var until) && _time.GetUtcNow() < until)) return;
         try
         {
             // null: turned off, the widget removed or another account while it read: the next turn starts over
@@ -176,11 +179,7 @@ public abstract class IssueMonitor : BackgroundService
             // it counts even when the service was turned off meanwhile: turning it on again must not send that token again,
             // and its issues are gone for whoever turns it on before the next turn
             if (refused) (_refused, _published) = (account, Nothing("refused", account));
-            if (answer?.RetryAfter is { } asked)
-            {
-                foreach (var (old, end) in _asked.ToList()) if (end <= _time.GetUtcNow()) _asked.Remove(old);
-                _asked[account] = _time.GetUtcNow() + RetryDelay(_failures + 1, asked);
-            }
+            if (answer?.RetryAfter is { } asked) _asked[Hash(account)] = _time.GetUtcNow() + RetryDelay(_failures + 1, asked);
             if (!IsActive(account)) return;
             _failures++;
             _nextPoll = _time.GetUtcNow() + RetryDelay(_failures, answer?.RetryAfter);
@@ -197,6 +196,9 @@ public abstract class IssueMonitor : BackgroundService
         var own = SteamMonitor.RateLimitDelay(failures, null);
         return asked is { } wait && wait > own ? (wait < LongestWait ? wait : LongestWait) : own;
     }
+
+    /// <summary>A token that was replaced in Settings is not kept for a wait.</summary>
+    private static string Hash(string account) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(account)));
 
     private void Reset(string? account)
     {
