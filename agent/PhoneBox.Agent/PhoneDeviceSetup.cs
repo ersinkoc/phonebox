@@ -74,8 +74,9 @@ public static class PhoneDeviceSetup
         else if (FindPlaybackDevice(playbackDevices(), d => d, endpoint) is null)
             return new(false, $"No playback device named like \"{endpoint}\". Install a virtual cable such as VB-CABLE ({CableUrl}), restart the computer, then press Set up again.");
 
-        var have = new[] { c.ServerPath, ManagedServerPath(cfg), Path.Combine(AppContext.BaseDirectory, "scrcpy-server"),
-                Path.Combine(Path.GetDirectoryName(cfg.Path) ?? "", "scrcpy-server") } // the places PhoneMic.ServerFile looks in
+        // without a path of its own the mic takes the first of these that exists (PhoneMic.ServerFile)
+        string[] places = [ManagedServerPath(cfg), Path.Combine(AppContext.BaseDirectory, "scrcpy-server"), Path.Combine(Path.GetDirectoryName(cfg.Path) ?? "", "scrcpy-server")];
+        var have = places.Prepend(c.ServerPath)
             .FirstOrDefault(p => !string.IsNullOrWhiteSpace(p) && File.Exists(p) && Sha256Of(p) == sha256);
         string? serverPath = c.ServerPath;
         if (have is null)
@@ -103,7 +104,8 @@ public static class PhoneDeviceSetup
             }
             serverPath = null; // found next to the settings file without a path
         }
-        else if (have != c.ServerPath) serverPath = null;
+        // named only when another file, not the official one, would be taken before it
+        else if (have != c.ServerPath) serverPath = places.First(File.Exists) == have ? null : have;
 
         return Save(cfg, version, x => { x.PhoneMic.Enabled = true; x.PhoneMic.ServerPath = serverPath; },
             "Phone mic is on. Connect the phone through adb (USB or Android's wireless debugging); apps pick "
