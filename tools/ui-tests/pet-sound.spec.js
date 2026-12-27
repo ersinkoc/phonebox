@@ -115,8 +115,11 @@ test('with the sound on a tap bloops at its volume, and a quick run of taps make
   expect(one.length).toBeLessThan(3);
   expect(one[0].peak).toBeCloseTo(0.3);
   await page.waitForTimeout(200);
-  for (let i = 0; i < 4; i++) await tap(page);
-  expect((await notes(page)).length).toBeLessThan(3);
+  // all four in one go: on a busy computer they came too far apart to be one run
+  await page.locator('.w-pet .pet-svg').evaluate((svg) => { for (let i = 0; i < 4; i++) svg.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 })); });
+  const run = await notes(page);
+  expect(run.length).toBeGreaterThan(0);
+  expect(run.length).toBeLessThan(3);
 });
 
 test('with the sound on it babbles in its mood when the computer turns hot, but not for what was going on at the start', async ({ page }) => {
