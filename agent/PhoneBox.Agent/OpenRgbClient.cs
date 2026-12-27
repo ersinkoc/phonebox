@@ -134,8 +134,9 @@ internal sealed class OpenRgbClient : IDisposable
 
     public void Dispose() => _stream.Dispose();
 
-    /// <summary>Every device, read again when the list changed meanwhile: a place in the old list may be another device now.</summary>
-    internal async Task<IReadOnlyList<OpenRgbDevice>> Devices(CancellationToken ct)
+    /// <summary>Every device and the names of the profiles, read again when the list of devices changed until the end of it: a
+    /// place in the old list may be another device now.</summary>
+    internal async Task<(IReadOnlyList<OpenRgbDevice> Devices, IReadOnlyList<string> Profiles)> Read(CancellationToken ct)
     {
         for (var attempt = 0; attempt < 3; attempt++)
         {
@@ -145,31 +146,41 @@ internal sealed class OpenRgbClient : IDisposable
             var count = Math.Min(BinaryPrimitives.ReadUInt32LittleEndian(answer), MaxDevices);
             var devices = new List<OpenRgbDevice>();
             for (var i = 0; i < count && !_listChanged; i++) devices.Add(OpenRgbReport.Device(i, await Ask((uint)i, Data, Number(Version), ct)));
-            if (!_listChanged) return devices;
+            if (_listChanged) continue;
+            var profiles = OpenRgbReport.Profiles(await Ask(0, ProfileList, [], ct));
+            if (!_listChanged) return (devices, profiles);
         }
         throw new IOException("the list of devices keeps changing");
     }
 
-    internal async Task<IReadOnlyList<string>> Profiles(CancellationToken ct) => OpenRgbReport.Profiles(await Ask(0, ProfileList, [], ct));
-
     internal Task Load(string profile, CancellationToken ct) => Send(0, ProfileLoad, Encoding.UTF8.GetBytes(profile + "\0"), ct);
 
-    internal Task SetMode(int device, int mode, byte[] raw, CancellationToken ct)
+    /// <summary>Before each write: OpenRGB is told a place in the list, so a change of the list it has announced meanwhile ends
+    /// this. It has no way to rule out one in the very moment of the write.</summary>
+    private async Task SameList(CancellationToken ct)
+    {
+        while (_stream.DataAvailable) await Next(ct);
+        if (_listChanged) throw new IOException("the list of devices changed");
+    }
+
+    internal async Task SetMode(int device, int mode, byte[] raw, CancellationToken ct)
     {
         var data = new byte[8 + raw.Length];
         BinaryPrimitives.WriteInt32LittleEndian(data, data.Length);
         BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(4), mode);
         raw.CopyTo(data, 8);
-        return Send((uint)device, UpdateMode, data, ct);
+        await SameList(ct);
+        await Send((uint)device, UpdateMode, data, ct);
     }
 
-    internal Task SetLeds(int device, uint[] colors, CancellationToken ct)
+    internal async Task SetLeds(int device, uint[] colors, CancellationToken ct)
     {
         var data = new byte[6 + 4 * colors.Length];
         BinaryPrimitives.WriteInt32LittleEndian(data, data.Length);
         BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(4), (ushort)colors.Length);
         for (var i = 0; i < colors.Length; i++) BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(6 + 4 * i), colors[i]);
-        return Send((uint)device, UpdateLeds, data, ct);
+        await SameList(ct);
+        await Send((uint)device, UpdateLeds, data, ct);
     }
 
     private static byte[] Number(uint value)
@@ -194,18 +205,21 @@ internal sealed class OpenRgbClient : IDisposable
     private async Task<byte[]> Ask(uint device, uint id, byte[] data, CancellationToken ct)
     {
         await Send(device, id, data, ct);
-        var header = new byte[HeaderSize];
         for (var i = 0; i < MaxSkipped; i++)
-        {
-            await _stream.ReadExactlyAsync(header, ct);
-            var size = BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(12));
-            if (!header.AsSpan(0, 4).SequenceEqual("ORGB"u8) || size > MaxPacket) throw new InvalidDataException("not OpenRGB");
-            var answer = new byte[size];
-            await _stream.ReadExactlyAsync(answer, ct);
-            var got = BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(8));
-            if (got == ListChanged) _listChanged = true;
-            if (got == id && BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(4)) == device) return answer;
-        }
+            if (await Next(ct) is var got && got.Id == id && got.Device == device) return got.Data;
         throw new InvalidDataException("no answer to what was asked");
+    }
+
+    private async Task<(uint Device, uint Id, byte[] Data)> Next(CancellationToken ct)
+    {
+        var header = new byte[HeaderSize];
+        await _stream.ReadExactlyAsync(header, ct);
+        var size = BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(12));
+        if (!header.AsSpan(0, 4).SequenceEqual("ORGB"u8) || size > MaxPacket) throw new InvalidDataException("not OpenRGB");
+        var data = new byte[size];
+        await _stream.ReadExactlyAsync(data, ct);
+        var id = BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(8));
+        if (id == ListChanged) _listChanged = true;
+        return (BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(4)), id, data);
     }
 }

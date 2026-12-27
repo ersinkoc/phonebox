@@ -184,8 +184,7 @@ public sealed class OpenRgbMonitor : BackgroundService
     private async Task Read(CancellationToken ct)
     {
         _client ??= await OpenRgbClient.Connect(_port, ct);
-        var devices = await _client.Devices(ct);
-        var profiles = await _client.Profiles(ct);
+        var (devices, profiles) = await _client.Read(ct);
         var seen = new Dictionary<string, int>(StringComparer.Ordinal);
         var listed = new List<(string, OpenRgbDevice)>();
         foreach (var d in devices)

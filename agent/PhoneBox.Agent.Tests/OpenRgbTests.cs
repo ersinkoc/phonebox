@@ -57,7 +57,9 @@ public sealed class OpenRgbTests
         public readonly List<string> Calls = [];
         public uint Version = 4;
         public int Connections, Open;
-        public volatile bool Ignore, SayListChanged;
+        public volatile bool Ignore;
+        /// <summary>The request during which the devices trade places, once.</summary>
+        public uint? TradeAt;
         /// <summary>Replaces the whole answer to a request, header included; the connection ends after it.</summary>
         public Func<uint, byte[]?>? Raw;
 
@@ -122,9 +124,9 @@ public sealed class OpenRgbTests
                                 if (!Ignore) Devices[(int)device].Leds = Enumerable.Range(0, (data.Length - 6) / 4).Select(i => Read(data, 6 + 4 * i)).ToArray();
                                 break;
                         }
-                    if (id == 1 && SayListChanged)
+                    if (id == TradeAt)
                     {
-                        SayListChanged = false;
+                        TradeAt = null;
                         lock (Calls) Devices.Reverse();
                         await s.WriteAsync(Packet(0, 100, []));
                     }
@@ -287,11 +289,13 @@ public sealed class OpenRgbTests
         Assert.True(f.Row("Keyboard").On);
     }
 
-    [Fact]
-    public async Task AChangeGoesToTheSameDeviceWhenTheListChangedMeanwhile()
+    [Theory]
+    [InlineData(1u)] // while the devices are read
+    [InlineData(150u)] // after them, with the profiles
+    public async Task AChangeGoesToTheSameDeviceWhenTheListChangedMeanwhile(uint during)
     {
         using var f = await new Fixture().Ready();
-        f.Server.SayListChanged = true; // while it is read before the change, the devices trade places
+        f.Server.TradeAt = during; // while it is read before the change, the devices trade places
         Assert.Null(await f.Switch("Keyboard", false));
         Assert.Equal(["1 mode Direct", "1 leds"], f.Server.Calls);
         Assert.Equal("Keyboard", f.Server.Devices[1].Name);
