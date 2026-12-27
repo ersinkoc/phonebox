@@ -2347,6 +2347,7 @@ codex</pre>
 <script src="../panel/locale-zz-html-wake.js"></script>
 <script src="../panel/locale-zz-battery-setup.js"></script>
 <script src="../panel/locale-zz-worldclock.js"></script>
+<script src="../panel/locale-zz-streamerbot.js"></script>
 <script src="../panel/locale-zz-lyrics-files.js"></script>
 <script src="../panel/locale-zz-extra-folder-quota.js"></script>
 <script src="../panel/locale-zz-photobg-fit.js"></script>
@@ -9584,6 +9585,7 @@ function renderControlSettings() {
   const hintsRaw={shortcut:'Target: existing shortcut ID.',app:'Target: application shortcut ID.',macro:'Target: macro shortcut ID.',snippet:'Target: text shortcut ID.',meeting:'Target: meeting shortcut ID.',discord:'Target: Discord shortcut ID.',focus:'Target: work/focus macro shortcut ID.',project:'Target: folder/project shortcut ID.',keys:'Target: chord, e.g. Ctrl+Shift+M.',text:'Target: text to type.',task:'Target: executable shortcut ID. Output remains on the computer.',server:'Target: executable shortcut ID. Stop affects only the process started by this control.',sound:'Target: full sound file path. Device: output ID. Value: volume 0–100.',radio:'Target: direct HTTP(S) stream or Windows-only HLS (.m3u8) URL. Device: output ID. Value: volume 0–100.',playlist:'Target: spotify:playlist:… (also album, track or episode).',midi:'Target: hex MIDI bytes, e.g. B0 07 {value}. Device: numeric output port. Value: 0–127.',osc:'Target: OSC address, e.g. /volume. Device: host:port. Value: whole number (sent as an OSC float).',service:'Target: Windows service name. Argument: start, stop, restart.',workflow:'Target: owner/repo. Argument: workflow filename. Device: optional branch/ref.','window-layout':'Target: process name. Argument: left, right, center, max.','display-profile':'Target: monitor ID. Argument: JSON with width, height, hz, optional x/y.','audio-route':"Target: process.exe (Windows) or the application's name (Linux). Device: output ID. Requires SoundVolumeView on Windows or pactl on Linux.",mixer:'Target: Strip[0].Gain or Bus[0].Gain. Value: −60 to 12 dB.','mixer-mute':'Target: Strip[0].Mute (or supported toggle). Value: 0 or 1.',presentation:'Target: POWERPNT or soffice. Argument: start, next, prev, end, blank.'};
   const hints = Object.fromEntries(Object.entries(hintsRaw).map(([k, v]) => [k, tl(v)]));
   hints['plex-playlist'] = t('s.cd.plexPlaylistHint');
+  hints.streamerbot = t('s.cd.streamerbotHint');
   const stationFilter = h('input', { type: 'search', placeholder: t('s.cd.filterStations'), style: { marginBottom: '6px' } });
   const stationList = h('div', { class: 'stack-list' });
   const radioDetails = h('details', {}, h('summary', {}, t('s.cd.stations')),
@@ -9697,12 +9699,37 @@ function renderControlSettings() {
       }); });
       const plexBox = h('div', { class: 'field' }, plexLoad, plexPick, plexLoadStatus);
       plexBox.hidden = a.kind !== 'plex-playlist';
-      kind.onchange = () => { a.kind = kind.value; hint.textContent = hints[a.kind]; iconField.hidden = a.kind !== 'radio'; plexBox.hidden = a.kind !== 'plex-playlist'; changed(); renderStations(); };
+      // Streamer.bot (#2559): its own list fills Target with the action's id, and the label while it is still the new control's
+      const deviceField = field(t('s.cd.device'), a, 'device');
+      const botStatus = h('p', { class: 'hint', role: 'status' });
+      const botPick = h('select', { 'aria-label': t('s.cd.streamerbotChoose'), hidden: true, onchange: () => {
+        const picked = botPick.selectedOptions[0];
+        if (!picked?.value) return;
+        a.target = picked.value; targetField.querySelector('input').value = a.target;
+        if (!a.label || a.label === t('s.cd.newControl')) { a.label = picked.textContent; lblField.querySelector('input').value = a.label; box.querySelector('summary').textContent = a.label; }
+        changed();
+      } });
+      let botSeq = 0;
+      // another port is another server: its list is not loaded yet, and an answer still on its way is for the old one
+      deviceField.querySelector('input').addEventListener('input', () => { botSeq++; botPick.hidden = true; botPick.replaceChildren(); botStatus.textContent = ''; });
+      const botLoad = btn(t('s.cd.streamerbotLoad'), async () => {
+        const mine = ++botSeq; botStatus.textContent = t('panel.connecting');
+        let r;
+        try { r = await (await fetch('/api/controls/streamerbot/actions?port=' + encodeURIComponent(a.device ?? ''))).json(); } catch (_) { r = {}; }
+        if (mine !== botSeq) return;
+        const list = Array.isArray(r.actions) && !r.errorKind ? r.actions : null;
+        botPick.hidden = !list?.length;
+        botPick.replaceChildren(h('option', { value: '' }, t('s.cd.streamerbotChoose')), ...(list || []).map((x) => h('option', { value: x.id, selected: x.id === String(a.target ?? '').trim().toLowerCase() }, x.name)));
+        botStatus.textContent = list ? (list.length ? '' : t('s.cd.streamerbotNone')) : t('s.cd.streamerbot.' + (['port', 'notStreamerBot'].includes(r.errorKind) ? r.errorKind : 'unreachable'));
+      });
+      const botBox = h('div', { class: 'field' }, botLoad, botPick, botStatus);
+      botBox.hidden = a.kind !== 'streamerbot';
+      kind.onchange = () => { a.kind = kind.value; hint.textContent = hints[a.kind]; iconField.hidden = a.kind !== 'radio'; plexBox.hidden = a.kind !== 'plex-playlist'; botBox.hidden = a.kind !== 'streamerbot'; changed(); renderStations(); };
       const enField = field(t('s.cd.enabled'), a, 'enabled', 'checkbox');
       enField.querySelector('input').addEventListener('change', () => renderStations());
       const lblField = field(t('s.cd.controlLabel'), a, 'label');
       lblField.querySelector('input').addEventListener('change', () => renderStations());
-      box.append(enField, field(t('s.cd.controlId'), a, 'id'), lblField, h('label', {}, t('s.cd.controlKind')), kind, hint, targetField, plexBox, iconField, field(t('s.cd.argument'), a, 'argument'), field(t('s.cd.device'), a, 'device'), field(t('s.cd.value'), a, 'value', 'number'));
+      box.append(enField, field(t('s.cd.controlId'), a, 'id'), lblField, h('label', {}, t('s.cd.controlKind')), kind, hint, targetField, plexBox, botBox, iconField, field(t('s.cd.argument'), a, 'argument'), deviceField, field(t('s.cd.value'), a, 'value', 'number'));
       const output = h('pre', { style: { maxHeight: '240px', overflow: 'auto', whiteSpace: 'pre-wrap' } });
       box.append(btn(t('s.cd.showOutput'), async () => { const r = await fetch('/api/controls/task-output/' + encodeURIComponent(a.id)); if (!r.ok) throw new Error(t('s.cd.outputUnavailable')); output.textContent = await r.text(); }), btn(t('s.cd.removeControl'), () => { c.actions = c.actions.filter((x) => x !== a); changed(); renderActions(); }), output);
       return box;
