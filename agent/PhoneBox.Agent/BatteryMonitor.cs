@@ -54,6 +54,17 @@ public sealed partial class BatteryMonitor(ILogger<BatteryMonitor> log, ConfigSt
 #endif
     private long _lastRequest = NoRequest;
     private long? _readAt;
+    private volatile Task? _firstScan;
+
+    // An empty snapshot is conclusive only after all enabled readers have published.
+    // Keep serving partial results while the slower USB queries finish in the background.
+    internal bool Scanned => _firstScan?.IsCompletedSuccessfully == true;
+
+    internal void TrackFirstScan(params Task?[] readers)
+    {
+        if (_firstScan is null or { IsFaulted: true } or { IsCanceled: true })
+            _firstScan = Task.WhenAll(readers.OfType<Task>());
+    }
 
     /// <summary>Corsair devices are asked only when Settings says so: reading them sends requests over USB.</summary>
     internal bool CorsairEnabled => config?.Get().Batteries.Corsair == true;
@@ -102,9 +113,10 @@ public sealed partial class BatteryMonitor(ILogger<BatteryMonitor> log, ConfigSt
             {
                 _readAt = now;
 #if WINDOWS
+                var bluetooth = Task.Run(Windows, ct);
                 try
                 {
-                    var bt = await Task.Run(Windows, ct);
+                    var bt = await bluetooth;
                     lock (_publishLock)
                     {
                         _btDevices = bt;
@@ -223,6 +235,8 @@ public sealed partial class BatteryMonitor(ILogger<BatteryMonitor> log, ConfigSt
                         }
                     }, ct);
                 }
+                if (bluetooth.IsCompletedSuccessfully)
+                    TrackFirstScan(_razerTask, _sonixTask, _vgnTask, _logitechTask, _corsairTask);
 #else
                 if (OperatingSystem.IsLinux() && (_linuxTask == null || _linuxTask.IsCompleted))
                 {
@@ -253,7 +267,11 @@ public sealed partial class BatteryMonitor(ILogger<BatteryMonitor> log, ConfigSt
                         }, ct);
                     }
                 }
-                try { _devices = await Task.Run(Read, ct); }
+                try
+                {
+                    _devices = await Task.Run(Read, ct);
+                    TrackFirstScan(_linuxTask);
+                }
                 catch (Exception ex) { log.LogDebug("batteries: {Msg}", ex.Message); }
 #endif
             }

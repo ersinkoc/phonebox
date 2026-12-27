@@ -206,6 +206,30 @@ test('Settings distinguishes identical models and restores the saved device afte
   await expect(devices.locator('option:checked')).toContainText('Unavailable');
 });
 
+test('Settings waits for the first complete battery scan before marking a saved device unavailable', async ({ page }) => {
+  const { probe, devices } = await batteryEditor(page);
+  await devices.selectOption({ label: 'MX Master 3S' });
+  await page.evaluate(() => {
+    seenBatteries.clear();
+    const original = window.fetch;
+    window.batteryScan = { scanned: false, devices: [] };
+    window.fetch = (url, init) => url === '/api/batteries?individual=true'
+      ? Promise.resolve(Response.json(window.batteryScan)) : original(url, init);
+    renderInspector();
+  });
+  const refresh = probe.getByRole('button', { name: 'Refresh' });
+  const saved = devices.locator('option:checked');
+  await expect(refresh).toBeEnabled();
+  await expect(saved).toHaveText('MX Master 3S');
+  await page.evaluate(device => { window.batteryScan.devices = [device]; }, mouse);
+  await refresh.click();
+  await expect(devices.locator('option')).toContainText([mouse.name]);
+  await expect(saved).toHaveText('MX Master 3S');
+  // When the scan completes, the open editor updates without another click.
+  await page.evaluate(() => { window.batteryScan = { scanned: true, devices: [] }; });
+  await expect(saved).toContainText(/MX Master 3S.*Unavailable/);
+});
+
 test('anonymous readings stay in the list but cannot be mistaken for a saved device', async ({ page }) => {
   const anonymous = { ...mouse, id: null };
   const list = await showBatteries(page, [anonymous, { ...anonymous, level: 87 }], 4, 2);

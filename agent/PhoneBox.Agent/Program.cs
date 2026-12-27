@@ -1610,7 +1610,9 @@ app.MapPost("/api/lyrics/files", async (LyricsConfig folder, LyricsService lyric
     Results.Json(new { files = await lyrics.CountFiles(folder.Folder, ct) }));
 
 // Battery levels of wireless devices (headphones, mice, keyboards…), for the Device batteries widget.
-app.MapGet("/api/batteries", (BatteryMonitor b, bool? individual) => Results.Json(new { devices = b.Snapshot(individual == true) }));
+// Read completion first so a scan finishing during Snapshot cannot label an earlier empty result as final.
+app.MapGet("/api/batteries", (BatteryMonitor b, bool? individual) =>
+    Results.Json(new { scanned = b.Scanned, devices = b.Snapshot(individual == true) }));
 
 // Clipboard history widget: the texts copied while a widget allows recording (memory only); the phone picks one by id
 // (only to a phone whose own pages show a recording Clipboard history widget)

@@ -1848,6 +1848,25 @@ public class BatteryTests
     }
 
     [Fact]
+    public void BatteryScan_WaitsForEveryEnabledReaderEvenWhenTheResultIsEmpty()
+    {
+        using var monitor = new BatteryMonitor(Microsoft.Extensions.Logging.Abstractions.NullLogger<BatteryMonitor>.Instance);
+        Assert.Empty(monitor.Snapshot(individual: true));
+        Assert.False(monitor.Scanned);
+
+        var receiver = new TaskCompletionSource();
+        monitor.TrackFirstScan(Task.CompletedTask, null, receiver.Task);
+        Assert.False(monitor.Scanned);
+        receiver.SetResult();
+        Assert.True(monitor.Scanned);
+        Assert.Empty(monitor.Snapshot(individual: true));
+
+        // Later refreshes do not turn a completed empty scan back into a loading state.
+        monitor.TrackFirstScan(new TaskCompletionSource().Task);
+        Assert.True(monitor.Scanned);
+    }
+
+    [Fact]
     public void LogitechEnabled_IsOffWithoutTheSetting()
         => Assert.False(new BatteryMonitor(
             Microsoft.Extensions.Logging.Abstractions.NullLogger<BatteryMonitor>.Instance).LogitechEnabled);
