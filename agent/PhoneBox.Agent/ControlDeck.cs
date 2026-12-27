@@ -694,9 +694,9 @@ public sealed partial class ControlDeck : BackgroundService
                 var result = await Action(action, "", null, ct, press: false); // a step that did not run ends the profile
                 if (!result.Ok) return result;
             }
-            Invalidate(); return new(true);
+            return new(true);
         }
-        finally { _profiles.Release(); }
+        finally { Invalidate(); _profiles.Release(); } // read again also after a profile that ended half way
         static bool audioRole(string text, out int role)
         {
             var pieces = text.Split(':'); role = -1;
