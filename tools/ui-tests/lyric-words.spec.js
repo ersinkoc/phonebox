@@ -99,6 +99,17 @@ test('word times from a file place the words: whole words, syllables, several at
   expect(out.missing).toBe(null);
 });
 
+test('lines that start together each get their own word times', async ({ page }) => {
+  await page.goto('/panel/');
+  const out = await page.evaluate(async () => {
+    const m = await import('/panel/widgets/lyrics.js');
+    const words = ['One', 'Two', 'One'].map((text, i) => ({ at: 1000, pieces: [{ at: 1000 + i, text }] }));
+    const lines = m.addWordTimes(m.parseLrc('[00:01.00]Two\n[00:01.00]One\n[00:01.00]Three'), words);
+    return Object.fromEntries(lines.map((l) => [l.text, l.pieces ? l.pieces[0].at : null]));
+  });
+  expect(out).toEqual({ One: 1000, Two: 1001, Three: null });
+});
+
 test('a style lights the words by the times from the file, and by the estimate without them', async ({ page }) => {
   // one line from the start of the song, whose second word comes only after ten minutes
   const show = async (words) => {
