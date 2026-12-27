@@ -1268,7 +1268,8 @@ app.MapGet("/api/octoprint", (OctoPrintMonitor octo, ConfigStore cfg) =>
 app.MapPost("/api/octoprint/test", async (OctoPrintPrinter body, ConfigStore cfg, CancellationToken ct) =>
     Results.Json(await OctoPrintMonitor.TestTypedAsync(body, cfg.Get().OctoPrint, ct)));
 // NAS servers: each server's name and type, the connection's state and what it last read (a TrueNAS server's system,
-// pools and live figures; an Unraid server's array, pools, disks, notifications and containers), for the NAS widget (never
+// pools and live figures; an Unraid server's array, pools, disks, notifications and containers;
+// a Proxmox VE cluster's nodes, machines and storages), for the NAS widget (never
 // the address, the user, the key or a serial number). The test, which reads the server's certificate to pin it and then
 // sends the key, stays local.
 app.MapGet("/api/truenas", (TrueNasMonitor truenas, UnraidMonitor unraid, ProxmoxMonitor proxmox, ConfigStore cfg) =>

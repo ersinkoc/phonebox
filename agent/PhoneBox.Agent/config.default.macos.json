@@ -171,9 +171,10 @@
   // application key; write-only in Settings). The agent only reads the job and the temperatures and never sends a command.
   "octoPrint": { "enabled": false, "printers": [] },
   // NAS servers (off by default; Settings › Connections › NAS servers, see docs/TRUENAS.md). Each server: "name", "type"
-  // ("truenas", the default, or "unraid"), "host" (a local address), "port" (the web interface's HTTPS port, 443 by
-  // default), "username" (TrueNAS only: a read-only user), "apiKey" (that user's key, or for Unraid a key with the Viewer
-  // role; write-only in Settings) and "fingerprint" (the pinned certificate, filled in by Test). The agent only reads,
+  // ("truenas", the default, "unraid" or "proxmox"), "host" (a local address), "port" (the web interface's HTTPS port, 443
+  // by default, 8006 for Proxmox VE), "username" (TrueNAS only: a read-only user), "apiKey" (that user's key, for Unraid a
+  // key with the Viewer role, for Proxmox VE a whole token with the PVEAuditor role, "user@realm!name=secret"; write-only
+  // in Settings) and "fingerprint" (the pinned certificate, filled in by Test). The agent only reads,
   // over TLS to the pinned certificate, and never asks for anything that touches a disk.
   "trueNas": { "enabled": false, "servers": [] },
   // Website status (off by default; Settings › General › Website status, see docs/WEBSITES.md). Each site: "name", "url"
