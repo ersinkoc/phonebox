@@ -206,37 +206,51 @@ internal sealed partial class LyricsFiles(Func<long>? clock = null)
         {
             var marks = WordStamp().Matches(line, Math.Min(lead.Length, line.Length));
             if (marks.Count is 0 or > MaxWords) continue;
+            // words in front of the first mark start with the line
+            var before = line[lead.Length..marks[0].Index].TrimStart();
+            if (Pieces(line, marks, before.Length > 0, offset) is not { } sung) continue;
+            if (before.Length > 0) before += sung.Gap;
+            var length = before.Length + sung.Pieces.Sum(p => p.Text.Length + PieceOverhead);
             // a line that is sung several times has one set of word times: the other times find them out of place
             foreach (var start in at.Distinct())
             {
                 var next = starts.BinarySearch(start) + 1;
-                if (Pieces(line[lead.Length..marks[0].Index], line, marks, start, next < starts.Count ? starts[next] : long.MaxValue, offset) is not { } pieces) continue;
-                size += pieces.Sum(p => p.Text.Length + PieceOverhead);
-                if (size > MaxWordsSize) return found; // the rest of the song is estimated
-                found.Add(new(start, pieces));
+                var end = next < starts.Count ? starts[next] : long.MaxValue;
+                if (sung.First < start || sung.Last > end || sung.LastWord >= end) continue;
+                size += length;
+                if (size > MaxWordsSize) return found.Count > 0 ? found : null; // the rest of the song is estimated
+                found.Add(new(start, before.Length > 0 ? [new(start, before), .. sung.Pieces] : sung.Pieces));
             }
         }
         return found.Count > 0 ? found : null;
     }
 
-    private static List<LyricPiece>? Pieces(string before, string line, MatchCollection marks, long start, long next, int offset)
+    /// <summary>
+    /// The pieces after a line's marks, with the first and last time and that of the last piece with a word. Null when a time
+    /// runs backwards, checked before any text is copied, or when no mark has a word. <c>Gap</c> is the space between words in
+    /// front of the marks (<paramref name="begun"/>) and the first piece.
+    /// </summary>
+    private static (List<LyricPiece> Pieces, string Gap, long First, long Last, long LastWord)? Pieces(string line, MatchCollection marks, bool begun, int offset)
     {
+        var times = marks.Select(m => At(m, offset)).ToList();
+        for (var i = 1; i < times.Count; i++) if (times[i] < times[i - 1]) return null;
         var pieces = new List<LyricPiece>();
-        // words in front of the first mark start with the line
-        if (before.Trim().Length > 0) pieces.Add(new(start, before.TrimStart()));
-        var last = start;
+        var gap = "";
+        var lastWord = -1L;
         for (var i = 0; i < marks.Count; i++)
         {
-            var at = At(marks[i], offset);
             var from = marks[i].Index + marks[i].Length;
             var text = line[from..(i + 1 < marks.Count ? marks[i + 1].Index : line.Length)];
-            if (at < last || at > next || (at == next && text.Trim().Length > 0)) return null;
-            last = at;
-            if (text.Trim().Length > 0) pieces.Add(new(at, pieces.Count == 0 ? text.TrimStart() : text));
-            else if (i == marks.Count - 1 && pieces.Count > 0) pieces.Add(new(at, ""));
-            else if (text.Length > 0 && pieces.Count > 0) pieces[^1] = pieces[^1] with { Text = pieces[^1].Text + text };
+            if (text.Trim().Length > 0)
+            {
+                pieces.Add(new(times[i], pieces.Count == 0 && !begun ? text.TrimStart() : text));
+                lastWord = times[i];
+            }
+            else if (i == marks.Count - 1 && (pieces.Count > 0 || begun)) pieces.Add(new(times[i], ""));
+            else if (pieces.Count == 0) gap += text;
+            else if (text.Length > 0) pieces[^1] = pieces[^1] with { Text = pieces[^1].Text + text };
         }
-        return pieces.Exists(p => p.Text.Length > 0) ? pieces : null;
+        return pieces.Count > 0 ? (pieces, gap, times[0], times[^1], lastWord) : null;
     }
 
     private static long At(Match s, int offset)
@@ -290,11 +304,11 @@ internal sealed partial class LyricsFiles(Func<long>? clock = null)
     [GeneratedRegex(@"\s*(?:,|;|/|&|\s(?:feat|ft|featuring|with|x)\.?\s)\s*", RegexOptions.IgnoreCase)] private static partial Regex MoreArtists();
     /// <summary>What a bracket or a last "- part" says when the recording is the same.</summary>
     [GeneratedRegex(@"\b(?:remaster(?:ed)?|explicit|bonus track|feat|ft|featuring)\b", RegexOptions.IgnoreCase)] private static partial Regex SameRecording();
-    [GeneratedRegex(@"<(\d{1,3}):(\d{1,2}(?:[.:]\d{1,3})?)>")] private static partial Regex WordStamp();
+    [GeneratedRegex(@"<([0-9]{1,3}):([0-9]{1,2}(?:[.:][0-9]{1,3})?)>")] private static partial Regex WordStamp();
     [GeneratedRegex(@"\[offset:\s*([+-]?\d{1,6})\s*\]", RegexOptions.IgnoreCase)] private static partial Regex OffsetTag();
     [GeneratedRegex(@"\[ar:\s*([^\]\r\n]+)\]", RegexOptions.IgnoreCase)] private static partial Regex ArtistTag();
     /// <summary>A line that is one tag, as [ar:…] or [length:…]; [00:12.00] is not one.</summary>
     [GeneratedRegex(@"^\s*\[[a-z#][a-z_#]*:[^\]]*\]\s*$", RegexOptions.IgnoreCase)] private static partial Regex Tag();
-    [GeneratedRegex(@"\[(\d{1,3}):(\d{1,2}(?:[.:]\d{1,3})?)\]")] private static partial Regex Stamp();
-    [GeneratedRegex(@"^\s*(?:\[\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?\]\s*)+")] private static partial Regex Stamped();
+    [GeneratedRegex(@"\[([0-9]{1,3}):([0-9]{1,2}(?:[.:][0-9]{1,3})?)\]")] private static partial Regex Stamp();
+    [GeneratedRegex(@"^\s*(?:\[[0-9]{1,3}:[0-9]{1,2}(?:[.:][0-9]{1,3})?\]\s*)+")] private static partial Regex Stamped();
 }

@@ -114,6 +114,29 @@ public sealed class LyricsFilesTests : IDisposable
     public void ALineSungTwiceHasWordTimesWhereTheyFit() =>
         Assert.Equal("1000: 1000 la |1500 la", Times("[00:01.00][00:09.00]<00:01.00>la <00:01.50>la\n[00:03.00]x"));
 
+    [Theory]
+    [InlineData("One<00:01.20> <00:01.40>two", "1000: 1000 One |1400 two")] // the space has a mark of its own
+    [InlineData("One<00:01.50>", "1000: 1000 One|1500 ")] // only its end is timed
+    public void WordsInFrontOfTheFirstMarkStartWithTheLine(string words, string times) =>
+        Assert.Equal(times, Times("[00:01.00]" + words));
+
+    [Fact]
+    public void DigitsOfAnotherScriptAreNoTime()
+    {
+        Assert.Equal("[00:02.00]<00:0\u0661.00>One", LyricsFiles.Parse("[00:02.00]<00:0\u0661.00>One")!.Synced);
+        Assert.Equal("1500: 1500 Two", Times("[offset:+500]\n[00:0\u0661.00]One\n[00:02.00]<00:02.00>Two"));
+    }
+
+    [Fact]
+    public void ALineWithManyStartsIsCopiedOnlyWhereItsWordTimesFit()
+    {
+        var starts = string.Concat(Enumerable.Range(1, 5_000).Select(i => $"[{i / 60:000}:{i % 60:00}.00]"));
+        var lrc = starts + "<00:01.00>One" + new string(' ', 200_000) + "<00:01.10>two";
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        Assert.Equal(1000, Assert.Single(LyricsFiles.Parse(lrc)!.Words!).At);
+        Assert.InRange(GC.GetAllocatedBytesForCurrentThread() - before, 0, 100_000_000); // a copy for each start is 2 GB
+    }
+
     [Fact]
     public void TheWordTimesHaveLimits()
     {
