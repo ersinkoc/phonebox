@@ -76,15 +76,34 @@ body.controls-top:has(#pbPower) #ptitle {top:max(56px,calc(env(safe-area-inset-t
 #pager>.page .w-gitea,
 #pager>.page .w-apps,
 #pager>.page .w-spotify-library {padding:10px 14px 12px;background:transparent !important}
+#pager>.page:has(.w-sessions.in-detail.chat-expanded) .w:not(.chat-expanded) {visibility:hidden !important}
 #pager>.page .w-sessions.in-detail.chat-expanded {
-  position:fixed !important;inset:0 !important;z-index:26 !important;
-  width:100vw !important;height:100dvh !important;border-radius:0 !important;border:0 !important;
-  background:rgba(8,8,12,.94) !important;
-  padding:max(56px,calc(env(safe-area-inset-top) + 48px)) max(12px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left)) !important;
+  container-type:normal !important;
+  position:fixed !important;inset:0 !important;z-index:9999 !important;
+  width:100vw !important;height:100vh !important;height:100dvh !important;
+  border-radius:0 !important;border:0 !important;
+  background:#07070b !important;
+  padding:max(54px,calc(env(safe-area-inset-top) + 46px)) max(12px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left)) !important;
   box-sizing:border-box;
 }
-#pager>.page .w-sessions .agent-compose {background:rgba(14,14,18,.88);border:1px solid rgba(255,255,255,.12)}
+#pager>.page .w-sessions .agent-compose {background:rgba(14,14,18,.92);border:1px solid rgba(255,255,255,.14)}
 #pager>.page .w-sessions .sess-chat-feed {padding-bottom:10px}
+
+/* Unified fullscreen/overlay nav guard: never let #dots overlap any fullscreen view, sheet, or modal */
+body:has(.w-sessions.in-detail.chat-expanded) #dots,
+body:has(.lyc-viewing) #dots,
+body:has(.session-backdrop) #dots,
+body:has(.chat-photo-lightbox) #dots,
+body:has(.cam-big) #dots,
+body:has(#pSheet:not([hidden])) #dots,
+body:has(#overview:not([hidden])) #dots,
+body:has(#approval:not([hidden])) #dots,
+body:has(.shortcut-dashboard.picker-open) #dots {display:none !important}
+body:has(.w-sessions.in-detail.chat-expanded) #pager,
+body:has(.lyc-viewing) #pager,
+body:has(.cam-big) #pager {overflow:visible !important;scroll-snap-type:none !important}
+body:has(.chat-photo-lightbox) :is(#pbPower,#pbMouse,#pbAndroid,#pbSpeaker),
+body:has(.cam-big) :is(#pbPower,#pbMouse,#pbAndroid,#pbSpeaker) {display:none !important}
 #pager>.page .w-shortcuts {padding:10px 12px 12px;background:transparent !important}
 #pager>.page .w-media {padding:12px 14px}
 #pager>.page .w-clock {padding:10px 14px}
