@@ -145,10 +145,12 @@ internal static class MacroFlow
                 var ids = w.Opt(w.Type == "steam-library" ? "games" : "ids") is { ValueKind: JsonValueKind.Array } list
                     ? list.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.String).Select(e => e.GetString()!).ToList() : [];
                 // without a choice the grid and the pads show every key, a pad only those of its kind
-                if (ids.Count == 0 && w.Type != "steam-library") ids = [.. known.Keys];
-                var kind = DeckPads.GetValueOrDefault(w.Type);
-                foreach (var id in ids.Select(i => i.StartsWith("shortcut:", StringComparison.Ordinal) ? i["shortcut:".Length..] : i))
-                    if (kind is null || known.TryGetValue(id, out var key) && ControlDeck.ShortcutKind(key) == kind) next.Push(id);
+                var all = ids.Count == 0 && w.Type != "steam-library";
+                if (!DeckPads.TryGetValue(w.Type, out var kind))
+                    foreach (var id in all ? [.. known.Keys] : ids) next.Push(id);
+                else // a pad also shows the Control Deck's own controls, so its choice names a key as shortcut:<id>
+                    foreach (var (id, key) in known)
+                        if (ControlDeck.ShortcutKind(key) == kind && (all || ids.Contains("shortcut:" + id))) next.Push(id);
             }
             else if (w.Type == "button" && cfg.Shortcuts.Count > 0)
                 next.Push(w.Str("id") is { } id && known.ContainsKey(id) ? id : cfg.Shortcuts[0].Id); // as the phone does

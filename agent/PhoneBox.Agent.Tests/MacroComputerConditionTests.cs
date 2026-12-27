@@ -196,6 +196,8 @@ public sealed class MacroComputerConditionTests : IDisposable
         { """[{"id":"w","type":"macro-pad"}]""", "[]", true }, // every macro
         { """[{"id":"w","type":"macro-pad","options":{"ids":["other"]}}]""", "[]", false },
         { """[{"id":"w","type":"app-dock","options":{"ids":["shortcut:cycle"]}}]""", "[]", true }, // a cycle that leads to it
+        { """[{"id":"w","type":"app-dock","options":{"ids":["cycle"]}}]""", "[]", false }, // a control of that id, not the key
+        { """[{"id":"w","type":"shortcuts","options":{"ids":["shortcut:m"]}}]""", "[]", false }, // the grid takes plain ids
         { """[{"id":"w","type":"script-pad"}]""", "[]", true },
         { """[{"id":"w","type":"script-pad","options":{"ids":["shortcut:m"]}}]""", "[]", false }, // it shows no macros
         { """[{"id":"w","type":"steam-library","options":{"games":["m"]}}]""", "[]", true },
