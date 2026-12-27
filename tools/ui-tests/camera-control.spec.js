@@ -424,3 +424,87 @@ test('the iOS app never asks for the video, which its bridge could not hand over
   await touch(view, [['pointerdown', 1, 390, 150], ['pointerup', 1, 390, 150]]);
   expect((await page.evaluate(() => window.__pad)).at(-1).type).toBe('click');
 });
+
+test('browser screen video pauses reading when its queue hits the byte cap and resumes on updateend', async ({ page }) => {
+  await page.goto('/panel/');
+  const result = await page.evaluate(async () => {
+    const realMS = window.MediaSource;
+    const realFetch = window.fetch;
+    const realCreateURL = URL.createObjectURL;
+    const realRevokeURL = URL.revokeObjectURL;
+    let sb = null;
+    const appended = [];
+    class FakeSourceBuffer extends EventTarget {
+      constructor() { super(); this.updating = false; }
+      appendBuffer(buf) {
+        this.updating = true;
+        appended.push(buf.length);
+      }
+      finishOne() {
+        this.updating = false;
+        this.dispatchEvent(new Event('updateend'));
+      }
+    }
+    class FakeMediaSource extends EventTarget {
+      static isTypeSupported() { return true; }
+      constructor() {
+        super();
+        setTimeout(() => this.dispatchEvent(new Event('sourceopen')), 0);
+      }
+      addSourceBuffer() { sb = new FakeSourceBuffer(); return sb; }
+    }
+    window.MediaSource = FakeMediaSource;
+    URL.createObjectURL = () => 'blob:fake-screen-video';
+    URL.revokeObjectURL = () => {};
+
+    // init chunk with an avcC box header (avc1.42e01e) and trailing byte for codecOf()'s i + 8 < length check
+    const init = new Uint8Array([0, 0, 0, 13, 0x61, 0x76, 0x63, 0x43, 1, 0x42, 0xe0, 0x1e, 0]);
+    let pulls = 0;
+    const stream = new ReadableStream({
+      pull(controller) {
+        pulls++;
+        if (pulls === 1) controller.enqueue(init);
+        else if (pulls <= 50) controller.enqueue(new Uint8Array(64));
+        else controller.close();
+      },
+    }, new CountQueuingStrategy({ highWaterMark: 0 }));
+    window.fetch = async () => ({ ok: true, status: 200, body: stream });
+
+    try {
+      const { screenVideo } = await import('/panel/widgets/screen-video.js');
+      const video = document.createElement('video');
+      video.play = () => Promise.resolve();
+      let ended = false;
+      const ctl = screenVideo('/api/screen-video', {}, video, {
+        onLive() {},
+        onEnd() { ended = true; },
+        maxQueueBytes: 128,
+      });
+      await new Promise((r) => setTimeout(r, 60));
+      const pullsWhileBlocked = pulls;
+      const appendedWhileBlocked = appended.length;
+
+      // draining buffered updates brings queuedBytes below maxQueueBytes and resumes reading
+      sb.finishOne();
+      sb.finishOne();
+      await new Promise((r) => setTimeout(r, 60));
+      const pullsAfterDrain = pulls;
+
+      // stopping while paused releases the wait and finishes cleanly
+      ctl.stop();
+      await new Promise((r) => setTimeout(r, 30));
+      return { pullsWhileBlocked, appendedWhileBlocked, pullsAfterDrain, ended };
+    } finally {
+      window.MediaSource = realMS;
+      window.fetch = realFetch;
+      URL.createObjectURL = realCreateURL;
+      URL.revokeObjectURL = realRevokeURL;
+    }
+  });
+  expect(result.appendedWhileBlocked).toBe(1);
+  // 1 init chunk appended + 2 queued chunks (128 bytes) before reader.read() pauses
+  expect(result.pullsWhileBlocked).toBe(3);
+  expect(result.pullsAfterDrain).toBeGreaterThan(result.pullsWhileBlocked);
+  expect(result.pullsAfterDrain).toBeLessThan(50);
+  expect(result.ended).toBe(true);
+});
