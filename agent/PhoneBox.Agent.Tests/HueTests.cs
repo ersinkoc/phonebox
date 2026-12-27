@@ -225,6 +225,18 @@ public sealed class HueTests
     }
 
     [Fact]
+    public async Task AKeyFileThatCannotBeReadAtTheStartIsReadLater()
+    {
+        if (OperatingSystem.IsWindows() || Environment.IsPrivilegedProcess) return; // no file modes there
+        var f = await new Fixture().Ready();
+        File.SetUnixFileMode(f.Monitor.GrantPath, UnixFileMode.None);
+        var restarted = f.New();
+        Assert.False(restarted.Paired);
+        File.SetUnixFileMode(f.Monitor.GrantPath, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        Assert.True(restarted.Paired);
+    }
+
+    [Fact]
     public async Task OnlyTheKeyFileIsLeftAfterConnecting()
     {
         var f = new Fixture();

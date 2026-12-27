@@ -159,9 +159,12 @@ public sealed class HueMonitor : BackgroundService
         lock (_lock)
         {
             if (_read) return _link;
-            _read = true;
-            try { if (Saved() is { } g) _link = Open(g); }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            try
+            {
+                if (Saved() is { } g) _link = Open(g);
+                _read = true;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // locked for a moment: read on the next ask
             return _link;
         }
     }
