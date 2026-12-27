@@ -9,6 +9,8 @@ import { every } from './helpers.js';
 
 const RANGES = { brightness: [1, 100, 1], temperature: [2900, 7000, 50] };
 const show = { brightness: (v) => (v / 100).toLocaleString(LOCALE, { style: 'percent' }), temperature: (v) => v.toLocaleString(LOCALE, { useGrouping: false }) + ' K' };
+// the agent's LightColors: it gets the name only, and these are how the names look on a screen
+const COLORS = { red: '#ff3b30', orange: '#ff8a1f', yellow: '#ffd21f', green: '#34d058', cyan: '#2fd6e6', blue: '#3478ff', purple: '#9b51ff', white: '#ffffff' };
 const WHOLE = ['hue:', 'rgb:']; // the row that stands for a Hue bridge's lights, or OpenRGB's, while they are not listed
 const ERR = (kind) => 'w.lights.err.' + (['network', 'notLocal', 'notLight', 'hue', 'hueAgain', 'hueOther', 'openRgb', 'openRgbOther'].includes(kind) ? kind : 'network');
 
@@ -82,11 +84,25 @@ W.lights = {
       };
       return s;
     };
+    const palette = (light) => {
+      const el = h('div', 'lt-colors'), dots = Object.entries(COLORS).map(([name, look]) => {
+        const b = h('button', 'lt-color');
+        b.style.setProperty('--lt-color', look);
+        b.setAttribute('aria-label', t('w.lights.color.' + name));
+        b.addEventListener('click', () => { if (!busy(light)) send(light, 'color', name); });
+        return [name, b];
+      });
+      el.setAttribute('role', 'group');
+      el.setAttribute('aria-label', t('w.lights.colors'));
+      el.append(...dots.map(([, b]) => b));
+      return { el, set: (offered, now) => { el.hidden = !offered; for (const [name, b] of dots) b.setAttribute('aria-pressed', String(name === now)); } };
+    };
     const build = (id) => {
       const name = h('b', 'lt-name'), state = h('span', 'lt-state');
       const head = h(control ? 'button' : 'div', 'lt-head', control ? null : h('span', 'lt-bulb'), h('span', 'lt-text', name, state), control ? h('span', 'lt-switch') : null);
       const r = { el: h('div', 'lt-row', head), head, name, state, on: null, sliders: control ? { brightness: slider(id, 'brightness'), temperature: slider(id, 'temperature') } : {} };
       r.el.append(...Object.values(r.sliders).map((s) => s.el));
+      if (control) { r.palette = palette(id); r.el.append(r.palette.el); }
       if (control) head.addEventListener('click', () => { if (r.on != null && !busy(id)) send(id, 'on', !r.on); });
       return r;
     };
@@ -96,11 +112,12 @@ W.lights = {
       r.on = ok ? l.on : null;
       r.name.textContent = l.name;
       r.state.textContent = l.state === 'error' ? t(ERR(l.errorKind)) : !ok ? t('panel.connecting')
-        : [t(l.on ? 'w.lights.on' : 'w.lights.off'), ...(control ? [] : ['brightness', 'temperature'].map((f) => (l[f] == null ? null : show[f](l[f])))), control && l.locked ? t('w.lights.locked.' + (l.locked === 'noOff' ? 'noOff' : 'noOn')) : null].filter(Boolean).join(' · ');
+        : [t(l.on ? 'w.lights.on' : 'w.lights.off'), ...(control ? [] : ['brightness', 'temperature'].map((f) => (l[f] == null ? null : show[f](l[f])))), control && l.locked ? t('w.lights.locked.' + (l.locked === 'noOff' ? 'noOff' : l.colors ? 'noOnColor' : 'noOn')) : null].filter(Boolean).join(' · ');
       r.el.classList.toggle('on', r.on === true);
       r.el.classList.toggle('error', l.state === 'error');
       r.el.classList.toggle('locked', control && !!l.locked);
       if (control) { r.head.disabled = !ok || !!l.locked; r.head.setAttribute('aria-pressed', String(r.on === true)); }
+      if (control) r.palette.set(ok && l.colors === true, r.on ? l.color : null);
       for (const [field, s] of Object.entries(r.sliders)) s.set(ok ? l[field] : null, ...(field === 'temperature' ? [l.minTemperature ?? undefined, l.maxTemperature ?? undefined] : []));
     };
     const say = (key) => { shown = ''; rows.clear(); body.replaceChildren(h('div', 'empty', t(key))); };

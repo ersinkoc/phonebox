@@ -1489,10 +1489,10 @@
         return { id, name: x.name || 'Light', state: l.enabled ? 'connected' : 'off', errorKind: null, on: false, brightness: 50, temperature: 5000, ...set[id], target: 'demo-' + id };
       });
       if (l.enabled && store.get('pb-demo-hue', {}).on) {
-        for (const [id, name, range] of [['hue:shelf', 'Shelf', {}], ['hue:sofa', 'Sofa', { minTemperature: 2000, maxTemperature: 6500 }]]) lights.push({ id, name, state: 'connected', errorKind: null, ...set[id], ...range, target: 'demo-' + id });
+        for (const [id, name, range] of [['hue:shelf', 'Shelf', {}], ['hue:sofa', 'Sofa', { minTemperature: 2000, maxTemperature: 6500, colors: true }]]) lights.push({ id, name, state: 'connected', errorKind: null, ...set[id], ...range, target: 'demo-' + id });
       }
       if (l.enabled && l.openRgb?.enabled) {
-        for (const [id, name, locked] of [['rgb:keyboard', 'Keyboard', null], ['rgb:memory', 'Memory', 'noOn']]) lights.push({ id, name, state: 'connected', errorKind: null, on: !locked, ...set[id], brightness: null, temperature: null, locked, target: '' });
+        for (const [id, name, locked] of [['rgb:keyboard', 'Keyboard', null], ['rgb:memory', 'Memory', 'noOn']]) lights.push({ id, name, state: 'connected', errorKind: null, on: !locked, color: locked ? null : 'purple', ...set[id], brightness: null, temperature: null, locked: set[id]?.color ? null : locked, colors: true, target: '' });
       }
       const profiles = l.enabled && l.openRgb?.enabled ? [{ id: 'rgb:evening', name: 'Evening' }, { id: 'rgb:work', name: 'Work' }] : [];
       if (path === '/api/lights') return json({ enabled: !!l.enabled, configured: lights.length > 0, lights, profiles });
@@ -1506,10 +1506,13 @@
       const light = lights.find((x) => x.id === decodeURIComponent(path.slice('/api/lights/set/'.length)) && (!want || x.name.toLowerCase() === want));
       if (!l.enabled || !light || w?.options?.control !== true) return json({ error: 'This light is not on a Lights widget that may control it.', code: 'not-allowed' }, 403);
       if (q.get('target') !== light.target) return json({ error: 'This is not the light the panel showed.', code: 'changed' }, 409);
-      const now = { on: light.on, brightness: light.brightness, temperature: light.temperature };
-      if (q.has('on')) now.on = q.get('on') === 'true';
+      const now = { on: light.on, brightness: light.brightness, temperature: light.temperature, color: light.color };
+      if (q.has('color')) {
+        if (!light.colors) return json({ error: 'This light has no colors.', code: 'value' }, 400);
+        Object.assign(now, { on: true, color: q.get('color'), temperature: light.minTemperature && q.get('color') === 'white' ? 4000 : null });
+      } else      if (q.has('on')) now.on = q.get('on') === 'true';
       else if (q.has('brightness')) now.brightness = +q.get('brightness');
-      else now.temperature = +q.get('temperature');
+      else Object.assign(now, { temperature: +q.get('temperature'), color: null });
       store.set('pb-demo-lights', { ...set, [light.id]: now });
       return json({ ok: true });
     }

@@ -2388,6 +2388,12 @@ html.beat-4 .obs-pill.on .obs-led { box-shadow: 0 0 34px rgba(239, 68, 68, .9); 
 .w-lights { padding: 9px 12px; }
 .lt-body { height: 100%; display: flex; flex-direction: column; gap: 12px; overflow-x: hidden; overflow-y: auto; touch-action: pan-x pan-y; }
 .lt-row:first-child { margin-top: auto; }
+/* each dot has 44px to tap */
+.lt-colors { display: flex; flex-wrap: wrap; margin: 0 -8px; }
+.lt-colors[hidden] { display: none; }
+.lt-color { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; }
+.lt-color::before { content: ''; width: 28px; height: 28px; border-radius: 50%; background: var(--lt-color); box-shadow: inset 0 0 0 1px rgba(128, 128, 128, .5); }
+.lt-color[aria-pressed="true"]::before { box-sizing: border-box; width: 34px; height: 34px; padding: 3px; border: 2px solid; background-clip: content-box; box-shadow: none; }
 .lt-row:last-child, .lt-profiles { margin-bottom: auto; }
 .lt-profiles { flex: none; display: flex; flex-wrap: wrap; gap: 8px; }
 .lt-profile { max-width: 100%; min-height: 44px; padding: 0 14px; border-radius: 12px; background: rgba(255, 255, 255, .08); font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
