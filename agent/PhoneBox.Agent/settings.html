@@ -803,6 +803,32 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 .settings-file code { overflow-wrap: anywhere; }
 .usb-untrusted-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0; }
 .usb-untrusted-row b { flex: 1 1 220px; overflow-wrap: anywhere; font-weight: 600; }
+/* Desktop preferences */
+:root { --r-lg: 8px; --r-md: 6px; --shadow: none; }
+#hdr { background: var(--panel); backdrop-filter: none; }
+#hdr h1 { font-size: 18px; letter-spacing: -.5px; }
+#phone { border: none; background: transparent; padding-inline: 0; }
+#phone i { box-shadow: none; }
+#hdr .pair-link { text-decoration: none; display: inline-flex; align-items: center; gap: 7px; }
+#hdr .pair-link::before { content: ''; width: 9px; height: 15px; border: 1.5px solid; border-radius: 3px; }
+#nav { scrollbar-width: thin; }
+#nav .idx-group a { min-height: 34px; border: 0; border-inline-start: 3px solid transparent; border-radius: 0 5px 5px 0; }
+#nav .idx-group a.on { border-inline-start-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--bg)); }
+.idx-title, .idx-sub { text-transform: none; font-size: 13px; letter-spacing: normal; }
+section h2 { font-size: clamp(21px, 2vw, 27px); letter-spacing: -.025em; font-weight: 600; }
+section .card { box-shadow: none; }
+section .card h3 { font-size: 16px; font-weight: 600; }
+a.btn { text-decoration: none; color: var(--text); }
+@media (min-width: 801px) {
+  #nav { padding-inline-end: 16px; border-inline-end: 1px solid var(--line); }
+  .layout { gap: clamp(20px, 2.5vw, 40px); }
+  section > .card { margin-bottom: 16px; padding: 20px 24px; }
+}
+@media (max-width: 800px) {
+  #hdr { flex-wrap: wrap; row-gap: 8px; }
+  #hdr .pair-link { min-height: 36px; }
+  section > .card { padding: 14px; }
+}
 </style>
 </head>
 <body>
@@ -812,6 +838,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
   <span class="pill" id="phone"><i></i><span data-i18n="s.phoneStatus">Phone…</span></span>
   <button class="btn sm upd-top" id="updTop" hidden></button>
   <div class="spacer"></div>
+  <a class="btn sm primary pair-link" href="/pair" target="_blank" rel="noopener">Pair phone</a>
   <label class="hdr-field"><span data-i18n="s.display.theme">Theme</span>
     <select id="themeSel" class="hdr-sel" data-i18n-title="s.display.theme" data-i18n-aria="s.display.theme" title="Theme" aria-label="Theme">
       <option value="auto" data-i18n="lang.auto">Follow system</option>

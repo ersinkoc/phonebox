@@ -64,3 +64,13 @@ acp-sessions/
 # Rebuildable test coverage reports
 /coverage/
 /.temp-ui-coverage.json
+
+
+# Local workspace / staging / crash dumps
+.vscode/
+*.bak
+backup-*/
+release-stage/
+phonebox-*.zip
+hs_err_pid*.log
+replay_pid*.log

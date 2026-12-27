@@ -1,0 +1,675 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PhoneBox</title>
+<style>
+  :root { color-scheme: dark; --surface: transparent; --line: rgba(255,255,255,.2); --muted: #e6e6e6; --accent: #fff; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 12px; background: transparent; text-shadow: 0 1px 4px #000b; color: #fff; font: 14px "Segoe UI", Roboto, sans-serif; }
+  html { touch-action: pan-y; }
+  h1, h2, p { margin: 0; }
+  h1 { font-size: 20px; }
+  h2 { font-size: 16px; }
+  header { margin-bottom: 12px; }
+  small, .meta { color: var(--muted); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr)); gap: 10px; }
+  .card, .session { border: 0; background: var(--surface); border-radius: 10px; padding: 12px; min-width: 0; overflow-wrap: anywhere; }
+  .quota-card { padding: 12px 14px; }
+  .quota-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .quota-heading small { font-size: 11px; text-align: right; }
+  .quota-limits { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(94px, 100%), 1fr)); gap: 10px; margin-top: 12px; }
+  .limit { display: grid; justify-items: center; gap: 4px; text-align: center; min-width: 0; }
+  .dial { position: relative; display: grid; place-items: center; width: clamp(56px, 12vw, 96px); aspect-ratio: 1; }
+  .dial::before { content: ""; position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+    background: conic-gradient(var(--accent) 0% var(--fill), #ffffff38 var(--fill) 100%);
+    -webkit-mask: radial-gradient(closest-side, transparent 84%, black 86%);
+    mask: radial-gradient(closest-side, transparent 84%, black 86%); }
+  .dial.insufficient { --accent: #ffd091; }
+  .dial-inner { text-align: center; display: grid; place-content: center; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .dial-inner b { font-size: clamp(16px, 3vw, 26px); letter-spacing: -.04em; }
+  .dial-inner small { font-size: 10px; }
+  .limit-name { font-size: 13px; }
+  .reset { color: var(--muted); font-size: 11px; }
+  .reset-time { color: var(--accent); font-size: 12px; font-weight: 600; }
+  .quota-status { margin-top: 14px; }
+  .quota-group { margin-top: 14px; padding-top: 9px; border-top: 1px solid var(--line); }
+  .quota-group h3 { margin: 0; font-size: 13px; }
+  .quota-source { margin: 6px 0 0; font-size: 12px; }
+  .models { margin-top: 12px; color: var(--muted); }
+  .models summary { cursor: pointer; }
+  .model { border-bottom: 1px solid var(--line); padding: 7px 0; display: flex; gap: 8px; justify-content: space-between; }
+  .model small { text-align: end; }
+  #sessions { margin-top: 12px; display: grid; gap: 8px; }
+  .session p { margin-top: 4px; }
+  .attention { color: #ffd091; }
+  .session-filters { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 9px; }
+  .session-filters button { min-height: 32px; font-size: 13px; }
+  .session-filters [aria-pressed=true] { color: #111; background: var(--accent); border-color: var(--accent); }
+  .session-search { width: 100%; border: 1px solid var(--line); border-radius: 8px; background: #0002;
+    font: inherit; color: inherit; padding: 8px 10px; }
+  .session-controls { display: grid; grid-template-columns: minmax(0, 1fr) minmax(115px, 35%); gap: 6px; }
+  .session-controls select { min-width: 0; width: 100%; }
+  .session-list { display: grid; gap: 6px; margin-top: 8px; }
+  .session-entry { text-align: start; width: 100%; display: grid; gap: 3px; background: transparent; padding: 8px 10px; border-color: var(--line); }
+  .session-entry strong { overflow-wrap: anywhere; }
+  .session-entry small { color: var(--muted); overflow-wrap: anywhere; }
+  .session-head { margin: 8px 0; }
+  .session-head > * + * { margin-top: 5px; }
+  .session-actions { display: flex; gap: 7px; flex-wrap: wrap; margin: 9px 0 12px; }
+  .session-tabs { display: flex; gap: 6px; margin: 8px 0; }
+  .session-tabs [aria-pressed=true] { color: #111; background: var(--accent); border-color: var(--accent); }
+  .conversation-tools { display: flex; justify-content: space-between; gap: 8px; margin: 7px 0; }
+  .conversation-tools .meta { align-self: center; font-size: 12px; }
+  .conversation-messages { display: grid; gap: 8px; max-height: 52vh; overflow: auto; overscroll-behavior: contain; padding: 1px 4px 4px; }
+  .conversation-message { background: var(--surface); border: 1px solid var(--line); border-radius: 9px; padding: 9px 10px; min-width: 0; }
+  .conversation-message.user { border-color: #ffffff55; }
+  .conversation-meta { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; color: var(--accent); }
+  .conversation-text { margin: 5px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.55; }
+  .reply-form { display: flex; gap: 8px; align-items: flex-end; margin-top: 10px; }
+  .reply-form textarea { width: 100%; min-width: 0; min-height: 48px; padding: 8px; resize: vertical;
+    border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: inherit; font: inherit; }
+  .reply-form button { color: #111; background: var(--accent); border-color: var(--accent); }
+  .timeline { padding: 0; margin: 4px 0 0 7px; border-left: 1px solid var(--line); list-style: none; }
+  .timeline li { position: relative; padding: 0 0 9px 13px; }
+  .timeline li::before { content: ''; position: absolute; left: -4px; top: 6px; width: 7px; height: 7px;
+    border-radius: 50%; background: var(--accent); }
+  .timeline small { margin-left: 8px; }
+  select, button { font: inherit; color: inherit; background: #ffffff0d; border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; min-height: 36px; }
+  button { cursor: pointer; }
+  button:active { background: #ffffff30; }
+  button:disabled { opacity: .55; cursor: default; }
+  button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  #message { margin-top: 8px; }
+  [data-view="launcher"] { background: transparent; padding: 0 4px; display: grid; place-content: center; min-height: 100vh; }
+  [data-view="launcher"] header { display: none; }
+  [data-view="launcher"] #message { text-align: center; font-size: 11px; }
+  [data-view="launcher"] #message:empty { display: none; }
+  .launch-list { display: flex; align-items: center; justify-content: center; gap: clamp(4px, 2vw, 18px); }
+  .launch-list button { display: grid; place-items: center; min-width: 44px; min-height: 44px; padding: 5px; background: none; border: 0; }
+  .launch-list button[hidden] { display: none; }
+  .launch-list button:active { transform: scale(.93); }
+  .launch-list button[aria-pressed=true] { box-shadow: inset 0 -2px var(--accent); }
+  .app-icon { display: grid; place-items: center; width: clamp(23px, 9vw, 44px); aspect-ratio: 1; font-weight: bold; }
+  .app-icon img { width: 100%; height: 100%; object-fit: contain; }
+  select option { background: #171717; color: #fff; }
+
+  html[data-ink="black"] { --fg:#000; --edge:#fff8; --line:#0004; --active:#00552a; }
+  html[data-ink="white"] { --fg:#fff; --edge:#000a; --line:#fff4; --active:#8cffb2; }
+  html[data-ink] body { color:var(--fg); text-shadow:0 1px 3px var(--edge); }
+  html[data-ink] :focus-visible { outline:2px solid var(--fg); outline-offset:2px; }
+
+  html[data-ink] { --accent:var(--fg); --muted:var(--fg); }
+  html[data-ink="black"] .dial.insufficient { --accent:#762300; }
+  .dial::before { background:conic-gradient(var(--accent) 0% var(--fill), var(--line) var(--fill) 100%); }
+  html[data-ink="black"] :is(.session-filters,.session-tabs) [aria-pressed=true],
+  html[data-ink="black"] .reply-form button { color:white; text-shadow:none; }
+  html[data-ink="black"] .attention { color:#712000; }
+  .grid { gap:clamp(14px,3vw,28px); }
+  .quota-limits { gap:14px; margin-top:16px; }
+  .limit { gap:7px; }
+  .limit-name { margin-top:3px; font-size:14px; }
+  .reset, .quota-heading small { font-size:12px; }
+  .reset-time { font-size:13px; }
+  .dial-inner { gap:3px; }
+  #sessions { gap:12px; }
+  .session-entry { gap:6px; padding:12px; }
+  button,select { min-height:40px; }
+  @media (max-width:460px) { .grid { grid-template-columns:1fr; } .quota-card { padding:8px 2px; } }
+  @media (max-height:340px) { .limit { gap:4px; } .quota-limits { margin-top:10px; } .quota-card { padding:5px; } }
+</style>
+<script>
+  window.addEventListener('message', event => {
+    if (event.source !== parent || event.data?.type !== 'phonebox-wallpaper-ink') return;
+    if (['white','black'].includes(event.data.ink)) document.documentElement.dataset.ink = event.data.ink;
+  });
+</script>
+
+<header><h1 id="heading"></h1></header>
+<main id="content"></main>
+<p id="message" class="meta" role="status"></p>
+<script>
+  const content = document.getElementById('content');
+  const message = document.getElementById('message');
+  const view = location.pathname.split('/').pop();
+  document.body.dataset.view = view;
+  const node = (tag, text, css) => {
+    const element = document.createElement(tag);
+    if (text) element.textContent = text;
+    if (css) element.className = css;
+    return element;
+  };
+  const date = ms => ms ? new Date(ms).toLocaleString([], {
+    month:'short', day:'numeric', hour:'numeric', minute:'2-digit', hour12:true
+  }) : '';
+  const remaining = ms => {
+    const minutes = Math.ceil((ms - Date.now()) / 60000);
+    if (minutes <= 0) return 'Reset due';
+    const days = Math.floor(minutes / 1440);
+    const hours = Math.floor(minutes / 60) % 24;
+    return [days && days+'d', hours && hours+'h', minutes % 60+'m'].filter(Boolean).join(' ');
+  };
+  async function request(path, data, signal) {
+    const options = data === undefined ? {} : {
+      method:'POST', headers:{'Content-Type':'application/json','X-PhoneBox':'library'},
+      body:JSON.stringify(data)
+    };
+    const response = await fetch(path, {...options, signal});
+    if (!response.ok) {
+      const error = await response.json().catch(() => null);
+      throw new Error(error?.message || 'The PC could not complete the request.');
+    }
+    return response.json();
+  }
+  function quotaCard(quota, name) {
+    const card = node('section', '', 'card quota-card');
+    const heading = node('div', '', 'quota-heading');
+    heading.append(node('h2', name));
+    if (quota?.updatedAt) heading.append(node('small', date(quota.updatedAt)));
+    card.append(heading);
+    const display = limits => {
+      const meters = node('div', '', 'quota-limits');
+      for (const limit of limits.filter(item => Number.isFinite(item.percent))) {
+      const left = Math.round(Math.max(0, Math.min(100, 100 - limit.percent)));
+      const meter = node('div', '', 'dial' + (left < 15 ? ' insufficient' : ''));
+      meter.style.setProperty('--fill', left+'%');
+      meter.setAttribute('role', 'meter');
+      meter.setAttribute('aria-label', limit.label+' quota remaining');
+      meter.setAttribute('aria-valuemin', '0');
+      meter.setAttribute('aria-valuemax', '100');
+      meter.setAttribute('aria-valuenow', String(left));
+      const inner = node('div', '', 'dial-inner');
+      inner.setAttribute('aria-hidden', 'true');
+      inner.append(node('b', left+'%'), node('small', 'left'));
+      meter.append(inner);
+      const block = node('div', '', 'limit');
+      block.append(meter, node('strong', limit.label, 'limit-name'));
+      if (limit.resetsAt) {
+        const countdown = node('small', remaining(limit.resetsAt), 'reset-time');
+        countdown.dataset.resetAt = limit.resetsAt;
+        block.append(countdown, node('small', 'Resets '+date(limit.resetsAt), 'reset'));
+      } else block.append(node('small', 'Reset time unavailable', 'reset'));
+        meters.append(block);
+      }
+      return meters;
+    };
+    const limits = quota?.limits || [];
+    const groups = quota?.groups || [];
+    if (quota?.source === 'manager-cache') {
+      card.append(node('p', [quota.plan, 'Antigravity Manager cache'].filter(Boolean).join(' · '), 'quota-source meta'));
+    }
+    if (limits.length) card.append(display(limits));
+    for (const group of groups) {
+      const section = node('section', '', 'quota-group');
+      if (group.name) section.append(node('h3', group.name));
+      section.append(display(group.limits));
+      card.append(section);
+    }
+    if (quota?.models?.length) {
+      const details = node('details', '', 'models');
+      details.append(node('summary', 'Model quotas'));
+      for (const item of quota.models) {
+        const row = node('div', '', 'model');
+        row.append(node('span', item.label), node('small', Math.round(100 - item.percent)+'% left'
+          + (item.resetsAt ? ' · '+date(item.resetsAt) : '')));
+        details.append(row);
+      }
+      card.append(details);
+    } else if (!groups.length && !limits.length) card.append(node('p', name === 'Antigravity'
+      ? 'Waiting for a quota reading from the Antigravity desktop app.'
+      : 'Waiting for a local Codex session to report quotas.', 'quota-status meta'));
+    if (quota?.error && quota?.updatedAt) card.append(node('p', 'Last available reading', 'quota-status meta'));
+    return card;
+  }
+  function sessionStatus(session) {
+    return session.permission ? 'Permission requested · '+session.permission :
+      session.status === 'waiting' ? session.waitingFor || 'Waiting for input' :
+      session.status === 'busy' ? 'In progress' :
+      ({completed:'Completed', aborted:'Stopped', failed:'Failed'})[session.outcome] || 'Idle';
+  }
+  const sessionName = item => item.title || item.project || 'Untitled session';
+  const provider = item => item.tool === 'codex' ? 'Codex' : 'Antigravity';
+  const attention = item => item.permission || item.status === 'waiting';
+  let renderVersion = '';
+  async function coding() {
+    try {
+      const quotas = await request('coding-quotas');
+      const version = JSON.stringify(quotas);
+      message.textContent = '';
+      if (version === renderVersion) {
+        for (const countdown of content.querySelectorAll('[data-reset-at]')) {
+          const text = remaining(Number(countdown.dataset.resetAt));
+          if (countdown.textContent !== text) countdown.textContent = text;
+        }
+        return;
+      }
+      renderVersion = version;
+      const list = node('div', '', 'grid');
+      for (const [id, name] of [['codex','Codex'], ['antigravity','Antigravity']]) {
+        list.append(quotaCard(quotas.find(quota => quota.id === id), name));
+      }
+      content.replaceChildren(list);
+    } catch (error) {
+      message.textContent = error.message;
+    } finally {
+      setTimeout(coding, 10000);
+    }
+  }
+  async function sessions() {
+    let rows = [], filter = 'all', chosen = null, sequence = 0;
+    let sessionVersion = '';
+    let updateDetail = null;
+    let closeDetail = null;
+    const filters = node('div', '', 'session-filters');
+    const search = node('input', '', 'session-search');
+    search.type = 'search';
+    search.placeholder = 'Search title, project or model';
+    search.setAttribute('aria-label', 'Search local sessions');
+    const project = node('select');
+    project.setAttribute('aria-label', 'Filter by project');
+    const controls = node('div', '', 'session-controls');
+    controls.append(search, project);
+    const list = node('div', '', 'session-list');
+    function projectId(item) {
+      return item.projectKey || (item.project && item.project !== provider(item) ? 'name:' + item.project : 'unassigned');
+    }
+    function projectName(item) {
+      return projectId(item) === 'unassigned' ? 'No project' : item.project;
+    }
+    function updateProjects() {
+      const selected = project.value;
+      const choices = new Map(rows.map(item => [projectId(item), projectName(item)]));
+      project.replaceChildren(new Option('All projects', ''), ...[...choices]
+        .sort((a, b) => a[1].localeCompare(b[1]))
+        .map(([key, name]) => new Option(name, key)));
+      project.value = choices.has(selected) ? selected : '';
+    }
+    function draw() {
+      const term = search.value.trim().toLocaleLowerCase();
+      const visible = rows.filter(item => (filter === 'all' || (filter === 'attention' ? attention(item) : item.tool === filter)) &&
+        (!project.value || projectId(item) === project.value) &&
+        [sessionName(item), item.project, item.model].some(value => value?.toLocaleLowerCase().includes(term)));
+      list.replaceChildren(...visible.map(item => {
+        const entry = node('button', '', 'session-entry');
+        entry.append(node('strong', sessionName(item)),
+          node('small', [projectName(item), provider(item), item.model, sessionStatus(item), date(item.since)]
+            .filter(Boolean).join(' · ')));
+        entry.onclick = () => open(item);
+        return entry;
+      }));
+      if (!visible.length) list.append(node('p', rows.length ? 'No matching sessions.' : 'No recent local sessions.', 'meta'));
+    }
+    for (const [id, title] of [['all','All'], ['codex','Codex'], ['antigravity','Antigravity'], ['attention','Needs attention']]) {
+      const button = node('button', title);
+      button.setAttribute('aria-pressed', String(id === filter));
+      button.onclick = () => {
+        filter = id;
+        for (const child of filters.children) child.setAttribute('aria-pressed', String(child === button));
+        draw();
+      };
+      filters.append(button);
+    }
+    function browse() {
+      closeDetail?.();
+      closeDetail = null;
+      chosen = null;
+      updateDetail = null;
+      sequence++;
+      content.replaceChildren(filters, controls, list);
+      message.textContent = '';
+      draw();
+    }
+    async function open(item) {
+      chosen = item.id;
+      const version = ++sequence;
+      const back = node('button', '← Sessions');
+      back.onclick = browse;
+      const header = node('header', '', 'session-head');
+      const actions = node('div', '', 'session-actions');
+      const read = node('button', 'Read conversation on PC');
+      read.onclick = async () => {
+        read.disabled = true;
+        try { await request('open-conversation', {id:item.id}); message.textContent = 'Opened on the PC.'; }
+        catch (error) { message.textContent = error.message; }
+        finally { read.disabled = false; }
+      };
+      actions.append(read);
+      if (item.thread) {
+        const resume = node('button', 'Open in Codex');
+        resume.onclick = async () => {
+          try { await request('open-thread', {thread:item.thread}); }
+          catch (error) { message.textContent = error.message; }
+        };
+        actions.append(resume);
+      }
+      const activity = node('ul', '', 'timeline');
+      const tabs = node('div', '', 'session-tabs');
+      const activityTab = node('button', 'Activity');
+      const conversationTab = node('button', 'Conversation');
+      tabs.append(activityTab, conversationTab);
+      const conversation = node('section');
+      conversation.setAttribute('aria-label', 'Conversation messages');
+      conversation.hidden = true;
+      const tools = node('div', '', 'conversation-tools');
+      const older = node('button', 'Load earlier');
+      const live = node('span', 'Live over USB', 'meta');
+      const latest = node('button', 'Jump to latest');
+      const list = node('div', '', 'conversation-messages');
+      const status = node('p', '', 'meta');
+      status.setAttribute('role', 'status');
+      const replyForm = node('form', '', 'reply-form');
+      const draft = node('textarea');
+      draft.rows = 2;
+      draft.maxLength = 4000;
+      draft.placeholder = 'Reply to this chat';
+      draft.setAttribute('aria-label', 'Reply to this chat');
+      const sendReply = node('button', 'Send');
+      sendReply.type = 'submit';
+      sendReply.disabled = true;
+      const replyMessage = node('p', '', 'meta');
+      replyMessage.setAttribute('role', 'status');
+      replyForm.append(draft, sendReply);
+      older.hidden = true;
+      latest.hidden = true;
+      tools.append(older, live, latest);
+      conversation.append(tools, status, list, replyForm, replyMessage);
+      content.replaceChildren(back, header, actions, tabs, activity, conversation);
+      message.textContent = '';
+      let before = null, after = null, conversationVersion = 0;
+      let timer = 0, visible = true, loading = false, pendingConversation = null;
+      let lastReply = null, submitting = false, requestId = null, submittedText = '';
+      function updateReplyControls() {
+        const waiting = submitting || ['starting','running'].includes(lastReply?.state);
+        sendReply.disabled = waiting || !draft.value.trim();
+        sendReply.textContent = waiting ? 'Sending…' : 'Send';
+      }
+      function showReply(reply) {
+        lastReply = reply;
+        if (!reply) { updateReplyControls(); return; }
+        replyMessage.textContent = reply.message;
+        if (reply.id === requestId && reply.state === 'finished' && draft.value === submittedText) {
+          draft.value = '';
+          requestId = null;
+        }
+        updateReplyControls();
+      }
+      draft.oninput = () => {
+        if (!submitting && draft.value !== submittedText) requestId = null;
+        updateReplyControls();
+      };
+      replyForm.onsubmit = async event => {
+        event.preventDefault();
+        if (sendReply.disabled) return;
+        if (!requestId || submittedText !== draft.value || (lastReply?.id === requestId && lastReply.state === 'failed')) {
+          requestId = Array.from(crypto.getRandomValues(new Uint8Array(16)),
+            value => value.toString(16).padStart(2, '0')).join('');
+        }
+        submittedText = draft.value;
+        submitting = true;
+        replyMessage.textContent = 'Sending over USB…';
+        updateReplyControls();
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 8000);
+        try {
+          showReply(await request('reply', {id: item.id, requestId, text: submittedText}, controller.signal));
+        } catch (error) {
+          replyMessage.textContent = error.name === 'AbortError'
+            ? 'Delivery unconfirmed. Check the conversation before trying again.' : error.message;
+        } finally {
+          clearTimeout(timeout);
+          submitting = false;
+          updateReplyControls();
+          schedule(0);
+        }
+      };
+      const isOpen = () => sequence === version && !conversation.hidden && !document.hidden && visible;
+      const nearBottom = () => list.scrollHeight - list.clientHeight - list.scrollTop <= 24;
+      function messageCard(entry) {
+        const card = node('article', '', 'conversation-message' + (entry.label === 'You' ? ' user' : ''));
+        const meta = node('div', '', 'conversation-meta');
+        meta.append(node('strong', entry.label), node('small', date(entry.at)));
+        card.append(meta, node('p', entry.text, 'conversation-text'));
+        if (entry.truncated) card.append(node('small', 'Message shortened'));
+        card.dataset.at = entry.at || '';
+        card.dataset.speaker = entry.label;
+        return card;
+      }
+      function mergeRelayed(relayed) {
+        let changed = false;
+        for (const entry of relayed) {
+          const cards = [...list.children];
+          const existing = cards.find(card => card.dataset.relayId === entry.id);
+          const duplicate = cards.some(card => !card.dataset.relayId && card.dataset.speaker === entry.label &&
+            Math.abs(Number(card.dataset.at) - entry.at) < 120000 &&
+            card.querySelector('.conversation-text').textContent.trim() === entry.text.trim());
+          if (duplicate) { existing?.remove(); continue; }
+          if (existing && existing.querySelector('.conversation-text').textContent === entry.text) continue;
+          const card = messageCard(entry);
+          card.dataset.relayId = entry.id;
+          if (existing) existing.replaceWith(card);
+          else list.insertBefore(card, cards.find(item => Number(item.dataset.at) > entry.at) || null);
+          changed = true;
+        }
+        return changed;
+      }
+      function schedule(delay = 3000) {
+        clearTimeout(timer);
+        if (isOpen() && !loading) timer = setTimeout(() => loadMessages(after === null ? 'initial' : 'update'), delay);
+      }
+      const intersection = typeof IntersectionObserver === 'function'
+        ? new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; schedule(); })
+        : null;
+      const visibility = () => schedule(0);
+      document.addEventListener('visibilitychange', visibility);
+      intersection?.observe(conversation);
+      closeDetail = () => {
+        clearTimeout(timer);
+        pendingConversation?.abort();
+        intersection?.disconnect();
+        document.removeEventListener('visibilitychange', visibility);
+      };
+      function showConversation(show) {
+        activity.hidden = show;
+        conversation.hidden = !show;
+        activityTab.setAttribute('aria-pressed', String(!show));
+        conversationTab.setAttribute('aria-pressed', String(show));
+        if (show) loadMessages('initial');
+        else {
+          clearTimeout(timer);
+          pendingConversation?.abort();
+          conversationVersion++;
+          before = after = null;
+          loading = false;
+          older.hidden = latest.hidden = true;
+          list.replaceChildren();
+          status.textContent = '';
+        }
+      }
+      async function loadMessages(mode) {
+        if (loading) return;
+        loading = true;
+        clearTimeout(timer);
+        const requestVersion = ++conversationVersion;
+        older.disabled = true;
+        if (mode !== 'update') status.textContent = 'Loading messages…';
+        let delay = 3000;
+        const controller = new AbortController();
+        pendingConversation = controller;
+        const timeout = setTimeout(() => controller.abort(), 8000);
+        try {
+          let page = await request('conversation', {
+            id: item.id, before: mode === 'earlier' ? before : null, after: mode === 'update' ? after : null
+          }, controller.signal);
+          if (sequence !== version || conversationVersion !== requestVersion || conversation.hidden) return;
+          if (page.reset) {
+            page = await request('conversation', {id: item.id}, controller.signal);
+            mode = 'initial';
+          }
+          if (sequence !== version || conversationVersion !== requestVersion || conversation.hidden) return;
+          const entries = page.messages.map(messageCard);
+          if (mode === 'earlier') {
+            const previousHeight = list.scrollHeight;
+            list.prepend(...entries);
+            mergeRelayed(page.relayed || []);
+            list.scrollTop += list.scrollHeight - previousHeight;
+          } else if (mode === 'update') {
+            const follow = nearBottom();
+            list.append(...entries);
+            const relayed = mergeRelayed(page.relayed || []);
+            if (follow) list.scrollTop = list.scrollHeight;
+            else if (entries.length || relayed) latest.hidden = false;
+            if (page.more) delay = 250;
+          } else {
+            list.replaceChildren(...entries);
+            mergeRelayed(page.relayed || []);
+            list.scrollTop = list.scrollHeight;
+            latest.hidden = true;
+          }
+          if (mode !== 'update') before = page.nextBefore;
+          if (mode !== 'earlier') after = page.nextAfter;
+          if (mode !== 'earlier') showReply(page.reply);
+          older.hidden = before === null;
+          live.textContent = 'Live over USB';
+          status.textContent = list.childElementCount ? '' : 'No readable messages in this part of the conversation.';
+        } catch {
+          delay = 6000;
+          if (sequence === version && conversationVersion === requestVersion) {
+            live.textContent = 'Reconnecting over USB…';
+            status.textContent = mode === 'earlier' ? 'Could not load earlier messages. Try again.' : '';
+          }
+        } finally {
+          clearTimeout(timeout);
+          if (pendingConversation === controller) pendingConversation = null;
+          if (conversationVersion === requestVersion) {
+            loading = false;
+            older.disabled = false;
+            schedule(delay);
+          }
+        }
+      }
+      activityTab.onclick = () => showConversation(false);
+      conversationTab.onclick = () => { if (conversation.hidden) showConversation(true); };
+      older.onclick = () => loadMessages('earlier');
+      latest.onclick = () => { list.scrollTop = list.scrollHeight; latest.hidden = true; };
+      list.onscroll = () => { if (nearBottom()) latest.hidden = true; };
+      showConversation(false);
+      updateDetail = async current => {
+        header.replaceChildren(node('h2', sessionName(current)),
+          node('p', [provider(current), current.project, current.model, current.effort].filter(Boolean).join(' · '), 'meta'),
+          node('p', sessionStatus(current), attention(current) ? 'attention' : 'meta'));
+        const counts = [['In',current.inputTokens],['Out',current.outputTokens],['Cached',current.cachedInputTokens]]
+          .filter(([,n]) => Number.isFinite(n)).map(([name,n]) => name+' '+new Intl.NumberFormat().format(n));
+        if (counts.length) header.append(node('p', counts.join(' · '), 'meta'));
+        if (current.lastTool) header.append(node('p', 'Last tool · '+current.lastTool, 'meta'));
+        try {
+          const events = await request('session?id='+encodeURIComponent(item.id));
+          if (sequence !== version) return;
+          const entries = events.reverse().map(event => {
+            const line = node('li', event.label);
+            if (event.at) line.append(node('small', date(event.at)));
+            return line;
+          });
+          activity.replaceChildren(...(entries.length ? entries : [node('li', 'No recent activity entries.', 'meta')]));
+        } catch {
+          if (sequence === version) activity.replaceChildren(node('li', 'Local activity is unavailable for this session.', 'meta'));
+        }
+      };
+      await updateDetail(item);
+    }
+    search.oninput = draw;
+    project.onchange = draw;
+    browse();
+    async function refresh() {
+      try {
+        const sessions = await request('coding-sessions');
+        const version = JSON.stringify(sessions);
+        if (version !== sessionVersion) {
+          sessionVersion = version;
+          rows = sessions;
+          updateProjects();
+          if (!chosen) draw();
+        }
+        const current = rows.find(item => item.id === chosen);
+        if (current && updateDetail) await updateDetail(current);
+      } catch (error) { if (!chosen) message.textContent = error.message; }
+      setTimeout(refresh, 12000);
+    }
+    refresh();
+  }
+  async function launcher() {
+    try {
+      const catalog = await request('launcher-catalog');
+      const choices = node('div', '', 'launch-list');
+      const selected = new Map();
+      const launch = node('button', '▶');
+      launch.setAttribute('aria-label', 'Open selected apps');
+      launch.title = 'Open selected apps';
+      launch.hidden = true;
+      let launching = false;
+      async function open(apps) {
+        if (launching) return;
+        launching = true;
+        try {
+          const result = await request('launch', { apps });
+          if (result.unavailable.length) message.textContent = 'Unavailable: ' + result.unavailable.join(', ');
+          else message.textContent = '';
+        } catch (error) { message.textContent = error.message; }
+        finally { launching = false; }
+      }
+      function toggle(app, button) {
+        if (selected.has(app.id)) selected.delete(app.id);
+        else selected.set(app.id, button);
+        button.setAttribute('aria-pressed', String(selected.has(app.id)));
+        launch.hidden = !selected.size;
+      }
+      for (const app of catalog.apps) {
+        const button = node('button');
+        button.setAttribute('aria-label', 'Open ' + app.name);
+        button.title = app.name;
+        button.disabled = !app.available;
+        button.setAttribute('aria-pressed', 'false');
+        const icon = node('span', app.name[0], 'app-icon');
+        const image = node('img');
+        image.alt = '';
+        image.onload = () => icon.replaceChildren(image);
+        image.src = app.icon;
+        let hold = 0, held = false, startX = 0, startY = 0;
+        const cancelHold = () => clearTimeout(hold);
+        button.onpointerdown = event => {
+          if (!event.isPrimary || event.button !== 0) return;
+          held = false;
+          startX = event.clientX;
+          startY = event.clientY;
+          hold = setTimeout(() => { held = true; toggle(app, button); }, 500);
+        };
+        button.onpointermove = event => {
+          if (Math.hypot(event.clientX - startX, event.clientY - startY) > 10) cancelHold();
+        };
+        button.onpointerup = button.onpointercancel = button.onpointerleave = cancelHold;
+        button.oncontextmenu = event => event.preventDefault();
+        button.onclick = event => {
+          if (held) { held = false; return; }
+          if (event.shiftKey || selected.size) toggle(app, button);
+          else open([app.id]);
+        };
+        button.append(icon);
+        choices.append(button);
+      }
+      launch.onclick = async () => {
+        const apps = [...selected.keys()];
+        for (const button of selected.values()) button.setAttribute('aria-pressed', 'false');
+        selected.clear();
+        launch.hidden = true;
+        await open(apps);
+      };
+      choices.append(launch);
+      content.append(choices);
+    } catch (error) { message.textContent = error.message; }
+  }
+  document.getElementById('heading').textContent = view === 'launcher' ? 'Open editors' : view === 'sessions' ? 'Sessions' : 'AI quotas';
+  if (view === 'launcher') launcher();
+  else if (view === 'sessions') sessions();
+  else coding();
+</script>
+<script src="swipe.js"></script>
+</html>
