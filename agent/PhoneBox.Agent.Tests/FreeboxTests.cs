@@ -249,7 +249,7 @@ public sealed class FreeboxTests
         box.Monitor.Limit = TimeSpan.FromSeconds(2);
         box.Silent = "rrd/";
         box.Write(new { show = "history" });
-        Assert.Equal("timeout", (await box.Ask("history")).Answer.ErrorKind);
+        Assert.Equal("timeout", (await box.Ask("history").WaitAsync(TimeSpan.FromSeconds(60))).Answer.ErrorKind);
         box.Monitor.Limit = TimeSpan.FromSeconds(60);
         box.Write(new { show = "system" });
         Assert.Equal("ok", (await box.Ask("system")).Answer.State);
