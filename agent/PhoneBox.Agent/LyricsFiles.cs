@@ -198,7 +198,8 @@ internal sealed partial class LyricsFiles(Func<long>? clock = null)
     private static List<LyricWords>? WordTimes(string marked, int offset)
     {
         var lines = marked.Split('\n').Select(l => (Line: l.TrimEnd('\r', ' ', '\t'), Lead: Stamped().Match(l))).Where(l => l.Lead.Success)
-            .Select(l => (l.Line, l.Lead, Starts: Stamp().Matches(l.Lead.Value).Select(s => At(s, offset)).ToList())).ToList();
+            .Select(l => (l.Line, l.Lead, Starts: Stamp().Matches(l.Lead.Value).Select(s => At(s, 0)).ToList())).ToList();
+        // compared as the file has them: an offset moves times before the song to its start, where they would all look right
         var starts = lines.SelectMany(l => l.Starts).Distinct().Order().ToList();
         var found = new List<LyricWords>();
         var size = 0;
@@ -208,9 +209,10 @@ internal sealed partial class LyricsFiles(Func<long>? clock = null)
             if (marks.Count is 0 or > MaxWords) continue;
             // words in front of the first mark start with the line
             var before = line[lead.Length..marks[0].Index].TrimStart();
-            if (Pieces(line, marks, before.Length > 0, offset) is not { } sung) continue;
+            if (Pieces(line, marks, before.Length > 0) is not { } sung) continue;
             if (before.Length > 0) before += sung.Gap;
-            var length = (before.Length > 0 ? before.Length + PieceOverhead : 0) + sung.Pieces.Sum(p => p.Text.Length + PieceOverhead);
+            var length = (before.Length > 0 ? Size(before) : 0) + sung.Pieces.Sum(p => Size(p.Text));
+            var moved = sung.Pieces.Select(p => p with { At = Moved(p.At, offset) }).ToList();
             // a line that is sung several times has one set of word times: the other times find them out of place
             foreach (var start in at.Distinct())
             {
@@ -219,7 +221,8 @@ internal sealed partial class LyricsFiles(Func<long>? clock = null)
                 if (sung.First < start || sung.Last > end || sung.LastWord >= end) continue;
                 size += length;
                 if (size > MaxWordsSize) return found.Count > 0 ? found : null; // the rest of the song is estimated
-                found.Add(new(start, before.Length > 0 ? [new(start, before), .. sung.Pieces] : sung.Pieces));
+                var at0 = Moved(start, offset);
+                found.Add(new(at0, before.Length > 0 ? [new(at0, before), .. moved] : moved));
             }
         }
         return found.Count > 0 ? found : null;
@@ -230,9 +233,9 @@ internal sealed partial class LyricsFiles(Func<long>? clock = null)
     /// runs backwards, checked before any text is copied, or when no mark has a word. <c>Gap</c> is the space between words in
     /// front of the marks (<paramref name="begun"/>) and the first piece.
     /// </summary>
-    private static (List<LyricPiece> Pieces, string Gap, long First, long Last, long LastWord)? Pieces(string line, MatchCollection marks, bool begun, int offset)
+    private static (List<LyricPiece> Pieces, string Gap, long First, long Last, long LastWord)? Pieces(string line, MatchCollection marks, bool begun)
     {
-        var times = marks.Select(m => At(m, offset)).ToList();
+        var times = marks.Select(m => At(m, 0)).ToList();
         for (var i = 1; i < times.Count; i++) if (times[i] < times[i - 1]) return null;
         var pieces = new List<LyricPiece>();
         var gap = "";
@@ -253,10 +256,15 @@ internal sealed partial class LyricsFiles(Func<long>? clock = null)
         return pieces.Count > 0 ? (pieces, gap, times[0], times[^1], lastWord) : null;
     }
 
+    /// <summary>What a piece takes in the answer at most: JSON may write anything but plain letters as \uXXXX.</summary>
+    internal static int Size(string text) => PieceOverhead + text.Sum(c => char.IsAsciiLetterOrDigit(c) || c is ' ' or ',' or '.' or '-' ? 1 : 6);
+
+    private static long Moved(long at, int offset) => Math.Max(0, at - offset);
+
     private static long At(Match s, int offset)
     {
         var seconds = double.Parse(s.Groups[2].Value.Replace(':', '.'), CultureInfo.InvariantCulture);
-        return Math.Max(0, (long)Math.Round((int.Parse(s.Groups[1].Value, CultureInfo.InvariantCulture) * 60 + seconds) * 1000) - offset);
+        return Moved((long)Math.Round((int.Parse(s.Groups[1].Value, CultureInfo.InvariantCulture) * 60 + seconds) * 1000), offset);
     }
 
     private static string Shift(Match s, int offset)

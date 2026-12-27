@@ -98,6 +98,13 @@ public sealed class LyricsFilesTests : IDisposable
         Assert.Equal("700: 700 One |1100 two|1500 ", Times("[offset:+500]\n[00:01.20]<00:01.20>One <00:01.60>two<00:02.00>"));
 
     [Theory]
+    [InlineData("<00:02.00>One <00:01.50>two")] // backwards
+    [InlineData("<00:00.50>One <00:02.00>two")] // before the line
+    [InlineData("<00:01.00>One <00:03.50>two")] // past the next line
+    public void AnOffsetThatMovesALineToTheStartDoesNotHideItsBrokenMarks(string words) =>
+        Assert.Equal("1000: 1000 last", Times($"[offset:+5000]\n[00:01.00]{words}\n[00:03.00]next\n[00:06.00]<00:06.00>last"));
+
+    [Theory]
     [InlineData("<00:01.00>One <00:01.80>two <00:01.40>three")] // backwards
     [InlineData("<00:00.50>One <00:01.80>two")] // before the line
     [InlineData("<00:01.00>One <00:03.50>two")] // past the next line
@@ -146,6 +153,8 @@ public sealed class LyricsFilesTests : IDisposable
         Assert.InRange(song.Words!.Sum(l => l.Pieces.Sum(p => p.Text.Length)), 1, LyricsFiles.MaxWordsSize);
         Assert.InRange(song.Words!.Count, 1, 299);
         Assert.Equal(300, song.Synced!.Split('\n').Length); // the lines are all there
+        // as many bytes as the answer has, not letters
+        foreach (var letter in new[] { '\u0001', '歌' }) Assert.Null(LyricsFiles.Parse("[00:01.00]<00:01.00>One" + new string(letter, 60_000))!.Words);
         // short lines with a word in front of their one mark: that word is a piece too
         var many = LyricsFiles.Parse(string.Join('\n', Enumerable.Range(0, 10_000).Select(i => $"[{i / 60:000}:{i % 60:00}.00]la<{i / 60:000}:{i % 60:00}.50>")))!;
         Assert.InRange(many.Words!.Sum(l => l.Pieces.Sum(p => p.Text.Length + LyricsFiles.PieceOverhead)), 1, LyricsFiles.MaxWordsSize);
