@@ -1270,12 +1270,21 @@ public sealed partial class ControlDeck : BackgroundService
         return null;
     }
 
-    /// <summary>What a player elsewhere (Kodi, #1278) plays: its last reading, without waiting. Set when the agent starts.</summary>
+    /// <summary>What a player elsewhere (Kodi, #1278; Sonos, #2555) plays: its last reading, without waiting. Set when the agent starts.</summary>
     internal Func<MediaSnapshot?>? OtherPlayer { get; set; }
 
+    /// <summary>The first of the players elsewhere that plays, else the first that is paused.</summary>
+    internal static MediaSnapshot? FirstPlaying(params ReadOnlySpan<MediaSnapshot?> players)
+    {
+        MediaSnapshot? paused = null;
+        foreach (var p in players)
+            if (p is { Playing: true }) return p; else paused ??= p;
+        return paused;
+    }
+
     /// <summary>
-    /// The media Now playing shows: a radio station that plays, what plays on this computer, what plays on Kodi, then the
-    /// same three paused. So Kodi never hides this computer's own playing song.
+    /// The media Now playing shows: a radio station that plays, what plays on this computer, what plays elsewhere, then the
+    /// same three paused. So a player elsewhere never hides this computer's own playing song.
     /// </summary>
     public MediaSnapshot? EffectiveMedia(MediaSnapshot? systemMedia)
     {
