@@ -130,7 +130,9 @@ public sealed class LyricsFilesTests : IDisposable
     [Fact]
     public void DigitsOfAnotherScriptAreNoTime()
     {
-        Assert.Equal("[00:02.00]<00:0\u0661.00>One", LyricsFiles.Parse("[00:02.00]<00:0\u0661.00>One")!.Synced);
+        var odd = LyricsFiles.Parse("[00:02.00]<00:02.00>One <00:0\u0663.00>two")!;
+        Assert.Equal(("[00:02.00]One two", null), (odd.Synced, odd.Words)); // out of the text as before, and the line is estimated
+        Assert.Null(LyricsFiles.Parse("[00:02.00]<00:0\u0661.00>")); // no words: the next file or lookup has its turn
         Assert.Equal("1500: 1500 Two", Times("[offset:+500]\n[00:0\u0661.00]One\n[00:02.00]<00:02.00>Two"));
     }
 

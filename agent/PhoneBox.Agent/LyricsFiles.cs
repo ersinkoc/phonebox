@@ -177,7 +177,7 @@ internal sealed partial class LyricsFiles(Func<long>? clock = null)
     {
         if (string.IsNullOrWhiteSpace(text)) return null;
         var marked = text;
-        text = WordStamp().Replace(text, "");
+        text = AnyWordStamp().Replace(text, "");
         var offset = OffsetTag().Match(text) is { Success: true } o && int.TryParse(o.Groups[1].Value, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var ms)
             ? Math.Clamp(ms, -60_000, 60_000) : 0;
         var lines = text.Split('\n').Select(l => l.TrimEnd('\r', ' ', '\t')).Where(l => !Tag().IsMatch(l)).ToList();
@@ -206,7 +206,7 @@ internal sealed partial class LyricsFiles(Func<long>? clock = null)
         foreach (var (line, lead, at) in lines)
         {
             var marks = WordStamp().Matches(line, Math.Min(lead.Length, line.Length));
-            if (marks.Count is 0 or > MaxWords) continue;
+            if (marks.Count is 0 or > MaxWords || marks.Count != AnyWordStamp().Count(line, Math.Min(lead.Length, line.Length))) continue;
             // words in front of the first mark start with the line
             var before = line[lead.Length..marks[0].Index].TrimStart();
             if (Pieces(line, marks, before.Length > 0) is not { } sung) continue;
@@ -313,6 +313,8 @@ internal sealed partial class LyricsFiles(Func<long>? clock = null)
     /// <summary>What a bracket or a last "- part" says when the recording is the same.</summary>
     [GeneratedRegex(@"\b(?:remaster(?:ed)?|explicit|bonus track|feat|ft|featuring)\b", RegexOptions.IgnoreCase)] private static partial Regex SameRecording();
     [GeneratedRegex(@"<([0-9]{1,3}):([0-9]{1,2}(?:[.:][0-9]{1,3})?)>")] private static partial Regex WordStamp();
+    /// <summary>A mark with digits of any script: it leaves the text too, but its time is not read.</summary>
+    [GeneratedRegex(@"<\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?>")] private static partial Regex AnyWordStamp();
     [GeneratedRegex(@"\[offset:\s*([+-]?\d{1,6})\s*\]", RegexOptions.IgnoreCase)] private static partial Regex OffsetTag();
     [GeneratedRegex(@"\[ar:\s*([^\]\r\n]+)\]", RegexOptions.IgnoreCase)] private static partial Regex ArtistTag();
     /// <summary>A line that is one tag, as [ar:…] or [length:…]; [00:12.00] is not one.</summary>
