@@ -29,9 +29,13 @@
 </head>
 <body>
 <script>
-if (location.protocol==='https:' && location.pathname.startsWith('/panel/') && /^#pair=[A-Za-z0-9]{4}-[A-Za-z0-9]{4}$/.test(location.hash)) {
-  window.__phoneBoxPair = location.hash.slice(6);
-  history.replaceState(null,'',location.pathname+location.search);
+if (location.protocol==='https:' && location.pathname.startsWith('/panel/')) {
+  if (/^#pair=[A-Za-z0-9]{4}-[A-Za-z0-9]{4}$/.test(location.hash)) {
+    window.__phoneBoxPair = location.hash.slice(6);
+    history.replaceState(null,'',location.pathname+location.search);
+  } else if (location.search.startsWith('?u=')) {
+    history.replaceState(null,'',location.pathname+location.hash);
+  }
 }
 </script>
 <script>

@@ -106,12 +106,14 @@ export function startBrowserPanel({ api, headers, t }) {
       const current = (await res.json()).build;
       if (/^[a-f0-9]{32}$/.test(current) && current !== build) {
         updating = true;
-        location.reload();
+        // iOS standalone PWAs often serve cached modules on plain location.reload(); use a cache-busting URL
+        location.replace(location.pathname + '?u=' + current + location.hash);
       }
     } catch { retry = setTimeout(updateOnOpen, 10000); }
     finally { checking = false; clearTimeout(limit); }
   }
   updateOnOpen();
+  setInterval(updateOnOpen, 30_000);
   for (const event of ['pageshow','online','focus']) window.addEventListener(event,updateOnOpen);
   document.addEventListener('visibilitychange',updateOnOpen);
   keepAwake();
@@ -127,7 +129,8 @@ export function startBrowserPanel({ api, headers, t }) {
         if (status === 401 && !document.getElementById('browserPair')) pairingScreen(api, t);
         if (status >= 200 && status < 300 && !controls && !window.__pbViewOnly) {
           controls = true;
-          import('./mobile-power.js').then((m) => m.installPowerMenu(api, headers)).catch(() => { controls = false; });
+          const qs = /^[a-f0-9]{32}$/.test(build || '') ? ('?v=' + build) : '';
+          import('./mobile-power.js' + qs).then((m) => m.installPowerMenu(api, headers)).catch(() => { controls = false; });
         }
       })
       .catch(() => { /* not reachable: the panel says "PC not connected" itself */ });

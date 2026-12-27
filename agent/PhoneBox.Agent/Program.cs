@@ -865,8 +865,9 @@ app.MapGet("/panel/{*file}", (string? file, HttpRequest req, HttpResponse res) =
         }
         else
         {
-            res.Headers.CacheControl = "no-cache, must-revalidate";
-            if (req.Headers.IfNoneMatch.ToString() == tag) return Results.StatusCode(304);
+            // iOS Home Screen PWAs aggressively cache ES modules with no-cache; force fresh fetch on every build
+            res.Headers.CacheControl = "no-store, no-cache, must-revalidate";
+            res.Headers.Pragma = "no-cache";
         }
     }
     // index.html, main.js, style.css…, the widget modules in widgets/ and the font files in fonts/ (PanelFiles)

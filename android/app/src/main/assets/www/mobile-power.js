@@ -17,6 +17,7 @@ export function installPowerMenu(api, headers) {
     </div>
     <p role="status"></p>
     <section class="actions"><button data-command="wake">Open screen</button><button data-command="lock">Lock screen</button><button data-command="off">Shut down</button></section>
+    <button type="button" class="pb-pwa-reload" style="width:100%;margin-top:10px;min-height:40px;font-size:13px">Reload / Update PWA</button>
     <section class="verify" hidden><button class="cancel">Cancel</button><button class="execute" disabled>Confirm</button></section>`;
   document.body.append(launcher,dialog);
   const find = s => dialog.querySelector(s);
@@ -39,6 +40,7 @@ export function installPowerMenu(api, headers) {
   dialog.onclose=()=>reset();
   dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); });
   find('.close').onclick=()=>dialog.close();
+  find('.pb-pwa-reload').onclick=()=>location.replace(location.pathname+'?u='+Date.now()+location.hash);
   find('.cancel').onclick=()=>reset();
   for (const button of dialog.querySelectorAll('[data-device]')) button.onclick=()=>{device=button.dataset.device;reset();};
   async function send(step, action, target, token) {
