@@ -6890,6 +6890,18 @@ if (!PREVIEW && bridge?.battery) {
 if (BROWSER) startBrowserPanel({ api: API, headers: PANEL_HEADERS, t });
 startCardEdit();
 
+// iOS: a shell that reports no home-indicator inset to the page leaves env() at 0, and the page-switch dots sit
+// under the indicator. Probe once at boot; when nothing is reported, .pb-no-safe-inset lifts the bottom chrome
+// by the platform's own inset (style.css) instead of waiting for an env() that never arrives.
+if (window.__phoneboxIOS === true) {
+  const probe = h('div');
+  probe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;padding-bottom:env(safe-area-inset-bottom,0px)';
+  document.body.append(probe);
+  const inset = parseFloat(getComputedStyle(probe).paddingBottom) || 0;
+  probe.remove();
+  if (inset <= 0) document.body.classList.add('pb-no-safe-inset');
+}
+
 // index.html's boot watchdog waits for this: reaching the end of the module means the panel got through its first
 // render, so a throw anywhere above shows up as a message there instead of a black screen.
 window.__pbUp = true;
