@@ -120,7 +120,6 @@ internal sealed partial class KWinFrontWindow : IDisposable
         try { AppPaths.WriteAllTextPrivate(_scriptPath, Script); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return; }
         var generation = ++_generation;
-        _reported = false;
         var awaiting = false; // this watcher's own reading state (its reader thread only)
         IDisposable? watcher = null;
         watcher = _listen(line => OnLine(line, generation, ref awaiting), () =>
@@ -145,6 +144,7 @@ internal sealed partial class KWinFrontWindow : IDisposable
     private void Load(long now)
     {
         _checkedAt = now;
+        _reported = false; // the script reports as it starts, also one that KWin had dropped
         // owned from the call on: KWin may register it even when the answer is lost, and it must still be unloaded
         _scriptLoaded = true;
         // and its start counts as pending until it succeeds, so a registration whose answer was lost is still started
