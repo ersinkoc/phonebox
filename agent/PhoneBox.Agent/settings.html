@@ -663,6 +663,10 @@ nav a.on::before { color: var(--accent); }
 .idx-caption .nm, .idx-match { display: block; }
 .idx-match { margin-top: 2px; font-size: 11px; font-weight: 400; color: var(--muted); overflow-wrap: anywhere; }
 .idx-match:empty { display: none; }
+#general [data-search-hit] {
+  outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px;
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+}
 .idx-group a[hidden], .idx-group[hidden], .idx-rest[hidden], .idx-rest a[hidden] { display: none; }
 /* focus mode hides through a class, never the hidden attribute: loadInfo() already uses that attribute per system */
 .card.solo-off { display: none; }
@@ -12954,7 +12958,7 @@ let labelObserver;
 
 function cardLabels(card) {
   const title = card.querySelector('h3');
-  const labels = new Set();
+  const labels = new Map();
   // Routing can hide the whole card with solo-off. Check only the content inside it.
   const visible = (el) => {
     for (; el && el !== card; el = el.parentElement) {
@@ -12974,9 +12978,9 @@ function cardLabels(card) {
       const inline = el.hasAttribute('data-i18n-html') && n.matches('b, i, strong, em, code');
       return (inline || n.matches('span:not(.hint):not(#nbv)')) && visible(n);
     }).map((n) => n.textContent).join('').replace(/\s+/g, ' ').trim();
-    if (text) labels.add(text);
+    if (text && !labels.has(text)) labels.set(text, el);
   }
-  return [...labels].map((text) => ({ text, lower: text.toLowerCase() }));
+  return [...labels].map(([text, el]) => ({ text, lower: text.toLowerCase(), el }));
 }
 
 // A renderer can replace fields or reveal a platform-specific option after buildIndex.
@@ -13184,17 +13188,39 @@ function filterIndex(query) {
   }
 }
 
+let searchHitTimer;
+function clearSearchHit() {
+  clearTimeout(searchHitTimer);
+  document.querySelector('#general [data-search-hit]')?.removeAttribute('data-search-hit');
+}
+
 function bindIndex() {
   labelObserver = observeIndexLabels();
   // a link to a section is handled here: the browser's own jump runs before the section is shown and can stop short under
   // the header. The hash is still set, so Back and Forward keep working through hashchange.
   $('nav')?.addEventListener('click', (e) => {
     const a = e.target.closest?.('a[href^="#"]');
-    if (!a || a.getAttribute('href') === location.hash) return;
+    if (!a) return;
     // a modified or non-primary click (open in a new tab or window, download) keeps the browser's own behaviour
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey
       || a.hasAttribute('target') || a.hasAttribute('download')) return;
-    const target = document.getElementById(a.getAttribute('href').slice(1));
+    const href = a.getAttribute('href');
+    const caption = a.querySelector('.idx-match')?.textContent;
+    if (caption) {
+      e.preventDefault();
+      // Repeated searches in the same card have no hashchange. Route before measuring the label.
+      if (href !== location.hash) history.pushState(null, '', location.pathname + location.search + href);
+      route();
+      const hit = indexLabels.get(a.dataset.slug)?.find((label) => label.text === caption)?.el;
+      if (hit?.getClientRects().length) {
+        hit.setAttribute('data-search-hit', '');
+        hit.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+        searchHitTimer = setTimeout(clearSearchHit, 2500);
+      }
+      return;
+    }
+    if (href === location.hash) return;
+    const target = document.getElementById(href.slice(1));
     if (target?.tagName !== 'SECTION') return;
     e.preventDefault();
     history.pushState(null, '', location.pathname + location.search + a.getAttribute('href'));
@@ -13212,6 +13238,7 @@ function bindIndex() {
 // A save or a language change draws the same setting again, and the reader keeps the place and the field they were in:
 // only a real navigation scrolls to the top and moves the focus onto the setting its address names.
 function route({ keepView = false } = {}) {
+  if (!keepView) clearSearchHit();
   // the index row "Setup guide" is the link #guide: it opens the card on Pages and leaves the address at #pages
   const askedGuide = location.hash === '#guide';
   if (askedGuide) { history.replaceState(null, '', location.pathname + location.search + '#pages'); guideOpen(); }

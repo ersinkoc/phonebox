@@ -83,9 +83,38 @@ test('the filter finds a closed card by its translated label and opens that card
   await filter.fill('tema');
   await expect(display.locator('.idx-match')).toHaveText('Tema');
   await display.click();
+  await expect(card(page, 'display').locator('[data-search-hit]')).toHaveText('Tema');
   await expect(page.locator('#general [data-bind="display.theme"]')).toBeVisible();
   await filter.press('Escape');
   await expect(display.locator('.idx-match')).toBeEmpty();
+});
+
+test('label hits reveal the setting on keyboard and repeated visits without extra history', async ({ page }) => {
+  await page.goto('/settings/#s/connections/mqtt');
+  await settled(page);
+  const display = card(page, 'display');
+  await display.evaluate((el) => {
+    const heading = document.createElement('h4');
+    heading.textContent = 'Distant heading';
+    heading.style.marginTop = '1500px';
+    el.append(heading);
+  });
+  const filter = page.locator('#idxFilter');
+  const link = page.locator('#nav a[data-slug="display"]');
+  await filter.fill('distant');
+  await expect(link.locator('.idx-match')).toHaveText('Distant heading');
+  await link.press('Enter');
+  const hit = display.locator('[data-search-hit]');
+  await expect(hit).toHaveText('Distant heading');
+  await expect(hit).toBeInViewport();
+  await filter.fill('theme');
+  await link.click();
+  await expect(hit).toHaveText('Theme');
+  await expect(hit).toBeInViewport();
+  expect(await hit.evaluate(el => el.getBoundingClientRect().top >= document.getElementById('hdr').getBoundingClientRect().bottom)).toBe(true);
+  await page.goBack();
+  await expect(card(page, 'mqtt')).toBeVisible();
+  await expect(hit).toHaveCount(0);
 });
 
 test('titles precede label matches within and across areas, and clearing restores the list', async ({ page }) => {
