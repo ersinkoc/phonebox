@@ -828,15 +828,26 @@ rates, the connection in detail, the connected devices and what each uses, the E
 history. For now it reads a Freebox (Free, France). Turn it on and connect it in **Settings › Connections › Internet box**;
 the box asks once, on its own front, to accept PhoneBox. More in [FREEBOX.md](FREEBOX.md).
 
-### Lights (Elgato)
+### Lights (Elgato, Philips Hue)
 
 The **Lights** widget shows Elgato lights on your network, such as a Key Light: whether each one is on, its brightness and
 its color temperature. In **Settings › Connections › Lights**, press **Add a light**, enter its IP address (your router lists
-it; the port is 9123), press **Test**, turn on **Read Elgato lights** and save, then add the widget. With **Light name** empty
+it; the port is 9123), press **Test**, turn on **Read Elgato & Hue lights** and save, then add the widget. With **Light name** empty
 it shows every light, otherwise the ones with that name. The agent asks a light only while a widget shows it.
 
 The widget only shows the lights until you turn on its **Allow controlling the lights from the phone** option. Then it has a
 switch and two sliders for each light. The phone never gets a light's address.
+
+For **Philips Hue**, enter the IP address of the bridge in the same card, press the round button on the bridge, then press
+**Connect the bridge** within 30 seconds. The widget then also shows the lights of the bridge, by the names they have in the
+Hue app: a white lamp has its own range of color temperatures, and a lamp that shows a color has none until it is white
+again. A lamp whose wall switch is off can still look on, since the bridge keeps its last state. One bridge can be connected.
+
+How the bridge is trusted: when you connect it, PhoneBox reads its certificate and keeps the certificate's fingerprint with
+the key. From then on the key goes only to that certificate, so another device at the same address never gets it. If the
+certificate changes, for example after a reset of the bridge, the widget says so and you connect the bridge again. The key is in `hue-bridge.json`
+next to your settings, readable by your user only; it is never shown and never sent to the phone. **Forget this bridge**
+deletes it here; the bridge itself keeps PhoneBox in its own list of apps.
 
 ### Jellyfin
 
