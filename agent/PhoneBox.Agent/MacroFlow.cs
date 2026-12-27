@@ -127,11 +127,12 @@ internal static class MacroFlow
 
     /// <summary>
     /// Whether a macro that can be run asks for the microphone or the camera: its key is on an enabled page, a rule runs it,
-    /// or such a key leads to it (a folder, a long press, a cycle, another macro). Any other macro reads them when it runs.
+    /// or such a key leads to it (a folder, a long press, a cycle, another macro). Any other macro reads them when it runs. One with a mistake in it
+    /// never runs, so it asks for nothing and leads nowhere.
     /// </summary>
     internal static (bool Mic, bool Camera) Reads(AgentConfig cfg)
     {
-        var asking = cfg.Shortcuts.Where(s => s.Cmd == "builtin:macro").Select(s => (s.Id, Asks: (s.Steps ?? [])
+        var asking = cfg.Shortcuts.Where(s => s.Cmd == "builtin:macro" && Problem(s, cfg) is null).Select(s => (s.Id, Asks: (s.Steps ?? [])
             .Select(step => Classify(step, out var c) == Word.If ? Split(c).Name : "").ToList())).Where(m => m.Asks.Contains("mic") || m.Asks.Contains("camera")).ToList();
         if (asking.Count == 0) return default;
         var known = cfg.Shortcuts.GroupBy(s => s.Id, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
@@ -145,7 +146,7 @@ internal static class MacroFlow
             {
                 var ids = w.Strings(w.Type == "shortcuts" ? "ids" : "games");
                 // without a choice the grid shows every key
-                foreach (var id in ids.Count == 0 && w.Type == "shortcuts" ? [.. known.Keys] : ids) next.Push((id, w.Type == "shortcuts")); // a game's tile only runs
+                foreach (var id in w.Type == "shortcuts" && !w.HasChoice("ids") ? [.. known.Keys] : ids) next.Push((id, w.Type == "shortcuts")); // a game's tile only runs
             }
             else if (w.Type == "button" && cfg.Shortcuts.Count > 0)
                 next.Push((w.Str("id") is { } id && known.ContainsKey(id) ? id : cfg.Shortcuts[0].Id, true)); // as the phone does
@@ -158,7 +159,7 @@ internal static class MacroFlow
             if (at.Key && s.LongPress is { } hold) next.Push((hold, false));
             if (at.Key) foreach (var other in s.Folder ?? []) next.Push((other, true));
             if (s.Cmd == "builtin:cycle") foreach (var other in s.Cycle ?? []) next.Push((other, false));
-            if (s.Cmd == "builtin:macro") foreach (var other in (s.Steps ?? []).Select(ChargeGuard.MacroTarget).OfType<string>()) next.Push((other, false));
+            if (s.Cmd == "builtin:macro" && Problem(s, cfg) is null) foreach (var other in (s.Steps ?? []).Select(ChargeGuard.MacroTarget).OfType<string>()) next.Push((other, false));
         }
         var used = asking.Where(m => reached.Contains((m.Id, true)) || reached.Contains((m.Id, false))).ToList();
         return (used.Any(m => m.Asks.Contains("mic")), used.Any(m => m.Asks.Contains("camera")));

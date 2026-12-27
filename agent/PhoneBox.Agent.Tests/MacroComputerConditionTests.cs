@@ -345,6 +345,11 @@ public sealed class MacroComputerConditionTests : IDisposable
         { """[{"id":"w","type":"app-dock","options":{"ids":["shortcut:cycle"]}}]""", "[]", true }, // a cycle that leads to it
         { """[{"id":"w","type":"app-dock","options":{"ids":["cycle"]}}]""", "[]", false }, // a control of that id, not the key
         { """[{"id":"w","type":"shortcuts","options":{"ids":["shortcut:m"]}}]""", "[]", false }, // the grid takes plain ids
+        { """[{"id":"w","type":"shortcuts","options":{"ids":[null]}}]""", "[]", false }, // the phone shows no key for it
+        { """[{"id":"w","type":"shortcuts","options":{"ids":[]}}]""", "[]", true },
+        { """[{"id":"w","type":"macro-pad","options":{"ids":[null]}}]""", "[]", false },
+        { """[{"id":"w","type":"macro-pad","options":{"ids":[]}}]""", "[]", true },
+        { """[{"id":"w","type":"button","options":{"id":"broken"}}]""", "[]", false }, // it runs the macro, but never gets that far
         { """[{"id":"w","type":"script-pad"}]""", "[]", true },
         { """[{"id":"w","type":"script-pad","options":{"ids":["shortcut:m"]}}]""", "[]", false }, // it shows no macros
         { """[{"id":"w","type":"steam-library","options":{"games":["m"]}}]""", "[]", true },
@@ -368,6 +373,8 @@ public sealed class MacroComputerConditionTests : IDisposable
     [InlineData("""{"type":"audio-profiles"}""", true)] // the profile starts the action
     [InlineData("""{"type":"focus-profile","options":{"ids":["evening"]}}""", true)]
     [InlineData("""{"type":"focus-profile","options":{"ids":["empty"]}}""", false)]
+    [InlineData("""{"type":"focus-profile","options":{"ids":[null]}}""", false)]
+    [InlineData("""{"type":"audio-profiles","options":{"ids":[null]}}""", true)] // it has no choice
     public void ControlDeckActionsAndProfilesLeadToAMacroToo(string widget, bool watched)
     {
         var cfg = JsonSerializer.Deserialize<AgentConfig>("""
@@ -389,6 +396,7 @@ public sealed class MacroComputerConditionTests : IDisposable
               {"id":"other","label":"o","cmd":"x"},{"id":"m","label":"m","cmd":"builtin:macro","steps":["if:!mic","keys:a","endif"]},
               {"id":"folder","label":"f","folder":["m"]},{"id":"hold","label":"h","cmd":"x","longPress":"m"},
               {"id":"outer","label":"u","cmd":"builtin:macro","steps":["shortcut:m"]},
+              {"id":"broken","label":"b","cmd":"builtin:macro","steps":["if:camera","shortcut:m"]},
               {"id":"cycle","label":"c","cmd":"builtin:cycle","cycle":["m","other"]}]}
             """, ConfigStore.ReadOpts)!;
         Assert.Equal((watched, false), PrivacyMonitor.Wanted(Config(page: true)));

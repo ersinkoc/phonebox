@@ -815,8 +815,9 @@ public sealed partial class ControlDeck : BackgroundService
     internal static IEnumerable<string> ShortcutsOn(AgentConfig cfg, WidgetConfig w)
     {
         if (!PadKinds.TryGetValue(w.Type, out var kinds)) return [];
-        var chosen = w.Type == "audio-profiles" ? [] : w.Strings("ids");
-        bool Shown(string id) => chosen.Count == 0 || chosen.Contains(id);
+        var all = w.Type == "audio-profiles" || !w.HasChoice("ids");
+        var chosen = w.Strings("ids");
+        bool Shown(string id) => all || chosen.Contains(id);
         var targets = cfg.Controls.Actions.Where(a => a.Enabled && RunsShortcut(a.Kind)).ToList();
         var profiles = w.Type is "focus-profile" or "meeting-profile" or "audio-profiles" ? cfg.Controls.Profiles.Where(p => Shown(p.Id)) : [];
         var started = profiles.SelectMany(p => p.Actions).ToHashSet(StringComparer.Ordinal);

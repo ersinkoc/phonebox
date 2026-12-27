@@ -1650,6 +1650,8 @@ public sealed class WidgetConfig
     /// <summary>The texts in a list option; empty when it isn't a list.</summary>
     public List<string> Strings(string key) => Opt(key) is { ValueKind: JsonValueKind.Array } list
         ? [.. list.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.String).Select(e => e.GetString()!)] : [];
+    /// <summary>Whether a list option has anything in it, also when none of it is a text: the phone takes that for a choice too.</summary>
+    public bool HasChoice(string key) => Opt(key) is { ValueKind: JsonValueKind.Array } list && list.GetArrayLength() > 0;
     public string? Str(string key) => Opt(key) is { ValueKind: JsonValueKind.String } v ? v.GetString() : null;
     public int? Int(string key) => Opt(key) is { ValueKind: JsonValueKind.Number } v && v.TryGetDouble(out var d) ? (int)d : null;
     public bool? Bool(string key) => Opt(key) is { } v ? v.ValueKind switch { JsonValueKind.True => true, JsonValueKind.False => false, _ => null } : null;
