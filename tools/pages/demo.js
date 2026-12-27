@@ -1507,9 +1507,10 @@
       if (!l.enabled || !light || w?.options?.control !== true) return json({ error: 'This light is not on a Lights widget that may control it.', code: 'not-allowed' }, 403);
       if (q.get('target') !== light.target) return json({ error: 'This is not the light the panel showed.', code: 'changed' }, 409);
       const now = { on: light.on, brightness: light.brightness, temperature: light.temperature, color: light.color };
+      if (['on', 'brightness', 'temperature', 'color'].filter((k) => q.has(k)).length !== 1) return json({ error: 'The value is not one this light takes.', code: 'value' }, 400);
       if (q.has('color')) {
         const color = q.get('color'), white = color === 'white' && !!light.minTemperature; // a lamp with its own white uses that one
-        if (!light.colors || !['red', 'orange', 'yellow', 'green', 'cyan', 'blue', 'purple', 'white'].includes(color) || ['on', 'brightness', 'temperature'].some((k) => q.has(k)))
+        if (!light.colors || !['red', 'orange', 'yellow', 'green', 'cyan', 'blue', 'purple', 'white'].includes(color))
           return json({ error: 'The value is not one this light takes.', code: 'value' }, 400);
         Object.assign(now, { on: true, color: white ? null : color, temperature: white ? 4000 : null });
       } else if (q.has('on')) now.on = q.get('on') === 'true';
