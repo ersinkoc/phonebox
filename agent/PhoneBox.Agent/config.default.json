@@ -114,8 +114,9 @@
   // App console widget (Windows): keys and dial bindings per app, matched by the focused window's process name.
   // "gameMode" (off) sends the keys as hardware scan codes, for games that ignore ordinary key events (#1647)
   "console": { "profiles": [], "gameMode": false },
-  // Phone mic (Windows, off by default): the phone's microphone played into a virtual cable ("endpoint", e.g. VB-CABLE's CABLE Input),
-  // so apps pick the cable's other end as their microphone. Settings › General › Phone mic › Set up turns it on and fetches
+  // Phone mic (Windows and Linux, off by default). Windows: the phone's microphone is played into a virtual cable ("endpoint",
+  // e.g. VB-CABLE's CABLE Input), and apps pick the cable's other end as their microphone. Linux: the agent makes a microphone
+  // called "PhoneBox Mic" through PipeWire and "endpoint" is not used. Settings › General › Phone mic › Set up turns it on and fetches
   // scrcpy-server 5.0.1 from GitHub if it is missing ("serverPath": null = the copy next to this file)
   "phoneMic": { "enabled": false, "source": "mic-camcorder", "endpoint": "CABLE Input", "latencyMs": 50, "maxBufferMs": 150, "gain": 1, "serverPath": null, "startMuted": false, "bluetooth": false },
   // Your corrections of the interface text (Settings › System › Translations), by language and key; text only

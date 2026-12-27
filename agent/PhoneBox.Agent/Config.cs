@@ -1849,7 +1849,7 @@ public sealed class PhoneMicConfig
     public bool Enabled { get; set; }
     /// <summary>scrcpy audio source: "mic-camcorder" (loud, no echo cancelling) works while an assistant holds "mic".</summary>
     public string Source { get; set; } = "mic-camcorder";
-    /// <summary>The first active playback device whose name contains this.</summary>
+    /// <summary>The first active playback device whose name contains this (Windows; on Linux the agent makes its own microphone).</summary>
     public string Endpoint { get; set; } = "CABLE Input";
     /// <summary>Audio kept buffered before playing (ms); more piles up only to <see cref="MaxBufferMs"/>.</summary>
     public int LatencyMs { get; set; } = 50;
