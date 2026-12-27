@@ -7,6 +7,8 @@ public class AdbTransportsTests
     private const string Net = "192.168.1.20:41000", Net2 = "adb-R58M-AbC._adb-tls-connect._tcp", Cable = "R58M12345";
     private readonly AdbTransports _transports = new();
     private int _asked;
+    private Func<int, IReadOnlyDictionary<string, string>?>? _connections; // the answer to the first look, the second…
+    private int _looks;
 
     /// <summary>adb with these devices on the cable and over TCP, answering as it does.</summary>
     private Task<string[]> Filter(string[] usb, string[] tcp, bool changed = true) =>
@@ -17,7 +19,8 @@ public class AdbTransportsTests
             return Task.FromResult(of.Length == 1 ? AdbTransports.Kind.Parse(true, of[0] + "\r\n", "")
                 : AdbTransports.Kind.Parse(false, "", of.Length > 1 ? "error: more than one " + (kind == "-d" ? "USB device" : "emulator")
                     : kind == "-d" ? "error: no devices found\n" : "error: no emulators found\n"));
-        });
+        }, () => Task.FromResult(_connections is { } fake ? fake(_looks++)
+            : usb.Concat(tcp).Distinct().Select((s, i) => (s, i)).ToDictionary(x => x.s, x => x.i.ToString())));
 
     [Fact]
     public async Task ARealWifiConnectionPassesWithOrWithoutAPhoneOnTheCable()
@@ -47,6 +50,43 @@ public class AdbTransportsTests
         Assert.DoesNotContain(Net, await Filter([Cable, "x:1"], [Net, Net2]));
     }
 
+    [Theory]
+    [InlineData(" 192.168.1.20:41000"), InlineData("192.168.1.20:41000 "), InlineData("192.168.1.20:41000\t"), InlineData("x:1\r"), InlineData("é:1"), InlineData("x:\u00a01")]
+    public async Task ASerialWithAnythingButPlainTextIsNeverANetworkConnection(string serial)
+    {
+        Assert.Empty(await Filter([serial], []));
+        Assert.Empty(await Filter([], [serial]));
+        Assert.Equal([Net], await Filter([serial], [Net]));
+    }
+
+    [Fact]
+    public async Task ANameThatIsNotInTheListSaysNothingAboutTheOnesThatAre()
+    {
+        // what -d names is not listed that way: the phone on the cable may be any of the listed ones
+        var left = await _transports.Filter(["x:1"], true, kind => Task.FromResult(kind == "-d" ? new AdbTransports.Kind("x:1 ", false) : new AdbTransports.Kind(null, true)),
+            () => Task.FromResult<IReadOnlyDictionary<string, string>?>(new Dictionary<string, string> { ["x:1"] = "1" }));
+        Assert.Empty(left);
+    }
+
+    [Fact]
+    public async Task AConnectionListedTwiceIsNotUsed() => Assert.Empty(await Filter([Net], [Net]));
+
+    [Fact]
+    public async Task ADeviceThatCameOrWentWhileAdbWasAskedWaitsForTheNextLook()
+    {
+        static Dictionary<string, string> Seen(string? id) => id is null ? new() { [Cable] = "9" } : new() { [Net] = id, [Cable] = "9" };
+        foreach (var (before, after) in new (string?, string?)[] { ("1", "2"), ("1", null), (null, "1") })
+        {
+            _looks = 0;
+            _connections = look => Seen(look == 0 ? before : after);
+            Assert.Equal([Cable], await Filter([Cable], [Net]));
+        }
+        _connections = _ => null; // adb did not answer
+        Assert.Equal([Cable], await Filter([Cable], [Net]));
+        _connections = _ => new Dictionary<string, string>(); // adb before 28 has no numbers
+        Assert.Equal([Cable, Net], await Filter([Cable], [Net]));
+    }
+
     [Fact]
     public async Task AdbIsAskedOnlyWhenItMatters()
     {
@@ -65,8 +105,13 @@ public class AdbTransportsTests
     [InlineData(false, "", "")]
     [InlineData(true, "unknown", "")]
     [InlineData(true, "a\nb", "")]
+    [InlineData(true, "\n", "")]
     public void AnythingElseSaysNothing(bool ok, string output, string error) =>
         Assert.Equal(default, AdbTransports.Kind.Parse(ok, output, error));
+
+    [Theory]
+    [InlineData("x:1 \r\n", "x:1 "), InlineData(" x:1\n", " x:1"), InlineData("x:1", "x:1")]
+    public void ASerialIsTakenAsItIs(string output, string serial) => Assert.Equal(serial, AdbTransports.Kind.Parse(true, output, "").Only);
 
     [Theory]
     [InlineData("error: no devices found"), InlineData("error: no devices/emulators found"), InlineData("no emulators found")]

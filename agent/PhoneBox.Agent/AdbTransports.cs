@@ -14,7 +14,9 @@ internal sealed class AdbTransports
     {
         internal static Kind Parse(bool ok, string output, string error)
         {
-            var text = output.Trim();
+            // only the line's end goes: a serial may have spaces of its own, and must not turn into another one here
+            var text = output.EndsWith('\n') ? output[..^1] : output;
+            if (text.EndsWith('\r')) text = text[..^1];
             if (ok && text.Length > 0 && !text.Contains('\n') && text != "unknown") return new(text, false);
             var why = error.Trim();
             if (why.StartsWith("error:", StringComparison.OrdinalIgnoreCase)) why = why[6..].TrimStart();
@@ -32,23 +34,40 @@ internal sealed class AdbTransports
     /// or the last answer left one out.
     /// </summary>
     /// <param name="ask">Runs <c>adb -d get-serialno</c> or <c>adb -e get-serialno</c>.</param>
-    internal async Task<string[]> Filter(string[] serials, bool changed, Func<string, Task<Kind>> ask)
+    /// <param name="connections">adb's own number of each connection by serial (<c>transport_id</c>), or null when it did not
+    /// answer. A device that is plugged in again has another one; adb before 28 has none.</param>
+    internal async Task<string[]> Filter(string[] serials, bool changed, Func<string, Task<Kind>> ask,
+        Func<Task<IReadOnlyDictionary<string, string>?>> connections)
     {
         var looks = serials.Where(AgentConfig.IsNetworkSerial).ToArray();
         if (looks.Length == 0) { _network.Clear(); _asked = []; return serials; }
         if (changed || looks.Any(s => !_network.Contains(s)) || !serials.SequenceEqual(_asked, StringComparer.Ordinal))
         {
-            _network = await Network(looks, ask);
+            _network = await Network(serials, looks, ask, connections);
             _asked = serials;
         }
         return [.. serials.Where(s => !AgentConfig.IsNetworkSerial(s) || _network.Contains(s))];
     }
 
-    private async Task<HashSet<string>> Network(string[] looks, Func<string, Task<Kind>> ask)
+    private async Task<HashSet<string>> Network(string[] serials, string[] looks, Func<string, Task<Kind>> ask,
+        Func<Task<IReadOnlyDictionary<string, string>?>> connections)
+    {
+        // an address and port or an mDNS name is plain text, and each connection is listed once
+        looks = [.. looks.Where(s => s.All(c => c is > ' ' and < '\x7f') && serials.Count(x => x == s) == 1)];
+        if (looks.Length == 0 || await connections() is not { } before) return [];
+        var found = await Confirmed(serials, looks, ask);
+        if (found.Length == 0 || await connections() is not { } after) return [];
+        // the answers are about the devices of that moment: one that came or went meanwhile is asked about again next time
+        if (before.Count == 0 && after.Count == 0) return [.. found];
+        return [.. found.Where(s => before.TryGetValue(s, out var was) && after.TryGetValue(s, out var now) && was == now)];
+    }
+
+    private async Task<string[]> Confirmed(string[] serials, string[] looks, Func<string, Task<Kind>> ask)
     {
         var usb = await ask("-d");
-        if (usb.None) return [.. looks];
-        if (usb.Only is { } cable) return [.. looks.Where(s => s != cable)];
+        if (usb.None) return looks;
+        // a name that is not in the list as it is says nothing about the ones that are
+        if (usb.Only is { } cable && serials.Contains(cable, StringComparer.Ordinal)) return [.. looks.Where(s => s != cable)];
         var tcp = await ask("-e");
         if (tcp.None) return [];
         if (tcp.Only is { } net) return [.. looks.Where(s => s == net)];

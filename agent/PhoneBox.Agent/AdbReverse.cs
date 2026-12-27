@@ -1303,7 +1303,8 @@ public sealed partial class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log,
         // every state (unauthorized phones for the page, the remembered phones' links), but only "device" is set up
         var devices = DevicesOf(entries);
         // a phone on the cable that calls itself a network address is not used at all (see AdbTransports)
-        var real = await _transports.Filter(devices, cameOrWent, kind => AskKind(adb, kind, ct));
+        var real = await _transports.Filter(devices, cameOrWent, kind => AskKind(adb, kind, ct),
+            async () => await Transports(adb, ct) is { TimedOut: false } seen ? seen.Map : null);
         var posing = devices.Except(real, StringComparer.Ordinal).ToArray();
         foreach (var d in posing.Except(_posing, StringComparer.Ordinal))
             log.LogWarning("adb: {Serial} looks like a Wi-Fi connection, but adb does not confirm that it is one: it is left alone", d);
