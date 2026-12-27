@@ -72,6 +72,53 @@ test('chart title option replaces the computed label, and an empty or blank one 
   await expect(cards.nth(3).locator('.s-label')).toHaveText('Overview');
 });
 
+test('chart customColor option styles a single-series chart and hides in Settings for multi-series (#2617)', async ({ page }) => {
+  await page.goto('/panel/style.css');
+  await page.evaluate(() => {
+    localStorage.setItem('pb-demo-config', JSON.stringify({
+      night: { enabled: false }, shortcuts: [],
+      pages: [{ id: 'charts', title: 'Charts', widgets: [
+        { id: 'disk-c', type: 'chart', x: 0, y: 0, w: 3, h: 3, options: { title: 'Disk C:', metrics: ['disk'], customColor: true, color: '#f97316' } },
+        { id: 'disk-d', type: 'chart', x: 3, y: 0, w: 3, h: 3, options: { title: 'Disk D:', metrics: ['disk'], customColor: false, color: '#f97316' } },
+        { id: 'invalid', type: 'chart', x: 6, y: 0, w: 3, h: 3, options: { metrics: ['disk'], customColor: true, color: 'not-a-hex' } },
+        { id: 'multi', type: 'chart', x: 9, y: 0, w: 3, h: 3, options: { metrics: ['ram', 'cpu'], customColor: true, color: '#f97316' } },
+      ] }]
+    }));
+  });
+  await page.goto('/panel/');
+  const cards = page.locator('.w-chart');
+  await expect(cards).toHaveCount(4);
+
+  const vars = await cards.evaluateAll((els) => els.map((el) => el.style.getPropertyValue('--c').trim()));
+  expect(vars[0]).toBe('#f97316');
+  expect(vars[1]).not.toBe('#f97316');
+  expect(vars[2]).toBe('#38bdf8'); // fallback 6-digit hex when customColor is on with invalid value
+  expect(vars[3]).not.toBe('#f97316'); // multi-series keeps its own per-metric colours
+
+  await page.goto('/settings/#pages');
+  await expect(page.locator('#ver')).toHaveText(/^v\d/);
+  await page.evaluate(() => {
+    const p = curPage();
+    p.widgets.push({ id: 'chart-color-test', type: 'chart', x: 0, y: 0, w: 6, h: 3, options: { metrics: ['disk'] } });
+    selWidget = p.widgets.length - 1;
+    renderInspector();
+  });
+  const toggle = page.locator('#inspector label.check', { hasText: 'Use a custom colour' }).locator('input');
+  const picker = page.locator('#inspector .field', { has: page.getByText('Colour', { exact: true }) }).locator('input[type="color"]');
+  await expect(toggle).toBeVisible();
+  await expect(picker).toHaveCount(0);
+  await toggle.check();
+  await expect(picker).toBeVisible();
+  // adding a second series hides both the toggle and the colour picker
+  await page.locator('#inspector [data-multi-option="metrics"] input[value="cpu"]').check();
+  await expect(toggle).toHaveCount(0);
+  await expect(picker).toHaveCount(0);
+  // returning to one series shows them again
+  await page.locator('#inspector [data-multi-option="metrics"] input[value="cpu"]').uncheck();
+  await expect(toggle).toBeVisible();
+  await expect(picker).toBeVisible();
+});
+
 test('Pages shows Windows sensor setup and the state reported by the agent', async ({ page }) => {
   await page.goto('/settings/');
   // the page asks for the same report by itself: the first answer is waited for, and every later one is the test's
