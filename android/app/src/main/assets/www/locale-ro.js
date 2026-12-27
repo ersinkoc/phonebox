@@ -2309,7 +2309,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Task Runner": "Executor de sarcini",
       "Temperature": "Temperatură",
       "The PC did not answer": "PC-ul nu a răspuns",
-      "The apps list is available on Windows, macOS and Linux": "Lista de aplicații este disponibilă deocamdată pe Windows, macOS și Linux",
+      "The apps list is available on Windows, macOS and Linux": "Lista de aplicații este disponibilă pe Windows, macOS și Linux",
       "The computer did not answer": "Computerul nu a răspuns",
       "The conversation is off. Turn it on in Settings › Claude Code › Show the conversation on the phone.": "Conversația este dezactivată. Activeaz-o în Setări › Claude Code › Afișează conversația pe telefon.",
       "Time": "Timp",

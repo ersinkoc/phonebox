@@ -14710,7 +14710,7 @@
       'Opening apps needs an All apps widget saved on a page': 'Para abrir apps, salve um widget Todos os apps em alguma página',
       'The PC did not answer': 'O PC não respondeu',
       'Loading…': 'Carregando…',
-      'The apps list is available on Windows, macOS and Linux': 'Por enquanto, a lista de apps só existe no Windows, macOS e no Linux',
+      'The apps list is available on Windows, macOS and Linux': 'A lista de aplicativos está disponível no Windows, macOS e Linux',
       'Add a calendar in Settings › General': 'Adicione uma agenda em Configurações › Geral',
       'No events': 'Nenhum evento',
       'next {n} days': 'próximos {n} dias',

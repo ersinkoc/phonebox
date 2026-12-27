@@ -78,6 +78,7 @@ public sealed partial class AppCatalog(ConfigStore config, ILogger<AppCatalog> l
     {
         var found = new Dictionary<string, AppEntry>(StringComparer.Ordinal);
         var icons = new Dictionary<string, string?>(StringComparer.Ordinal);
+        var windowsDiscoveryFailed = false;
         if (OperatingSystem.IsLinux() || LinuxDirs is not null)
             foreach (var l in ReadLaunchers(LinuxDirs ?? LinuxRoots(), Environment.GetEnvironmentVariable("XDG_CURRENT_DESKTOP"), Language()))
             {
@@ -86,11 +87,24 @@ public sealed partial class AppCatalog(ConfigStore config, ILogger<AppCatalog> l
             }
         if (OperatingSystem.IsWindows())
         {
-            foreach (var app in ReadWindowsApps(WindowsShell))
+            try
             {
-                if (string.IsNullOrWhiteSpace(app.AppUserModelId)) continue;
-                var entry = new AppEntry(IdOf("windows:" + app.AppUserModelId), app.Name, app.AppUserModelId);
-                found.TryAdd(entry.Id, entry);
+                foreach (var app in ReadWindowsApps(WindowsShell))
+                {
+                    if (string.IsNullOrWhiteSpace(app.AppUserModelId)) continue;
+                    var entry = new AppEntry(IdOf("windows:" + app.AppUserModelId), app.Name, app.AppUserModelId);
+                    found.TryAdd(entry.Id, entry);
+                }
+            }
+            catch (TimeoutException)
+            {
+                windowsDiscoveryFailed = true;
+                LogDiscoveryFailure("shell_timeout");
+            }
+            catch
+            {
+                windowsDiscoveryFailed = true;
+                LogDiscoveryFailure("shell_discovery");
             }
         }
         foreach (var root in Roots)
@@ -102,6 +116,11 @@ public sealed partial class AppCatalog(ConfigStore config, ILogger<AppCatalog> l
         var list = found.Values.OrderBy(a => a.Name, StringComparer.OrdinalIgnoreCase).ToList();
         lock (_lock)
         {
+            if (WindowsCatalogAfterDiscovery(_apps, list, windowsDiscoveryFailed) is { } kept && !ReferenceEquals(kept, list))
+                return;
+        }
+        lock (_lock)
+        {
             _apps = list;
             _byId = found;
             _linuxIcons = icons;
@@ -109,6 +128,27 @@ public sealed partial class AppCatalog(ConfigStore config, ILogger<AppCatalog> l
         }
         if (Supported && WarmIcons && Interlocked.CompareExchange(ref _warming, 1, 0) == 0)
             _ = Task.Run(async () => { try { await WarmIconsAsync(list); } finally { Volatile.Write(ref _warming, 0); } });
+    }
+
+    internal static IReadOnlyList<AppEntry> WindowsCatalogAfterDiscovery(
+        IReadOnlyList<AppEntry> existing,
+        IReadOnlyList<AppEntry> discovered,
+        bool failed)
+    {
+        if (failed && discovered.Count == 0 && existing.Count > 0)
+            return existing;
+        return discovered;
+    }
+
+    private readonly HashSet<string> _loggedDiscoveryFailures = [];
+
+    private void LogDiscoveryFailure(string kind)
+    {
+        lock (_loggedDiscoveryFailures)
+        {
+            if (!_loggedDiscoveryFailures.Add(kind)) return;
+        }
+        log.LogWarning("Application discovery failed: {FailureKind}", kind);
     }
 
     private int _warming;
@@ -276,10 +316,7 @@ public sealed partial class AppCatalog(ConfigStore config, ILogger<AppCatalog> l
         {
             var psi = new ProcessStartInfo(command[0])
             {
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                UseShellExecute = false,
-                WorkingDirectory = AppPaths.NeutralCwd,
+                RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, WorkingDirectory = AppPaths.NeutralCwd,
             };
             foreach (var a in command[1..]) psi.ArgumentList.Add(a);
             // a request that went away while the launchers were looked up starts nothing

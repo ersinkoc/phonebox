@@ -2523,7 +2523,9 @@ W.apps = {
       img.loading = 'lazy';
       img.decoding = 'async';
       img.alt = '';
-      const src = `${API}/apps/icon?id=${encodeURIComponent(rec.a.id)}`;
+      // Bump this once after an icon encoder/compositing fix: the endpoint intentionally caches icons for 24 hours,
+      // and a changed URL prevents an older black-background PNG from being reused.
+      const src = `${API}/apps/icon?id=${encodeURIComponent(rec.a.id)}&v=2`;
       img.src = src;
       // The first conversion of an icon can outlast the request on a busy computer; show the initial, try once more later.
       // The next change of the list also tries again (with a new element), as the rebuilt grid did before.

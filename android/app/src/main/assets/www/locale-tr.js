@@ -1591,7 +1591,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Task Runner": "Görev çalıştırıcı",
       "Temperature": "Sıcaklık",
       "The PC did not answer": "Bilgisayar yanıt vermedi",
-      "The apps list is available on Windows, macOS and Linux": "Uygulama listesi şimdilik yalnızca Windows, macOS ve Linux'ta var",
+      "The apps list is available on Windows, macOS and Linux": "Uygulama listesi Windows, macOS ve Linux'ta kullanılabilir",
       "The computer did not answer": "Bilgisayar cevap vermedi",
       "The conversation is off. Turn it on in Settings › Claude Code › Show the conversation on the phone.": "Konuşma kapalı. Ayarlar › Claude Code › Konuşmayı telefonda göster bölümünden açın.",
       "Time": "Saat",

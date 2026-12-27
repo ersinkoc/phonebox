@@ -142,9 +142,7 @@ internal sealed class WindowsAppsShell : IWindowsAppsShell
 
     private static object StaInvoke(Func<object?> action)
     {
-        object? result = null;
-        Exception? error = null;
-        var thread = new Thread(() =>
+        return StaWorker.Invoke(() =>
         {
             bool initialized = false;
             try
@@ -152,17 +150,13 @@ internal sealed class WindowsAppsShell : IWindowsAppsShell
                 var hr = Ole32.CoInitializeEx(IntPtr.Zero, Ole32.COINIT_APARTMENTTHREADED);
                 if (hr is not 0 and not 1) throw new COMException("CoInitializeEx failed", hr);
                 initialized = true;
-                result = action();
+                return action();
             }
-            catch (Exception ex) { error = ex; }
-            finally { if (initialized) Ole32.CoUninitialize(); }
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.IsBackground = true;
-        thread.Start();
-        thread.Join();
-        if (error is not null) throw error;
-        return result ?? Array.Empty<WindowsShellApp>();
+            finally
+            {
+                if (initialized) Ole32.CoUninitialize();
+            }
+        }, 10_000);
     }
 
     private static IReadOnlyList<WindowsShellApp> EnumerateApps()
@@ -175,28 +169,36 @@ internal sealed class WindowsAppsShell : IWindowsAppsShell
         {
             var parseHr = Shell32.SHParseDisplayName(@"shell:AppsFolder", 0, out appsPidl, 0, out _);
             if (parseHr < 0 || appsPidl == 0)
-                return [];
+                throw new COMException("AppsFolder parsing failed", parseHr);
             var desktopHr = Shell32.SHGetDesktopFolder(out desktop);
             if (desktopHr < 0 || desktop == 0)
-                return [];
-            desktopFolder = (IShellFolder)Marshal.GetObjectForIUnknown(desktop);
+                throw new COMException("Desktop folder unavailable", desktopHr);
+            var desktopPointer = desktop;
             desktop = 0;
+            try { desktopFolder = (IShellFolder)Marshal.GetObjectForIUnknown(desktopPointer); }
+            finally { if (desktopPointer != 0) Marshal.Release(desktopPointer); }
             var shellFolderIid = typeof(IShellFolder).GUID;
             var bindHr = desktopFolder.BindToObject(appsPidl, 0, ref shellFolderIid, out appsFolder);
             if (bindHr < 0 || appsFolder == 0)
-                return [];
-            folder = (IShellFolder)Marshal.GetObjectForIUnknown(appsFolder);
+                throw new COMException("AppsFolder binding failed", bindHr);
+            var appsFolderPointer = appsFolder;
             appsFolder = 0;
+            try { folder = (IShellFolder)Marshal.GetObjectForIUnknown(appsFolderPointer); }
+            finally { if (appsFolderPointer != 0) Marshal.Release(appsFolderPointer); }
             var enumHr = folder.EnumObjects(0, SHCONTF_FOLDERS | SHCONTF_NONFOLDERS, out e);
             if (enumHr < 0 || e is null)
-                return [];
+                throw new COMException("AppsFolder enumeration unavailable", enumHr);
 
             var found = new Dictionary<string, WindowsShellApp>(StringComparer.OrdinalIgnoreCase);
             nint[] pidl = new nint[1];
             var count = 0;
             int nextHr;
-            while ((nextHr = e.Next(1, pidl, out var fetched)) == 0 && fetched == 1)
+            while (true)
             {
+                nextHr = e.Next(1, pidl, out var fetched);
+                if (nextHr == 1) break;
+                if (nextHr != 0) throw new COMException("AppsFolder enumeration incomplete", nextHr);
+                if (fetched != 1) throw new COMException("AppsFolder enumeration incomplete");
                 count++;
                 nint combined = 0;
                 item = 0;
@@ -207,9 +209,12 @@ internal sealed class WindowsAppsShell : IWindowsAppsShell
                     var itemIid = typeof(IShellItem).GUID;
                     var childHr = Shell32.SHCreateItemFromIDList(combined, ref itemIid, out item);
                     if (childHr < 0 || item == 0)
-                        continue;
-                    var shellItem = (IShellItem)Marshal.GetObjectForIUnknown(item);
+                        throw new COMException("AppsFolder item creation failed", childHr);
+                    var itemPointer = item;
                     item = 0;
+                    IShellItem shellItem;
+                    try { shellItem = (IShellItem)Marshal.GetObjectForIUnknown(itemPointer); }
+                    finally { if (itemPointer != 0) Marshal.Release(itemPointer); }
                     try
                     {
                         var name = DisplayName(shellItem);
@@ -228,7 +233,7 @@ internal sealed class WindowsAppsShell : IWindowsAppsShell
             }
             return found.Values.OrderBy(a => a.Name, StringComparer.OrdinalIgnoreCase).ToList();
         }
-        catch { return []; }
+        catch { throw; }
         finally
         {
             if (e is not null) Marshal.ReleaseComObject(e);
@@ -279,113 +284,28 @@ internal sealed class WindowsAppsShell : IWindowsAppsShell
 
     private static byte[]? ReadIcon(string appUserModelId)
     {
-        nint appsPidl = 0, desktop = 0, appsFolder = 0, item = 0;
-        IShellFolder? desktopFolder = null;
-        IShellFolder? folder = null;
-        IEnumIDList? e = null;
+        nint factoryPtr = 0;
+        IShellItemImageFactory? factory = null;
         try
         {
-            if (Shell32.SHParseDisplayName(@"shell:AppsFolder", 0, out appsPidl, 0, out _) < 0 || appsPidl == 0)
-                return null;
-            if (Shell32.SHGetDesktopFolder(out desktop) < 0 || desktop == 0)
-                return null;
-            desktopFolder = (IShellFolder)Marshal.GetObjectForIUnknown(desktop);
-            desktop = 0;
-            var shellFolderIid = typeof(IShellFolder).GUID;
-            if (desktopFolder.BindToObject(appsPidl, 0, ref shellFolderIid, out appsFolder) < 0 || appsFolder == 0)
-                return null;
-            folder = (IShellFolder)Marshal.GetObjectForIUnknown(appsFolder);
-            appsFolder = 0;
-            if (folder.EnumObjects(0, SHCONTF_FOLDERS | SHCONTF_NONFOLDERS, out e) < 0 || e is null)
-                return null;
-
-            nint[] pidl = new nint[1];
-            while (e.Next(1, pidl, out var fetched) == 0 && fetched == 1)
-            {
-                nint combined = 0;
-                item = 0;
-                IShellItem? shellItem = null;
-                IShellItemImageFactory? factory = null;
-                try
-                {
-                    combined = Shell32.ILCombine(appsPidl, pidl[0]);
-                    if (combined == 0) continue;
-                    var itemIid = typeof(IShellItem).GUID;
-                    if (Shell32.SHCreateItemFromIDList(combined, ref itemIid, out item) < 0 || item == 0)
-                        continue;
-                    shellItem = (IShellItem)Marshal.GetObjectForIUnknown(item);
-                    item = 0;
-                    var rawParsing = ParsingName(shellItem);
-                    var propertyIdentity = AppUserModelId(shellItem);
-                    if (!string.Equals(propertyIdentity, appUserModelId, StringComparison.OrdinalIgnoreCase)
-                        && !string.Equals(rawParsing, appUserModelId, StringComparison.OrdinalIgnoreCase)
-                        && !string.Equals(WindowsAppCatalog.IdentityFromParsingName(rawParsing), appUserModelId, StringComparison.OrdinalIgnoreCase))
-                        continue;
-
-                    factory = CreateImageFactory(appUserModelId, propertyIdentity, rawParsing);
-                    if (factory is null)
-                        return null;
-                    var imageHr = factory.GetImage(new SIZE { cx = 96, cy = 96 }, SIIGBF_ICONONLY, out var bitmap);
-                    if (imageHr < 0 || bitmap == 0)
-                        return null;
-                    try
-                    {
-                        using var image = System.Drawing.Bitmap.FromHbitmap(bitmap);
-                        using var stream = new MemoryStream();
-                        image.Save(stream, System.Drawing.Imaging.ImageFormat.Png);
-                        return stream.ToArray();
-                    }
-                    finally { Gdi32.DeleteObject(bitmap); }
-                }
-                finally
-                {
-                    if (factory is not null) Marshal.ReleaseComObject(factory);
-                    if (shellItem is not null) Marshal.ReleaseComObject(shellItem);
-                    if (item != 0) Marshal.Release(item);
-                    if (combined != 0) Marshal.FreeCoTaskMem(combined);
-                    if (pidl[0] != 0) Marshal.FreeCoTaskMem(pidl[0]);
-                    pidl[0] = 0;
-                }
-            }
-            return null;
+            var iid = typeof(IShellItemImageFactory).GUID;
+            var hr = Shell32.SHCreateItemFromParsingName(WindowsAppCatalog.AppsFolderPrefix + appUserModelId, 0, ref iid, out factoryPtr);
+            if (hr < 0 || factoryPtr == 0) return null;
+            var pointer = factoryPtr;
+            factoryPtr = 0;
+            try { factory = (IShellItemImageFactory)Marshal.GetObjectForIUnknown(pointer); }
+            finally { if (pointer != 0) Marshal.Release(pointer); }
+            hr = factory.GetImage(new SIZE { cx = 96, cy = 96 }, SIIGBF_ICONONLY, out var bitmap);
+            if (hr < 0 || bitmap == 0) return null;
+            try { return WindowsBitmap.BitmapToPng(bitmap); }
+            finally { Gdi32.DeleteObject(bitmap); }
         }
-        catch { return null; }
+        catch { throw; }
         finally
         {
-            if (e is not null) Marshal.ReleaseComObject(e);
-            if (folder is not null) Marshal.ReleaseComObject(folder);
-            if (desktopFolder is not null) Marshal.ReleaseComObject(desktopFolder);
-            if (desktop != 0) Marshal.Release(desktop);
-            if (appsPidl != 0) Marshal.FreeCoTaskMem(appsPidl);
-            if (appsFolder != 0) Marshal.Release(appsFolder);
-            if (item != 0) Marshal.Release(item);
+            if (factory is not null) Marshal.ReleaseComObject(factory);
+            if (factoryPtr != 0) Marshal.Release(factoryPtr);
         }
-    }
-
-    private static IShellItemImageFactory? CreateImageFactory(string appUserModelId, string? propertyIdentity, string? rawParsing)
-    {
-        var candidates = new[] {
-            @"shell:AppsFolder\" + appUserModelId,
-            propertyIdentity is null ? null : @"shell:AppsFolder\" + propertyIdentity,
-            rawParsing,
-            rawParsing is null ? null : @"shell:AppsFolder\" + rawParsing,
-        }.Where(v => !string.IsNullOrWhiteSpace(v)).Distinct(StringComparer.OrdinalIgnoreCase);
-        foreach (var parsingName in candidates)
-        {
-            nint factoryPtr = 0;
-            try
-            {
-                var iid = typeof(IShellItemImageFactory).GUID;
-                var hr = Shell32.SHCreateItemFromParsingName(parsingName!, 0, ref iid, out factoryPtr);
-                if (hr < 0 || factoryPtr == 0)
-                    continue;
-                var factory = (IShellItemImageFactory)Marshal.GetObjectForIUnknown(factoryPtr);
-                factoryPtr = 0;
-                return factory;
-            }
-            finally { if (factoryPtr != 0) Marshal.Release(factoryPtr); }
-        }
-        return null;
     }
 
     private static string? ParsingName(IShellItem item)
@@ -459,7 +379,7 @@ internal sealed class WindowsAppsShell : IWindowsAppsShell
         public PROPERTYKEY(Guid formatId, uint propertyId) { fmtid = formatId; pid = propertyId; }
     }
 
-    [StructLayout(LayoutKind.Explicit, Size = 16)]
+    [StructLayout(LayoutKind.Explicit, Size = 24)]
     private struct PROPVARIANT
     {
         [FieldOffset(0)] public ushort vt;
@@ -468,6 +388,7 @@ internal sealed class WindowsAppsShell : IWindowsAppsShell
         [FieldOffset(6)] public ushort reserved3;
         [FieldOffset(8)] public nint pointer;
         [FieldOffset(8)] public ulong scalar;
+        [FieldOffset(16)] public long unionHigh;
     }
 
     private static class Ole32

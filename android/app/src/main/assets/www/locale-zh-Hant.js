@@ -2326,7 +2326,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Task Runner": "任務執行器",
       "Temperature": "溫度",
       "The PC did not answer": "電腦沒有回應",
-      "The apps list is available on Windows, macOS and Linux": "應用程式列表目前可在 Windows, macOS 和 Linux 上使用",
+      "The apps list is available on Windows, macOS and Linux": "應用程式列表可在 Windows、macOS 和 Linux 上使用",
       "The computer did not answer": "電腦沒有回答",
       "The conversation is off. Turn it on in Settings › Claude Code › Show the conversation on the phone.": "對話功能已關閉。請到「設定 › Claude Code › 在手機上顯示對話」開啟。",
       "Time": "時間",

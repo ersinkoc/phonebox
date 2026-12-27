@@ -2441,7 +2441,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Task Runner": "작업 실행기",
       "Temperature": "온도",
       "The PC did not answer": "PC가 응답하지 않았습니다",
-      "The apps list is available on Windows, macOS and Linux": "앱 목록은 현재 Windows, macOS와 Linux에서 사용할 수 있습니다.",
+      "The apps list is available on Windows, macOS and Linux": "앱 목록은 Windows, macOS 및 Linux에서 사용할 수 있습니다.",
       "The computer did not answer": "컴퓨터가 응답하지 않았습니다",
       "The conversation is off. Turn it on in Settings › Claude Code › Show the conversation on the phone.": "대화가 꺼져 있습니다. 설정 › Claude Code › 핸드폰에서 대화 보기에서 켜십시오.",
       "Time": "시간",
