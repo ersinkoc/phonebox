@@ -6810,16 +6810,19 @@ function applyEInk(enabled) {
 // A rect read forces a layout, and emit('fast') has just run the widgets that change the page, so probing the pulsing
 // elements on every tick costs the panel a reflow four times a second while it is awake. Probe at most once a second and
 // step the classes on every tick instead. Matching a selector forces no layout, so the two things that decide whether a
-// probe can see a pulse at all - how many pulses exist and which stack card is the shown one - are compared on every
+// probe can see a pulse at all - how many pulses exist and which stack cards are the shown ones - are compared on every
 // tick and probe at once when they change: a pulse that appears or moves card starts on the next tick. A pulse that only
 // comes into view (an open sub page, a scroll) waits for the next probe, never more than a second.
-let pulseSeen = false, pulseProbedAt = -Infinity, pulseCount = -1, pulseCard = null;
+let pulseSeen = false, pulseProbedAt = -Infinity, pulseCount = -1, pulseCards = null;
 function beat() {
   // a for..of leaves the NodeList as it is; spreading it built an array every 250 ms
   const found = document.querySelectorAll(PULSING);
-  const card = document.querySelector('.stack-item.active');
+  // every stack keeps its own active card, so the whole list is compared, not the first one in the document
+  const cards = document.querySelectorAll('.stack-item.active');
   const at = performance.now();
-  if (found.length !== pulseCount || card !== pulseCard) { pulseCount = found.length; pulseCard = card; pulseProbedAt = -Infinity; }
+  let moved = found.length !== pulseCount || pulseCards === null || cards.length !== pulseCards.length;
+  if (!moved) for (let i = 0; i < cards.length; i++) if (cards[i] !== pulseCards[i]) { moved = true; break; }
+  if (moved) { pulseCount = found.length; pulseCards = [...cards]; pulseProbedAt = -Infinity; }
   if (at - pulseProbedAt >= 1000) {
     pulseProbedAt = at;
     pulseSeen = false;

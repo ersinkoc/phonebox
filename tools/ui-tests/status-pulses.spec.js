@@ -154,3 +154,20 @@ test('the beat probes the pulsing elements once a second, not on every tick', as
   const count = await page.evaluate(() => window.__probeCount);
   expect(count, 'EXPECTED: at most a probe a second | ACTUAL: ' + count + ' rect reads in 4 s').toBeLessThanOrEqual(5);
 });
+// Every stack keeps its own active card, so a pulse can be revealed by a stack other than the first one in the document.
+test('a pulse a later stack reveals starts on the next tick', async ({ page }) => {
+  await load(page);
+  const IDLE = '<div class="sess idle"><span class="st"></span></div>';
+  // the first stack keeps its active card; the second one shows the waiting dot on its other card
+  await mount(page, STACK(IDLE, IDLE) + STACK(IDLE, DOT));
+  await page.clock.runFor(1250); // the last probe has just run and found nothing to pulse
+  const idle = await page.evaluate(() => document.documentElement.className);
+  await page.evaluate(() => {
+    const stack = document.querySelectorAll('#pulse-fixture .w-stack')[1];
+    const items = stack.querySelectorAll('.stack-item');
+    items[0].classList.remove('active');
+    items[1].classList.add('active');
+  });
+  await page.clock.runFor(500); // two ticks: the first step of the beat is the one that turns beat-2 on
+  expect(await page.evaluate(() => document.documentElement.className)).not.toBe(idle);
+});
