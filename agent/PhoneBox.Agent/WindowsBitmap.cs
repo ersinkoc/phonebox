@@ -1,3 +1,4 @@
+#if WINDOWS
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
@@ -6,7 +7,6 @@ namespace PhoneBox.Agent;
 
 internal static class WindowsBitmap
 {
-    internal static string? LastFailure;
     [DllImport("gdi32.dll")]
     private static extern int GetObject(nint h, int c, ref BITMAP pv);
     [DllImport("gdi32.dll")]
@@ -21,17 +21,16 @@ internal static class WindowsBitmap
 
     internal static byte[]? BitmapToPng(nint bitmap)
     {
-        LastFailure = null;
         var info = new BITMAP();
-        if (GetObject(bitmap, Marshal.SizeOf(info), ref info) == 0) { LastFailure = "GetObject"; return null; }
-        if (info.width <= 0 || info.height <= 0) { LastFailure = "dimensions"; return null; }
+        if (GetObject(bitmap, Marshal.SizeOf(info), ref info) == 0) return null;
+        if (info.width <= 0 || info.height <= 0) return null;
         var dc = CreateCompatibleDC(nint.Zero);
-        if (dc == nint.Zero) { LastFailure = "CreateDC"; return null; }
+        if (dc == nint.Zero) return null;
         nint old = 0;
         try
         {
             old = SelectObject(dc, bitmap);
-            if (old == nint.Zero) { LastFailure = "SelectObject"; return null; }
+            if (old == nint.Zero) return null;
             var width = info.width;
             var height = Math.Abs(info.height);
             var stride = (width * 4 + 3) & ~3;
@@ -48,13 +47,9 @@ internal static class WindowsBitmap
             {
                 bmi.biHeight = height;
                 if (GetDIBits(dc, bitmap, 0, (uint)height, pixels, ref bmi, 0) == 0)
-                {
-                    LastFailure = "GetDIBitsBottomUp";
                     return null;
-                }
                 return PngFromBgra(pixels, width, height, stride, true);
             }
-            LastFailure = null;
             return PngFromBgra(pixels, width, height, stride, false);
         }
         finally
@@ -118,3 +113,4 @@ internal static class WindowsBitmap
         public uint biClrImportant;
     }
 }
+#endif

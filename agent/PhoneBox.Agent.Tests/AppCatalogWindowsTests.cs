@@ -1,16 +1,18 @@
 using Xunit;
+#if WINDOWS
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
+#endif
 
 namespace PhoneBox.Agent.Tests;
 
 public sealed class AppCatalogWindowsTests
 {
+#if WINDOWS
     [Fact]
     public void ProductionNativeBitmapToPngPreservesTransparentCorner()
     {
-        if (!OperatingSystem.IsWindows()) return;
         var dc = NativeGdi.CreateCompatibleDC(nint.Zero);
         Assert.NotEqual(nint.Zero, dc);
         nint pixels = 0;
@@ -48,8 +50,8 @@ public sealed class AppCatalogWindowsTests
             Assert.NotEqual(0, testResult);
             NativeGdi.SelectObject(dc, old);
             var png = WindowsBitmap.BitmapToPng(bitmap);
-            Assert.True(png is not null, WindowsBitmap.LastFailure ?? "unknown");
-            Assert.Equal((byte)0x89, png![0]);
+            Assert.NotNull(png);
+            Assert.Equal((byte)0x89, png[0]);
             Assert.Equal((byte)0x50, png[1]);
             using var decoded = new Bitmap(new MemoryStream(png));
             Assert.Equal(2, decoded.Width);
@@ -65,6 +67,7 @@ public sealed class AppCatalogWindowsTests
             NativeGdi.DeleteObject(bitmap);
         }
     }
+#endif
 
     [Fact]
     public void StaWorkerSharesOneTimeoutBetweenGateWaitAndExecution()
@@ -156,10 +159,10 @@ public sealed class AppCatalogWindowsTests
         Assert.Fail("STA gate did not recover");
     }
 
+#if WINDOWS
     [Fact]
     public void NativeBitmapPngHasTransparentCorner()
     {
-        if (!OperatingSystem.IsWindows()) return;
         var bgra = new byte[] { 0, 0, 0, 0, 255, 0, 0, 255 };
         var png = WindowsBitmap.PngFromBgra(bgra, 2, 1, 8, false);
         using var stream = new MemoryStream(png);
@@ -170,7 +173,6 @@ public sealed class AppCatalogWindowsTests
     [Fact]
     public void PremultipliedSemiTransparentPixelsArePreserved()
     {
-        if (!OperatingSystem.IsWindows()) return;
         var bgra = new byte[] { 64, 32, 16, 128 };
         using var image = WindowsBitmap.BitmapFromBgra(bgra, 1, 1, 4, false);
         var bits = image.LockBits(new Rectangle(0, 0, 1, 1), ImageLockMode.ReadOnly, PixelFormat.Format32bppPArgb);
@@ -182,7 +184,6 @@ public sealed class AppCatalogWindowsTests
     [Fact]
     public void BottomUpRowsAreOrientedTopDown()
     {
-        if (!OperatingSystem.IsWindows()) return;
         var bgra = new byte[] { 1, 2, 3, 255, 4, 5, 6, 255 };
         using var image = WindowsBitmap.BitmapFromBgra(bgra, 1, 2, 4, true);
         var bits = image.LockBits(new Rectangle(0, 0, 1, 2), ImageLockMode.ReadOnly, PixelFormat.Format32bppPArgb);
@@ -190,6 +191,26 @@ public sealed class AppCatalogWindowsTests
         try { Marshal.Copy(bits.Scan0, pixels, 0, 8); } finally { image.UnlockBits(bits); }
         Assert.Equal([4, 5, 6, 255, 1, 2, 3, 255], pixels);
     }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task WindowsIconFailuresAreNegativelyCached(bool timeout)
+    {
+        var shell = new FakeWindowsAppsShell([new WindowsShellApp("Calculator", "Calculator!App")])
+        {
+            IconFailure = timeout ? new TimeoutException() : new COMException()
+        };
+        var catalog = new AppCatalog(null!, Microsoft.Extensions.Logging.Abstractions.NullLogger<AppCatalog>.Instance)
+        {
+            WindowsShell = shell, Roots = [], WarmIcons = false
+        };
+        var id = Assert.Single(catalog.List()).Id;
+        Assert.Null(await catalog.IconAsync(id, CancellationToken.None));
+        Assert.Null(await catalog.IconAsync(id, CancellationToken.None));
+        Assert.Equal(1, shell.IconCalls);
+    }
+#endif
 
     [Fact]
     public void FailedDiscoveryPreservesCatalogButSuccessfulEmptyCatalogDoesNot()
@@ -330,7 +351,14 @@ public sealed class AppCatalogWindowsTests
         internal List<string> Launched { get; } = [];
 
         public IReadOnlyList<WindowsShellApp> Discover() => Apps;
-        public byte[]? Icon(string appUserModelId) => null;
+        internal Exception? IconFailure { get; init; }
+        internal int IconCalls { get; private set; }
+        public byte[]? Icon(string appUserModelId)
+        {
+            IconCalls++;
+            if (IconFailure is not null) throw IconFailure;
+            return null;
+        }
         public bool Launch(string appUserModelId)
         {
             Launched.Add(appUserModelId);
@@ -338,6 +366,7 @@ public sealed class AppCatalogWindowsTests
         }
     }
 
+#if WINDOWS
     private static class NativeGdi
     {
         [DllImport("gdi32.dll")] internal static extern nint CreateCompatibleDC(nint hdc);
@@ -376,4 +405,5 @@ public sealed class AppCatalogWindowsTests
             public uint biClrImportant;
         }
     }
+#endif
 }

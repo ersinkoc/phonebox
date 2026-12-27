@@ -96,8 +96,20 @@ public sealed partial class AppCatalog
     private IEnumerable<WindowsShellApp> ReadWindowsApps(IWindowsAppsShell? shell) =>
         (shell ?? WindowsAppsShell.Instance).Discover();
 
-    private byte[]? WindowsIcon(AppEntry app) =>
-        (WindowsShell ?? WindowsAppsShell.Instance).Icon(app.Path);
+    private byte[]? WindowsIcon(AppEntry app)
+    {
+        try { return (WindowsShell ?? WindowsAppsShell.Instance).Icon(app.Path); }
+        catch (TimeoutException)
+        {
+            LogDiscoveryFailure("icon_timeout");
+            return null;
+        }
+        catch
+        {
+            LogDiscoveryFailure("icon");
+            return null;
+        }
+    }
 
     private bool LaunchWindowsApp(string appUserModelId, CancellationToken ct)
     {
@@ -205,7 +217,8 @@ internal sealed class WindowsAppsShell : IWindowsAppsShell
                 try
                 {
                     combined = Shell32.ILCombine(appsPidl, pidl[0]);
-                    if (combined == 0) continue;
+                    if (combined == 0)
+                        throw new COMException("AppsFolder item combination failed");
                     var itemIid = typeof(IShellItem).GUID;
                     var childHr = Shell32.SHCreateItemFromIDList(combined, ref itemIid, out item);
                     if (childHr < 0 || item == 0)
@@ -233,7 +246,6 @@ internal sealed class WindowsAppsShell : IWindowsAppsShell
             }
             return found.Values.OrderBy(a => a.Name, StringComparer.OrdinalIgnoreCase).ToList();
         }
-        catch { throw; }
         finally
         {
             if (e is not null) Marshal.ReleaseComObject(e);
@@ -262,10 +274,10 @@ internal sealed class WindowsAppsShell : IWindowsAppsShell
 
     private static string? AppUserModelId(IShellItem item)
     {
-        IPropertyStore? store = null;
         try
         {
-            store = (IPropertyStore)item;
+            // The cast shares the caller's shell item RCW. Only the caller releases it.
+            var store = (IPropertyStore)item;
             var key = new PROPERTYKEY(
                 new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3"), 5);
             if (store.GetValue(ref key, out var value) < 0)
@@ -279,7 +291,6 @@ internal sealed class WindowsAppsShell : IWindowsAppsShell
             finally { Ole32.PropVariantClear(ref value); }
         }
         catch { return null; }
-        finally { if (store is not null) Marshal.ReleaseComObject(store); }
     }
 
     private static byte[]? ReadIcon(string appUserModelId)
@@ -300,18 +311,11 @@ internal sealed class WindowsAppsShell : IWindowsAppsShell
             try { return WindowsBitmap.BitmapToPng(bitmap); }
             finally { Gdi32.DeleteObject(bitmap); }
         }
-        catch { throw; }
         finally
         {
             if (factory is not null) Marshal.ReleaseComObject(factory);
             if (factoryPtr != 0) Marshal.Release(factoryPtr);
         }
-    }
-
-    private static string? ParsingName(IShellItem item)
-    {
-        if (item.GetDisplayName(SIGDN_DESKTOPABSOLUTEPARSING, out var ptr) < 0 || ptr == 0) return null;
-        try { return Marshal.PtrToStringUni(ptr); } finally { Marshal.FreeCoTaskMem(ptr); }
     }
 
     private const uint SHCONTF_FOLDERS = 0x20;
@@ -414,6 +418,5 @@ internal sealed class WindowsAppsShell : IWindowsAppsShell
     {
         [DllImport("gdi32.dll")] [return: MarshalAs(UnmanagedType.Bool)] internal static extern bool DeleteObject(nint ho);
     }
-
 }
 #endif
