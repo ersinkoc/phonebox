@@ -83,7 +83,11 @@ if (Want 'agent') {
       --blame-hang-timeout 5m --blame-hang-dump-type none --settings tests/agent/coverage.runsettings --results-directory $dir
     if ($LASTEXITCODE -ne 0) { Write-Host "FAIL agent: dotnet test failed"; $testsFailed = $true }
   }
-  $xml = Get-ChildItem $dir -Recurse -Filter coverage.cobertura.xml -ErrorAction SilentlyContinue | Select-Object -First 1
+  # Windows writes two reports in folders with random names: the whole suite, and the few tests that need the
+  # Windows build of the agent. The gate measures the suite, the one that reaches the most lines.
+  $xml = Get-ChildItem $dir -Recurse -Filter coverage.cobertura.xml -ErrorAction SilentlyContinue |
+    Sort-Object -Descending { [int][regex]::Match((Get-Content $_.FullName -TotalCount 5) -join ' ', 'lines-covered="(\d+)"').Groups[1].Value } |
+    Select-Object -First 1
   if ($xml) {
     $flat = Join-Path $dir 'coverage.cobertura.xml'
     if ($xml.FullName -ne $flat) { Copy-Item $xml.FullName $flat -Force }
