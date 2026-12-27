@@ -110,6 +110,16 @@ test('lines that start together each get their own word times', async ({ page })
   expect(out).toEqual({ One: 1000, Two: 1001, Three: null });
 });
 
+test('lines with the same start and text are estimated, and the same text at another start is not', async ({ page }) => {
+  await page.goto('/panel/');
+  const out = await page.evaluate(async () => {
+    const m = await import('/panel/widgets/lyrics.js');
+    const words = [1000, 4000].map((at) => ({ at, pieces: [{ at, text: 'One ' }, { at: at + 1800, text: 'two' }] }));
+    return m.addWordTimes(m.parseLrc('[00:01.00]One two\n[00:01.00]One two\n[00:04.00]One two'), words).map((l) => [l.ms, !!l.pieces]);
+  });
+  expect(out).toEqual([[1000, false], [1000, false], [4000, true]]);
+});
+
 test('a style lights the words by the times from the file, and by the estimate without them', async ({ page }) => {
   // one line from the start of the song, whose second word comes only after ten minutes
   const show = async (words) => {

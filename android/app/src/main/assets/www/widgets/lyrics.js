@@ -211,7 +211,10 @@ export function timedWords(lines, i) {
   }) };
 }
 
-/** Gives the timed lines the word times that came with them (the agent's `words`), each by its start and text. */
+/**
+ * Gives the timed lines the word times that came with them (the agent's `words`), each by its start and text. Lines alike in
+ * both can't be told apart, and the agent may have left one of them out, so they are estimated.
+ */
 export function addWordTimes(lines, words) {
   if (!Array.isArray(words)) return lines;
   const byLine = new Map(), key = (ms, text) => ms + '\n' + text;
@@ -219,7 +222,9 @@ export function addWordTimes(lines, words) {
     const k = key(w.at, w.pieces.map((p) => p.text).join('').trim());
     if (!byLine.has(k)) byLine.set(k, w.pieces);
   }
-  for (const l of lines) l.pieces = byLine.get(key(l.ms, l.text));
+  const count = new Map();
+  for (const l of lines) { const k = key(l.ms, l.text); count.set(k, (count.get(k) || 0) + 1); }
+  for (const l of lines) { const k = key(l.ms, l.text); l.pieces = count.get(k) === 1 ? byLine.get(k) : undefined; }
   return lines;
 }
 
