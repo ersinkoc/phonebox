@@ -1664,8 +1664,8 @@ export function createLyricsCardStudio(ctx, getStudioDraft) {
     rafId = requestAnimationFrame(() => {
       rafId = 0;
       const sz = currentSize();
-      // Render preview at crisp ~720px max edge for instant 60fps updates
-      const maxPrev = 760;
+      // Render preview at crisp ~540px max edge for fast 60/120fps iOS updates (full-res export still renders full size)
+      const maxPrev = 540;
       const scale = Math.min(1, maxPrev / Math.max(sz.w, sz.h));
       const pw = Math.max(160, Math.round(sz.w * scale));
       const ph = Math.max(160, Math.round(sz.h * scale));
@@ -1792,13 +1792,18 @@ export function createLyricsCardStudio(ctx, getStudioDraft) {
     }
   };
 
+  let lastMetaKey = '';
   async function syncStudioAssets() {
+    let changed = false;
+    const mk = `${media?.title || ''}\n${media?.artist || ''}`;
+    if (mk !== lastMetaKey) { lastMetaKey = mk; changed = true; }
     const cover = artUrlFor(media);
     if (cover !== assets.coverUrl) {
       assets.coverUrl = cover;
       assets.coverImg = await loadImage(cover);
       assets.palette = extractPalette(assets.coverImg);
       state.accentColor = assets.palette[0];
+      changed = true;
     }
     const st = getStudioDraft?.();
     const photos = Array.isArray(st?.photos) ? st.photos : ['', '', ''];
@@ -1807,8 +1812,10 @@ export function createLyricsCardStudio(ctx, getStudioDraft) {
       if (src !== assets.studioSrcs[i]) {
         assets.studioSrcs[i] = src;
         assets.studioImgs[i] = src ? await loadImage(src) : null;
+        changed = true;
       }
     }
+    return changed;
   }
 
   async function loadSongLyrics(force = false) {
@@ -1875,7 +1882,7 @@ export function createLyricsCardStudio(ctx, getStudioDraft) {
       loadSongLyrics(false);
     },
     update() {
-      syncStudioAssets().then(() => scheduleRender());
+      syncStudioAssets().then((changed) => { if (changed) scheduleRender(); });
       loadSongLyrics(false);
     },
     destroy() {
