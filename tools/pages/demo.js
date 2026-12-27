@@ -1712,7 +1712,8 @@
       const proxmox = (s) => ({ name: String(s.name || '').trim() || 'Proxmox', type: 'proxmox', state: on ? 'connected' : 'off', errorKind: null, updated: on ? t - 10000 : null,
         ...(on ? { version: '9.1.2', nodes: [node('pve1', 24, 38.4, 64, 2160000), node('pve2', 9, 11.2, 32, 777600)], guests: machines, guestCount: 7, guestsRunning: 5,
           storages: [{ name: 'backup', node: null, shared: true, used: 5.1 * TB, size: 8 * TB }, { name: 'local', node: 'pve1', shared: false, used: 212 * GB, size: 960 * GB },
-            { name: 'local', node: 'pve2', shared: false, used: 96 * GB, size: 480 * GB }] } : {}) });
+            { name: 'local', node: 'pve2', shared: false, used: 96 * GB, size: 480 * GB }],
+          totals: { cpu: 24, cpuNode: 'pve1', mem: 49.6 * 2 ** 30, memTotal: 96 * 2 ** 30, used: 5.1 * TB + 308 * GB, size: 8 * TB + 1440 * GB } } : {}) });
       return json({ enabled: on, at: t, servers: (k.servers || []).slice(0, 4).map((s, i) => s.type === 'unraid' ? unraid(s) : s.type === 'proxmox' ? proxmox(s) : !on ? { name: String(s.name || '').trim() || 'TrueNAS', type: 'truenas', state: 'off', errorKind: null, updated: null, info: null, pools: null, boot: null, live: null } : {
         name: String(s.name || '').trim() || 'TrueNAS', type: 'truenas', state: 'connected', errorKind: null, updated: t - 20000,
         info: { hostname: i ? 'backup' : 'nas', version: '25.04.2.6', uptimeSec: 1714065 - i * 86400, uptimeAt: t - 20000, model: 'AMD Ryzen 7 5700G with Radeon Graphics', cores: 16, load: [0.57, 0.7, 0.7] },

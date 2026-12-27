@@ -23,7 +23,8 @@ async function open(page, cfg, answer) {
 const GB = 2 ** 30;
 const node = (name, up, more) => ({ name, up, cpu: up ? 10 : null, mem: up ? GB : null, memTotal: up ? 4 * GB : null, uptimeSec: up ? 3600 : null, uptimeAt: 1000, ...more });
 const answer = (more) => ({ name: 'Lab', type: 'proxmox', state: 'connected', errorKind: null, updated: 1000, version: '9.1.2',
-  nodes: [node('pve1', true)], guests: [], guestCount: 0, guestsRunning: 0, storages: [], ...more });
+  nodes: [node('pve1', true)], guests: [], guestCount: 0, guestsRunning: 0, storages: [],
+  totals: { cpu: 10, cpuNode: 'pve1', mem: GB, memTotal: 4 * GB, used: 0, size: 0 }, ...more });
 
 test('the overview: the machines, the busiest node, the memory and space of the cluster, and each node', async ({ page }) => {
   await open(page, config({}));
@@ -57,6 +58,16 @@ test('a node that is down is named and shown as offline, without figures', async
   await expect(card.locator('.tn-meter.guests, .tn-meter.space')).toHaveCount(0); // it has none
 });
 
+test('the figures of the overview are the whole cluster\'s, also when the lists are cut', async ({ page }) => {
+  await open(page, config({}), answer({ nodes: [node('pve1', true), node('pve2', true)], storages: [{ name: 'local', node: 'pve1', shared: false, used: 10e9, size: 100e9 }],
+    totals: { cpu: 97, cpuNode: 'pve40', mem: 30 * GB, memTotal: 40 * GB, used: 600e9, size: 1000e9 } }));
+  const card = page.locator('.w-truenas .tn-card');
+  await expect(card.locator('.tn-meter.cpu .tn-v')).toHaveText('97%');
+  await expect(card.locator('.tn-meter.cpu .tn-s')).toHaveText('pve40');
+  await expect(card.locator('.tn-meter.ram .tn-v')).toHaveText('75%');
+  await expect(card.locator('.tn-meter.space .tn-v')).toHaveText('60%');
+});
+
 test('a single server says how long it is up, and a storage that is almost full needs a look', async ({ page }) => {
   await open(page, config({}), answer({ storages: [{ name: 'local', node: 'pve1', shared: false, used: 95e9, size: 100e9 }] }));
   const card = page.locator('.w-truenas .tn-card');
@@ -68,7 +79,7 @@ test('a single server says how long it is up, and a storage that is almost full 
 
 test('a server that does not answer shows why, and nothing it said before', async ({ page }) => {
   for (const show of ['overview', 'pools', 'docker']) {
-    await open(page, config({ show }), answer({ state: 'error', errorKind: 'role', version: null, nodes: null, guests: null, guestCount: null, guestsRunning: null, storages: null }));
+    await open(page, config({ show }), answer({ state: 'error', errorKind: 'role', version: null, nodes: null, guests: null, guestCount: null, guestsRunning: null, storages: null, totals: null }));
     const card = page.locator('.w-truenas .tn-card');
     await expect(card.locator('.st-error')).toContainText('PVEAuditor');
     await expect(card.locator('.tn-meter, .tn-pool, .tn-app')).toHaveCount(0);

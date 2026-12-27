@@ -9,11 +9,18 @@ namespace PhoneBox.Agent;
 /// (and only the kind of an error), and what the server last said, for a whole cluster at once. Never the address, the
 /// token or the certificate's fingerprint. The lists are there only while the server answers: a widget never shows an
 /// earlier answer's figures as if they were current. <paramref name="GuestCount"/> and <paramref name="GuestsRunning"/>
-/// count every machine, also those past the list's limit.
+/// count every machine, also those past the list's limit, and
+/// <paramref name="Totals"/> covers every node and storage.
 /// </summary>
 public sealed record ProxmoxServerStatus(string Name, string Type, string State, string? ErrorKind, long? Updated, string? Version = null,
     IReadOnlyList<ProxmoxNode>? Nodes = null, IReadOnlyList<ProxmoxGuest>? Guests = null, int? GuestCount = null, int? GuestsRunning = null,
-    IReadOnlyList<ProxmoxStorage>? Storages = null);
+    IReadOnlyList<ProxmoxStorage>? Storages = null, ProxmoxTotals? Totals = null);
+
+/// <summary>
+/// The whole cluster's figures, before the lists are cut: the CPU of its busiest node and that node's name, and the sums of
+/// the memory and the space (of the nodes and storages that say both their use and their size), 0 when none does.
+/// </summary>
+public sealed record ProxmoxTotals(int? Cpu, string? CpuNode, long Mem, long MemTotal, long Used, long Size);
 
 /// <summary>
 /// A node: up, down, or neither known (null). Only a node that is up has figures: the CPU in percent, the memory in bytes,
@@ -53,9 +60,22 @@ internal static class ProxmoxReport
             .OrderBy(g => g.State switch { "RUNNING" => 0, "PAUSED" => 1, "UNKNOWN" => 2, _ => 3 }).ThenBy(g => g.Name, StringComparer.OrdinalIgnoreCase).ToList();
         // without the role to read a node, Proxmox still says that it is up, but gives none of its figures
         var refused = up.Count > 0 && rows["node"].Where(x => Text(x, "status", 16) == "online").All(x => Number(x, "maxcpu") is null);
-        return new ProxmoxAnswer([.. nodes.Take(MaxNodes)], [.. guests.Take(MaxGuests)], guests.Count, guests.Count(g => g.State == "RUNNING"),
-            Storages(rows["storage"], up), refused);
+        var storages = Storages(rows["storage"], up);
+        var busiest = nodes.Where(n => n.Cpu is not null).MaxBy(n => n.Cpu);
+        var withMem = nodes.Where(n => n.Mem is not null && n.MemTotal is not null).ToList();
+        var withSpace = storages.Where(s => s.Used is not null && s.Size is not null).ToList();
+        var totals = new ProxmoxTotals(busiest?.Cpu, busiest?.Name, withMem.Sum(n => n.Mem!.Value), withMem.Sum(n => n.MemTotal!.Value),
+            withSpace.Sum(s => s.Used!.Value), withSpace.Sum(s => s.Size!.Value));
+        return new ProxmoxAnswer(Cut(nodes, MaxNodes, n => n.Up switch { false => 0, null => 1, _ => 2 }), [.. guests.Take(MaxGuests)], guests.Count,
+            guests.Count(g => g.State == "RUNNING"), Cut(storages, MaxStorages, s => s.Used is { } used && s.Size is { } size ? -(double)used / size : 0), totals, refused);
     }
+
+    /// <summary>
+    /// At most <paramref name="max"/> of a list, in its order: those with the lowest <paramref name="rank"/>, so what needs
+    /// a look is never the part left out.
+    /// </summary>
+    private static List<T> Cut<T>(List<T> list, int max, Func<T, double> rank) =>
+        list.Count <= max ? list : [.. list.Select((x, at) => (x, at)).OrderBy(e => rank(e.x)).Take(max).OrderBy(e => e.at).Select(e => e.x)];
 
     private static ProxmoxNode? Node(JsonElement x, long now)
     {
@@ -99,7 +119,7 @@ internal static class ProxmoxReport
             if (at < 0) list.Add(s);
             else if (list[at].Size is null) list[at] = s;
         }
-        return [.. list.OrderBy(s => s.Name, StringComparer.OrdinalIgnoreCase).ThenBy(s => s.Node, StringComparer.OrdinalIgnoreCase).Take(MaxStorages)];
+        return [.. list.OrderBy(s => s.Name, StringComparer.OrdinalIgnoreCase).ThenBy(s => s.Node, StringComparer.OrdinalIgnoreCase)];
     }
 
     /// <summary>The version of <c>/version</c>, such as "9.1.2" or, as its release, "9.1".</summary>
@@ -133,7 +153,7 @@ internal static class ProxmoxReport
 }
 
 /// <summary>One answer's lists; <paramref name="Refused"/> when the token may not read the nodes.</summary>
-internal sealed record ProxmoxAnswer(List<ProxmoxNode> Nodes, List<ProxmoxGuest> Guests, int GuestCount, int GuestsRunning, List<ProxmoxStorage> Storages, bool Refused);
+internal sealed record ProxmoxAnswer(List<ProxmoxNode> Nodes, List<ProxmoxGuest> Guests, int GuestCount, int GuestsRunning, List<ProxmoxStorage> Storages, ProxmoxTotals Totals, bool Refused);
 
 /// <summary>
 /// The Proxmox VE API of one server, any node of a cluster: <c>GET https://host:port/api2/json/…</c> with the token in the
@@ -208,7 +228,7 @@ public sealed class ProxmoxMonitor(ConfigStore config, ILogger<ProxmoxMonitor> l
         // the server's address or token changed and the old link isn't replaced yet: what it read is another server's
         if (link.Signature != TrueNasMonitor.Signature(s)) return new(s.Name!, TrueNasConfig.ProxmoxType, TrueNasMonitor.Connecting, null, null);
         var (state, kind, updated, version, a) = link.Last;
-        return new(s.Name!, TrueNasConfig.ProxmoxType, state, kind, updated, version, a?.Nodes, a?.Guests, a?.GuestCount, a?.GuestsRunning, a?.Storages);
+        return new(s.Name!, TrueNasConfig.ProxmoxType, state, kind, updated, version, a?.Nodes, a?.Guests, a?.GuestCount, a?.GuestsRunning, a?.Storages, a?.Totals);
     }
 
     protected override async Task ExecuteAsync(CancellationToken ct)

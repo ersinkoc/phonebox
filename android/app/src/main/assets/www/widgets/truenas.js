@@ -681,18 +681,16 @@ const busyTone = (pc) => (pc >= FULL ? 'warn' : 'ok');
 function pOverview(s) {
   const rows = pFrame(s, pVersion(s));
   if (!s.nodes) return card(rows);
-  const { nodes, storages } = s, up = nodes.filter((n) => n.up);
+  const { nodes, storages, totals } = s; // the lists may be cut (what needs a look is in them), the totals cover all
   const bad = nodes.filter((n) => n.up === false).map((n) => n.name), unk = nodes.filter((n) => n.up == null).map((n) => n.name);
   const warn = storages.filter((x) => storageTone(x) === 'warn').map((x) => storageName(s, x));
   const verdict = [bad.length ? 'err' : warn.length ? 'warn' : unk.length ? 'unk' : 'ok',
     bad.length || warn.length ? t('w.truenas.attention', { names: [...bad, ...warn].join(', ') })
       : unk.length ? t('w.truenas.unknown', { names: unk.join(', ') }) : t('w.truenas.pve.healthy')];
-  const sum = (list, key) => list.reduce((n, x) => n + x[key], 0);
-  const known = storages.filter((x) => x.used != null && x.size > 0), used = sum(known, 'used'), total = sum(known, 'size');
+  const { used, size: total, mem, memTotal } = totals;
   const space = pct(used, total), full = space != null && space >= FULL;
   // a cluster's CPU is its busiest node's: an average would hide the one that is full
-  const busiest = up.filter((n) => n.cpu != null).sort((a, b) => b.cpu - a.cpu)[0];
-  const withMem = up.filter((n) => n.mem != null && n.memTotal), mem = sum(withMem, 'mem'), memTotal = sum(withMem, 'memTotal'), memPct = pct(mem, memTotal);
+  const busiest = totals.cpu != null ? { cpu: totals.cpu, name: totals.cpuNode } : null, memPct = pct(mem, memTotal);
   const line = (text) => opt(h('span', 'tn-s', text || '\u00a0'), 6);
   const panels = nodes.length < 2 ? [] : nodes.map((n, i) => {
     const share = pct(n.mem, n.memTotal);
