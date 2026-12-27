@@ -814,9 +814,9 @@ public sealed class RuleEngine(ConfigStore config, PushStore push, SessionMonito
     public static bool Compare(JsonElement d, string op, string? arg)
     {
         var text = d.ValueKind == JsonValueKind.Object && d.TryGetProperty("value", out var inner) ? inner : d;
-        double? num = text.ValueKind == JsonValueKind.Number ? text.GetDouble()
-            : text.ValueKind == JsonValueKind.String && double.TryParse(text.GetString(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var n) ? n : null;
-        var argNum = double.TryParse(arg, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var a) ? a : (double?)null;
+        double? num = text.ValueKind == JsonValueKind.Number && text.GetDouble() is var jn && double.IsFinite(jn) ? jn
+            : text.ValueKind == JsonValueKind.String && double.TryParse(text.GetString(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var n) && double.IsFinite(n) ? n : null;
+        var argNum = double.TryParse(arg, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var a) && double.IsFinite(a) ? a : (double?)null;
         var str = text.ValueKind == JsonValueKind.String ? text.GetString() ?? "" : text.ToString();
         return op switch
         {
