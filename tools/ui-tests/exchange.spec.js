@@ -151,6 +151,32 @@ test('central-bank providers make no request while their switches are off', asyn
 });
 
 
+test('switching a central bank on shows its currency although it is not in the list', async ({ page }) => {
+  const open = async (options) => {
+    await page.addInitScript((value) => {
+      localStorage.setItem('cfg', value);
+      localStorage.setItem('pb-demo-config', value);
+    }, JSON.stringify({
+      night: { enabled: false }, rules: [], shortcuts: [],
+      pages: [{ id: 'switched-on', title: 'Exchange', widgets: [{ id: 'rates', type: 'exchange', x: 0, y: 0, w: 12, h: 6, options }] }],
+    }));
+    await page.goto('/panel/');
+  };
+  await page.route('https://api.frankfurter.dev/**', route => route.fulfill({
+    json: { rates: { '2026-11-12': { EUR: 0.9, TRY: 40, GBP: 0.8 }, '2026-11-13': { EUR: 0.9, TRY: 40, GBP: 0.8 } } },
+  }));
+  await page.route('**/XML_valFull.asp', route => route.fulfill({ contentType: 'application/xml',
+    body: '<Valuta><Item ID="R01235"><Nominal>1</Nominal><ISO_Char_Code>USD</ISO_Char_Code></Item></Valuta>' }));
+  await page.route('**/XML_dynamic.asp**', route => route.fulfill({ contentType: 'application/xml',
+    body: '<ValCurs><Record Date="12.11.2026"><Nominal>1</Nominal><Value>81,00</Value></Record><Record Date="13.11.2026"><Nominal>1</Nominal><Value>81,00</Value></Record></ValCurs>' }));
+  const names = page.locator('[data-id="switched-on"] .fx-i b');
+  await open({ cbr: true }); // the widget as it is added, with only the switch turned on
+  await expect(names).toHaveText(['TRY', 'USD', 'GBP', 'RUB']);
+  await expect(page.locator('[data-id="switched-on"] .fx-i').filter({ hasText: 'RUB' }).locator('.fx-v')).toHaveText('90.00');
+  await open({ base: 'RUB', symbols: ['USD'], cbr: true }); // the base itself is not listed again
+  await expect(names).toHaveText(['USD']);
+});
+
 test('CBR history is normalized by nominal and inverted for RUB as base', async ({ page }) => {
   const config = JSON.stringify({
     night: { enabled: false }, rules: [], shortcuts: [],

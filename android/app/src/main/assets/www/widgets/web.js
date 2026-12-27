@@ -131,6 +131,9 @@ W.exchange = {
     const useCbr = o.cbr === true;
     const useBcra = o.bcra === true;
     const useBanrep = o.banrep === true;
+    // switching a central bank on shows its currency, also when nobody added it to the list (#2606)
+    for (const [on, currency] of [[useCbr, 'RUB'], [useBcra, 'ARS'], [useBanrep, 'COP']])
+      if (on && currency !== base && !syms.includes(currency)) syms.push(currency);
     let alive = true;
     const list = h('div', 'fx-list', h('div', 'empty', t('w.loading')));
     const subtitle = h('span', 'w-sub', '');
