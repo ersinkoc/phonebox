@@ -71,3 +71,55 @@ test('the words of a line light one after the other, a longer word taking longer
   expect(out.last).toBeGreaterThan(500);
   expect(out.long).toBeLessThanOrEqual(7000); // a very long line is not stretched over the whole break
 });
+
+test('word times from a file place the words: whole words, syllables, several at once, and Japanese letters', async ({ page }) => {
+  const out = await helpers(page, (m) => {
+    const line = (text, pieces, next) => {
+      const lines = m.addWordTimes(m.parseLrc(`[00:10.00]${text}${next ? `\n[00:${next}.00]next` : ''}`), [{ at: 10000, pieces: pieces.map(([at, t]) => ({ at, text: t })) }]);
+      const w = m.timedWords(lines, 0);
+      return w && w.ws.map((x) => [x.text, Math.round(10000 + x.at * w.span)]).concat([['end', 10000 + w.span]]);
+    };
+    return {
+      words: line('One more time', [[10000, 'One '], [10500, 'more '], [12000, 'time'], [13000, '']], 20),
+      syllables: line('Hello you', [[10200, 'Hel'], [10600, 'lo '], [11000, 'you'], [11500, '']], 20),
+      together: line('la di da', [[10000, 'la di '], [12000, 'da'], [12500, '']], 20), // "di" is half-way through its piece
+      japanese: line('君の名前', [[10000, '君の'], [11000, '名前'], [12000, '']], 20),
+      open: line('One more', [[10000, 'One '], [10500, 'more']], 11), // no end of its own: never past the next line
+      other: line('One more', [[10000, 'Two '], [10500, 'more']], 20), // not this line's words
+      missing: line('One more', [], 20),
+    };
+  });
+  expect(out.words).toEqual([['One', 10000], ['more', 10500], ['time', 12000], ['end', 13000]]);
+  expect(out.syllables).toEqual([['Hello', 10200], ['you', 11000], ['end', 11500]]);
+  expect(out.together).toEqual([['la', 10000], ['di', 11000], ['da', 12000], ['end', 12500]]);
+  expect(out.japanese).toEqual([['君', 10000], ['の', 10500], ['名', 11000], ['前', 11500], ['end', 12000]]);
+  expect(out.open.slice(0, 2)).toEqual([['One', 10000], ['more', 10500]]);
+  expect(out.open[2][1]).toBeLessThanOrEqual(11000);
+  expect(out.other).toBe(null);
+  expect(out.missing).toBe(null);
+});
+
+test('a style lights the words by the times from the file, and by the estimate without them', async ({ page }) => {
+  // one line from the start of the song, whose second word comes only after ten minutes
+  const show = async (words) => {
+    await page.unrouteAll();
+    await page.route('**/demo.js*', async (route) => {
+      const res = await route.fetch();
+      const answer = JSON.stringify({ status: 'ok', synced: '[00:00.00]Wait forever', source: 'file', words });
+      const body = (await res.text()).replace("if (path === '/api/lyrics') {", `if (path === '/api/lyrics') { return json(${answer});`);
+      await route.fulfill({ response: res, body });
+    });
+    await page.addInitScript(() => {
+      localStorage.setItem('pb.hw', '1');
+      localStorage.setItem('pb-demo-config', JSON.stringify({ night: { enabled: false }, rules: [], shortcuts: [], display: { language: 'en' }, lyrics: { folder: '/music' },
+        pages: [{ id: 'p', title: 'P', enabled: true, widgets: [{ id: 'l', type: 'lyrics', x: 0, y: 0, w: 12, h: 6, options: { style: 'sing' } }] }] }));
+    });
+    await page.goto('/panel/');
+    await expect(page.locator('.w-lyrics .st')).toHaveCount(1);
+  };
+  const now = page.locator('.w-lyrics .st .now');
+  await show([{ at: 0, pieces: [{ at: 0, text: 'Wait ' }, { at: 600000, text: 'forever' }] }]);
+  await expect(now).toContainText('Wait');
+  await show(null);
+  await expect(now).toContainText('forever');
+});
