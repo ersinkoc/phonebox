@@ -834,7 +834,8 @@ export function createPwaLyricsController(box, ctx, createStandard, createBrat) 
   picTabBtn.innerHTML = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg><span>Lyrics Pic</span>';
   const tabBar = h('div', 'lyc-tabs', stageTabBtn, picTabBtn);
 
-  const stagePane = h('div', 'lyc-pane', previewCard, actionsBar, comboCard, waveCard, mixCard, canvasBox, tuneCard, fileInput);
+  const stageControls = h('div', 'lyc-controls-col', actionsBar, comboCard, waveCard, mixCard, canvasBox, tuneCard, fileInput);
+  const stagePane = h('div', 'lyc-pane', previewCard, stageControls);
   const picStudio = createLyricsCardStudio(ctx, () => draft);
   picStudio.el.hidden = true;
 

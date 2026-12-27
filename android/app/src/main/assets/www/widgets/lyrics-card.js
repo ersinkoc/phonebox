@@ -242,7 +242,7 @@ function renderLyricsCard(canvas, st, assets) {
 
   // 1. Background Layer
   const zoom = Math.max(1, (st.zoom || 100) / 100);
-  const blurPx = Math.round(((st.bgMode === 'ambient' ? Math.max(26, st.blur) : st.blur) / 1080) * minDim);
+  const blurPx = Math.round(((st.blur ?? 0) / 1080) * minDim);
 
   if (st.bgMode === 'solid') {
     const grad = ctx.createLinearGradient(0, 0, W, H);
@@ -325,7 +325,7 @@ function renderLyricsCard(canvas, st, assets) {
         ctx.fill();
         ctx.shadowColor = 'transparent';
         ctx.clip();
-        drawCoverImage(ctx, im, -sp.s / 2, -sp.s / 2, sp.s, sp.s, 1.02);
+        drawCoverImage(ctx, im, -sp.s / 2, -sp.s / 2, sp.s, sp.s, Math.max(1.02, zoom));
         ctx.strokeStyle = 'rgba(255,255,255,0.18)';
         ctx.lineWidth = Math.max(2, minDim * 0.003);
         ctx.stroke();
@@ -881,12 +881,13 @@ export function createLyricsCardStudio(ctx, getStudioDraft) {
   previewCanvas.className = 'lyp-canvas';
   const dimBadge = h('span', 'lyp-dim-badge', '1080 × 1920 · 9:16');
   const stageFrame = h('div', 'lyp-stage-frame', previewCanvas, dimBadge);
+  stageFrame.title = 'Tap to expand / compact preview';
   const statusLine = h('div', 'lyp-status', '');
 
   const saveBtn = document.createElement('button');
   saveBtn.type = 'button';
   saveBtn.className = 'lyp-btn primary';
-  saveBtn.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span>Save Pic</span>';
+  saveBtn.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span>Save Image</span>';
 
   const shareBtn = document.createElement('button');
   shareBtn.type = 'button';
@@ -910,9 +911,15 @@ export function createLyricsCardStudio(ctx, getStudioDraft) {
 
   const previewCard = h('div', 'lyc-card lyp-preview-card',
     stageFrame,
-    h('div', 'lyp-export-row', saveBtn, shareBtn, copyBtn, fmtToggle),
-    statusLine,
+    h('div', 'lyp-preview-side',
+      h('div', 'lyp-export-row', saveBtn, shareBtn, copyBtn, fmtToggle),
+      statusLine,
+    ),
   );
+  stageFrame.onclick = () => {
+    haptic();
+    previewCard.classList.toggle('lyp-expanded');
+  };
 
   // --- 2. Line Picker Card ---
   const pickCount = h('small', '', 'Tap lines to select');
@@ -1143,6 +1150,8 @@ export function createLyricsCardStudio(ctx, getStudioDraft) {
         return;
       }
       state.bgMode = m.id;
+      if (m.id === 'ambient' && state.blur < 12) state.blur = 26;
+      else if (m.id === 'cover' && state.blur === 24) state.blur = 0;
       paintStyleControls();
       scheduleRender();
     };
@@ -1303,7 +1312,8 @@ export function createLyricsCardStudio(ctx, getStudioDraft) {
     h('div', 'lyp-meta-inputs', titleInput, artistInput),
   );
 
-  root.append(previewCard, pickerCard, sizeCard, bgCard, typoCard);
+  const controlsCol = h('div', 'lyp-controls-col', pickerCard, sizeCard, bgCard, typoCard);
+  root.append(previewCard, controlsCol);
 
   // --- Helpers ---
   function setStatus(msg) {
@@ -1507,10 +1517,22 @@ export function createLyricsCardStudio(ctx, getStudioDraft) {
 
   function syncSelectedText() {
     if (manualEdit) return;
+    const prevLines = (state.linesText || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
     const ordered = [...selectedIdx].sort((a, b) => a - b);
-    state.linesText = ordered.map((i) => songLines[i]?.text || '').filter(Boolean).join('\n');
+    const nextLines = ordered.map((i) => songLines[i]?.text || '').filter(Boolean);
+    // Preserve word styles for lines that remain in the selection
+    const nextStyles = {};
+    nextLines.forEach((txt, newLi) => {
+      const oldLi = prevLines.indexOf(txt);
+      if (oldLi < 0) return;
+      for (const [k, v] of Object.entries(state.wordStyles)) {
+        const [li, wi] = k.split(':').map(Number);
+        if (li === oldLi) nextStyles[`${newLi}:${wi}`] = v;
+      }
+    });
+    state.linesText = nextLines.join('\n');
     customTextarea.value = state.linesText;
-    state.wordStyles = {};
+    state.wordStyles = nextStyles;
     activeWord = null;
     pickCount.textContent = ordered.length ? `${ordered.length} line${ordered.length === 1 ? '' : 's'} selected` : 'Tap lines to select';
     paintWordEditor();
@@ -1678,23 +1700,39 @@ export function createLyricsCardStudio(ctx, getStudioDraft) {
     return `${base}-${sz.w}x${sz.h}.${ext}`;
   }
 
+  const isMobileTouch = () => /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || '')
+    || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
   saveBtn.onclick = async () => {
     haptic();
     saveBtn.disabled = true;
     setStatus('Rendering full resolution…');
     try {
-      const { blob, sz } = await renderFullBlob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = buildFilename(sz);
-      document.body.append(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 4000);
-      setStatus(`Saved ${sz.w}×${sz.h} ${state.format.toUpperCase()}`);
-    } catch (_) {
-      setStatus('Could not export image');
+      const { blob, sz, mime } = await renderFullBlob();
+      const fname = buildFilename(sz);
+      const file = new File([blob], fname, { type: mime });
+      // On iOS / mobile PWA, native Web Share with an image file opens "Save Image" directly into Photos/Images
+      if (isMobileTouch() && navigator.canShare && navigator.canShare({ files: [file] })) {
+        setStatus('Tap "Save Image" to save to Photos');
+        await navigator.share({
+          files: [file],
+          title: state.customTitle || media?.title || 'Lyrics Pic',
+        });
+        setStatus(`Saved ${sz.w}×${sz.h} to Images`);
+      } else {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fname;
+        document.body.append(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+        setStatus(`Saved ${sz.w}×${sz.h} ${state.format.toUpperCase()}`);
+      }
+    } catch (err) {
+      if (err?.name === 'AbortError') setStatus('');
+      else setStatus('Could not save image');
     } finally {
       saveBtn.disabled = false;
     }

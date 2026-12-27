@@ -5681,6 +5681,8 @@ body.page-locked:not(.page-locked-peek) #lockPeekZone { display:block; }
 .lyc-viewing .lyc-pane > :not(.lyc-pv-wrap) { display:none; }
 
 .lyp-root { display:flex; flex-direction:column; gap:10px; }
+.lyc-controls-col, .lyp-controls-col { display:flex; flex-direction:column; gap:10px; min-width:0; }
+.lyp-preview-side { display:flex; flex-direction:column; gap:6px; min-width:0; }
 .lyp-preview-card { position:sticky; top:0; z-index:5; background:#08080a; border-color:rgba(255,255,255,.16); }
 .lyp-stage-frame { position:relative; display:flex; align-items:center; justify-content:center; min-height:170px; max-height:38vh; padding:8px; border-radius:14px; background:radial-gradient(circle at center, #141418 0%, #050507 100%); border:1px solid rgba(255,255,255,.09); overflow:hidden; }
 .lyp-canvas { display:block; max-width:100%; max-height:calc(38vh - 16px); width:auto; height:auto; border-radius:10px; box-shadow:0 14px 36px rgba(0,0,0,.72); }

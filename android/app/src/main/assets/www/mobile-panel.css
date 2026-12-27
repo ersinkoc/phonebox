@@ -82,31 +82,98 @@ body.controls-top:has(#pbPower) #ptitle {top:max(56px,calc(env(safe-area-inset-t
 #pager>.page .w-chart,
 #pager>.page .w-meters {padding:10px 14px 6px}
 
-/* Full-bleed flat scrollable page styling for PWA Lyrics Studio & Lyrics Pic (no box-in-box, wallpaper shows through) */
+/* Full-bleed flat scrollable page styling for PWA Lyrics Studio & Lyrics Pic (compact sticky preview + 40/60 landscape split) */
 #pager>.page .w.w-lyrics-ctrl {background:rgba(6,6,10,.62) !important}
 #pager>.page .w-lyrics-ctrl .lyc-scroll {padding:0 0 max(96px,calc(env(safe-area-inset-bottom) + 88px))}
 #pager>.page .w-lyrics-ctrl .lyc-scroll>* {margin-bottom:0}
-#pager>.page .w-lyrics-ctrl .lyc-now {padding:10px 16px;border-radius:0;border:0;border-bottom:1px solid rgba(255,255,255,.1);background:transparent}
-#pager>.page .w-lyrics-ctrl .lyc-tabs {border-radius:0;border:0;border-bottom:1px solid rgba(255,255,255,.12);background:transparent;padding:0 16px;gap:4px}
-#pager>.page .w-lyrics-ctrl .lyc-tab {min-height:44px;border-radius:0;border-bottom:2px solid transparent;color:rgba(255,255,255,.58);background:transparent}
+#pager>.page .w-lyrics-ctrl .lyc-now {padding:8px 14px;border-radius:0;border:0;border-bottom:1px solid rgba(255,255,255,.1);background:transparent}
+#pager>.page .w-lyrics-ctrl .lyc-tabs {border-radius:0;border:0;border-bottom:1px solid rgba(255,255,255,.12);background:transparent;padding:0 14px;gap:4px}
+#pager>.page .w-lyrics-ctrl .lyc-tab {min-height:40px;border-radius:0;border-bottom:2px solid transparent;color:rgba(255,255,255,.58);background:transparent}
 #pager>.page .w-lyrics-ctrl .lyc-tab.on {background:transparent;color:#ffffff;border-bottom-color:#ffffff}
 #pager>.page .w-lyrics-ctrl .lyc-pane {gap:0}
-#pager>.page .w-lyrics-ctrl .lyc-pv-wrap {position:static !important;padding:0;background:transparent;border-bottom:1px solid rgba(255,255,255,.1)}
-#pager>.page .w-lyrics-ctrl .lyc-pv-screen {border-radius:0;box-shadow:none;max-height:34dvh}
-#pager>.page .w-lyrics-ctrl .lyc-apply-row {padding:10px 16px;margin-top:0}
-#pager>.page .w-lyrics-ctrl .lyc-status:not(:empty) {padding:0 16px 10px;margin-top:0}
+#pager>.page .w-lyrics-ctrl .lyc-controls-col,
+#pager>.page .w-lyrics-ctrl .lyp-controls-col {display:flex;flex-direction:column;gap:0;min-width:0}
+
+/* Compact sticky preview that follows you in portrait without eating the screen */
+#pager>.page .w-lyrics-ctrl .lyc-pv-wrap {
+  position:sticky;top:0;z-index:8;
+  padding:8px 12px;background:rgba(8,8,12,.88);
+  backdrop-filter:blur(22px) saturate(140%);-webkit-backdrop-filter:blur(22px) saturate(140%);
+  border-bottom:1px solid rgba(255,255,255,.12);
+}
+#pager>.page .w-lyrics-ctrl .lyc-pv-screen {border-radius:10px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);max-height:19dvh}
+#pager>.page .w-lyrics-ctrl .lyc-apply-row {padding:0;margin-top:6px}
+#pager>.page .w-lyrics-ctrl .lyc-apply-row button {min-height:36px;font-size:12px}
+#pager>.page .w-lyrics-ctrl .lyc-status:not(:empty) {padding:4px 0 0;margin-top:0}
 #pager>.page .w-lyrics-ctrl .lyc-acts {padding:12px 16px;border-bottom:1px solid rgba(255,255,255,.1)}
-#pager>.page .w-lyrics-ctrl .lyc-card {padding:16px;border-radius:0;border:0;border-bottom:1px solid rgba(255,255,255,.1);background:transparent}
+#pager>.page .w-lyrics-ctrl .lyc-card {padding:14px 16px;border-radius:0;border:0;border-bottom:1px solid rgba(255,255,255,.1);background:transparent}
 #pager>.page .w-lyrics-ctrl .lyc-card.active {border-bottom-color:rgba(255,255,255,.26)}
+
+/* Compact sticky Lyrics Pic mini-dock (tap preview to expand/collapse) */
 #pager>.page .w-lyrics-ctrl .lyp-root {gap:0}
-#pager>.page .w-lyrics-ctrl .lyp-preview-card {position:static !important;padding:0 0 14px;background:transparent;border-bottom:1px solid rgba(255,255,255,.1)}
-#pager>.page .w-lyrics-ctrl .lyp-stage-frame {border-radius:0;border:0;background:rgba(0,0,0,.32);padding:12px 16px;min-height:200px;max-height:50dvh}
-#pager>.page .w-lyrics-ctrl .lyp-canvas {max-height:calc(50dvh - 24px);border-radius:10px}
-#pager>.page .w-lyrics-ctrl .lyp-export-row {padding:12px 16px 0}
-#pager>.page .w-lyrics-ctrl .lyp-status:not(:empty) {padding:6px 16px 0}
+#pager>.page .w-lyrics-ctrl .lyp-preview-card {
+  position:sticky;top:0;z-index:8;
+  display:flex;flex-direction:row;align-items:center;gap:10px;
+  padding:8px 12px;background:rgba(8,8,12,.88);
+  backdrop-filter:blur(22px) saturate(140%);-webkit-backdrop-filter:blur(22px) saturate(140%);
+  border-bottom:1px solid rgba(255,255,255,.12);
+}
+#pager>.page .w-lyrics-ctrl .lyp-stage-frame {
+  flex:0 0 42%;min-height:110px;max-height:17dvh;
+  border-radius:10px;border:1px solid rgba(255,255,255,.1);
+  background:rgba(0,0,0,.45);padding:4px;cursor:pointer;
+}
+#pager>.page .w-lyrics-ctrl .lyp-canvas {max-height:calc(17dvh - 8px);border-radius:7px}
+#pager>.page .w-lyrics-ctrl .lyp-dim-badge {font-size:9px;padding:2px 5px;right:4px;bottom:4px}
+#pager>.page .w-lyrics-ctrl .lyp-preview-side {flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
+#pager>.page .w-lyrics-ctrl .lyp-export-row {display:grid;grid-template-columns:1fr 1fr 48px;gap:5px;padding:0}
+#pager>.page .w-lyrics-ctrl .lyp-btn {min-height:34px;padding:0 6px;font-size:11.5px;border-radius:9px;gap:4px}
+#pager>.page .w-lyrics-ctrl .lyp-btn.primary {grid-column:1 / -1;min-height:36px;font-size:12.5px}
+#pager>.page .w-lyrics-ctrl .lyp-btn.fmt {min-width:0;font-size:10.5px}
+#pager>.page .w-lyrics-ctrl .lyp-status:not(:empty) {padding:2px 0 0;font-size:11px;text-align:left}
+
+/* Expanded portrait preview on tap */
+#pager>.page .w-lyrics-ctrl .lyp-preview-card.lyp-expanded {flex-direction:column;align-items:stretch}
+#pager>.page .w-lyrics-ctrl .lyp-preview-card.lyp-expanded .lyp-stage-frame {flex:none;width:100%;min-height:200px;max-height:46dvh;padding:8px}
+#pager>.page .w-lyrics-ctrl .lyp-preview-card.lyp-expanded .lyp-canvas {max-height:calc(46dvh - 16px)}
+#pager>.page .w-lyrics-ctrl .lyp-preview-card.lyp-expanded .lyp-export-row {display:flex}
+#pager>.page .w-lyrics-ctrl .lyp-preview-card.lyp-expanded .lyp-btn.primary {grid-column:auto}
+
+/* Horizontal / Landscape split: 40% Preview on Left, 60% Modifications on Right */
+@media (orientation: landscape) {
+  #pager>.page .w-lyrics-ctrl:not(.lyc-viewing) .lyc-scroll {
+    display:flex;flex-direction:column;overflow:hidden;padding-bottom:0 !important;height:100%;
+  }
+  #pager>.page .w-lyrics-ctrl:not(.lyc-viewing) .lyc-now {padding:6px 14px;flex:none}
+  #pager>.page .w-lyrics-ctrl:not(.lyc-viewing) .lyc-tabs {flex:none}
+  #pager>.page .w-lyrics-ctrl:not(.lyc-viewing) .lyc-pane,
+  #pager>.page .w-lyrics-ctrl:not(.lyc-viewing) .lyp-root {
+    flex:1 1 0;min-height:0;display:flex;flex-direction:row;align-items:stretch;gap:0;overflow:hidden;
+  }
+  #pager>.page .w-lyrics-ctrl:not(.lyc-viewing) .lyc-pv-wrap,
+  #pager>.page .w-lyrics-ctrl:not(.lyc-viewing) .lyp-preview-card {
+    position:static !important;flex:0 0 40%;width:40%;height:100%;
+    display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:8px;
+    padding:10px 12px;border-bottom:0;border-right:1px solid rgba(255,255,255,.12);
+    background:rgba(6,6,10,.45);overflow-y:auto;box-sizing:border-box;
+  }
+  #pager>.page .w-lyrics-ctrl:not(.lyc-viewing) .lyc-pv-screen {max-height:none;width:100%}
+  #pager>.page .w-lyrics-ctrl:not(.lyc-viewing) .lyp-stage-frame {
+    flex:1 1 0;min-height:0;max-height:none;width:100%;padding:8px;
+  }
+  #pager>.page .w-lyrics-ctrl:not(.lyc-viewing) .lyp-canvas {max-height:100%;max-width:100%}
+  #pager>.page .w-lyrics-ctrl:not(.lyc-viewing) .lyp-preview-side {flex:none}
+  #pager>.page .w-lyrics-ctrl:not(.lyc-viewing) .lyc-controls-col,
+  #pager>.page .w-lyrics-ctrl:not(.lyc-viewing) .lyp-controls-col {
+    flex:1 1 0;min-width:0;height:100%;overflow-y:auto;overflow-x:hidden;
+    overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;
+    padding-bottom:max(28px,env(safe-area-inset-bottom));
+  }
+}
+
 #pager>.page .w-lyrics-ctrl.lyc-viewing {position:fixed !important;inset:0 !important;z-index:30 !important;width:100vw !important;height:100dvh !important;background:#000000 !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important}
-#pager>.page .w-lyrics-ctrl.lyc-viewing .lyc-pv-wrap {border-bottom:0;height:100dvh}
-#pager>.page .w-lyrics-ctrl.lyc-viewing .lyc-pv-screen {max-height:none;height:100dvh;width:100vw}
+#pager>.page .w-lyrics-ctrl.lyc-viewing .lyc-pv-wrap {border-bottom:0;height:100dvh;padding:0;background:#000000}
+#pager>.page .w-lyrics-ctrl.lyc-viewing .lyc-pv-screen {max-height:none;height:100dvh;width:100vw;border-radius:0}
 #pager>.page .w-lyrics-ctrl.lyc-viewing .lyc-expand {bottom:max(18px,calc(env(safe-area-inset-bottom) + 12px));right:max(16px,env(safe-area-inset-right));backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
 /* Ensure all PWA dialogs, backdrops, and fixed bars clear the Dynamic Island / notch and Home indicator */
 body:has(#pbPower).page-edges-cutout .page {--pad-l:max(14px,env(safe-area-inset-left));--pad-r:max(14px,env(safe-area-inset-right))}
