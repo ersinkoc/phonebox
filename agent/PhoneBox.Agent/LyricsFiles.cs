@@ -27,7 +27,7 @@ internal sealed partial class LyricsFiles(Func<long>? clock = null)
     internal const int MaxFiles = 20_000, MaxEntries = 100_000, MaxBytes = 512 * 1024, MaxNameLength = 300;
     /// <summary>At most this many marks in a line, and about this many letters of word times in an answer.</summary>
     internal const int MaxWords = 100, MaxWordsSize = 256 * 1024;
-    private const int PieceOverhead = 24; // {"at":123456,"text":""},
+    internal const int PieceOverhead = 24; // {"at":123456,"text":""},
     /// <summary>A list is used this long; a song it doesn't have reads the folder again after the shorter time.</summary>
     internal const long RereadMs = 5 * 60_000, RereadAfterMissMs = 20_000;
 
@@ -210,7 +210,7 @@ internal sealed partial class LyricsFiles(Func<long>? clock = null)
             var before = line[lead.Length..marks[0].Index].TrimStart();
             if (Pieces(line, marks, before.Length > 0, offset) is not { } sung) continue;
             if (before.Length > 0) before += sung.Gap;
-            var length = before.Length + sung.Pieces.Sum(p => p.Text.Length + PieceOverhead);
+            var length = (before.Length > 0 ? before.Length + PieceOverhead : 0) + sung.Pieces.Sum(p => p.Text.Length + PieceOverhead);
             // a line that is sung several times has one set of word times: the other times find them out of place
             foreach (var start in at.Distinct())
             {

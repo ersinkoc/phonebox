@@ -146,6 +146,9 @@ public sealed class LyricsFilesTests : IDisposable
         Assert.InRange(song.Words!.Sum(l => l.Pieces.Sum(p => p.Text.Length)), 1, LyricsFiles.MaxWordsSize);
         Assert.InRange(song.Words!.Count, 1, 299);
         Assert.Equal(300, song.Synced!.Split('\n').Length); // the lines are all there
+        // short lines with a word in front of their one mark: that word is a piece too
+        var many = LyricsFiles.Parse(string.Join('\n', Enumerable.Range(0, 10_000).Select(i => $"[{i / 60:000}:{i % 60:00}.00]la<{i / 60:000}:{i % 60:00}.50>")))!;
+        Assert.InRange(many.Words!.Sum(l => l.Pieces.Sum(p => p.Text.Length + LyricsFiles.PieceOverhead)), 1, LyricsFiles.MaxWordsSize);
     }
 
     [Fact]
