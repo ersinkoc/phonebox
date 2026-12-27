@@ -331,6 +331,33 @@ public sealed class OpenRgbTests
     }
 
     [Fact]
+    public async Task AColorAfterAnOffThatWasCutShortIsWhatComesBack()
+    {
+        using var f = new Fixture();
+        f.Server.Devices[0].Active = 1; // Rainbow
+        Array.Fill(f.Server.Devices[0].Leds, 0x0000FFu); // all red
+        await f.Ready();
+        f.Server.IgnoreLeds = true;
+        Assert.Equal(LightsMonitor.NotTaken, await f.Switch("Keyboard", false));
+        f.Server.IgnoreLeds = false;
+        Assert.Null(await Paint(f, "Keyboard", "red"));
+        Assert.Null(await f.Switch("Keyboard", false));
+        Assert.Null(await f.Switch("Keyboard", true));
+        Assert.Equal((0, "red"), (f.Server.Devices[0].Active, f.Row("Keyboard").Color));
+    }
+
+    [Fact]
+    public async Task AColorThatWasNotTakenLeavesTheDeviceInItsOwnMode()
+    {
+        using var f = new Fixture();
+        f.Server.Devices[0].Active = 1; // Rainbow
+        await f.Ready();
+        f.Server.IgnoreLeds = true;
+        Assert.Equal(LightsMonitor.NotTaken, await Paint(f, "Keyboard", "blue"));
+        Assert.Equal(1, f.Server.Devices[0].Active);
+    }
+
+    [Fact]
     public async Task WhatWasTakenAwayDuringTheReadingBeforeAChangeIsNotSent()
     {
         using var f = await new Fixture().Ready();

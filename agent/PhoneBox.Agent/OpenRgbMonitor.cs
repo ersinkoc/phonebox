@@ -245,9 +245,24 @@ public sealed class OpenRgbMonitor : BackgroundService
             if (asked.Color is { } preset)
             {
                 if (Plain(device, preset.Rgb) is not { } plain) return false;
+                var kept = _before.GetValueOrDefault(id);
                 await Apply(client, device, plain.Mode, plain.Raw, plain.Leds, limit);
                 await Read(limit);
-                return _last.Devices.Any(d => d.Id == id && ColorOf(d.Device) == preset.Id);
+                var now = _last.Devices.FirstOrDefault(d => d.Id == id).Device;
+                if (now is not null && ColorOf(now) == preset.Id)
+                {
+                    // the next "off" keeps this color, not what an earlier one was to bring back
+                    if (_before.Remove(id)) await Read(limit);
+                    return true;
+                }
+                // the mode was taken and the color was not: back to what the device showed
+                if (now is not null && now.ActiveMode != device.ActiveMode && device.Modes.ElementAtOrDefault(device.ActiveMode) is { } was)
+                {
+                    await Apply(client, device, device.ActiveMode, was.Raw, was.ColorMode == OpenRgbMode.PerLed ? device.Colors : null, limit);
+                    if (kept is not null) _before[id] = kept;
+                    await Read(limit);
+                }
+                return false;
             }
             var want = asked.On == true;
             if (IsOn(device) == want) return true;
