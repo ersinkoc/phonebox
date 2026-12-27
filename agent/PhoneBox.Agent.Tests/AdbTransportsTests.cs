@@ -89,6 +89,14 @@ public class AdbTransportsTests
         Assert.Equal([Cable, Net], await Filter([Cable], [Net]));
     }
 
+    [Theory]
+    [InlineData(Net + "   device transport_id:3\n" + Net + " transport_id:7   device transport_id:4")] // another device's serial begins with it
+    [InlineData(Net + " transport_id:7   device")]
+    [InlineData(Net + " transport_id:7   device transport_id:4")]
+    [InlineData(Net + "   device transport_id:3\n" + Net + "   device transport_id:4")]
+    public void ADevicesOwnWordsAreNoNumber(string lines) =>
+        Assert.Equal([Cable], AdbTransports.ParseConnections($"List of devices attached\n{lines}\n{Cable}   device transport_id:1\n").Keys);
+
     [Fact]
     public void TheNumbersOfTheConnectionsAreRead()
     {

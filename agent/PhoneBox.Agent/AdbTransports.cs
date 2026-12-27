@@ -49,16 +49,21 @@ internal sealed class AdbTransports
         return [.. serials.Where(s => !AgentConfig.IsNetworkSerial(s) || _network.Contains(s))];
     }
 
-    /// <summary>serial -> <c>transport_id</c> from <c>adb devices -l</c>; empty text for a device listed without one (adb before 28).</summary>
+    /// <summary>serial -> <c>transport_id</c> from <c>adb devices -l</c>; empty text for a device listed without one (adb before 28).
+    /// adb writes it last; a line with two, or a first word on two lines, is not told apart from a device's own words and is left out.</summary>
     internal static Dictionary<string, string> ParseConnections(string listed)
     {
         var found = new Dictionary<string, string>(StringComparer.Ordinal);
+        var unclear = new HashSet<string>(StringComparer.Ordinal);
         foreach (var line in listed.Split('\n').Skip(1))
         {
             var parts = line.Split((char[])[' ', '\t', '\r'], StringSplitOptions.RemoveEmptyEntries);
             if (parts.Length < 2) continue;
-            found[parts[0]] = parts.FirstOrDefault(x => x.StartsWith("transport_id:", StringComparison.Ordinal))?["transport_id:".Length..] ?? "";
+            var ids = parts.Count(x => x.StartsWith("transport_id:", StringComparison.Ordinal));
+            var last = parts[^1].StartsWith("transport_id:", StringComparison.Ordinal) ? parts[^1]["transport_id:".Length..] : "";
+            if (ids > 1 || (ids == 1 && last.Length == 0) || !found.TryAdd(parts[0], last)) unclear.Add(parts[0]);
         }
+        foreach (var serial in unclear) found.Remove(serial);
         return found;
     }
 
