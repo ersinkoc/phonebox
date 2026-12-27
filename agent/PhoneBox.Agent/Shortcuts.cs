@@ -69,7 +69,8 @@ public static class Shortcuts
     /// <param name="number">A number for a key that takes one (see <see cref="ShortcutValues"/>); only a checked value gets here.</param>
     /// <param name="press">Somebody pressed the key: while its macro still repeats, a second press does nothing and is no
     /// error. A rule or battery care leaves this out: it has to know that its run did not happen.</param>
-    public static string? Run(AgentConfig cfg, string id, ILogger log, PushStore? push = null, AudioControl? audio = null, bool hold = false, CheckedValue? number = null, bool press = false)
+    /// <param name="report">Filled in with what a failed run got to, for a caller that may try again.</param>
+    public static string? Run(AgentConfig cfg, string id, ILogger log, PushStore? push = null, AudioControl? audio = null, bool hold = false, CheckedValue? number = null, bool press = false, RunReport? report = null)
     {
         var sc = cfg.Shortcuts.FirstOrDefault(s => s.Id == id);
         if (sc is null) return $"no such shortcut: {id}";
@@ -80,10 +81,10 @@ public static class Shortcuts
             if (number is not null) return "a long press takes no value";
             sc = held;
         }
-        return RunCore(cfg, sc, log, push, audio, 0, number, press);
+        return RunCore(cfg, sc, log, push, audio, 0, number, press, report);
     }
 
-    private static string? RunCore(AgentConfig? cfg, Shortcut sc, ILogger log, PushStore? push, AudioControl? audio, int depth, CheckedValue? number = null, bool press = false)
+    private static string? RunCore(AgentConfig? cfg, Shortcut sc, ILogger log, PushStore? push, AudioControl? audio, int depth, CheckedValue? number = null, bool press = false, RunReport? report = null)
     {
         // a macro that repeats runs once at a time and for a limited time; around an on / off key's state too, so a second
         // press does not switch it
@@ -91,15 +92,17 @@ public static class Shortcuts
         using var run = repeats ? MacroFlow.Enter(sc) : null;
         if (repeats && run is null)
         {
+            if (report is not null) report.Busy = true;
             if (!press) return MacroFlow.Busy(sc);
             log.LogInformation("shortcut: {Label} is still running, so it is not started again", sc.Label);
             return null;
         }
-        if (!sc.Toggle) return ExecuteCore(sc, log, cfg, depth, push, audio, number);
+        if (!sc.Toggle) return ExecuteCore(sc, log, cfg, depth, push, audio, number, report);
         if (number is not null) return "an on / off key takes no value";
         var on = State(sc, push, audio) ?? false;
         var target = on && (sc.OffCmd ?? sc.OffArgs) is not null ? new Shortcut { Label = sc.Label, Cmd = sc.OffCmd ?? sc.Cmd, Args = sc.OffArgs, Cwd = sc.Cwd, Steps = sc.OffCmd is null ? sc.Steps : null, SubPage = sc.SubPage } : sc;
-        var err = ExecuteCore(target, log, cfg, depth, push, audio);
+        var err = ExecuteCore(target, log, cfg, depth, push, audio, report: report);
+        if (err is null && report is not null) report.Acted = true; // it switched, whatever its command was
         if (err is null && sc.StateKey is null && !HasOwnState(sc.Cmd)) Remembered[sc.Id] = !on;
         return err;
     }
@@ -185,7 +188,7 @@ public static class Shortcuts
     /// the claim and the outcome, never the run, so cycles that call each other on two threads cannot deadlock. A key that
     /// fails is tried again by the next tap. A list with one key runs that key, and an empty one does nothing.
     /// </summary>
-    private static string? RunCycle(AgentConfig? cfg, Shortcut sc, ILogger log, PushStore? push, AudioControl? audio, int depth)
+    private static string? RunCycle(AgentConfig? cfg, Shortcut sc, ILogger log, PushStore? push, AudioControl? audio, int depth, RunReport? report)
     {
         if (depth > MaxDepth) return "keys call each other too deeply";
         var ids = sc.Cycle ?? [];
@@ -201,7 +204,7 @@ public static class Shortcuts
             state.Cursor = slot;
         }
         var target = cfg.Shortcuts.FirstOrDefault(s => s.Id == ids[slot]);
-        var err = target is null ? $"no such shortcut: {ids[slot]}" : RunCore(cfg, target, log, push, audio, depth + 1);
+        var err = target is null ? $"no such shortcut: {ids[slot]}" : RunCore(cfg, target, log, push, audio, depth + 1, report: report);
         lock (CycleLock)
         {
             // the outcome counts only for the state it was claimed from (not one made after the list was edited)
@@ -354,8 +357,10 @@ public static class Shortcuts
         return run is null ? MacroFlow.Busy(sc) : ExecuteCore(sc, log, cfg, depth, push, audio, number);
     }
 
-    private static string? ExecuteCore(Shortcut sc, ILogger log, AgentConfig? cfg, int depth, PushStore? push, AudioControl? audio, CheckedValue? number = null)
+    private static string? ExecuteCore(Shortcut sc, ILogger log, AgentConfig? cfg, int depth, PushStore? push, AudioControl? audio, CheckedValue? number = null, RunReport? report = null)
     {
+        // before it is tried: a command that fails may have done its work all the same
+        if (report is not null && sc.Cmd is not ("builtin:macro" or "builtin:cycle")) report.Acted = true;
         try
         {
             if (number is not null && (sc.Value is null || !ShortcutValues.CanTake(sc))) throw new InvalidOperationException("this shortcut takes no value");
@@ -367,7 +372,7 @@ public static class Shortcuts
                     // the phone opens a folder without asking: a macro, a rule or battery care must not take this for a run
                     return $"'{sc.Label}' is a folder of keys, so it runs nothing";
                 case "builtin:cycle":
-                    return RunCycle(cfg, sc, log, push, audio, depth);
+                    return RunCycle(cfg, sc, log, push, audio, depth, report);
                 case "builtin:keys":
                     PressKeys(sc.Args ?? "");
                     break;
@@ -377,7 +382,7 @@ public static class Shortcuts
                 case "builtin:macro":
                     if (depth > MaxDepth) throw new InvalidOperationException("macros call each other too deeply");
                     MacroFlow.Check(sc.Steps ?? [], cfg);
-                    RunSteps(sc, log, cfg, depth, push, audio);
+                    RunSteps(sc, log, cfg, depth, push, audio, report);
                     break;
                 case "builtin:wake":
                     // "packets sent", never "the machine is up"
@@ -432,7 +437,7 @@ public static class Shortcuts
     }
 
     /// <summary>The steps of a macro that <see cref="MacroFlow.Check"/> has passed; throws at the first one that fails.</summary>
-    private static void RunSteps(Shortcut sc, ILogger log, AgentConfig? cfg, int depth, PushStore? push, AudioControl? audio)
+    private static void RunSteps(Shortcut sc, ILogger log, AgentConfig? cfg, int depth, PushStore? push, AudioControl? audio, RunReport? report)
     {
         // one entry per open if:, with the state outside it; "active" is whether the steps here run
         var open = new Stack<(bool Outer, bool Holds)>();
@@ -469,6 +474,7 @@ public static class Shortcuts
             if (!active) continue;
             var i = step.IndexOf(':');
             var (kind, value) = i > 0 ? (step[..i].Trim().ToLowerInvariant(), step[(i + 1)..].Trim()) : ("keys", step.Trim());
+            if (report is not null && kind is not ("wait" or "shortcut")) report.Acted = true;
             switch (kind)
             {
                 case "keys": PressKeys(value); break;
@@ -489,7 +495,7 @@ public static class Shortcuts
                     break;
                 case "shortcut":
                     var other = cfg?.Shortcuts.FirstOrDefault(s => s.Id == value) ?? throw new InvalidOperationException($"no such shortcut: {value}");
-                    if (RunCore(cfg, other, log, push, audio, depth + 1) is { } err) throw new InvalidOperationException(err);
+                    if (RunCore(cfg, other, log, push, audio, depth + 1, report: report) is { } err) throw new InvalidOperationException(err);
                     break;
                 default: throw new InvalidOperationException($"unknown macro step \"{step}\" (use keys:, text:, clipboard:, paste:, wait:, page:, shortcut:, if: … else … endif or repeat: … endrepeat)");
             }

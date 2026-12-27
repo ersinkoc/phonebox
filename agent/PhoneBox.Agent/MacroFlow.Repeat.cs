@@ -97,7 +97,7 @@ internal static partial class MacroFlow
         return new Leave(() => { _ends = outer; lock (InRun) InRun.Remove(macro.Id); });
     }
 
-    /// <summary>The answer for a macro that already runs, for a caller that has to know its own run did not happen.</summary>
+    /// <summary>The answer for a macro that already runs; a caller that may try again asks <see cref="RunReport"/>, not this text.</summary>
     internal static string Busy(Shortcut macro) => $"'{macro.Label}' is still running";
 
     private sealed class Leave(Action leave) : IDisposable { public void Dispose() => leave(); }
@@ -114,4 +114,15 @@ internal static partial class MacroFlow
     internal static int? Left => _ends is { } ends ? (int)Math.Max(0, ends - Environment.TickCount64) : null;
 
     internal static InvalidOperationException OutOfTime() => new($"stopped: a macro with a repeat: may run for {MaxRepeatMs / 1000.0:0.#} seconds");
+}
+
+/// <summary>What a run of a shortcut got to, for battery care and rules, which may try a run again.</summary>
+public sealed class RunReport
+{
+    /// <summary>A macro that repeats was still running, the key itself or one it runs.</summary>
+    public bool Busy;
+    /// <summary>Something was done or tried: keys, a command, a page. Waits and conditions are nothing.</summary>
+    public bool Acted;
+    /// <summary>Turned away before anything was done, so running it again does nothing twice.</summary>
+    public bool NotStarted => Busy && !Acted;
 }
