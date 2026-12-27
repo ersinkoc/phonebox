@@ -57,7 +57,7 @@ public sealed class OpenRgbTests
         public readonly List<string> Calls = [];
         public uint Version = 4;
         public int Connections, Open;
-        public volatile bool Ignore;
+        public volatile bool Ignore, IgnoreLeds;
         /// <summary>The request during which the devices trade places, once.</summary>
         public uint? TradeAt;
         /// <summary>Replaces the whole answer to a request, header included; the connection ends after it.</summary>
@@ -121,7 +121,7 @@ public sealed class OpenRgbTests
                             case 1050:
                                 Assert.Equal((uint)data.Length, Read(data, 0));
                                 Calls.Add($"{device} leds");
-                                if (!Ignore) Devices[(int)device].Leds = Enumerable.Range(0, (data.Length - 6) / 4).Select(i => Read(data, 6 + 4 * i)).ToArray();
+                                if (!Ignore && !IgnoreLeds) Devices[(int)device].Leds = Enumerable.Range(0, (data.Length - 6) / 4).Select(i => Read(data, 6 + 4 * i)).ToArray();
                                 break;
                         }
                     if (id == TradeAt)
@@ -310,6 +310,22 @@ public sealed class OpenRgbTests
         await f.Monitor.PollOnce(default);
         Assert.Equal((false, "noOn"), (f.Row("Keyboard").On, f.Row("Keyboard").Locked));
         Assert.Equal(LightsMonitor.NotTaken, await f.Switch("Keyboard", true));
+    }
+
+    [Fact]
+    public async Task AnOffThatWasCutShortDoesNotLoseTheMode()
+    {
+        using var f = new Fixture();
+        f.Server.Devices[0].Active = 1; // Rainbow
+        await f.Ready();
+        f.Server.IgnoreLeds = true;
+        Assert.Equal(LightsMonitor.NotTaken, await f.Switch("Keyboard", false));
+        Assert.Equal(0, f.Server.Devices[0].Active); // Direct, with its old colours
+        await f.Monitor.PollOnce(default);
+        f.Server.IgnoreLeds = false;
+        Assert.Null(await f.Switch("Keyboard", false));
+        Assert.Null(await f.Switch("Keyboard", true));
+        Assert.Equal(1, f.Server.Devices[0].Active);
     }
 
     [Fact]

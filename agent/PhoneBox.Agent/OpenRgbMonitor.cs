@@ -21,8 +21,9 @@ public sealed class OpenRgbMonitor : BackgroundService
 
     private sealed record Reading(string State, string? ErrorKind, IReadOnlyList<(string Id, OpenRgbDevice Device)> Devices, IReadOnlyList<LightProfile> Profiles);
     private static readonly Reading Waiting = new(LightsMonitor.Connecting, null, [], []);
-    /// <summary>What a device showed before it was switched off.</summary>
-    private sealed record Before(int Mode, string ModeName, byte[] Raw, uint[] Colors);
+    /// <summary>What a device showed before it was switched off. <paramref name="Halfway"/> is the mode it is made dark in, until
+    /// it was seen dark: a failure can come between the mode and the colours.</summary>
+    private sealed record Before(int Mode, string ModeName, byte[] Raw, uint[] Colors, int? Halfway);
 
     private readonly ConfigStore _config;
     private readonly ILogger<OpenRgbMonitor> _log;
@@ -192,7 +193,11 @@ public sealed class OpenRgbMonitor : BackgroundService
             var twin = seen[d.Identity] = seen.GetValueOrDefault(d.Identity) + 1; // two that can't be told apart: by their order
             var id = IdOf("device", $"{twin}\n{d.Identity}");
             listed.Add((id, d));
-            if (IsOn(d)) _before.Remove(id); // on again, by whoever: the next "off" keeps what it shows then
+            if (_before.GetValueOrDefault(id) is not { } b) continue;
+            if (!IsOn(d)) _before[id] = b with { Halfway = null };
+            // on again, by whoever: the next "off" keeps what it shows then. Not when that is still its old colours in the new
+            // mode, where an "off" was cut short
+            else if (b.Halfway != d.ActiveMode || !d.Colors.SequenceEqual(b.Colors)) _before.Remove(id);
         }
         _kept = new Dictionary<string, Before>(_before, StringComparer.Ordinal);
         _last = new(LightsMonitor.Connected, null, listed, profiles.Select(p => new LightProfile(IdOf("profile", p), p)).ToList());
@@ -230,7 +235,8 @@ public sealed class OpenRgbMonitor : BackgroundService
             else
             {
                 if (Dark(device) is not { } dark) return false;
-                if (device.Modes.ElementAtOrDefault(device.ActiveMode) is { } mode) _before[id] = new(device.ActiveMode, mode.Name, mode.Raw, device.Colors);
+                // still there only when an earlier "off" was cut short: then that is what the device showed
+                if (device.Modes.ElementAtOrDefault(device.ActiveMode) is { } mode) _before.TryAdd(id, new(device.ActiveMode, mode.Name, mode.Raw, device.Colors, dark.Mode));
                 await Apply(client, device, dark.Mode, dark.Raw, dark.Leds, limit);
             }
             await Read(limit);
