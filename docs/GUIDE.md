@@ -1386,7 +1386,8 @@ computer without any other microphone the system may use it by itself. It goes a
 
 **Use the phone's call filter** (off by default) records with the filter Android uses in calls, against noise and echo. How
 much it does depends on the phone, and the voice can sound quieter or thinner, so try both. With the Bluetooth headset
-option on, it is used anyway. On Linux you can also put a noise filter of your own, such as RNNoise, behind the microphone
+option on, it is used anyway. Switching it off goes back to the default source; if you had set another one in
+Advanced › JSON (`phoneMic.source`), set it again there after a reload of the page. On Linux you can also put a noise filter of your own, such as RNNoise, behind the microphone
 with PipeWire's [filter chain](https://docs.pipewire.org/page_module_filter_chain.html): the node to capture from is called
 `phonebox_mic`.
 
