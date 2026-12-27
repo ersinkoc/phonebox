@@ -833,9 +833,12 @@ body.toast-bg .tchg-a.delete, body.toast-bg .tchg-c .del { color: var(--toast-er
 .volume-unavailable .vol-guard { pointer-events: none; }
 .volume-unavailable .volr, .w-volume.unavailable .vb { opacity: .35; pointer-events: none; }
 .w-volume.unavailable .vb-v { color: var(--muted); }
-input[type=range] { -webkit-appearance: none; appearance: none; flex: 1; min-width: 0; height: 28px; background: transparent; }
-input[type=range]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--text) var(--p, 50%), rgba(255, 255, 255, .14) var(--p, 50%)); }
-input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; background: var(--text); margin-top: -6px; box-shadow: 0 1px 4px rgba(0, 0, 0, .5); }
+input[type=range] { -webkit-appearance: none; appearance: none; flex: 1; min-width: 0; height: 36px; background: transparent; touch-action: none; cursor: pointer; }
+input[type=range]::-webkit-slider-runnable-track { height: 5px; border-radius: 999px; background: linear-gradient(to right, var(--text) var(--p, 50%), rgba(255, 255, 255, .16) var(--p, 50%)); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; border-radius: 50%; background: var(--text); margin-top: -7.5px; box-shadow: 0 2px 6px rgba(0, 0, 0, .55); }
+input[type=range]::-moz-range-track { height: 5px; border-radius: 999px; background: rgba(255, 255, 255, .16); }
+input[type=range]::-moz-range-progress { height: 5px; border-radius: 999px; background: var(--text); }
+input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border: 0; border-radius: 50%; background: var(--text); box-shadow: 0 2px 6px rgba(0, 0, 0, .55); }
 .w-media.idle .m-progress, .w-media.idle .m-controls .ic:not(.play) { opacity: .35; }
 .offline-msg {
   position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
@@ -5533,10 +5536,10 @@ body.page-locked:not(.page-locked-peek) #lockPeekZone { display:block; }
 .lyc-slot-tag { position:relative; z-index:1; font-size:10.5px; font-weight:750; padding:3px 7px; border-radius:999px; background:rgba(0,0,0,.76); color:#ffffff; border:1px solid rgba(255,255,255,.16); }
 .lyc-slot-x { position:absolute; top:4px; right:4px; z-index:2; width:22px; height:22px; border-radius:50%; border:0; background:rgba(0,0,0,.84); color:#ffffff; font-size:14px; line-height:1; cursor:pointer; display:grid; place-items:center; }
 .lyc-slot-x[hidden] { display:none; }
-.lyc-row { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
-.lyc-row > label { display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:650; color:#a1a1aa; min-width:74px; }
+.lyc-row { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+.lyc-row > label { display:inline-flex; align-items:center; justify-content:space-between; gap:6px; font-size:12px; font-weight:650; color:#a1a1aa; min-width:86px; flex:0 0 auto; }
 .lyc-row > label span { color:#ffffff; font-variant-numeric:tabular-nums; }
-.lyc-row input[type="range"] { flex:1; min-width:120px; accent-color:#ffffff; }
+.lyc-row input[type="range"] { flex:1 1 120px; min-width:110px; accent-color:#ffffff; touch-action:none; height:36px; margin:0; }
 .lyc-pills { display:inline-flex; gap:3px; padding:3px; border-radius:10px; background:#000000; border:1px solid rgba(255,255,255,.1); flex:1; }
 .lyc-pills button { flex:1; border:0; background:transparent; color:#8e8e93; min-height:30px; border-radius:7px; font:700 11.5px Manrope,system-ui,sans-serif; cursor:pointer; }
 .lyc-pills button.on { background:#ffffff; color:#000000; }
@@ -5607,7 +5610,7 @@ body.page-locked:not(.page-locked-peek) #lockPeekZone { display:block; }
 .lyc-bg-txt span { display:block; }
 .lyc-slot-x { width:34px; height:34px; }
 .lyc-off { flex-wrap:wrap; }
-.lyc-row input[type=range] { touch-action:pan-y; height:36px; }
+.lyc-row input[type=range] { touch-action:none; height:36px; }
 @container (height < 440px) {
   .lyc-pv-wrap { position:relative; }
   .lyc-pv-screen { max-height:none; max-width:340px; }

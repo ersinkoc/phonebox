@@ -1190,13 +1190,23 @@ export function createLyricsCardStudio(ctx, getStudioDraft) {
     const out = h('span', '', `${val}${unit}`);
     const inp = document.createElement('input');
     inp.type = 'range'; inp.min = String(min); inp.max = String(max); inp.step = String(step); inp.value = String(val);
+    const fill = () => {
+      const v = Number(inp.value);
+      inp.style.setProperty('--p', (max > min ? Math.max(0, Math.min(100, ((v - min) / (max - min)) * 100)) : 0) + '%');
+    };
+    const stop = (e) => e.stopPropagation();
+    inp.addEventListener('touchstart', stop, { passive: true });
+    inp.addEventListener('touchmove', stop, { passive: true });
+    inp.addEventListener('pointerdown', stop);
+    fill();
     inp.oninput = () => {
       const n = Number(inp.value);
       out.textContent = `${n}${unit}`;
+      fill();
       onChange(n);
       scheduleRender();
     };
-    return { row: h('div', 'lyc-row', h('label', '', label, out), inp), inp, out };
+    return { row: h('div', 'lyc-row', h('label', '', label, out), inp), inp, out, fill };
   };
 
   const blurCtrl = mkSlider('Blur', 0, 50, 2, state.blur, 'px', (v) => { state.blur = v; });
@@ -1651,12 +1661,12 @@ export function createLyricsCardStudio(ctx, getStudioDraft) {
     for (const { b, hex } of swatchBtns) b.classList.toggle('on', state.textColor.toLowerCase() === hex.toLowerCase());
     for (const { b, key } of toggles) b.classList.toggle('on', !!state[key]);
     bgColorRow.hidden = state.bgMode !== 'solid';
-    blurCtrl.inp.value = String(state.blur); blurCtrl.out.textContent = `${state.blur}px`;
-    dimCtrl.inp.value = String(state.dim); dimCtrl.out.textContent = `${state.dim}%`;
-    zoomCtrl.inp.value = String(state.zoom); zoomCtrl.out.textContent = `${state.zoom}%`;
-    grainCtrl.inp.value = String(state.grain); grainCtrl.out.textContent = `${state.grain}%`;
-    sizeCtrl.inp.value = String(state.fontSize); sizeCtrl.out.textContent = `${state.fontSize}%`;
-    lhCtrl.inp.value = String(Math.round(state.lineHeight * 100)); lhCtrl.out.textContent = `${Math.round(state.lineHeight * 100)}%`;
+    blurCtrl.inp.value = String(state.blur); blurCtrl.out.textContent = `${state.blur}px`; blurCtrl.fill();
+    dimCtrl.inp.value = String(state.dim); dimCtrl.out.textContent = `${state.dim}%`; dimCtrl.fill();
+    zoomCtrl.inp.value = String(state.zoom); zoomCtrl.out.textContent = `${state.zoom}%`; zoomCtrl.fill();
+    grainCtrl.inp.value = String(state.grain); grainCtrl.out.textContent = `${state.grain}%`; grainCtrl.fill();
+    sizeCtrl.inp.value = String(state.fontSize); sizeCtrl.out.textContent = `${state.fontSize}%`; sizeCtrl.fill();
+    lhCtrl.inp.value = String(Math.round(state.lineHeight * 100)); lhCtrl.out.textContent = `${Math.round(state.lineHeight * 100)}%`; lhCtrl.fill();
   }
 
   function scheduleRender() {

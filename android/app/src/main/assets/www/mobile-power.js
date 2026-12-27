@@ -269,8 +269,14 @@ export function installPowerMenu(api, headers) {
   const pad = mouseSheet.querySelector('.pb-pad');
   const sensInput = mouseSheet.querySelector('input[type=range]');
   const sensLabel = mouseSheet.querySelector('.pb-sens span');
+  const syncSensP = () => {
+    const lo = Number(sensInput.min) || 0.4, hi = Number(sensInput.max) || 3, v = Number(sensInput.value) || 1.4;
+    sensInput.style.setProperty('--p', Math.max(0, Math.min(100, ((v - lo) / (hi - lo)) * 100)) + '%');
+  };
+  syncSensP();
   sensInput.addEventListener('input', () => {
     const v = Number(sensInput.value) || 1.4;
+    syncSensP();
     sensLabel.textContent = v.toFixed(1) + '×';
     try { localStorage.setItem('pb.mouseSens', String(v)); } catch (_) {}
   });

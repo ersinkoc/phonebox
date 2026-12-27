@@ -97,12 +97,34 @@ function slider(label, send, max = 100, followFocused = false) {
   const input = h('input', 'deck-slider'); input.type = 'range'; input.min = 0; input.max = max; input.step = 1;
   input.setAttribute('aria-label', label);
   const number = h('output', 'deck-value');
-  let editing = false;
+  let editing = false, liveTimer = 0, lastSent = null;
   // the track's filled part (style.css reads --p); min and max may be changed by the caller after creation
   const fill = () => { const lo = +input.min || 0, hi = +input.max || 100; input.style.setProperty('--p', (hi > lo ? Math.max(0, Math.min(100, (input.value - lo) / (hi - lo) * 100)) : 0) + '%'); };
-  input.onpointerdown = () => { editing = true; };
-  input.oninput = () => { number.textContent = input.value; fill(); };
-  input.onchange = async () => { editing = false; try { await send(+input.value); } catch (e) { fail(e); } };
+  const stopPager = (e) => e.stopPropagation();
+  input.addEventListener('touchstart', stopPager, { passive: true });
+  input.addEventListener('touchmove', stopPager, { passive: true });
+  input.onpointerdown = (e) => { e.stopPropagation(); editing = true; };
+  input.oninput = () => {
+    number.textContent = input.value;
+    fill();
+    // Send live updates while dragging (throttled ~90ms) so mixer faders respond in real time
+    if (!liveTimer) {
+      liveTimer = setTimeout(async () => {
+        liveTimer = 0;
+        const v = +input.value;
+        if (v === lastSent) return;
+        lastSent = v;
+        try { await send(v); } catch (_) {}
+      }, 90);
+    }
+  };
+  input.onchange = async () => {
+    editing = false;
+    clearTimeout(liveTimer); liveTimer = 0;
+    const v = +input.value;
+    lastSent = v;
+    try { await send(v); } catch (e) { fail(e); }
+  };
   // a touch that does not move the fader sends no "change": the fader must follow the computer again afterwards
   input.onpointerup = input.onpointercancel = input.onlostpointercapture = input.onblur = () => { editing = false; };
   return { input, number, set(value) { if (!editing && (followFocused || document.activeElement !== input)) input.value = String(value); number.textContent = String(editing ? input.value : value); fill(); } };

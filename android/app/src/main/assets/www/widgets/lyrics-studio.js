@@ -821,15 +821,28 @@ export function createPwaLyricsController(box, ctx, createStandard, createBrat) 
     return b;
   }));
 
+  const syncRangeFill = (el) => {
+    const lo = Number(el.min) || 0, hi = Number(el.max) || 100, v = Number(el.value) || 0;
+    el.style.setProperty('--p', (hi > lo ? Math.max(0, Math.min(100, ((v - lo) / (hi - lo)) * 100)) : 0) + '%');
+  };
+  const guardRange = (el) => {
+    const stop = (e) => e.stopPropagation();
+    el.addEventListener('touchstart', stop, { passive: true });
+    el.addEventListener('touchmove', stop, { passive: true });
+    el.addEventListener('pointerdown', stop);
+  };
+
   const dimVal = h('span', '', '25%');
   const dimRange = document.createElement('input');
   dimRange.type = 'range'; dimRange.min = '0'; dimRange.max = '85'; dimRange.step = '5'; dimRange.value = '25';
-  dimRange.oninput = () => setDraft({ dim: Number(dimRange.value) });
+  guardRange(dimRange);
+  dimRange.oninput = () => { syncRangeFill(dimRange); setDraft({ dim: Number(dimRange.value) }); };
 
   const sizeVal = h('span', '', '100%');
   const sizeRange = document.createElement('input');
   sizeRange.type = 'range'; sizeRange.min = '75'; sizeRange.max = '145'; sizeRange.step = '5'; sizeRange.value = '100';
-  sizeRange.oninput = () => setDraft({ fontScale: Number(sizeRange.value) });
+  guardRange(sizeRange);
+  sizeRange.oninput = () => { syncRangeFill(sizeRange); setDraft({ fontScale: Number(sizeRange.value) }); };
 
   const offVal = h('span', 'lyc-off-v', '0 ms');
   const mkOff = (lbl, delta, reset = false) => {
@@ -871,7 +884,8 @@ export function createPwaLyricsController(box, ctx, createStandard, createBrat) 
   waveSize.type = 'range';
   waveSize.min = '50'; waveSize.max = '150'; waveSize.step = '5';
   waveSize.setAttribute('aria-label', 'Wave size');
-  waveSize.oninput = () => setDraft({ waveSize: Number(waveSize.value) });
+  guardRange(waveSize);
+  waveSize.oninput = () => { syncRangeFill(waveSize); setDraft({ waveSize: Number(waveSize.value) }); };
   const sizeLabel = h('span');
   const waveOff = h('span', '', 'Waves off');
   const waveCard = h('div', 'lyc-card lyc-waves',
@@ -931,6 +945,7 @@ export function createPwaLyricsController(box, ctx, createStandard, createBrat) 
     for (const { button, key, value } of waveButtons) button.classList.toggle('on', st[key] === value);
     if (waveColor.value !== st.waveColor) waveColor.value = st.waveColor;
     waveSize.value = String(st.waveSize);
+    syncRangeFill(waveSize);
     sizeLabel.textContent = st.waveSize + '%';
     movie.update(st);
 
@@ -947,8 +962,8 @@ export function createPwaLyricsController(box, ctx, createStandard, createBrat) 
     headerBtn.textContent = st.showHeader ? 'Header: On' : 'Header: Off';
     sideArtBtn.classList.toggle('on', !!st.showSideArt);
     sideArtBtn.textContent = st.showSideArt ? 'Side Art: On' : 'Side Art: Off';
-    dimRange.value = String(st.dim); dimVal.textContent = `${st.dim}%`;
-    sizeRange.value = String(st.fontScale); sizeVal.textContent = `${st.fontScale}%`;
+    dimRange.value = String(st.dim); dimVal.textContent = `${st.dim}%`; syncRangeFill(dimRange);
+    sizeRange.value = String(st.fontScale); sizeVal.textContent = `${st.fontScale}%`; syncRangeFill(sizeRange);
     offVal.textContent = `${st.offsetMs > 0 ? '+' : ''}${st.offsetMs} ms`;
     canvasBox.classList.toggle('active', st.bg === 'canvas' || st.bg === 'video');
 

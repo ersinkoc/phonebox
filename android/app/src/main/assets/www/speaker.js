@@ -421,12 +421,17 @@ export function installSpeakerUi({ api, headers = {}, isAndroid = false, bridge 
       const sliders = document.createElement('div');
       sliders.className = 'pb-spk-sliders';
 
+      const setP = (el) => {
+        const lo = Number(el.min) || 0, hi = Number(el.max) || 100, v = Number(el.value) || 0;
+        el.style.setProperty('--p', (hi > lo ? Math.max(0, Math.min(100, ((v - lo) / (hi - lo)) * 100)) : 0) + '%');
+      };
       const volWrap = document.createElement('label');
       const volTxt = document.createElement('span');
       volTxt.textContent = d.muted ? 'Muted' : `Vol ${d.volume}%`;
       const volIn = document.createElement('input');
       volIn.type = 'range'; volIn.min = '0'; volIn.max = '150'; volIn.step = '5'; volIn.value = String(d.volume ?? 100);
-      volIn.oninput = () => { volTxt.textContent = `Vol ${volIn.value}%`; };
+      setP(volIn);
+      volIn.oninput = () => { setP(volIn); volTxt.textContent = `Vol ${volIn.value}%`; };
       volIn.onchange = () => sendAction({ op: 'set', id: d.id, volume: Number(volIn.value), muted: false });
       const muteBtn = document.createElement('button');
       muteBtn.type = 'button';
@@ -440,7 +445,8 @@ export function installSpeakerUi({ api, headers = {}, isAndroid = false, bridge 
       delTxt.textContent = `Sync ${d.delayMs || 0}ms`;
       const delIn = document.createElement('input');
       delIn.type = 'range'; delIn.min = '0'; delIn.max = '250'; delIn.step = '5'; delIn.value = String(d.delayMs || 0);
-      delIn.oninput = () => { delTxt.textContent = `Sync ${delIn.value}ms`; };
+      setP(delIn);
+      delIn.oninput = () => { setP(delIn); delTxt.textContent = `Sync ${delIn.value}ms`; };
       delIn.onchange = () => sendAction({ op: 'set', id: d.id, delayMs: Number(delIn.value) });
       delWrap.append(delTxt, delIn);
 
