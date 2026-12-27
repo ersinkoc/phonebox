@@ -37,6 +37,7 @@ public sealed partial class BatteryMonitor(ILogger<BatteryMonitor> log, ConfigSt
     private volatile IReadOnlyList<DeviceBattery> _devices = [];
 #if WINDOWS
     private readonly object _publishLock = new();
+    private volatile IReadOnlyList<DeviceBattery> _individualDevices = [];
     private IReadOnlyList<DeviceBattery> _btDevices = [];
     private IReadOnlyList<DeviceBattery> _razerDevices = [];
     private IReadOnlyList<DeviceBattery> _corsairDevices = [];
@@ -66,10 +67,12 @@ public sealed partial class BatteryMonitor(ILogger<BatteryMonitor> log, ConfigSt
     /// <summary>Logitech devices are asked only when Settings says so: reading them sends requests over USB.</summary>
     internal bool LogitechEnabled => config?.Get().Batteries.Logitech == true;
 
-    public IReadOnlyList<DeviceBattery> Snapshot()
+    public IReadOnlyList<DeviceBattery> Snapshot(bool individual = false)
     {
         Interlocked.Exchange(ref _lastRequest, Environment.TickCount64);
-#if !WINDOWS
+#if WINDOWS
+        if (individual) return _individualDevices;
+#else
         if (OperatingSystem.IsLinux() && LinuxReceiversEnabled() && _linuxDevices is { Count: > 0 } receivers)
             return SortDevices(_devices.Concat(receivers));
 #endif
@@ -262,11 +265,21 @@ public sealed partial class BatteryMonitor(ILogger<BatteryMonitor> log, ConfigSt
     private static List<DeviceBattery> SortDevices(IEnumerable<DeviceBattery> list)
         => list.OrderBy(d => d.Kind == "laptop" ? 1 : 0).ThenBy(d => d.Name).ToList();
 
+    // The list and rules prefer one reading per model when a cable and receiver both answer.
+    // A gauge needs the selected source even when a different reading wins that merge.
+    internal static (List<DeviceBattery> List, List<DeviceBattery> Individual) WindowsBatteryViews(
+        IReadOnlyList<DeviceBattery> bluetooth, IEnumerable<DeviceBattery> usb, IReadOnlyList<DeviceBattery> kept)
+    {
+        var current = usb.ToList();
+        var list = AddKept(MergeRazerIntoBluetooth(bluetooth, current), kept);
+        return (SortDevices(list), SortDevices(bluetooth.Concat(current)));
+    }
+
 #if WINDOWS
-    // Called under _publishLock. The merge matches by name, so it serves every USB source.
+    // Called under _publishLock. Both views use the same scan, with no further device queries.
     private void PublishWindowsDevices()
-        => _devices = SortDevices(AddKept(MergeRazerIntoBluetooth(_btDevices,
-            _razerDevices.Concat(_corsairDevices).Concat(_sonixDevices).Concat(_vgnDevices).Concat(_logitechDevices)), _logitechKept));
+        => (_devices, _individualDevices) = WindowsBatteryViews(_btDevices,
+            _razerDevices.Concat(_corsairDevices).Concat(_sonixDevices).Concat(_vgnDevices).Concat(_logitechDevices), _logitechKept);
 #endif
 
 #if !WINDOWS

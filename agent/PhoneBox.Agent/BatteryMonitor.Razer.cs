@@ -413,7 +413,7 @@ public sealed partial class BatteryMonitor
         }
         catch (Exception ex) { lastError ??= ex.Message; }
 
-        return (MergeRazerIntoBluetooth([], readings), lastError);
+        return (readings, lastError); // PublishWindowsDevices merges only the list view.
     }
 
     private static bool IsRazerSynapseRunning()

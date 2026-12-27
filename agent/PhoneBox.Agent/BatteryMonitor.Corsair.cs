@@ -346,7 +346,7 @@ public sealed partial class BatteryMonitor
             foreach (var gone in CorsairInterfaces.Keys.Where(k => !present.Contains(k)).ToArray())
                 CorsairInterfaces.TryRemove(gone, out _);
 
-        return (MergeRazerIntoBluetooth([], readings), lastError);
+        return (readings, lastError); // PublishWindowsDevices merges only the list view.
     }
 
     /// <summary>Readings of one interface, or null when it is not one to ask.</summary>

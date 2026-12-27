@@ -4511,7 +4511,7 @@ function batteryDeviceField(label, selected, choose) {
   async function load() {
     refresh.disabled = true;
     try {
-      const res = await fetch('/api/batteries');
+      const res = await fetch('/api/batteries?individual=true');
       const devices = res.ok && (await res.json()).devices;
       if (!Array.isArray(devices)) return fill(null);
       const live = new Map();

@@ -178,7 +178,7 @@ test('Settings distinguishes identical models and restores the saved device afte
   await page.evaluate(() => {
     const original = window.fetch;
     const mouse = { name: 'Desk mouse', kind: 'mouse' };
-    window.fetch = (url, init) => url === '/api/batteries' ? Promise.resolve(Response.json({ devices: [
+    window.fetch = (url, init) => url === '/api/batteries?individual=true' ? Promise.resolve(Response.json({ devices: [
       { ...mouse, id: 'device-one', level: 21 }, { ...mouse, id: 'device-two', level: 88 },
     ] })) : original(url, init);
   });
@@ -191,7 +191,7 @@ test('Settings distinguishes identical models and restores the saved device afte
     const selected = curPage().widgets[selWidget].options.device;
     seenBatteries.clear();
     const original = window.fetch;
-    window.fetch = (url, init) => url === '/api/batteries' ? Promise.resolve(Response.json({ devices: [
+    window.fetch = (url, init) => url === '/api/batteries?individual=true' ? Promise.resolve(Response.json({ devices: [
       { name: 'Desk mouse', kind: 'mouse', id: 'device-one', level: 21 },
     ] })) : original(url, init);
     renderInspector();
@@ -210,7 +210,7 @@ test('battery settings keep a sleeping device selected and store only the upload
     const original = window.fetch;
     let attempt = 0;
     window.fetch = async (url, init) => {
-      if (url !== '/api/batteries') return original(url, init);
+      if (url !== '/api/batteries?individual=true') return original(url, init);
       if (++attempt === 1) return new Response(null, { status: 503 });
       if (attempt === 2) throw new Error('Offline');
       return Response.json({ devices: [] });

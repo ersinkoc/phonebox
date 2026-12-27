@@ -466,7 +466,7 @@ function batteryGauge(box, o, low) {
   render(null);
   const update = every(20_000, async () => {
     let devices;
-    try { devices = (await api('/batteries')).devices; } catch (_) {}
+    try { devices = (await api('/batteries?individual=true')).devices; } catch (_) {}
     // A sleeping device must not show another device's charge or a stale reading.
     const matches = devices?.filter(d => selected.id ? d.id === selected.id
       : !d.id && d.kind === kind && d.name === name);

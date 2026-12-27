@@ -410,6 +410,26 @@ public class BatteryTests
     public void RazerKindFromPid_MapsKnownDevicesAndFallsBackToName(int pid, string? expectedKind)
         => Assert.Equal(expectedKind, BatteryMonitor.RazerKindFromPid(pid));
 
+    [Theory]
+    [InlineData("corsair")]
+    [InlineData("razer")]
+    public void IndividualBatteryReadingsSurviveTheListMerge(string source)
+    {
+        var mouse = new DeviceBattery("Gaming mouse", 40, "mouse", false);
+        var receiver = mouse.IdentifiedBy(source, "receiver");
+        var other = (mouse with { Level = 60 }).IdentifiedBy(source, "receiver-2");
+        var cable = (mouse with { Level = 45, Charging = true }).IdentifiedBy(source, "cable");
+        var sleeping = new DeviceBattery("Sleeping", 75, "keyboard", false);
+
+        var both = BatteryMonitor.WindowsBatteryViews([], [receiver, other, cable], [sleeping]);
+        Assert.Equal([cable, sleeping], both.List);
+        Assert.Equal([receiver, other, cable], both.Individual);
+        var unplugged = BatteryMonitor.WindowsBatteryViews([], [other, receiver], []);
+        Assert.Equal(40, Assert.Single(unplugged.Individual, d => d.Id == receiver.Id).Level);
+        var missing = BatteryMonitor.WindowsBatteryViews([], [other], []);
+        Assert.DoesNotContain(missing.Individual, d => d.Id == receiver.Id);
+    }
+
     [Fact]
     public void MergeRazerIntoBluetooth_PreservesBluetoothDuplicatesAndCollapsesCableWithDongle()
     {
