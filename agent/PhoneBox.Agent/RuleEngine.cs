@@ -424,6 +424,11 @@ public sealed class RuleEngine(ConfigStore config, PushStore push, SessionMonito
         foreach (var (rule, toggle, until) in _late.ToArray())
         {
             _late.Remove((rule, toggle, until));
+            if (Ticks() >= until)
+            {
+                log.LogWarning("rule {Id}: could not switch {Shortcut} back off: its macro was busy for too long", rule, toggle.Id);
+                continue;
+            }
             if (cfgNow.Shortcuts.FirstOrDefault(s => s.Id == toggle.Id) is not { } sc || HeldToggle.Of(sc) != toggle
                 || !Shortcuts.SwitchesBack(sc) || Shortcuts.State(sc, push, audio) == false
                 || _states.Values.Any(o => o.Active && o.Rule.WhileActive && o.Rule.Then == "shortcut" && o.Rule.Shortcut == toggle.Id)) continue;

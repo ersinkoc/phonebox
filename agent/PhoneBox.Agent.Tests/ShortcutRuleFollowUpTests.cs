@@ -83,6 +83,32 @@ public sealed class ShortcutRuleFollowUpTests : IDisposable
         Assert.Equal(heldAgain, On());
     }
 
+    [Theory(DisplayName = "A late switch-off is given up after a minute, also when the macro is free again by then")]
+    [InlineData(59_000, false)]
+    [InlineData(61_000, true)]
+    public void ALateSwitchOffIsGivenUp(long after, bool stillOn)
+    {
+        var id = "late-lamp-" + Guid.NewGuid().ToString("N");
+        var lamp = $$"""{ "id": "{{id}}", "label": "Lamp", "toggle": true, "cmd": "builtin:macro", "steps": ["repeat:1", "endrepeat"] }""";
+        var cfg = new ConfigStore(Path.Combine(_dir, "late.json"));
+        Assert.Null(cfg.Save(Settings(id, lamp, ("one", true))));
+        var log = new Capture<RuleEngine>();
+        var engine = Engine(cfg, log);
+        long now = 1_000;
+        engine.Ticks = () => now;
+        _push.Set("mic", JsonSerializer.SerializeToElement(true), null);
+        engine.Evaluate();
+        using (MacroFlow.Enter(cfg.Get().Shortcuts[0]))
+        {
+            Assert.Null(cfg.Save(Settings(id, lamp)));
+            engine.Evaluate();
+        }
+        now += after;
+        engine.Evaluate();
+        Assert.Equal(stillOn, Shortcuts.State(cfg.Get().Shortcuts[0], _push, null) == true);
+        Assert.Equal(stillOn, log.Lines.Any(l => l.Contains("busy for too long")));
+    }
+
     private RuleEngine Engine(ConfigStore cfg, ILogger<RuleEngine>? log = null, DiscordMonitor? discord = null) => new(cfg, _push,
         new SessionMonitor(NullLogger<SessionMonitor>.Instance),
         new MediaMonitor(NullLogger<MediaMonitor>.Instance),
