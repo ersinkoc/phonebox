@@ -151,17 +151,17 @@ test('central-bank providers make no request while their switches are off', asyn
 });
 
 
-test('switching a central bank on shows its currency although it is not in the list', async ({ page }) => {
-  const open = async (options) => {
-    await page.addInitScript((value) => {
-      localStorage.setItem('cfg', value);
-      localStorage.setItem('pb-demo-config', value);
-    }, JSON.stringify({
-      night: { enabled: false }, rules: [], shortcuts: [],
-      pages: [{ id: 'switched-on', title: 'Exchange', widgets: [{ id: 'rates', type: 'exchange', x: 0, y: 0, w: 12, h: 6, options }] }],
-    }));
-    await page.goto('/panel/');
-  };
+for (const [name, options, shown] of [
+  ['shows its currency although it is not in the list', { cbr: true }, ['TRY', 'USD', 'GBP', 'RUB']], // the widget as it is added
+  ['does not list the base again', { base: 'RUB', symbols: ['USD'], cbr: true }, ['USD']],
+]) test('switching a central bank on ' + name, async ({ page }) => {
+  await page.addInitScript((value) => {
+    localStorage.setItem('cfg', value);
+    localStorage.setItem('pb-demo-config', value);
+  }, JSON.stringify({
+    night: { enabled: false }, rules: [], shortcuts: [],
+    pages: [{ id: 'switched-on', title: 'Exchange', widgets: [{ id: 'rates', type: 'exchange', x: 0, y: 0, w: 12, h: 6, options }] }],
+  }));
   await page.route('https://api.frankfurter.dev/**', route => route.fulfill({
     json: { rates: { '2026-11-12': { EUR: 0.9, TRY: 40, GBP: 0.8 }, '2026-11-13': { EUR: 0.9, TRY: 40, GBP: 0.8 } } },
   }));
@@ -169,12 +169,9 @@ test('switching a central bank on shows its currency although it is not in the l
     body: '<Valuta><Item ID="R01235"><Nominal>1</Nominal><ISO_Char_Code>USD</ISO_Char_Code></Item></Valuta>' }));
   await page.route('**/XML_dynamic.asp**', route => route.fulfill({ contentType: 'application/xml',
     body: '<ValCurs><Record Date="12.11.2026"><Nominal>1</Nominal><Value>81,00</Value></Record><Record Date="13.11.2026"><Nominal>1</Nominal><Value>81,00</Value></Record></ValCurs>' }));
-  const names = page.locator('[data-id="switched-on"] .fx-i b');
-  await open({ cbr: true }); // the widget as it is added, with only the switch turned on
-  await expect(names).toHaveText(['TRY', 'USD', 'GBP', 'RUB']);
-  await expect(page.locator('[data-id="switched-on"] .fx-i').filter({ hasText: 'RUB' }).locator('.fx-v')).toHaveText('90.00');
-  await open({ base: 'RUB', symbols: ['USD'], cbr: true }); // the base itself is not listed again
-  await expect(names).toHaveText(['USD']);
+  await page.goto('/panel/');
+  await expect(page.locator('[data-id="switched-on"] .fx-i b')).toHaveText(shown);
+  if (shown.includes('RUB')) await expect(page.locator('[data-id="switched-on"] .fx-i').filter({ hasText: 'RUB' }).locator('.fx-v')).toHaveText('90.00');
 });
 
 test('CBR history is normalized by nominal and inverted for RUB as base', async ({ page }) => {
@@ -460,6 +457,29 @@ test('offline upgrade keeps a legacy cache that has no USD quote', async ({ page
   await page.goto('/panel/');
   const rows = page.locator('[data-id="legacy-gbp-cache"] .fx-i');
   await expect(rows).toHaveCount(1);
+  await expect(rows.filter({ hasText: 'GBP' }).locator('.fx-v')).toHaveText('0.8500');
+});
+
+test('offline upgrade keeps a legacy cache when a central bank is switched on', async ({ page }) => {
+  const config = JSON.stringify({
+    night: { enabled: false }, rules: [], shortcuts: [],
+    pages: [{ id: 'legacy-cbr-cache', title: 'Exchange', widgets: [
+      { id: 'rates', type: 'exchange', x: 0, y: 0, w: 12, h: 6, options: { base: 'EUR', symbols: ['USD', 'GBP'], cbr: true } },
+    ] }],
+  });
+  await page.addInitScript((value) => {
+    localStorage.setItem('cfg', value);
+    localStorage.setItem('pb-demo-config', value);
+    localStorage.setItem('nc:fx:EUR:USD,GBP', JSON.stringify({
+      at: Date.now() - 2 * 60 * 60_000,
+      data: { rates: { '2026-11-12': { USD: 1.1, GBP: 0.84 }, '2026-11-13': { USD: 1.1, GBP: 0.85 } } },
+    }));
+  }, config);
+  await page.route('https://api.frankfurter.dev/**', route => route.fulfill({ status: 503, body: 'offline' }));
+  await page.route('**/www.cbr.ru/**', route => route.fulfill({ status: 503, body: 'offline' }));
+  await page.goto('/panel/');
+  const rows = page.locator('[data-id="legacy-cbr-cache"] .fx-i');
+  await expect(rows).toHaveCount(3);
   await expect(rows.filter({ hasText: 'GBP' }).locator('.fx-v')).toHaveText('0.8500');
 });
 
