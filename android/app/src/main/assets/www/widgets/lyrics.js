@@ -324,7 +324,7 @@ export function offsetFor(perPlayer, app, general) {
 W.lyrics = {
   needs: ['state', 'fast', 'media'],
   create(box, ctx) {
-    if (BROWSER) return createPwaLyricsController(box, ctx);
+    if (BROWSER) return createPwaLyricsController(box, ctx, createStandardLyrics, bratLyrics.create);
     return createAndroidLyricsStudio(box, ctx, createStandardLyrics, bratLyrics.create);
   },
 };

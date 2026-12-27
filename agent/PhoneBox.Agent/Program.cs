@@ -1205,6 +1205,44 @@ app.Map("/api/speaker/ws", async (HttpContext ctx, string? id, string? name, str
 });
 
 // Live Lyrics Studio mode & 3-photo moving canvas controller (synced between PWA controller and Android display)
+// Optional Canvas metadata lookup. Never send account credentials or accept arbitrary media hosts.
+var canvasClient = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
+{
+    Timeout = TimeSpan.FromSeconds(6), MaxResponseContentBufferSize = 65536
+};
+app.Lifetime.ApplicationStopped.Register(canvasClient.Dispose);
+app.MapGet("/api/lyrics-studio/canvas/{id}", async (string id, HttpResponse response, CancellationToken ct) =>
+{
+    response.Headers.CacheControl = "private, max-age=300";
+    if (id.Length != 22 || !id.All(char.IsAsciiLetterOrDigit)) return Results.BadRequest();
+    try
+    {
+        using var reply = await canvasClient.GetAsync("https://spotify-canva.vercel.app/api/canvas?trackId=" + id, ct);
+        if (reply.IsSuccessStatusCode)
+        {
+            using var doc = JsonDocument.Parse(await reply.Content.ReadAsByteArrayAsync(ct));
+            if (doc.RootElement.ValueKind == JsonValueKind.Object &&
+                doc.RootElement.TryGetProperty("canvasesList", out var list) && list.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var entry in list.EnumerateArray())
+                {
+                    if (entry.ValueKind != JsonValueKind.Object ||
+                        !entry.TryGetProperty("trackUri", out var track) || track.ValueKind != JsonValueKind.String ||
+                        track.GetString() != "spotify:track:" + id ||
+                        !entry.TryGetProperty("canvasUrl", out var url) || url.ValueKind != JsonValueKind.String) continue;
+                    var clip = url.GetString();
+                    if (Uri.TryCreate(clip, UriKind.Absolute, out var uri) && uri.Scheme == "https" &&
+                        uri.Host == "canvaz.scdn.co" && uri.IsDefaultPort && uri.UserInfo.Length == 0 &&
+                        uri.AbsolutePath.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase))
+                        return Results.Json(new { id, url = uri.AbsoluteUri });
+                }
+            }
+        }
+    }
+    catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or JsonException) { }
+    return Results.Json(new { id, url = "" });
+});
+
 app.MapGet("/api/lyrics-studio", (ConfigStore cfg) => Results.Json(cfg.Get().LyricsStudio));
 app.MapPost("/api/lyrics-studio", async (HttpRequest req, ConfigStore cfg, PushStore push, CancellationToken ct) =>
 {
@@ -1230,7 +1268,7 @@ app.MapPost("/api/lyrics-studio", async (HttpRequest req, ConfigStore cfg, PushS
         if (patch.TextStyle is { } ts)
             ls.TextStyle = ts.Trim().ToLowerInvariant() is "brat" or "focus" ? ts.Trim().ToLowerInvariant() : "classic";
         if (patch.Bg is { } bg)
-            ls.Bg = bg.Trim().ToLowerInvariant() is "black" or "canvas" or "ambient" ? bg.Trim().ToLowerInvariant() : "wallpaper";
+            ls.Bg = bg.Trim().ToLowerInvariant() is "black" or "canvas" or "ambient" or "video" ? bg.Trim().ToLowerInvariant() : "wallpaper";
         if (patch.Align is { } al)
             ls.Align = al.Trim().ToLowerInvariant() == "left" ? "left" : "center";
         if (patch.ShowHeader.HasValue) ls.ShowHeader = patch.ShowHeader.Value;

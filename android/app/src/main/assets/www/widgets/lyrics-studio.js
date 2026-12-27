@@ -31,7 +31,7 @@ function normalizeStudio(raw) {
   const textStyle = ['classic', 'brat', 'focus'].includes(raw?.textStyle)
     ? raw.textStyle
     : (mode === 'brat' ? 'brat' : 'classic');
-  const bg = ['wallpaper', 'black', 'canvas', 'ambient'].includes(raw?.bg)
+  const bg = ['wallpaper', 'black', 'canvas', 'ambient', 'video'].includes(raw?.bg)
     ? raw.bg
     : (mode === 'canvas' ? 'canvas' : mode === 'default' ? 'black' : 'wallpaper');
   const align = raw?.align === 'left' ? 'left' : 'center';
@@ -88,6 +88,128 @@ function artUrlFor(m) {
   return `${API}/art?t=${tag}`;
 }
 
+// A title is never enough to identify a recording. Only use the authenticated player's track URI.
+function matchingTrack(song, track) {
+  const norm = v => String(v || '').normalize('NFC').trim().toLowerCase().replace(/\s+/g, ' ');
+  const id = /^spotify:track:([a-zA-Z0-9]{22})$/.exec(track?.uri || track?.id || '')?.[1];
+  if (!id || !song?.title || !song.artist || norm(track.name) !== norm(song.title)) return '';
+  const artist = norm(song.artist), artists = norm(track.artist);
+  if (artist !== artists && artist !== artists.split(', ')[0]) return '';
+  if (song.durMs && track.durationMs && Math.abs(song.durMs - track.durationMs) > 2000) return '';
+  return id;
+}
+
+async function findCanvas(song, current) {
+  const player = await api('/controls/spotify/panel/player', 'GET', 12000).catch(() => null);
+  if (!current()) return '';
+  let id = matchingTrack(song, player?.track);
+  if (!player?.track) {
+    const state = await api('/controls/spotify/state', 'GET', 10000).catch(() => null);
+    id = matchingTrack(song, state?.current);
+  }
+  if (!id || !current()) return '';
+  const result = await api('/lyrics-studio/canvas/' + id, 'GET', 8500).catch(() => null);
+  if (result?.id !== id || !result.url) return '';
+  const url = new URL(result.url);
+  return url.origin === 'https://canvaz.scdn.co' && !url.username && !url.password &&
+    url.pathname.toLowerCase().endsWith('.mp4') ? url.href : '';
+}
+
+function videoLayer(parent, before, caption) {
+  const video = document.createElement('video');
+  video.className = 'ly-video';
+  video.muted = video.defaultMuted = video.loop = video.playsInline = true;
+  video.disablePictureInPicture = true;
+  video.setAttribute('aria-hidden', 'true');
+  const cover = document.createElement('img');
+  cover.className = 'ly-video-cover';
+  cover.alt = '';
+  cover.hidden = true;
+  parent.insertBefore(cover, before);
+  parent.insertBefore(video, before);
+  let key = '', generation = 0, enabled = false, visible = false, speed, disposed = false;
+  let pending = false, failed = false, timer;
+  const note = text => { if (caption && caption.textContent !== text) caption.textContent = text; };
+  function reset() {
+    generation++;
+    clearTimeout(timer);
+    pending = failed = false;
+    video.pause();
+    video.classList.remove('ready');
+    if (video.hasAttribute('src')) { video.removeAttribute('src'); video.load(); }
+  }
+  function fallback() {
+    failed = true;
+    cover.hidden = !cover.hasAttribute('src');
+    video.classList.remove('ready');
+    note('Cover art');
+  }
+  video.onerror = () => { if (video.hasAttribute('src')) fallback(); };
+  video.onplaying = () => {
+    if (!failed && video.hasAttribute('src')) {
+      video.classList.add('ready');
+      cover.hidden = true;
+      note('Spotify Canvas');
+    }
+  };
+  function sync() {
+    if (disposed) return;
+    const next = enabled && media?.title && !media.phone && speed !== 'off'
+      ? JSON.stringify([media.app, media.title, media.artist, media.album]) : '';
+    if (key !== next) { reset(); key = next; }
+    const art = enabled ? artUrlFor(media) : '';
+    if (art && cover.getAttribute('src') !== art) cover.src = art;
+    cover.hidden = !art || video.classList.contains('ready');
+    if (!key) { note(speed === 'off' ? 'Motion off' : 'Cover art'); return; }
+    if (!visible || document.hidden || !media.playing) {
+      video.pause();
+      if (!media.playing) note('Paused');
+      return;
+    }
+    if (failed) { note('Cover art'); return; }
+    if (pending) return;
+    if (!video.hasAttribute('src')) {
+      pending = true;
+      note('Checking Canvas…');
+      const song = { ...media }, epoch = generation;
+      const current = () => !disposed && epoch === generation;
+      timer = setTimeout(async () => {
+        if (!current()) return;
+        if (!visible || document.hidden || !media?.playing) { pending = false; return; }
+        const url = await findCanvas(song, current).catch(() => '');
+        if (!current()) return;
+        pending = false;
+        if (!url) { fallback(); return; }
+        video.src = url;
+        sync();
+      }, 650);
+      return;
+    }
+    const rate = speed === 'slow' ? 0.65 : speed === 'fast' ? 1.35 : 1;
+    if (video.playbackRate !== rate) video.playbackRate = rate;
+    const epoch = generation;
+    if (video.paused) video.play().catch(err => {
+      if (epoch === generation && err.name !== 'AbortError') fallback();
+    });
+  }
+  const observer = new IntersectionObserver(entries => {
+    visible = entries[entries.length - 1].isIntersecting;
+    sync();
+  });
+  observer.observe(parent);
+  document.addEventListener('visibilitychange', sync);
+  return {
+    update(st) { enabled = st.bg === 'video'; speed = st.speed; sync(); },
+    destroy() {
+      disposed = true;
+      observer.disconnect();
+      document.removeEventListener('visibilitychange', sync);
+      video.onerror = video.onplaying = null;
+      reset();
+    },
+  };
+}
+
 /** Resize an uploaded image file client-side into a compact 480px JPEG data URI. */
 function resizePhotoFile(file) {
   return new Promise((resolve, reject) => {
@@ -113,7 +235,7 @@ function resizePhotoFile(file) {
 }
 
 /** Dedicated PWA Hybrid Lyrics Studio Remote Controller with smooth scrolling, Live Preview, button thumbnails, and Apply bar. */
-export function createPwaLyricsController(box, ctx) {
+export function createPwaLyricsController(box, ctx, createStandard, createBrat) {
   box.classList.add('w-lyrics-ctrl');
 
   let draft = normalizeStudio(studioCache);
@@ -166,6 +288,41 @@ export function createPwaLyricsController(box, ctx) {
   const pvStateTag = h('span', 'lyc-pv-tag', 'LIVE');
   const pvLines = h('div', 'lyc-pv-lines');
   const pvScreen = h('div', 'lyc-pv-screen', pvAmb, ...pvCards.map((x) => x.c), pvScrim, pvHeader, pvStateTag, pvLines);
+
+  const caption = h('span', 'lyc-video-caption');
+  const movie = videoLayer(pvScreen, pvScrim, caption);
+  const stage = h('div', 'ly-studio-host');
+  const expand = h('button', 'lyc-expand', 'Show lyrics');
+  expand.type = 'button';
+  pvScreen.append(caption, stage, expand);
+  let viewer, viewerKey;
+  function stopViewer() {
+    if (document.fullscreenElement === box) document.exitFullscreen().catch(() => {});
+    viewer?.destroy?.();
+    viewer = null;
+    stage.replaceChildren();
+    box.classList.remove('lyc-viewing');
+    expand.textContent = 'Show lyrics';
+  }
+  expand.onclick = () => {
+    if (viewer) { stopViewer(); return; }
+    viewerKey = draft.textStyle + ':' + draft.offsetMs;
+    const brat = draft.textStyle === 'brat';
+    stage.className = 'ly-studio-host w-lyrics ' + (brat ? 'w card brat' : 'w-lyrics-inner');
+    box.classList.add('lyc-viewing');
+    scroller.scrollTop = 0;
+    expand.textContent = 'Back to controls';
+    if (document.fullscreenEnabled && box.requestFullscreen) {
+      box.requestFullscreen().then(() => {
+        if (document.fullscreenElement === box && viewer) return screen.orientation?.lock?.('landscape');
+      }).catch(() => {});
+    }
+    viewer = (brat ? createBrat : createStandard)(stage, { ...ctx, o: {
+      ...ctx.o, style: 'list', wallpaperOnly: brat, theme: brat ? 'brat' : 'default',
+      offset: (Number(ctx.o?.offset) || 0) + draft.offsetMs,
+    } });
+    viewer.update?.('state');
+  };
 
   const applyBtn = document.createElement('button');
   applyBtn.type = 'button';
@@ -317,6 +474,7 @@ export function createPwaLyricsController(box, ctx) {
     { id: 'wallpaper', name: 'Wallpaper', sub: 'See through', cls: 'bgv-wall' },
     { id: 'black', name: 'Pure Black', sub: 'True OLED #000', cls: 'bgv-black' },
     { id: 'canvas', name: '3-Photo Canvas', sub: '3 moving photos', cls: 'bgv-canvas' },
+    { id: 'video', name: 'Auto Video', sub: 'Spotify Canvas or song cover', cls: 'bgv-video' },
     { id: 'ambient', name: 'Ambient Blur', sub: 'Breathing cover', cls: 'bgv-ambient' },
   ];
   const bgBtns = new Map();
@@ -337,8 +495,9 @@ export function createPwaLyricsController(box, ctx) {
     } else {
       thumb.append(h('i'));
     }
+    if (m.id === 'video') b.classList.add('lyc-auto-video');
     b.append(thumb, h('div', 'lyc-bg-txt', h('strong', '', m.name), h('span', '', m.sub)));
-    b.onclick = () => { haptic(); setDraft({ bg: m.id }); };
+    b.onclick = () => { haptic(); setDraft(m.id === 'video' && draft.speed === 'off' ? { bg: 'video', speed: 'medium' } : { bg: m.id }); };
     bgBtns.set(m.id, b);
     return b;
   }));
@@ -347,7 +506,7 @@ export function createPwaLyricsController(box, ctx) {
     h('div', 'lyc-sec-head', h('span', '', 'Text Style'), h('small', '', 'Preview & mix freely')),
     textGrid,
     h('div', 'lyc-sec-head', h('span', '', 'Background Layer'), h('small', '', 'Fullscreen edge-to-edge')),
-    bgGrid,
+    bgGrid, h('small', 'lyc-video-info', 'Auto Video shares the current Spotify track ID with spotify-canva.vercel.app to find its Canvas. If unavailable, you see the cover.'),
   );
 
   // 6. 3-Photo Moving Canvas Slots
@@ -453,6 +612,10 @@ export function createPwaLyricsController(box, ctx) {
     const st = draft;
     const coverUrl = artUrlFor(media);
 
+    if (viewer && (st.bg !== 'video' || viewerKey !== st.textStyle + ':' + st.offsetMs)) stopViewer();
+    expand.hidden = caption.hidden = st.bg !== 'video';
+    movie.update(st);
+
     // Highlight active buttons & combos
     for (const [id, b] of textBtns) b.classList.toggle('on', st.textStyle === id);
     for (const [id, b] of bgBtns) b.classList.toggle('on', st.bg === id);
@@ -479,7 +642,7 @@ export function createPwaLyricsController(box, ctx) {
     pvStateTag.textContent = dirty ? 'PREVIEW' : studioLoaded ? 'SAVED' : 'SAMPLE';
     pvStateTag.classList.toggle('dirty', dirty);
     if (!applying) {
-      applyBtn.querySelector('span').textContent = dirty ? 'Apply to Android' : studioLoaded ? 'Saved' : 'Preview only';
+      applyBtn.querySelector('span').textContent = dirty ? (st.bg === 'video' ? 'Save video mode' : 'Apply to Android') : studioLoaded ? 'Saved' : 'Preview only';
     }
 
     // Update Live 16:9 Mini Screen Preview!
@@ -488,8 +651,8 @@ export function createPwaLyricsController(box, ctx) {
     pvScreen.style.setProperty('--pv-dim', String((st.dim ?? 25) / 100));
     pvScreen.style.setProperty('--pv-scale', String((st.fontScale ?? 100) / 100));
 
-    const ambSrc = st.photos[0] || coverUrl;
-    if ((st.bg === 'canvas' || st.bg === 'ambient') && ambSrc) {
+    const ambSrc = st.bg === 'video' ? coverUrl : st.photos[0] || coverUrl;
+    if ((st.bg === 'canvas' || st.bg === 'ambient' || st.bg === 'video') && ambSrc) {
       if (pvAmb.dataset.src !== ambSrc) { pvAmb.dataset.src = ambSrc; pvAmb.src = ambSrc; }
       pvAmb.hidden = false;
     } else {
@@ -575,8 +738,8 @@ export function createPwaLyricsController(box, ctx) {
   });
 
   return {
-    update() { paintMedia(); },
-    destroy() { window.removeEventListener('phonebox-lyrics-studio', onStudioEvent); },
+    update(kind) { paintMedia(); viewer?.update?.(kind); },
+    destroy() { movie.destroy(); stopViewer(); window.removeEventListener('phonebox-lyrics-studio', onStudioEvent); },
   };
 }
 
@@ -602,6 +765,7 @@ export function createAndroidLyricsStudio(box, ctx, createStandard, createBrat) 
   const scrim = h('div', 'ly-canv-scrim');
   const canvasLayer = h('div', 'ly-canvas-bg', ambImg, ...photoImgs.map((p) => p.card), scrim);
   canvasLayer.hidden = true;
+  const movie = videoLayer(canvasLayer, scrim);
 
   const pillArt = document.createElement('img');
   pillArt.className = 'ly-tp-art'; pillArt.alt = '';
@@ -633,7 +797,7 @@ export function createAndroidLyricsStudio(box, ctx, createStandard, createBrat) 
         pillArt.hidden = true;
       }
     }
-    const ambSrc = st.photos[0] || coverUrl;
+    const ambSrc = st.bg === 'video' ? coverUrl : st.photos[0] || coverUrl;
     if (ambSrc) {
       if (ambImg.dataset.src !== ambSrc) { ambImg.dataset.src = ambSrc; ambImg.src = ambSrc; }
       ambImg.hidden = false;
@@ -656,7 +820,7 @@ export function createAndroidLyricsStudio(box, ctx, createStandard, createBrat) 
     const textStyle = st.textStyle || 'classic';
     const bg = st.bg || 'wallpaper';
     box.classList.remove(
-      'ly-bg-wallpaper', 'ly-bg-black', 'ly-bg-canvas', 'ly-bg-ambient',
+      'ly-bg-wallpaper', 'ly-bg-black', 'ly-bg-canvas', 'ly-bg-ambient', 'ly-bg-video',
       'ly-text-classic', 'ly-text-brat', 'ly-text-focus',
       'ly-align-center', 'ly-align-left'
     );
@@ -665,7 +829,8 @@ export function createAndroidLyricsStudio(box, ctx, createStandard, createBrat) 
     box.style.setProperty('--ly-dim', String((st.dim ?? 25) / 100));
     box.style.setProperty('--ly-scale', String((st.fontScale ?? 100) / 100));
 
-    canvasLayer.hidden = !(bg === 'canvas' || bg === 'ambient');
+    canvasLayer.hidden = !['canvas', 'ambient', 'video'].includes(bg);
+    movie.update(st);
     syncTrackAndPhotos();
 
     const baseOffset = Number(ctx.o?.offset) || 0;
@@ -706,6 +871,7 @@ export function createAndroidLyricsStudio(box, ctx, createStandard, createBrat) 
 
   return {
     update(kind) {
+      movie.update(studioCache);
       const ak = `${media?.artRev || ''}|${media?.title || ''}|${media?.artist || ''}`;
       if (ak !== lastArtKey) {
         lastArtKey = ak;
@@ -714,6 +880,7 @@ export function createAndroidLyricsStudio(box, ctx, createStandard, createBrat) 
       inner?.update?.(kind);
     },
     destroy() {
+      movie.destroy();
       const pageEl = box.closest('.page');
       if (pageEl) pageEl.classList.remove('page-lyrics-full');
       window.removeEventListener('phonebox-lyrics-studio', onStudioEvent);
