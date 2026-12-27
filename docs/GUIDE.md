@@ -161,7 +161,7 @@ device, and a device battery that is low is still the one named when both are lo
 | **Computer** | **Rules** (which hold, pause) · **Battery care** · On air (microphone / camera / OBS) · OBS Studio (live, recording, scenes) · **Dictation** (speak on the phone, typed on the PC; the app asks for the microphone on first use. With **Show a text field and keys**, type with the phone's keyboard too, with Enter, Backspace, Esc, Tab, the arrows and Ctrl / Alt / Shift for the next key) · **App console** (Windows: keys and a dial for the app in front, set per app in Settings › General; use the focused app's process name from Task Manager's Details tab; packaged Store apps can all show up as `ApplicationFrameHost` and terminal tabs as `WindowsTerminal`, so a profile for those names covers all of them. Every combo is held for 40 ms, which a game polling the keyboard needs to see it; if a game still ignores the keys, turn on **Game mode: send hardware scan codes** there. A game running as administrator blocks input from a normal program (Windows UIPI), so PhoneBox has to run as administrator too for its keys to reach it) · **Numpad** (the 17 keys of a PC keypad for the app in front: spreadsheets, calculators, games with keypad bindings. Off until **Send keypad keys to the computer** is checked in the widget's settings; one tap is one press, nothing is held down or repeated. Alt codes (Alt held on the computer's keyboard, the digits tapped here) don't work: the held Alt key repeats between the taps, which ends the code. Windows, Linux with `xdotool` or `wtype` (ydotool has no keypad keys) and macOS, which has no Num Lock key) · **Steam library** (installed games with covers, most recently played first; starting a game only when the widget allows it) · **Computer time** (Windows: time per app today and over the last 7 days, off until you [turn it on](#computer-time)) · Device batteries (headphones, mice, keyboards) · Docker / Podman (containers, start / stop) · Metric tile (**Show the model and more sensors**, off by default: a CPU or GPU tile names the model in its label and shows temperature and power below it, the GPU tile also the fan, memory and clock; a power with "≈" is an estimate from the load and the power limit, for a card that reports no power itself; the **Disk used** metric shows one drive's used share and used / total GB, the system drive unless **Drive** picks another) · Gauge · Chart (both with Disk too; **Hide widget title**, off by default, hides the chart's header row — including ping/loss on a network chart and battery state on a computer battery chart) · **CPU details** · GPU details · Memory & disks · Top processes · Processes (**Group by app**, off by default: one row per app with its processes summed, by the outermost `.app` on macOS and the product name or program folder on Windows, Linux unchanged; ending stays per process from the sheet. Known limit: the WebView2 hosts (`msedgewebview2.exe`) that many apps use to show web pages all fold into one "Microsoft Edge WebView2" row instead of the app that started them) · Now playing · Radio · Volume · **Spectrum bars** (Windows, and Linux with Show sound levels on Linux (PipeWire): a live spectrum of what the PC is playing, like the classic LED bar visualizers) · Shortcut grid · Big button (optionally filled with the shortcut's uploaded picture) · **Command** (PowerShell / bash / zsh output, refreshed every N seconds) · **Trackpad** (control PC cursor, tap to click, hold to drag, scroll) |
 | **AI & code** | AI quotas · Quota ring · AI sessions (Claude Code, Codex, Cursor, OpenCode, Antigravity, Pi, Gentle Shell, zcode, MiniMax Code, Command Code, Hermes, Cline, Kiro; side by side, or with its **Layout** option set to List, one per row with room for the whole title) · GitHub (with optional review-inbox counters and a Layout choice: Lists / Counters / Counters+lists; the Needs me counter's unanswered-threads part covers the 8 most recently updated open PRs with up to 10 review threads each, while the changes-requested part is an exact global search) · **GitHub stars** (the star counts of public repositories you list, with the change since yesterday and over a week; see [below](#github-stars)) · **Gitea** (the pull requests of your own Gitea server: the ones waiting for your review, your own with their CI state, and the unread notifications; read-only; see [below](#gitea) and [GITEA.md](GITEA.md)) · **llama-swap** (a local LLM router's live state: loaded models, the requests in flight, today's tokens) |
 | **Personal** | **Agenda** (Google / Outlook / iCloud calendars, or on macOS the Calendar app's own) · Note (edit it from the phone) · Checklist (resets daily; ✎ in its header adds, renames and removes items from the phone, for every phone) · Counter · Breathe · Quote · Title · Phone battery (with the time left, or until it is full, worked out from the last hour) · **Apps (this device)** (the apps installed on the phone or tablet that runs the panel, with search, or only the ones named in **Apps to show**; tap one to open it, hold one for its App info; **Notification badges** adds a dot or the count of waiting notifications, once its switch on the phone is on; phone app only) · **Computers** (switch between paired computers) · **Photo frame** (a slideshow from a photo folder on the PC or an Immich album) |
-| **Web & data** | **Custom HTML** (your own widget, sandboxed, or a web page by its address on Android 7 or later) · **Home Assistant** (entities with their own name and icon, tap to switch) · **Home Assistant dashboard** (a dashboard as it is, see [HOME-ASSISTANT.md](HOME-ASSISTANT.md)) · **Pushed value** · **Notifications** (both fed by [webhooks](#webhooks)) · **MQTT** (the connection's state, the values of your subscriptions and, if you allow it, buttons, toggles and sliders for your actions; see [MQTT.md](MQTT.md#the-widget)) · **Bambu Lab printer** (the print's progress, the time left and when it will be done, the layer, the temperatures and the printer's camera of your Bambu Lab printers; see [below](#bambu-lab-printers) and [BAMBU.md](BAMBU.md)) · **Klipper printer** (Klipper printers with Moonraker, such as the Snapmaker U1: the progress, the time left and when it will be done, the layer, each tool head's filament and the temperatures; see [below](#klipper-printers) and [KLIPPER.md](KLIPPER.md)) · **OctoPrint printer** (printers run by OctoPrint, such as OctoPi: the progress, the time left and when it will be done, the file and the temperatures; see [below](#octoprint-printers) and [OCTOPRINT.md](OCTOPRINT.md)) · **NAS** (a TrueNAS, Unraid or Proxmox VE server, read-only: its uptime and whether its pools are healthy, each pool's space, its alerts, or its disks' temperatures; for TrueNAS also its CPU, memory and network and each pool's last scrub, for Unraid its array, parity check and Docker containers, for Proxmox VE its nodes, storages, virtual machines and containers; see [below](#truenas-unraid-and-proxmox-ve) and [TRUENAS.md](TRUENAS.md)) · **Website status** (whether your websites are up, from a plain HTTP check the computer makes; it can hide itself while every site is up; see [below](#website-status) and [WEBSITES.md](WEBSITES.md)) · **Internet box** (your internet provider's box, read-only: the connection, the connected devices, the Ethernet ports, the Wi-Fi, its temperatures or its history; for now the Freebox of Free, France; see [below](#internet-box-freebox) and [FREEBOX.md](FREEBOX.md)) · **Lights** (Elgato lights such as a Key Light: on or off, brightness and color temperature, with a switch and sliders if you allow it; see [below](#lights-elgato)) · **Jellyfin** (what is playing on your Jellyfin server, what you can continue watching and what was added last, with posters; see [below](#jellyfin) and [JELLYFIN.md](JELLYFIN.md)) · **Mail** (unread counts of your IMAP accounts, counts only; see [below](#mail) and [MAIL.md](MAIL.md)) · **Task board** (your Trello cards or [Microsoft To Do tasks](MICROSOFT-TODO.md) by due date, or the task lists of your GitHub issues; read-only, but for GitHub tasks if you allow ticking them; see [below](#task-board-trello), [TRELLO.md](TRELLO.md) and [GITHUB-TASKS.md](GITHUB-TASKS.md)) · **News feeds** (RSS and Atom feeds with categories, OPML/bulk import, and category filtering; with its "Open articles on the PC" option, a tap opens the article on the PC) · Hacker News · Exchange rates (ECB, with optional CBR rates for RUB, BCRA rates for ARS and Colombian TRM rates for COP) · Crypto prices · Image / webcam · **Camera** (a live picture from an IP camera over RTSP, pulled by ffmpeg on the PC) |
+| **Web & data** | **Custom HTML** (your own widget, sandboxed, or a web page by its address on Android 7 or later) · **Home Assistant** (entities with their own name and icon, tap to switch) · **Home Assistant dashboard** (a dashboard as it is, see [HOME-ASSISTANT.md](HOME-ASSISTANT.md)) · **Pushed value** · **Notifications** (both fed by [webhooks](#webhooks)) · **MQTT** (the connection's state, the values of your subscriptions and, if you allow it, buttons, toggles and sliders for your actions; see [MQTT.md](MQTT.md#the-widget)) · **Bambu Lab printer** (the print's progress, the time left and when it will be done, the layer, the temperatures and the printer's camera of your Bambu Lab printers; see [below](#bambu-lab-printers) and [BAMBU.md](BAMBU.md)) · **Klipper printer** (Klipper printers with Moonraker, such as the Snapmaker U1: the progress, the time left and when it will be done, the layer, each tool head's filament and the temperatures; see [below](#klipper-printers) and [KLIPPER.md](KLIPPER.md)) · **OctoPrint printer** (printers run by OctoPrint, such as OctoPi: the progress, the time left and when it will be done, the file and the temperatures; see [below](#octoprint-printers) and [OCTOPRINT.md](OCTOPRINT.md)) · **NAS** (a TrueNAS, Unraid or Proxmox VE server, read-only: its uptime and whether its pools are healthy, each pool's space, its alerts, or its disks' temperatures; for TrueNAS also its CPU, memory and network and each pool's last scrub, for Unraid its array, parity check and Docker containers, for Proxmox VE its nodes, storages, virtual machines and containers; see [below](#truenas-unraid-and-proxmox-ve) and [TRUENAS.md](TRUENAS.md)) · **Website status** (whether your websites are up, from a plain HTTP check the computer makes; it can hide itself while every site is up; see [below](#website-status) and [WEBSITES.md](WEBSITES.md)) · **Internet box** (your internet provider's box, read-only: the connection, the connected devices, the Ethernet ports, the Wi-Fi, its temperatures or its history; for now the Freebox of Free, France; see [below](#internet-box-freebox) and [FREEBOX.md](FREEBOX.md)) · **Lights** (Elgato lights such as a Key Light: on or off, brightness and color temperature, with a switch and sliders if you allow it; see [below](#lights-elgato)) · **Jellyfin** (what is playing on your Jellyfin server, what you can continue watching and what was added last, with posters; see [below](#jellyfin) and [JELLYFIN.md](JELLYFIN.md)) · **Mail** (unread counts of your IMAP accounts, counts only; see [below](#mail) and [MAIL.md](MAIL.md)) · **Task board** (your Trello cards or [Microsoft To Do tasks](MICROSOFT-TODO.md) by due date, or the task lists of your GitHub issues; read-only by default, with optional task completion for GitHub and Microsoft To Do; see [below](#task-board-trello), [TRELLO.md](TRELLO.md) and [GITHUB-TASKS.md](GITHUB-TASKS.md)) · **News feeds** (RSS and Atom feeds with categories, OPML/bulk import, and category filtering; with its "Open articles on the PC" option, a tap opens the article on the PC) · Hacker News · Exchange rates (ECB, with optional CBR rates for RUB, BCRA rates for ARS and Colombian TRM rates for COP) · Crypto prices · Image / webcam · **Camera** (a live picture from an IP camera over RTSP, pulled by ffmpeg on the PC) |
 
 **Weather while travelling (Android).** On the phone, open **Wi-Fi connection**, turn on **Follow this phone for weather**
 and allow approximate location. While the panel is open and uses weather, it checks on resume and at each
@@ -769,6 +769,8 @@ and containers with their names. The agent sends one request every 30 seconds wh
 
 Trello is the default source. For [Microsoft To Do](MICROSOFT-TODO.md), change **Source** on the same widget.
 Choose all open tasks, tasks due today, important, planned or completed tasks.
+To tick off open tasks, enable **Allow paired panels to complete tasks** before connecting Microsoft To Do
+in desktop Settings. Leave it off for read-only access.
 
 The **Task board** widget lists the open Trello cards assigned to you by due date, overdue ones in red, with their board,
 list and labels. Paste a Trello API key and a read-only token in **Settings › General › Trello**: the agent reads the
@@ -1384,6 +1386,13 @@ PipeWire and no cable: while it is on, apps list a microphone called **PhoneBox 
 change your default microphone; pick PhoneBox Mic in the app, or in the system's sound settings to use it everywhere. On a
 computer without any other microphone the system may use it by itself. It goes away when the phone mic is turned off. macOS is not supported.
 
+**Use the phone's call filter** (off by default) records with the filter Android uses in calls, against noise and echo. How
+much it does depends on the phone, and the voice can sound quieter or thinner, so try both. With the Bluetooth headset
+option on, it is used anyway. Switching it off goes back to the default source; if you had set another one in
+Advanced › JSON (`phoneMic.source`), set it again there after a reload of the page. On Linux you can also put a noise filter of your own, such as RNNoise, behind the microphone
+with PipeWire's [filter chain](https://docs.pipewire.org/page_module_filter_chain.html): the node to capture from is called
+`phonebox_mic`.
+
 The arguments go to the program as they are and are not read by a shell, so a pipe or a `$(...)` belongs in a small
 script that the key runs. This one copies a region of the screen to the clipboard; it stops if the selection is cancelled
 and leaves the clipboard alone if the capture fails:
@@ -1407,6 +1416,39 @@ there is no one command to list. Recording is a start and a stop, so it needs a 
 (for example `gpu-screen-recorder` or `wf-recorder`); `hyprsunset` is a common night light, controlled with `hyprctl`; and
 silencing notifications is done with the client of your notification daemon (`swaync-client`, `dunstctl`, `makoctl`).
 Look up the command in that tool's own documentation and put it in a key the same way.
+
+## Saving the last seconds of a game or the screen
+
+A recorder that keeps the last seconds in memory can write them to a file when something good has just happened. PhoneBox
+doesn't record anything itself: you start the recorder, and a key on the phone tells it to save.
+
+**Windows, with the Xbox Game Bar.** Turn on its background recording in the Windows settings (*Gaming › Captures*, the
+option to record what happened). Then add a **Press keys** key in PhoneBox with `win+alt+g`, the Game Bar's own
+shortcut for the last 30 seconds. The length is set in the Game Bar. It records games and apps, but not the desktop or the
+File Explorer.
+
+**Linux, with [GPU Screen Recorder](https://git.dec05eba.com/gpu-screen-recorder/about/).** Start it in replay mode, for
+example with the last 30 seconds of the screen and the computer's sound, saved in an existing folder:
+
+```sh
+gpu-screen-recorder -w portal -c mp4 -f 60 -r 30 -a default_output -o "$HOME/Videos"
+```
+
+`-w portal` asks which screen to record. Then add a key that sends it the signal to save:
+
+| Key | Command | Arguments |
+|---|---|---|
+| Save the last seconds | `pkill` | `-SIGUSR1 -f ^gpu-screen-recorder` |
+| About the last 10 seconds | `pkill` | `-SIGRTMIN+1 -f ^gpu-screen-recorder` |
+
+The recorder goes on after a save. Write the arguments without quotation marks. The key does nothing while the
+recorder isn't running, and the phone doesn't tell you so. Wait a moment after starting the recorder: a signal that comes
+before it is ready ends it. For other lengths, see `man gpu-screen-recorder`.
+
+**OBS, on every system.** The **OBS replay buffer** widget starts and stops OBS's own replay buffer and saves it. In OBS,
+turn on the replay buffer (*Settings › Output*) and the WebSocket server (*Tools › WebSocket Server Settings*), then enter
+the address and password in PhoneBox's OBS settings and turn on *Allow OBS controls from the phone* in the widget's own
+options (off by default). See [Control Deck](CONTROL-DECK.md).
 
 ## Wake-on-LAN
 
@@ -2251,6 +2293,19 @@ to Wi-Fi. **Snooze for 15 minutes** hides the current reminder, and **Mute until
 panel until it is next plugged into the PC over USB. **Dismiss reminders after three seconds** closes each visible
 reminder once for that event.
 
+**Device batteries** shows a list by default. For a 2×2 gauge, choose **Layout › One device** and
+select a device or **This phone**. You can upload a **Device picture** (PNG, WebP or SVG, up to
+512 KB) to replace the symbol inside the gauge. The computer stores the picture and sends it to
+the paired panel for display. If the device stops reporting, the gauge shows a dash until it
+returns. Use separate widgets for several gauges.
+
+If the same model appears twice, the picker shows a short ID and the current percentage to help
+you choose. A cable and a wireless receiver can report separate readings for the same accessory.
+The gauge follows the one you choose. If that connection disappears, select the other one to
+switch. The device ID stays the same across restarts. If you move an exported page to another computer
+or reinstall without the original battery ID key, select the device again. Devices without a usable ID remain in the list. On macOS, a device identified only by its
+registry entry may need to be selected again after reconnecting or restarting the agent.
+
 **Device batteries** (Settings › General, Windows) can also show Corsair wireless headsets, mice and keyboards on
 the Device batteries widget. This is off by default: while it is on, PhoneBox asks their USB receiver, or the device
 on its cable, for the battery level and charging state. Nothing is changed on the device, and iCUE keeps working.
@@ -2266,6 +2321,9 @@ off by default). They answer on their own HID++ 2.0 collection: PhoneBox asks th
 cable, for the battery level and the charging state. Nothing is changed on the device, and G HUB keeps working. A
 mouse that reports only its battery voltage gets a level computed from it, the way the other open-source readers do.
 Headsets such as the G535 and the G733 report a voltage as well, so their level can differ a little from G HUB's.
+A gauge follows the model and device type reported for a Logitech receiver slot. Two units of the same model
+paired to that slot at different times can look identical. Devices on a receiver that report no model appear
+only in the list.
 
 VGN wireless mice (the Dragonfly 3 and F1 V5 families, the 3 MINI and the 3 RT+) can be shown there as well (a fourth
 switch in the same place, also off by default). Their 2.4 GHz dongle answers on a vendor HID collection: PhoneBox asks
