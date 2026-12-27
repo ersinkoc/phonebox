@@ -196,6 +196,18 @@ same user name and password; **Test** says whether Kodi answers.
 - Kodi's web server has no encryption by default, so the password is readable on your network: use one you use nowhere else.
   PhoneBox speaks http only and refuses an address outside your local network.
 
+**Sonos in Now playing** (off by default): **Now playing** can also show what a Sonos speaker on your local network plays:
+title, artist, album, cover, position and length, or the station and its current song for a radio. Open **Settings › Now
+playing**, turn on **Show what a Sonos speaker plays too** and enter the speaker's IP address (such as `192.168.1.40`), as your
+router or the Sonos app lists it; **Test** says whether the speaker answers.
+
+- For a group, enter the speaker that leads it. One that follows another does not know what the group plays; **Test** says so.
+- What plays on this computer comes first, then Kodi, then Sonos, then what is only paused.
+- It is only shown: the widget's buttons are greyed out while Sonos is on it, and rules do not follow Sonos.
+- The cover comes from the speaker itself. When it only names a cover on the internet, none is shown.
+- The TV sound of a soundbar and a line-in have no title, so nothing is shown for them.
+- PhoneBox does not look for speakers on the network; give yours a fixed address in the router if it keeps changing.
+
 **Camera** shows an IP camera that streams over RTSP. Add it in **Settings › General › Cameras** with a name and its
 RTSP address (`rtsp://user:password@192.168.1.20:554/…`; the camera's manual or app has the exact path), then pick it
 in the widget. The agent pulls the stream with [ffmpeg](https://ffmpeg.org), which you install: `winget install
@@ -759,6 +771,12 @@ anything in Trello. The phone gets each card's id, title, due date, done state, 
 colours, never descriptions, comments, members or links. With **Open cards on the PC** on, a tap opens the card
 in the computer's browser. More in [TRELLO.md](TRELLO.md).
 
+With its **Source** option set to **Jira**, the widget lists the Jira Cloud issues that are assigned to you and not done, by
+due date, with their key, status and priority. Enter your site, your account's email and an API token in **Settings › General ›
+Jira**: the agent reads them every 5 minutes, only while such a widget is on an enabled page, and never changes anything in
+Jira. With **Open issues on the PC** on (off by default), a tap opens the issue in the computer's browser. More in
+[JIRA.md](JIRA.md).
+
 With its **Source** option set to **GitHub**, the widget shows the task lists (`- [ ]`) of your open GitHub issues that carry a
 label (`phonebox` unless you change it) in the repositories you list. Swipe its title bar, or tap ‹ and ›, for the next
 issue; tap the title to choose one. The agent reads them with `gh` every 3 minutes, only while such a widget is on an
@@ -957,7 +975,8 @@ moves the lines earlier (positive) or later when a song's timing is off.
 *Timing offset per player* does the same for one player only, one `Name=ms` per line, where the name is the one **Now playing** shows for that player (for example `Spotify=-200` or `Apple Music=1000`): a song from that player uses its own value instead of the general offset, so a player that needs a lead does not shift the others. Names are not case sensitive; a player with no line, or a line without a number, uses the general offset. Values are held to ±5000 ms, like the general offset.
 
 **Lyric style** is an optional look for the timed lines, off by default (the list as before): **Thread** (chat bubbles, the
-words typing themselves in), **Sing** (one big line, each word filling with light as it is sung), **Neon** (glowing tubes)
+words typing themselves in), **Sing** (one big line, each word filling with light as it is sung), **Poster** (big type, every
+row filling the width), **Flash** (one word at a time), **Neon** (glowing tubes), **Vinyl** (a record turning, the words beside it)
 and **Scroll** (the whole song gliding, the sung line in focus, the cover softly behind it). The cover's colours tint the
 look, the words light one after the other (LRCLIB times lines, not words, so the time of each word is an estimate from its
 length), and any script works, including right-to-left lines. The looks use system fonts and move a lot, so they need the

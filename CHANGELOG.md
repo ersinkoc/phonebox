@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.13.3 — 2026-12-27
+
+- **Permission prompts: update if you answer them on the phone** ([#2594](https://github.com/ersinkoc/phonebox/pull/2594)). A card now holds a request of up to 12,000 characters instead of 3,000, with the command's other fields, such as a request to leave the sandbox. **Show more** opens the whole text. A longer request gets no card and is asked on the computer; Pi and Gentle Shell, which don't ask there, stop it and say why. With Copilot CLI, also copy the [script](docs/COPILOT-CLI.md#1-install-the-script) again, as PhoneBox doesn't update your copy: requests an older copy may have cut are asked in Copilot CLI.
+- **Control Deck: Streamer.bot actions** ([#2559](https://github.com/ersinkoc/phonebox/issues/2559), [#2575](https://github.com/ersinkoc/phonebox/pull/2575), thanks @sammyyakk): a button on the Macro pad or Script pad runs an action of the Streamer.bot on the same computer, picked from its own list. Off by default, with an option on each pad. Not yet tried with a real Streamer.bot.
+- **Browser panel: a view-only browser says so** ([#2576](https://github.com/ersinkoc/phonebox/pull/2576), thanks @sammyyakk) when it refuses a tap.
+- **Codex: a session that is still running no longer disappears on Windows** ([#2586](https://github.com/ersinkoc/phonebox/pull/2586), thanks @metergames), where the time of its file can lag behind.
+
 ## 0.13.2 — 2026-12-27
 
 New widget: **Lights** (Web & data).
