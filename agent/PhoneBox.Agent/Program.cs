@@ -1231,11 +1231,17 @@ app.MapGet("/api/lights", (HttpRequest req, LightsMonitor lights, HueMonitor hue
     return Results.Json(new { enabled = c.Lights.Enabled, configured = c.Lights.Elgato.Count > 0 || hue.Paired, lights = lights.ForPhone(c, phone).Concat(hue.ForPhone(c, phone)) });
 });
 app.MapPost("/api/lights/set/{id}", async (string id, string? widget, bool? on, int? brightness, int? temperature, string? target, HttpRequest req, LightsMonitor lights, HueMonitor hue, CancellationToken ct) =>
-    await (id.StartsWith(HueMonitor.IdPrefix, StringComparison.Ordinal)
-        ? hue.Set(req.Headers["X-PhoneBox-Device"].ToString(), widget, id, on, brightness, temperature, target, ValueRateGate.Shared, ct)
-        : lights.Set(req.Headers["X-PhoneBox-Device"].ToString(), widget, id, on, brightness, temperature, target, ValueRateGate.Shared, ct)) is { } refused
-        ? Results.Json(new { error = refused.Error, code = refused.Code }, statusCode: refused.Status)
-        : Results.Json(new { ok = true }));
+{
+    var device = req.Headers["X-PhoneBox-Device"].ToString();
+    // a change can wait for the bridge: a phone blocked, or a browser unpaired or made view only meanwhile, sends no more
+    var (port, browser) = (req.HttpContext.Connection.LocalPort, BrowserPanel.Request.From(req));
+    bool StillAllowed() => port == Port || gate.PhoneAllowed(port, req.IsHttps, req.Method, req.Path, req.Headers.Origin.ToString(), req.Headers.Authorization.ToString(), device)
+        || gate.BrowserAllowed(port, req.IsHttps, browser);
+    var refused = id.StartsWith(HueMonitor.IdPrefix, StringComparison.Ordinal)
+        ? await hue.Set(device, widget, id, on, brightness, temperature, target, ValueRateGate.Shared, ct, StillAllowed)
+        : await lights.Set(device, widget, id, on, brightness, temperature, target, ValueRateGate.Shared, ct);
+    return refused is null ? Results.Json(new { ok = true }) : Results.Json(new { error = refused.Error, code = refused.Code }, statusCode: refused.Status);
+});
 app.MapPost("/api/lights/test", async (ElgatoLight body, LightsMonitor lights, CancellationToken ct) => Results.Json(await lights.Test(body, ct)));
 app.MapGet("/api/lights/hue", (HueMonitor hue) => Results.Json(hue.Pairing()));
 app.MapPost("/api/lights/hue", async (string? host, HueMonitor hue, CancellationToken ct) => Results.Json(await hue.Pair(host, ct)));

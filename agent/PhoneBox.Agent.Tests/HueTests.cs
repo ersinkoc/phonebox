@@ -137,6 +137,26 @@ public sealed class HueTests
     }
 
     [Fact]
+    public async Task AChangeThatWaitedIsNotSentForOneWhoMayNoLongerAsk()
+    {
+        var f = await new Fixture().Ready();
+        using var sending = new ManualResetEventSlim(); using var go = new ManualResetEventSlim();
+        f.Override = r => { if (r.Method == HttpMethod.Put) { sending.Set(); go.Wait(TimeSpan.FromSeconds(20)); } return null; };
+        var (sofa, shelf) = (f.Phone().Single(l => l.Id == "hue:" + Sofa).Target, f.Phone().Single(l => l.Id == "hue:" + Shelf).Target);
+        var first = Task.Run(() => f.Set(Sofa, on: false, target: sofa));
+        Assert.True(sending.Wait(TimeSpan.FromSeconds(20)));
+        var allowed = true;
+        // waits behind the first, for another light
+        var second = f.Monitor.Set(null, "desk/l1", "hue:" + Shelf, false, null, null, shelf, new ValueRateGate(), default, () => Volatile.Read(ref allowed));
+        Assert.False(second.IsCompleted);
+        Volatile.Write(ref allowed, false);
+        go.Set();
+        Assert.Null(await first);
+        Assert.Equal(LightsMonitor.NotAllowed, await second);
+        Assert.Single(f.Calls, c => c.StartsWith("PUT"));
+    }
+
+    [Fact]
     public void TwoSettingsFilesInOneFolderDoNotShareABridge()
     {
         var dir = Directory.CreateTempSubdirectory("phonebox-hue-").FullName;

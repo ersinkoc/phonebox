@@ -307,8 +307,10 @@ public sealed class HueMonitor : BackgroundService
             ? link.Last.Lights.FirstOrDefault(l => IdPrefix + l.Id == id && ShowsLight(w, l)) : null;
 
     /// <summary>The same checks as for an Elgato light (<see cref="LightsMonitor.Set"/>), then the change and a new reading.</summary>
+    /// <param name="stillAllowed">Asked again after the wait for the bridge: whether the one who asks may still ask.</param>
     /// <returns>Null when the bridge took it, or why not.</returns>
-    public async Task<LightsMonitor.Refusal?> Set(string? deviceId, string? widget, string id, bool? on, int? brightness, int? temperature, string? target, ValueRateGate gate, CancellationToken ct)
+    public async Task<LightsMonitor.Refusal?> Set(string? deviceId, string? widget, string id, bool? on, int? brightness, int? temperature, string? target, ValueRateGate gate, CancellationToken ct,
+        Func<bool>? stillAllowed = null)
     {
         if (Current() is not { } link || Controlled(_config.Get(), link, deviceId, widget, id) is not { } light) return LightsMonitor.NotAllowed;
         if (LightChange.From(on, brightness, temperature, light.MinTemperature ?? 1, light.MaxTemperature ?? 0) is not { } change) return LightsMonitor.BadValue;
@@ -317,8 +319,8 @@ public sealed class HueMonitor : BackgroundService
         await link.Turn.WaitAsync(ct);
         try
         {
-            // Settings, or the bridge, may have changed while this waited
-            if (!ReferenceEquals(Current(), link) || Controlled(_config.GetLive().Config, link, deviceId, widget, id) is null) return LightsMonitor.NotAllowed;
+            // Settings, the bridge, or what a phone or browser may do can have changed while this waited
+            if (stillAllowed?.Invoke() == false || !ReferenceEquals(Current(), link) || Controlled(_config.GetLive().Config, link, deviceId, widget, id) is null) return LightsMonitor.NotAllowed;
             var taken = HueReport.Taken(await Ask(link, HttpMethod.Put, "clip/v2/resource/light/" + light.Id, HueReport.Body(change), ct));
             await Read(link, ct); // what the bridge made of it
             return taken ? null : LightsMonitor.NotTaken;
