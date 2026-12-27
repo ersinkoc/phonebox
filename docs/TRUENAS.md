@@ -293,7 +293,8 @@ token, a missing role or a changed certificate only every 5 minutes. The figures
 taken off the screen.
 
 The phone gets the server's name and version, the connection's state (and only the kind of an error), and of at most 32
-nodes, 64 machines and 32 storages the names, states and figures listed above. **The names of your virtual machines and
+nodes, 64 machines and 32 storages the names, states and figures listed above. In a larger cluster the overview's
+figures still cover all of it, and a node that is down or a storage that is full is among those shown. **The names of your virtual machines and
 containers are shown on the panel.** It never gets the address, the port, the token or the certificate's fingerprint.
 
 ### Troubleshooting Proxmox VE
@@ -305,3 +306,6 @@ containers are shown on the panel.** It never gets the address, the port, the to
 | No VMs or containers that this token may read | The same, when there are some: Proxmox leaves out what a token may not see |
 | Something answered, but not the Proxmox VE API | The address and the port (8006) |
 | The server's certificate changed | See [The certificate](#the-certificate). Proxmox VE renews its own certificate from time to time |
+
+An older PhoneBox that doesn't know Proxmox VE takes such a server for a TrueNAS one and saves it as that. After going
+back to an older version and updating again, set the type to **Proxmox VE** and enter the token once more.
