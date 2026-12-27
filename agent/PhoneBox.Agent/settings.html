@@ -94,7 +94,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 .tone-row .btn:disabled { opacity: .55; }
 .ha-row { padding: 8px 0; border-bottom: 1px solid var(--line, rgba(255,255,255,.08)); }
 .ha-row input[type=text] { min-width: 0; }
-.klipper-printer input[type=password], .octoprint-printer input[type=password], .truenas-server input[type=password], .cam-onvif input[type=password], #jellyfinKey, #jiraToken { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; outline: none; }
+.klipper-printer input[type=password], .octoprint-printer input[type=password], .truenas-server input[type=password], .cam-onvif input[type=password], #jellyfinKey, #jiraToken, #linearKey { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; outline: none; }
 #mqttSubs input[aria-invalid="true"] { border-color: var(--danger); }
 
 /* switch */
@@ -1237,6 +1237,14 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
             <button class="btn sm" id="jiraTokenRemove" data-i18n="s.trello.removeToken" hidden>Remove the saved token</button></div>
         </div>
         <div class="row"><label class="switch"><input type="checkbox" data-bind="jira.scoped" aria-labelledby="jiraScopedLabel"><span></span></label> <span id="jiraScopedLabel" data-i18n="s.jira.scoped">The token has scopes (it can be limited to reading; recommended)</span></div>
+      </div>
+
+      <div class="card" data-status="linear.enabled" data-area="connections">
+        <h3>Linear</h3>
+        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="linear.enabled" aria-labelledby="linearEnabledLabel"><span></span></label> <span id="linearEnabledLabel" data-i18n="s.linear.enable">Connect Linear (for the Task board widget)</span></div>
+        <p class="hint" style="margin:0 0 12px" data-i18n="s.linear.hint">Read-only: every 5 minutes the agent reads the issues that are assigned to you and not done, only while a Task board widget with Linear as its source is on an enabled page, and never changes anything in Linear. Enter a personal API key; one that can only read is enough. The key is write-only: it goes only to Linear, never to the phone or the log. Step by step: docs/LINEAR.md.</p>
+        <div class="field" style="max-width:420px"><label for="linearKey" data-i18n="s.trello.key">API key</label><input id="linearKey" type="password" autocomplete="new-password" spellcheck="false">
+          <button class="btn sm" id="linearKeyRemove" data-i18n="s.trello.removeKey" hidden>Remove the saved key</button></div>
       </div>
 
       <div class="card" data-status="gitea.enabled" data-area="connections">
@@ -2385,6 +2393,7 @@ codex</pre>
 <script src="../panel/locale-zz-eink-contrast.js"></script>
 <script src="../panel/locale-zz-quota-active-hours.js"></script>
 <script src="../panel/locale-zz-jira.js"></script>
+<script src="../panel/locale-zz-linear.js"></script>
 <script src="../panel/i18n.js"></script>
 <script src="../panel/translation-notes.js"></script>
 <script src="../panel/appearance.js"></script>
@@ -6525,6 +6534,21 @@ $('jiraToken').oninput = () => {
   changed();
 };
 $('jiraTokenRemove').onclick = () => { markRemoving(cfg.jira); cfg.jira.token = ''; $('jiraToken').value = ''; renderJira(); changed(); };
+// Linear: the API key is write-only as well ("apiKeySet" instead)
+function renderLinear() {
+  const saved = !!cfg.linear.apiKeySet && cfg.linear.apiKey !== '';
+  if (cfg.linear.apiKeySet && cfg.linear.apiKey === '') markRemoving(cfg.linear);
+  $('linearKey').value = typeof cfg.linear.apiKey === 'string' ? cfg.linear.apiKey : '';
+  $('linearKey').placeholder = saved ? '••••••••' : '';
+  $('linearKeyRemove').hidden = !saved;
+}
+$('linearKey').oninput = () => {
+  if ($('linearKey').value) cfg.linear.apiKey = $('linearKey').value;
+  else if (cfg.linear.apiKeySet && cfg.linear.removing) cfg.linear.apiKey = '';
+  else delete cfg.linear.apiKey;
+  changed();
+};
+$('linearKeyRemove').onclick = () => { markRemoving(cfg.linear); cfg.linear.apiKey = ''; $('linearKey').value = ''; renderLinear(); changed(); };
 // Remove was pressed for this section's saved secret: kept on the object but never saved (not enumerable), and gone with
 // it when the settings are loaded again. A redraw that shows Remove again (typing a new key, then something else
 // redrawing the form) must not turn an emptied field back into "keep the stored one".
@@ -10291,6 +10315,7 @@ function bindForm() {
   renderTrello();
   renderGitea();
   renderJira();
+  renderLinear();
   renderOllamaKey();
   renderBasaltKey();
   renderZaiKey();
@@ -10769,6 +10794,7 @@ function fillDefaults() {
   cfg.trello ??= { enabled: false };
   cfg.gitea ??= { enabled: false };
   cfg.jira ??= { enabled: false };
+  cfg.linear ??= { enabled: false };
   cfg.jira.scoped ??= true;
   cfg.ollama ??= {};
   cfg.basalt ??= { url: '', refreshSeconds: 30 };
@@ -11205,7 +11231,7 @@ const trI18n = () => window.PhoneBoxI18n;
 const TR_WIDGETS = { a: 'Audio', bambu: 'Bambu Lab', camera: 'Camera', checklist: 'Checklist', computerTime: 'Computer time', console: 'App console',
   dictate: 'Dictate', discord: 'Discord', gh: 'GitHub', ghstars: 'GitHub stars', haVoice: 'Home Assistant voice', hermes: 'Hermes', jellyfin: 'Jellyfin', isp: 'Internet box', freebox: 'Freebox',
   klipper: 'Klipper', lyrics: 'Lyrics', mail: 'Mail', note: 'Note', octoprint: 'OctoPrint', spl: 'Spotify playlists', steam: 'Steam friends',
-  steamlib: 'Steam library', trello: 'Trello', jira: 'Jira', websites: 'Websites' };
+  steamlib: 'Steam library', trello: 'Trello', jira: 'Jira', linear: 'Linear', websites: 'Websites' };
 
 // every string of the interface: the dictionary keys, then the catalog and panel entries by their English text
 function trKeys() {

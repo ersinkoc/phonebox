@@ -3,7 +3,7 @@ import { W } from '../registry.js';
 import { every } from './helpers.js';
 import { createTaskLists } from './task-lists.js';
 
-// ---------------------------------------------------------------- Task board: Trello, GitHub, Microsoft To Do or Jira
+// ---------------------------------------------------------------- Task board: Trello, GitHub, Microsoft To Do, Jira or Linear
 // Microsoft boards fetch only their chosen view while visible. Dates are calendar days, not Trello timestamps.
 const VIEWS = new Map([['all', 'All tasks'], ['today', 'Due today'], ['important', 'Important'],
   ['planned', 'Planned'], ['completed', 'Completed']]);
@@ -76,7 +76,7 @@ function row(card, canOpen, open) {
   return el;
 }
 
-/** A Jira issue as a card: its due date is a day without a time, as in To Do. */
+/** A Jira or Linear issue as a card: its due date is a day without a time, as in To Do. */
 const issueCard = (i) => ({ id: i.key, name: i.summary, date: i.due, list: [i.key, i.status, i.priority].filter(Boolean).join(' · ') });
 
 W.trello = {
@@ -84,9 +84,9 @@ W.trello = {
   create(box, { o, w, page }) {
     if (o.source === 'github') return createTaskLists(box, { o, w, page });
     const todo = o.source === 'todo';
-    const jira = o.source === 'jira'; // docs/JIRA.md
+    const issues = o.source === 'jira' || o.source === 'linear'; // docs/JIRA.md, docs/LINEAR.md: the same answers under their own names
     const mine = '?widget=' + encodeURIComponent(page.id + '/' + w.id);
-    const path = todo ? '/todo' + mine : jira ? '/jira' + mine : '/trello';
+    const path = todo ? '/todo' + mine : issues ? `/${o.source}` + mine : '/trello';
     const listed = listedBoards(o.boards);
     let data = null, failed = false, lastKey = '', busy = false;
     const heading = todo ? I18n.tc(VIEWS.get(o.view) || 'All tasks') : t('w.trello.title');
@@ -97,13 +97,13 @@ W.trello = {
     const open = async (card) => {
       if (busy) return;
       busy = true;
-      if (jira) {
+      if (issues) {
         // only the key and the list it is on go back: the agent makes the address itself, for an issue of its own list
         const list = data?.list || '';
-        try { await api('/jira/open' + mine + '&key=' + encodeURIComponent(card.id) + '&list=' + encodeURIComponent(list), 'POST', 8000); toast(t('w.trello.opening'), 'ok'); }
+        try { await api(`/${o.source}/open` + mine + '&key=' + encodeURIComponent(card.id) + '&list=' + encodeURIComponent(list), 'POST', 8000); toast(t('w.trello.opening'), 'ok'); }
         catch (e) {
           toast(t(e.status ? 'w.jira.openFailed' : 'panel.pcNoAnswer'), 'err');
-          if (e.status) { await load(); render(); } // the list may be another site's by now
+          if (e.status) { await load(); render(); } // the list may be another site's or account's by now
         }
         finally { busy = false; }
         return;
@@ -127,21 +127,21 @@ W.trello = {
       const empty = (text) => { sub.textContent = ''; box.classList.remove('tb-alert'); body.replaceChildren(h('div', 'empty', text)); };
       // a failed refresh never leaves the last cards up as if they were current
       if (failed || !data) { empty(t(failed ? 'w.unavailable' : 'w.loading')); return; }
-      if (!data.enabled) { empty(todo ? t('s.idx.nav') + ' → Microsoft To Do → ' + t('todo.connect') : t(jira ? 'w.jira.turnOn' : 'w.trello.turnOn')); return; }
+      if (!data.enabled) { empty(todo ? t('s.idx.nav') + ' → Microsoft To Do → ' + t('todo.connect') : t(issues ? `w.${o.source}.turnOn` : 'w.trello.turnOn')); return; }
       let s = data.snapshot || {};
       // the agent names what is wrong, the panel says it in its own language
-      if (jira) s = { ...s, cards: (s.issues || []).map(issueCard), error: s.errorKind ? t('w.jira.' + (['setup', 'refused'].includes(s.errorKind) ? s.errorKind : 'failed')) : null };
+      if (issues) s = { ...s, cards: (s.issues || []).map(issueCard), error: s.errorKind ? t(`w.${o.source}.` + (['setup', 'refused'].includes(s.errorKind) ? s.errorKind : 'failed')) : null };
       if (!s.connected && !(s.cards || []).length) { empty(s.error || t('w.loading')); return; }
-      // a To Do or Jira due date has no time: dueGroup compares its day with the one the panel shows
-      const shown = todo || jira ? s.cards.map(c => ({ ...c, due: c.date ? new Date(c.date + 'T12:00').getTime() : null }))
+      // a To Do, Jira or Linear due date has no time: dueGroup compares its day with the one the panel shows
+      const shown = todo || issues ? s.cards.map(c => ({ ...c, due: c.date ? new Date(c.date + 'T12:00').getTime() : null }))
         : shownCards(s.cards, o, listed);
       const overdue = shown.filter((c) => dueGroup(c) === 'overdue').length;
       sub.textContent = overdue ? t('w.trello.overdue', { n: overdue }) : shown.length ? String(shown.length) : '';
       box.classList.toggle('tb-alert', overdue > 0);
       box.title = s.connected ? '' : s.error || '';
-      if (!shown.length) { empty(t(todo || jira ? 'todo.empty' : 'w.trello.none')); return; }
+      if (!shown.length) { empty(t(todo || issues ? 'todo.empty' : 'w.trello.none')); return; }
       // this widget's own option: the agent checks it again for the widget that asks
-      const canOpen = !todo && (jira || o.open === true) && !!data.canOpen;
+      const canOpen = !todo && (issues || o.open === true) && !!data.canOpen;
       // the list is drawn again each minute (today becomes overdue): keep where it was scrolled to and the focused card
       const before = body.querySelector('.tb-list');
       const top = before?.scrollTop || 0;
