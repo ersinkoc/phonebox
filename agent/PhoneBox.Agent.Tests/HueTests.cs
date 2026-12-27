@@ -141,9 +141,8 @@ public sealed class HueTests
     {
         var dir = Directory.CreateTempSubdirectory("phonebox-hue-").FullName;
         string At(string file) => new HueMonitor(new ConfigStore(Path.Combine(dir, file)), NullLogger<HueMonitor>.Instance).GrantPath;
-        Assert.Equal(Path.Combine(dir, "hue-bridge.json"), At("config.json"));
-        Assert.Equal(3, new[] { At("config.json"), At("second.json"), At("hue-bridge.json") }.Distinct().Count());
-        Assert.DoesNotContain(At("hue-bridge.json"), new[] { Path.Combine(dir, "hue-bridge.json") });
+        string[] files = ["config.json", "CONFIG.json", "second.json", "hue-bridge.json"];
+        Assert.Equal(files.Select(f => Path.Combine(dir, f + ".hue-bridge.json")), files.Select(At)); // and none is another's settings
     }
 
     [Fact]

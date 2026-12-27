@@ -132,7 +132,7 @@ Last updated: 2026-12-27 (PhoneBox 0.13.3).
   name, the connection's state, how the light is set (on or off, brightness, color temperature) and a random-looking code that
   stands for its address, never the address itself, which is not written to the log either.
 - **Lights** (Philips Hue): the bridge's address, the fingerprint of its certificate and the key it gives PhoneBox are kept in
-  `hue-bridge.json` next to `config.json`, readable by your user only, until you press **Forget this bridge**. The settings page gets the
+  `config.json.hue-bridge.json` next to `config.json`, readable by your user only, until you press **Forget this bridge**. The settings page gets the
   address, never the key. The phone gets, for the lights its own Lights widgets show, what it gets for an Elgato light, with
   the light's id on the bridge. The lights are kept in memory only.
 - **Jellyfin**: the server address, the API key and the chosen user, entered in **Settings › General › Jellyfin**, are stored

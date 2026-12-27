@@ -84,7 +84,7 @@ public sealed class HueMonitor : BackgroundService
     internal const string Unreachable = "hue", Again = "hueAgain", NotBridge = "hueOther", NotLocal = "notLocal", Button = "button";
     private const int MaxAnswer = 1024 * 1024;
 
-    /// <summary>What hue-bridge.json holds.</summary>
+    /// <summary>What the file at <see cref="GrantPath"/> holds.</summary>
     internal sealed record Grant(string Host, string Fingerprint, string Key);
     private sealed record Reading(string State, string? ErrorKind, IReadOnlyList<HueLight> Lights);
     private static readonly Reading Waiting = new(LightsMonitor.Connecting, null, []);
@@ -130,18 +130,10 @@ public sealed class HueMonitor : BackgroundService
     // ---------------------------------------------------------------- the key
 
     /// <summary>
-    /// hue-bridge.json next to config.json, readable by this user only. A settings file of another name has its own beside it,
-    /// so two agents with their settings in one folder do not share a bridge.
+    /// config.json.hue-bridge.json next to config.json, readable by this user only. Always named after its settings file, so two
+    /// agents with their settings in one folder do not share a bridge.
     /// </summary>
-    internal string GrantPath
-    {
-        get
-        {
-            var settings = Path.GetFullPath(_config.Path);
-            return string.Equals(Path.GetFileName(settings), "config.json", StringComparison.OrdinalIgnoreCase)
-                ? Path.Combine(Path.GetDirectoryName(settings) ?? AppPaths.ConfigDir, "hue-bridge.json") : settings + ".hue-bridge.json";
-        }
-    }
+    internal string GrantPath => Path.GetFullPath(_config.Path) + ".hue-bridge.json";
 
     private Link? Current()
     {
