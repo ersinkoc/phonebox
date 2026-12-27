@@ -168,6 +168,49 @@ public sealed class MacroComputerConditionTests : IDisposable
         await privacy.StopAsync(default);
     }
 
+    [Fact]
+    public async Task WhatIsNoLongerAskedForGoesWhileTheNextReadingStillRuns()
+    {
+        var store = Store();
+        Assert.Null(store.Save("""{"pages":[{"id":"p","widgets":[{"id":"o","type":"onair"}]}]}"""));
+        using var privacy = new PrivacyMonitor(NullLogger<PrivacyMonitor>.Instance, store) { ReadsBoth = true };
+        using var second = new ManualResetEventSlim(); using var go = new ManualResetEventSlim();
+        var n = 0;
+        privacy.Probe = (_, _) => { if (Interlocked.Increment(ref n) > 1) { second.Set(); go.Wait(TimeSpan.FromSeconds(30)); } return (["Teams"], ["Zoom"]); };
+        await privacy.StartAsync(default);
+        Assert.True(second.Wait(TimeSpan.FromSeconds(20)));
+        Assert.Equal(["Zoom"], privacy.Snapshot()!.CameraApps);
+        Assert.Null(store.Save("""{"pages":[]}"""));
+        for (var i = 0; i < 1000 && privacy.Snapshot() is not null; i++) await Task.Delay(10);
+        Assert.Null(privacy.Snapshot());
+        go.Set();
+        await privacy.StopAsync(default);
+    }
+
+    [Fact]
+    public async Task EachOfTheTwoAgesFromItsOwnReading()
+    {
+        var store = Store();
+        Assert.Null(store.Save("""{"pages":[{"id":"p","widgets":[{"id":"o","type":"onair"}]}]}"""));
+        using var privacy = new PrivacyMonitor(NullLogger<PrivacyMonitor>.Instance, store) { ReadsBoth = false };
+        using var micRead = new ManualResetEventSlim();
+        long clock = 1000;
+        privacy.Now = () => { var now = Interlocked.Read(ref clock); micRead.Set(); return now; };
+        privacy.Probe = (_, camera) =>
+        {
+            if (!camera) return (["Teams"], []);
+            micRead.Wait(TimeSpan.FromSeconds(20)); // the microphone's time is taken, the camera takes long
+            Interlocked.Exchange(ref clock, 1000 + PrivacyMonitor.StaleMs);
+            return ([], ["Zoom"]);
+        };
+        await privacy.StartAsync(default);
+        for (var i = 0; i < 1000 && privacy.Snapshot() is null; i++) await Task.Delay(2);
+        await privacy.StopAsync(default);
+        Interlocked.Add(ref clock, 1);
+        Assert.Null(privacy.Apps(camera: false, null));
+        Assert.Equal(["Zoom"], privacy.Apps(camera: true, null));
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -266,6 +309,8 @@ public sealed class MacroComputerConditionTests : IDisposable
     [InlineData("""{"type":"app-dock","options":{"ids":["deck"]}}""", true)]
     [InlineData("""{"type":"app-dock","options":{"ids":["off"]}}""", false)] // a disabled action
     [InlineData("""{"type":"app-dock","options":{"ids":["song"]}}""", false)] // its target is a file, not a shortcut
+    [InlineData("""{"type":"app-dock","options":{"ids":["held"]}}""", false)] // a pad can't hold a key for its long press
+    [InlineData("""{"type":"button","options":{"id":"x"}}""", true)] // a key on a page can
     [InlineData("""{"type":"soundboard"}""", false)]
     [InlineData("""{"type":"audio-profiles"}""", true)] // the profile starts the action
     [InlineData("""{"type":"focus-profile","options":{"ids":["evening"]}}""", true)]
@@ -273,8 +318,9 @@ public sealed class MacroComputerConditionTests : IDisposable
     public void ControlDeckActionsAndProfilesLeadToAMacroToo(string widget, bool watched)
     {
         var cfg = JsonSerializer.Deserialize<AgentConfig>("""
-            {"pages":[{"id":"p","widgets":[WIDGET]}],"shortcuts":[{"id":"m","label":"m","cmd":"builtin:macro","steps":["if:mic","keys:a","endif"]}],
-             "controls":{"actions":[{"id":"deck","label":"d","kind":"app","target":"m"},{"id":"off","label":"o","kind":"app","target":"m","enabled":false},
+            {"pages":[{"id":"p","widgets":[WIDGET]}],"shortcuts":[{"id":"m","label":"m","cmd":"builtin:macro","steps":["if:mic","keys:a","endif"]},
+               {"id":"x","label":"x","cmd":"x","longPress":"m"}],
+             "controls":{"actions":[{"id":"deck","label":"d","kind":"app","target":"m"},{"id":"held","label":"h","kind":"app","target":"x"},{"id":"off","label":"o","kind":"app","target":"m","enabled":false},
                {"id":"song","label":"s","kind":"sound","target":"m"}],
               "profiles":[{"id":"evening","label":"e","actions":["deck"]},{"id":"empty","label":"n"}]}}
             """.Replace("WIDGET", widget), ConfigStore.ReadOpts)!;
