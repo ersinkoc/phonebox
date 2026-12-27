@@ -273,7 +273,7 @@ class RedactionTests(unittest.TestCase):
         for _ in range(20):
             deep = [deep]
         for args in ({"command": "x" * (bridge.MAX_TEXT + 1)}, {"tool": "custom", "deep": deep},
-                     {"tool": "custom", "items": ["y" * 1000] * 40}):
+                     {"tool": "custom", "items": ["y" * 1000] * 70}, {"command": "\u754c" * 11000}):
             with self.subTest(args=list(args)), self.assertRaises(bridge.TooLong):
                 build(**args)
 

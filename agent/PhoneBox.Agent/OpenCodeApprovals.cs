@@ -193,6 +193,7 @@ public sealed class OpenCodeApprovals : BackgroundService
         {
             if (_offered.Count >= MaxOffered) break;
             if (_offered.ContainsKey(id) || _expired.Contains(id)) continue;
+            if (Detail(request).Length > ApprovalStore.MaxPermissionDetail) continue; // asked on the computer: it takes no slot from the others
             var cancel = new CancellationTokenSource();
             // called directly, not via Task.Run: AskAsync registers the offer synchronously up to its first await,
             // so the phone's very next list request already sees it

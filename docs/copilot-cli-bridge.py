@@ -160,6 +160,7 @@ SENSITIVE_VALUE = [
 ]
 MAX_TEXT = 12000  # the longest text the phone's card shows; a longer request is asked by Copilot CLI itself
 MAX_CONTENT = 1500
+MAX_BODY = 64 * 1024  # what the agent reads of one request, in bytes as send() writes them
 CONTENT_KEYS = ("file_text", "old_str", "new_str", "content")
 
 
@@ -268,12 +269,10 @@ def build_request(event, redact, timeout):
             safe[key] = redact(value, MAX_CONTENT)
         else:
             safe[str(key)] = clean(value, redact)
-    if len(json.dumps(safe, ensure_ascii=False)) > 3 * MAX_TEXT:
-        raise TooLong()  # many short values; the agent judges the card's own text
     session = first(event, "sessionId", "session_id")
     cwd = first(event, "cwd")
     now = datetime.now(timezone.utc)
-    return {
+    request = {
         "request_id": str(uuid.uuid4()),
         "source": "github-copilot-cli",
         "session_id": session[:200] if isinstance(session, str) else "",
@@ -286,6 +285,9 @@ def build_request(event, redact, timeout):
         "status": "pending",
         "complete": True,  # nothing was cut without a word; the script up to 0.13.2 did, and does not send this
     }
+    if len(json.dumps(request).encode("utf-8")) > MAX_BODY:
+        raise TooLong()
+    return request
 
 
 def verdict(allow, message=None):
