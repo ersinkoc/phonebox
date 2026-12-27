@@ -56,12 +56,14 @@ public sealed class ShortcutRuleFollowUpTests : IDisposable
     }
 
     [Theory(DisplayName = "A toggle whose macro still repeats when its rule ends is switched off afterwards, also when the rule was removed; not once another rule holds it")]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void ABusyToggleIsSwitchedOffLater(bool heldAgain)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)] // busy is a macro it runs, with another label
+    public void ABusyToggleIsSwitchedOffLater(bool heldAgain, bool nested)
     {
         var id = "busy-lamp-" + Guid.NewGuid().ToString("N");
-        var lamp = $$"""{ "id": "{{id}}", "label": "Lamp", "toggle": true, "cmd": "builtin:macro", "steps": ["repeat:1", "endrepeat"] }""";
+        var lamp = $$"""{ "id": "{{id}}", "label": "Lamp", "toggle": true, "cmd": "builtin:macro", "steps": [{{(nested ? "\"shortcut:inner\"" : "\"repeat:1\", \"endrepeat\"")}}] }"""
+            + (nested ? """, { "id": "inner", "label": "Inner", "cmd": "builtin:macro", "steps": ["repeat:1", "endrepeat"] }""" : "");
         var cfg = new ConfigStore(Path.Combine(_dir, "busy.json"));
         Assert.Null(cfg.Save(Settings(id, lamp, ("one", true))));
         var engine = Engine(cfg);
@@ -69,7 +71,7 @@ public sealed class ShortcutRuleFollowUpTests : IDisposable
         _push.Set("mic", JsonSerializer.SerializeToElement(true), null);
         engine.Evaluate();
         Assert.True(On());
-        using (MacroFlow.Enter(cfg.Get().Shortcuts[0]))
+        using (MacroFlow.Enter(cfg.Get().Shortcuts[^1]))
         {
             Assert.Null(cfg.Save(Settings(id, lamp))); // the rule is removed while the macro runs
             engine.Evaluate();
