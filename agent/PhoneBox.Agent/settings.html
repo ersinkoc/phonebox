@@ -1357,6 +1357,8 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <div class="row" style="margin-bottom:8px"><button class="btn sm" id="phoneMicSetup" data-setup="/api/phone-mic/setup" data-i18n="s.phoneMic.setup">Set up</button><span class="hint" id="phoneMicSetupState" aria-live="polite"></span></div>
         <p class="hint" id="phoneMicHint" style="margin:0 0 12px" data-i18n="s.phoneMic.hint">The phone's mic plays into a virtual cable such as VB-CABLE; apps pick the cable's other end (CABLE Output) as their microphone. Set up checks for the cable, downloads scrcpy-server 5.0.1 from GitHub if it is missing, and turns the mic on. The phone must be on USB. More options: Advanced › JSON (phoneMic).</p>
         <div class="row" style="margin:4px 0 8px"><label class="switch"><input type="checkbox" data-bind="phoneMic.startMuted" aria-labelledby="phoneMicMutedLabel"><span></span></label> <span id="phoneMicMutedLabel" data-i18n="s.phoneMic.startMuted">Start muted</span></div>
+        <div class="row" style="margin:4px 0 4px"><label class="switch"><input type="checkbox" data-bind="phoneMic.source" data-type="callFilter" aria-labelledby="phoneMicFilterLabel" aria-describedby="phoneMicFilterHint"><span></span></label> <span id="phoneMicFilterLabel" data-i18n="s.phoneMic.callFilter">Use the phone's call filter</span></div>
+        <p class="hint" id="phoneMicFilterHint" style="margin:0 0 8px" data-i18n="s.phoneMic.callFilterHint">Android's own filter for calls: less noise and echo. What it removes depends on the phone, and the voice can sound quieter or thinner.</p>
         <div class="row" style="margin:4px 0 4px"><label class="switch"><input type="checkbox" data-bind="phoneMic.bluetooth" aria-labelledby="phoneMicBluetoothLabel"><span></span></label> <span id="phoneMicBluetoothLabel" data-i18n="s.phoneMic.bluetooth">Use the Bluetooth headset's microphone</span></div>
         <p class="hint" style="margin:0 0 8px" data-i18n="s.phoneMic.bluetoothHint">While the mic is on and not muted, the phone keeps a call link to the connected Bluetooth headset and records from its microphone. Meanwhile everything the headset plays, computer audio included, has call quality; mute the mic to get music quality back.</p>
         <div class="row"><button class="btn sm" id="phoneMicMute" data-i18n="s.phoneMic.toggle">Mute / unmute</button><span class="hint" id="phoneMicState"></span></div>
@@ -7400,6 +7402,8 @@ async function renderMqttState() {
   } catch (_) { $('mqttState').textContent = ''; }
 }
 setInterval(renderMqttState, 3000);
+// the phone mic's source that Android filters as it does in a call
+const CALL_FILTER_SOURCE = 'mic-voice-communication';
 // Phone mic: live state under the settings (Windows and Linux; the agent leaves it off elsewhere).
 async function renderPhoneMicState() {
   if (document.hidden || !$('phoneMicState')) return;
@@ -10228,7 +10232,8 @@ function bindForm() {
     const p = el.dataset.bind, type = el.dataset.type;
     if (p === 'display.language') return;
     const v = getPath(cfg, p);
-    if (el.type === 'checkbox') el.checked = !!v;
+    if (type === 'callFilter') { el.checked = v === CALL_FILTER_SOURCE; if (v && !el.checked) el.dataset.plain = v; }
+    else if (el.type === 'checkbox') el.checked = !!v;
     else if (type === 'device-serials' || type === 'stock-symbols' || type === 'lines' || type === 'extra-hosts') el.value = (Array.isArray(v) ? v : []).join('\n');
     else if (type === 'hour12') el.value = v === true || v === 'true' ? 'true' : v === 'auto' ? 'auto' : 'false';
     // display.artTint was a switch: true and false stay the subtle and off levels, and are written back as such
@@ -10242,6 +10247,8 @@ function bindForm() {
     if (PERCENT_OUTPUTS[p]) $(PERCENT_OUTPUTS[p]).textContent = el.value + '%';
     el.oninput = el.onchange = () => {
       let val = el.type === 'checkbox' ? el.checked : el.value;
+      // off goes back to the source set in the JSON before, if it was another one than the default
+      if (type === 'callFilter') val = val ? CALL_FILTER_SOURCE : el.dataset.plain || 'mic-camcorder';
       if (type === 'num') val = parseFloat(val);
       if (type === 'int') val = parseInt(val || '0', 10);
       if (p === 'libreHardwareMonitorPort') val = el.valueAsNumber;
