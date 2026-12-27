@@ -180,8 +180,22 @@ test('two fingers spread zoom the picture, and Fit puts it back', async ({ page 
   await expect(fit).toBeHidden();
 });
 
+// keeps performance.now() and requestAnimationFrame timestamps 16 ms apart per real frame so runner load cannot space flick samples >= 100 ms apart
+async function steadyClock(page) {
+  await page.evaluate(() => {
+    const realRaf = window.requestAnimationFrame.bind(window);
+    let now = performance.now(), lastReal = -1;
+    performance.now = () => now;
+    window.requestAnimationFrame = (cb) => realRaf((realAt) => {
+      if (realAt !== lastReal) { lastReal = realAt; now += 16; }
+      cb(now);
+    });
+  });
+}
+
 test('two fingers moving together scroll the computer\'s page smoothly, and keep going after a flick', async ({ page }) => {
   const view = await control(page);
+  await steadyClock(page);
   const steps = [['pointerdown', 1, 300, 80], ['pointerdown', 2, 400, 80]];
   for (let y = 90; y <= 200; y += 10) steps.push(['pointermove', 1, 300, y], ['pointermove', 2, 400, y]);
   steps.push(['pointerup', 1, 300, 200]);
@@ -371,6 +385,7 @@ test('the joystick, its held button and a scroll all end when the display change
 
 test('a scroll the phone takes away does not keep turning', async ({ page }) => {
   const view = await control(page);
+  await steadyClock(page);
   const steps = [['pointerdown', 1, 300, 80], ['pointerdown', 2, 400, 80]];
   for (let y = 90; y <= 200; y += 10) steps.push(['pointermove', 1, 300, y], ['pointermove', 2, 400, y]);
   steps.push(['pointercancel', 1, 300, 200], ['pointercancel', 2, 400, 200]);
