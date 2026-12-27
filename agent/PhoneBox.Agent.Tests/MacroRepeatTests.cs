@@ -27,6 +27,7 @@ public sealed class MacroRepeatTests : IDisposable
     private static Shortcut Macro(string id, params string[] steps) => new() { Id = id, Label = id.ToUpperInvariant(), Cmd = "builtin:macro", Steps = [.. steps] };
     private static AgentConfig Config(params Shortcut[] shortcuts) => new() { Shortcuts = [.. shortcuts] };
     private static string? Run(AgentConfig cfg, string id) => Shortcuts.Run(cfg, id, NullLogger.Instance);
+    private static string? Press(AgentConfig cfg, string id) => Shortcuts.Run(cfg, id, NullLogger.Instance, press: true);
     private static string? Run(params string[] steps) => Run(Config(Macro("m", steps)), "m");
     private static string? Problem(AgentConfig cfg) => MacroFlow.Problem(cfg.Shortcuts[0], cfg);
 
@@ -63,6 +64,8 @@ public sealed class MacroRepeatTests : IDisposable
     [InlineData("step 3: else without a matching if:", "if:muted", "repeat:2", "else", "endrepeat", "endif")]
     [InlineData("step 2: keys that lock the computer can't be repeated", "repeat:2", "keys:ctrl+c, Super+L", "endrepeat")]
     [InlineData("step 2: keys that lock the computer can't be repeated", "repeat:2", "cmd+ctrl+q", "endrepeat")]
+    [InlineData("step 2: keys that lock the computer can't be repeated", "repeat:2", "keys:win+l+win", "endrepeat")]
+    [InlineData("step 2: keys that lock the computer can't be repeated", "repeat:2", "keys:ctrl+cmd+ctrl+q", "endrepeat")]
     public void Mistakes(string error, params string[] steps)
     {
         Assert.Equal(error, Run(steps));
@@ -122,21 +125,27 @@ public sealed class MacroRepeatTests : IDisposable
         using var started = new SemaphoreSlim(0);
         using var go = new ManualResetEventSlim();
         _onKey = k => { if (k != "a") return; started.Release(); go.Wait(5000); };
-        var first = Task.Run(() => Run(cfg, "m"));
+        var first = Task.Run(() => Press(cfg, "m"));
+        var plain = Task.FromResult<string?>(null);
         try
         {
             Assert.True(await started.WaitAsync(5000));
-            Assert.Null(Run(cfg, "m"));
+            Assert.Null(Press(cfg, "m"));
+            Assert.Equal("'M' is still running", Run(cfg, "m")); // a rule or battery care hears that nothing ran
+            Assert.Equal("'M' is still running", Shortcuts.Execute(cfg.Shortcuts[0], NullLogger.Instance, cfg)); // Settings' Test button too
             Assert.Equal(["a"], _events);
             Assert.NotEqual(true, Shortcuts.State(cfg.Shortcuts[0], null, null)); // the second press switched nothing
             Assert.Equal("'M' is still running", Run(cfg, "caller"));
-            var plain = Task.Run(() => Run(cfg, "plain"));
+            plain = Task.Run(() => Run(cfg, "plain"));
             Assert.True(await started.WaitAsync(5000));
-            Assert.NotNull(plain);
-            go.Set();
-            Assert.Null(await plain);
         }
-        finally { go.Set(); }
+        finally
+        {
+            // also after a failed check: nothing may still press keys once the recorder is gone
+            go.Set();
+            await Task.WhenAll(first, plain);
+        }
+        Assert.Null(await plain);
         Assert.Null(await first);
         Assert.Equal(["a", "a", "a"], _events);
         Assert.True(Shortcuts.State(cfg.Shortcuts[0], null, null));
@@ -156,9 +165,61 @@ public sealed class MacroRepeatTests : IDisposable
         Assert.Equal(["a"], _events);
         Assert.StartsWith("stopped:", Run(cfg, "many"));
         Assert.InRange(_events.Count(e => e == "n"), 1, 20);
+        // a last wait that the limit cuts short is no finished run, so an on / off key does not switch either
+        var last = Macro("last", "repeat:1", "endrepeat", "wait:10000");
+        last.Toggle = true;
+        Assert.StartsWith("stopped:", Run(Config(last), "last"));
+        Assert.NotEqual(true, Shortcuts.State(last, null, null));
         Assert.Null(Run(cfg, "short"));
         Assert.Null(Run(cfg, "few"));
         Assert.Equal(["c", "f", "f"], _events.TakeLast(3));
+    }
+
+    [Fact(DisplayName = "The limit also ends a long list of keys, between two of them")]
+    public void TimeLimitWithinKeys()
+    {
+        MacroFlow.MaxRepeatMs = 300;
+        var sent = 0;
+        using (MacroFlow.Enter(Macro("keys-" + Guid.NewGuid().ToString("N"), "repeat:1", "endrepeat")))
+            Assert.Throws<InvalidOperationException>(() => KeySender.SendEach(KeySender.Parse(string.Join(",", Enumerable.Repeat("a", 200))), _ => sent++, () => MacroFlow.InTime()));
+        Assert.InRange(sent, 1, 10);
+        Assert.Null(MacroFlow.Left);
+        KeySender.SendEach(KeySender.Parse("a,b"), _ => sent = -1, () => MacroFlow.InTime()); // no limit outside
+        Assert.Equal(-1, sent);
+    }
+
+#if !WINDOWS
+    [Fact(DisplayName = "The limit also ends a long text: the typing tool is stopped, and the macro says why")]
+    public void TimeLimitWithinText()
+    {
+        if (!OperatingSystem.IsLinux()) return; // macOS types by itself, with the same token
+        var (find, wayland, tool) = (KeySender.FindTool, KeySender.OnWayland, KeySender.RunTool);
+        Shortcuts.TestType = null;
+        KeySender.FindTool = name => name == "xdotool" ? "/usr/bin/xdotool" : null;
+        KeySender.OnWayland = () => false;
+        KeySender.RunTool = (_, _, _, ct) => (ct.WaitHandle.WaitOne(5000) ? KeySender.ToolRun.Failed : KeySender.ToolRun.Ok, "");
+        try
+        {
+            MacroFlow.MaxRepeatMs = 300;
+            Assert.StartsWith("stopped: a macro with a repeat:", Run("repeat:2", "text:long", "endrepeat"));
+        }
+        finally { (KeySender.FindTool, KeySender.OnWayland, KeySender.RunTool) = (find, wayland, tool); }
+    }
+#endif
+
+    [Fact(DisplayName = "Battery care's 'on' that meets its macro still running is kept, and asked again")]
+    public async Task BatteryCareTriesAgain()
+    {
+        await using var f = new ChargeRecoveryFixture(gateOff: false);
+        f.ConfigureShortcuts("""[{"id":"on","label":"On","cmd":"builtin:macro","steps":["repeat:1","keys:o","endrepeat"]},{"id":"off","label":"Off","cmd":"builtin:macro","steps":["keys:f"]}]""", on: "on", off: "off");
+        Assert.Null(await f.Guard.Switch(f.Settings, "off"));
+        Assert.True(f.OffNoted);
+        using (MacroFlow.Enter(new Shortcut { Id = "on", Label = "On" }))
+            Assert.Equal("'On' is still running", await f.Guard.Switch(f.Settings, "on"));
+        Assert.True(f.OffNoted);
+        Assert.Null(await f.Guard.Switch(f.Settings, "on"));
+        Assert.False(f.OffNoted);
+        Assert.Equal(["f", "o"], _events);
     }
 
     [Fact(DisplayName = "It is refused when the settings are saved, with the key and the step")]

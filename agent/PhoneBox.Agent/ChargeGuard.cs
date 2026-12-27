@@ -361,7 +361,8 @@ public sealed class ChargeGuard(ConfigStore config, HomeAssistant ha, PushStore 
                 : wrong is not null ? $"'{wrong.Label}' acts on this computer and can't switch the phone's power; choose another shortcut"
                 : submitted && action == "off" && !NoteOff(new OffRecord("shortcuts", null, null, c.OnShortcut)) ? NotNoted
                 : Shortcuts.Run(cfg, id, log, push, audio);
-            if (error == NotNoted) submitted = false;
+            // a macro that still repeats was not started: nothing was sent, and the next pass asks again
+            if (error == NotNoted || shortcut is not null && error == MacroFlow.Busy(shortcut)) submitted = false;
         }
         else if (string.IsNullOrWhiteSpace(target.Entity)) error = "no Home Assistant switch set";
         else if (string.IsNullOrWhiteSpace(target.Url)) error = "no Home Assistant address set";
