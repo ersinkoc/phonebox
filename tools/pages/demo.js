@@ -1470,13 +1470,27 @@
     // Lights: made-up Elgato lights that remember what the widget sets. A change is allowed only for a widget that shows the
     // light with its control option on, as the agent checks (LightsMonitor)
     if (path === '/api/lights/test' && method === 'POST') return json({ ok: true, errorKind: null, product: 'Elgato Key Light Air' });
+    // the bridge: the first Connect is before a press of its button, the next one after it
+    if (path === '/api/lights/hue') {
+      if (method === 'DELETE') store.set('pb-demo-hue', {});
+      const hue = store.get('pb-demo-hue', {});
+      if (method !== 'POST') return json({ paired: !!hue.on, host: hue.on ? hue.host : null, errorKind: null });
+      const host = q.get('host') || '';
+      if (!host) return json({ paired: !!hue.on, host: hue.on ? hue.host : null, errorKind: 'hue' });
+      store.set('pb-demo-hue', hue.asked ? { on: true, host } : { ...hue, asked: true });
+      return json(hue.asked ? { paired: true, host, errorKind: null } : { paired: !!hue.on, host: null, errorKind: 'button' });
+    }
     if (path === '/api/lights' || (path.startsWith('/api/lights/set/') && method === 'POST')) {
       const c = await config(), l = c.lights || { enabled: true, elgato: [{ name: 'Key Light' }, { name: 'Fill Light' }] };
-      const set = { 'key-light': { on: true, brightness: 42, temperature: 4700 }, 'fill-light': { on: false, brightness: 20, temperature: 3400 }, ...store.get('pb-demo-lights', {}) };
+      const set = { 'key-light': { on: true, brightness: 42, temperature: 4700 }, 'fill-light': { on: false, brightness: 20, temperature: 3400 },
+        'hue:sofa': { on: true, brightness: 64, temperature: 2700 }, 'hue:shelf': { on: false, brightness: 30, temperature: null }, ...store.get('pb-demo-lights', {}) };
       const lights = (l.elgato || []).map((x) => {
         const id = x.id || String(x.name || 'light').toLowerCase().replace(/[^a-z0-9]+/g, '-'); // saved ones have an id
         return { id, name: x.name || 'Light', state: l.enabled ? 'connected' : 'off', errorKind: null, on: false, brightness: 50, temperature: 5000, ...set[id], target: 'demo-' + id };
       });
+      if (l.enabled && store.get('pb-demo-hue', {}).on) {
+        for (const [id, name, range] of [['hue:shelf', 'Shelf', {}], ['hue:sofa', 'Sofa', { minTemperature: 2000, maxTemperature: 6500 }]]) lights.push({ id, name, state: 'connected', errorKind: null, ...set[id], ...range, target: 'demo-' + id });
+      }
       if (path === '/api/lights') return json({ enabled: !!l.enabled, configured: lights.length > 0, lights });
       const w = panelWidget(c, q.get('widget'), 'lights'), want = String(w?.options?.light || '').trim().toLowerCase();
       const light = lights.find((x) => x.id === decodeURIComponent(path.slice('/api/lights/set/'.length)) && (!want || x.name.toLowerCase() === want));
