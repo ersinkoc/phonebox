@@ -1,8 +1,9 @@
-# TrueNAS and Unraid
+# TrueNAS, Unraid and Proxmox VE
 
-The **NAS** widget shows a [TrueNAS](https://www.truenas.com) or an [Unraid](https://unraid.net) server on your
-network. This page starts with TrueNAS; Unraid has [its own section](#unraid) below. For a TrueNAS server, the
-widget's **Show** option picks the view:
+The **NAS** widget shows a [TrueNAS](https://www.truenas.com), an [Unraid](https://unraid.net) or a
+[Proxmox VE](https://www.proxmox.com) server on your network. This page starts with TrueNAS; [Unraid](#unraid) and
+[Proxmox VE](#proxmox-ve) have their own sections below. For a TrueNAS server, the widget's **Show** option picks the
+view:
 
 - **Overview**: the server's name and version, how long it has been up, whether its pools are healthy, the space used
   across its pools, how many alerts need a look (and how many are only notices), the hottest disk's temperature, and
@@ -244,3 +245,63 @@ itself, nor the sites the container icons come from.
 | A letter instead of a container's icon | That its template has an **Icon URL** that opens in a browser, on the internet and not an SVG. A picture that failed is tried again after about 5 minutes |
 | The server did not answer as expected (in the Alerts view only) | Nothing in PhoneBox: Unraid's notifications failed while the rest answered, and the widget asks for them again at its next read, a minute later |
 | The server's certificate changed | See [The certificate](#the-certificate) |
+
+## Proxmox VE
+
+The same **NAS** widget shows a Proxmox VE server or a whole cluster: in Settings, set the server's type to **Proxmox
+VE**. It was written from Proxmox VE's own API documentation and source and has not been tried on a real server yet: a
+report of how it works on yours, with its version, is welcome. **Show** has these views:
+
+- **Overview**: whether all nodes are up, or which one needs a look; how many virtual machines and containers run; the
+  CPU use of the busiest node; the memory and the storage space of the cluster together; then each node, when there is
+  more than one. A single server also shows how long it has been up.
+- **Space**: each storage and how full it is. A storage shared between nodes is shown and counted once.
+- **VMs and containers**: each one by name, the running ones first, with its CPU and memory use and its node. Templates
+  are left out.
+
+A node that is down stays in the list as **Offline**. Proxmox keeps repeating the last figures of such a node and of what
+runs on it; the widget leaves them out and shows its machines as **State unknown**. A storage from 90 % full needs a look.
+
+The agent only reads: it sends `GET` requests and nothing else, so it can't start, stop or change a machine.
+
+### Set it up for Proxmox VE
+
+1. In Proxmox VE, go to **Datacenter › Permissions › Users** and add a user, for example `phonebox` in the realm *Proxmox
+   VE authentication server*.
+2. In **Datacenter › Permissions › API Tokens**, add a token for that user, for example `panel`. Proxmox shows the secret
+   once: copy it. The whole token is `phonebox@pve!panel=` followed by the secret.
+3. In **Datacenter › Permissions**, add a **User Permission** for the user and an **API Token Permission** for the token,
+   both with the path `/` and the role **PVEAuditor**. With *Privilege Separation* on, as it is by default, a token can do
+   only what both it and its user may do, so both need the role. PVEAuditor can only read.
+4. In PhoneBox, in **Settings › General › NAS servers**, press **Add a server**, set the type to **Proxmox VE** and enter a
+   **Name**, the **IP address** of the server (any one node of a cluster), the **Port** (8006) and the whole token.
+5. Press **Test** twice, as for TrueNAS: the first only reads the server's certificate and shows its fingerprint; the
+   second sends the token to that certificate only and shows the names of the nodes and the version.
+6. Turn on **Read NAS servers**, save, and add the **NAS** widget with the server's name in **Server name** (or empty when
+   it is the first server).
+
+[The certificate](#the-certificate), the four servers and the local network work as for TrueNAS. The token is stored and
+kept from the phone as [the API key](#the-api-key) is.
+
+### What it asks Proxmox VE, and when
+
+While a **NAS** widget on an enabled page (or in an enabled Smart Stack) shows the server, the agent asks
+`/api2/json/cluster/resources` every 30 seconds: one request for the whole cluster, whatever the widget shows. It asks
+`/api2/json/version` once when it connects. With no such widget, with the setting off or the server removed, it asks
+nothing; only **Test** still does, when you press it. After a failure it waits from 10 seconds up to 5 minutes; a refused
+token, a missing role or a changed certificate only every 5 minutes. The figures of a server that stopped answering are
+taken off the screen.
+
+The phone gets the server's name and version, the connection's state (and only the kind of an error), and of at most 32
+nodes, 64 machines and 32 storages the names, states and figures listed above. **The names of your virtual machines and
+containers are shown on the panel.** It never gets the address, the port, the token or the certificate's fingerprint.
+
+### Troubleshooting Proxmox VE
+
+| The widget says | Check |
+|---|---|
+| Proxmox refused the API token | That you entered the whole token, `user@realm!name=secret`, and that neither it nor its user has expired or is disabled |
+| The token may not read this | Give the **PVEAuditor** role on the path `/` to the token and to its user |
+| No VMs or containers that this token may read | The same, when there are some: Proxmox leaves out what a token may not see |
+| Something answered, but not the Proxmox VE API | The address and the port (8006) |
+| The server's certificate changed | See [The certificate](#the-certificate). Proxmox VE renews its own certificate from time to time |
