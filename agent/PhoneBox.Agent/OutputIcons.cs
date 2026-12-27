@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace PhoneBox.Agent;
 
-// Output selection widgets can share a picture, but never overwrite each other's choices. The device id stays
+// Output selection and Device batteries can share pictures without overwriting each other's choices. The device id stays
 // in the widget options. Only a content hash becomes a filename, in its own folder below the shortcut icons.
 internal sealed class OutputIcons(string directory)
 {
@@ -27,8 +27,12 @@ internal sealed class OutputIcons(string directory)
     {
         foreach (var widget in config.Widgets(includeDisabledCards: true))
         {
-            if (widget.Type != "audio-outputs" || widget.Options is null
-                || !widget.Options.TryGetValue("outputIcons", out var icons) || icons.ValueKind != JsonValueKind.Object) continue;
+            if (widget.Options is null) continue;
+            if (widget.Type == "batteries" && widget.Options.TryGetValue("picture", out var picture)
+                && picture.ValueKind == JsonValueKind.String && picture.GetString() is { } image && IsPicture(image))
+                yield return image;
+            if (widget.Type != "audio-outputs" || !widget.Options.TryGetValue("outputIcons", out var icons)
+                || icons.ValueKind != JsonValueKind.Object) continue;
             foreach (var entry in icons.EnumerateObject())
                 if (entry.Value.ValueKind == JsonValueKind.String && entry.Value.GetString() is { } id && IsPicture(id))
                     yield return id;
