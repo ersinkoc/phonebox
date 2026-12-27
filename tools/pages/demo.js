@@ -116,6 +116,7 @@
       trueNas: { enabled: true, servers: [{ name: 'NAS', host: '192.168.1.70', port: 443, username: 'phonebox', apiKeySet: true, fingerprint: '3f9a0c71d2e84b5a96c3e1f07b2d48a5c6e9f1032b7d4a8e5c1f9b3d7a2e6c40' },
         { name: 'Unraid', type: 'unraid', host: '192.168.1.71', port: 443, apiKeySet: true, fingerprint: '9b1e47c03a5d28f6e4c7a91b0d3f58e2a6c4917b3e0d5f82c1a7e46b9d03f5a8' }] },
       gitea: { enabled: true, host: 'https://gitea.example.com' },
+      lights: { enabled: true, elgato: [{ id: 'key-light', name: 'Key Light', host: '192.168.1.80', port: 9123 }, { id: 'fill-light', name: 'Fill Light', host: '192.168.1.81', port: 9123 }] },
     };
     c = JSON.parse(JSON.stringify(c, (_, v) => v === null ? undefined : v)); // the agent leaves unset (null) settings out
     store.set('pb-demo-config', c);
@@ -906,6 +907,10 @@
       app.deviceId = output;
       return { ok: true };
     }
+    if (kind === 'action' && (c.controls?.actions || []).some((a) => a.id === id && a.kind === 'streamerbot')
+        && !shownWidgets(c).some((w) => ['macro-pad', 'script-pad'].includes(w.type) && w.options?.streamerbot === true
+          && (!w.options.ids?.length || w.options.ids.includes(id))))
+      return { ok: false, error: "Turn on “Allow Streamer.bot actions from the phone” in this widget's options in Settings" };
     if (kind === 'device' || kind === 'session') {
       // the first output follows the computer's volume (/api/volume, the mute key): start from its current state, so a
       // mute-only command keeps the volume and a volume-only one keeps the mute
@@ -1032,6 +1037,12 @@
       else if (action === 'camera') x.cameraActive = !x.cameraActive;
       else return refused;
       return json({ ok: true });
+    }
+    // Streamer.bot: a made-up list on its own port; nothing answers on another one
+    if (path === '/api/controls/streamerbot/actions') {
+      const port = (q.get('port') || '').trim() || '7474';
+      if (port !== '7474') return json({ actions: [], errorKind: /^\d{1,5}$/.test(port) && +port > 0 && +port <= 65535 ? 'unreachable' : 'port' });
+      return json({ actions: [{ id: '4af4bdef-f396-421f-a1a5-02983ae638cb', name: 'Be right back' }, { id: '7c1d2e60-55aa-4c1e-9f0a-1d3b5c7e9f10', name: 'Play a sound' }], errorKind: null });
     }
     if (path === '/api/controls/plex/state') return json(deckPlex());
     if (path === '/api/controls/plex/check') return json(deckPlex());
@@ -1425,6 +1436,12 @@
       const sent = parse(body) || {};
       return json(/^[\w.-]+$/.test(String(sent.host || '').trim()) ? { ok: true, errorKind: null } : { ok: false, errorKind: 'config' });
     }
+    // Sonos in Now playing: likewise; a name with "kitchen" is a speaker that follows another one
+    if (path === '/api/sonos/test' && method === 'POST') {
+      const host = String((parse(body) || {}).host || '').trim();
+      const errorKind = !/^[\w.-]+$/.test(host) ? 'config' : host.includes('kitchen') ? 'follower' : null;
+      return json({ ok: !errorKind, errorKind });
+    }
     if (path === '/api/jellyfin/test' && method === 'POST') {
       const sent = parse(body) || {}, stored = (await config()).jellyfin || {};
       if (!jfServer(sent.url)) return json({ ok: false, errorKind: 'config', users: [] });
@@ -1449,6 +1466,52 @@
       else if (store.get('pb-demo-freebox', 'on') === 'pending') { store.set('pb-demo-freebox', 'on'); return json({ paired: true, state: 'granted', errorKind: null }); }
       const s = store.get('pb-demo-freebox', 'on');
       return json({ paired: s === 'on', state: s === 'pending' ? 'pending' : 'none', errorKind: null });
+    }
+    // Lights: made-up Elgato lights that remember what the widget sets. A change is allowed only for a widget that shows the
+    // light with its control option on, as the agent checks (LightsMonitor)
+    if (path === '/api/lights/test' && method === 'POST') return json({ ok: true, errorKind: null, product: 'Elgato Key Light Air' });
+    // the bridge: the first Connect is before a press of its button, the next one after it
+    if (path === '/api/lights/hue') {
+      if (method === 'DELETE') store.set('pb-demo-hue', {});
+      const hue = store.get('pb-demo-hue', {});
+      if (method !== 'POST') return json({ paired: !!hue.on, host: hue.on ? hue.host : null, errorKind: null });
+      const host = q.get('host') || '';
+      if (!host) return json({ paired: !!hue.on, host: hue.on ? hue.host : null, errorKind: 'hue' });
+      store.set('pb-demo-hue', hue.asked ? { on: true, host } : { ...hue, asked: true });
+      return json(hue.asked ? { paired: true, host, errorKind: null } : { paired: !!hue.on, host: null, errorKind: 'button' });
+    }
+    if (path === '/api/lights' || (/^\/api\/lights\/(set|profile)\//.test(path) && method === 'POST')) {
+      const c = await config(), l = c.lights || { enabled: true, elgato: [{ name: 'Key Light' }, { name: 'Fill Light' }] };
+      const set = { 'key-light': { on: true, brightness: 42, temperature: 4700 }, 'fill-light': { on: false, brightness: 20, temperature: 3400 },
+        'hue:sofa': { on: true, brightness: 64, temperature: 2700 }, 'hue:shelf': { on: false, brightness: 30, temperature: null }, ...store.get('pb-demo-lights', {}) };
+      const lights = (l.elgato || []).map((x) => {
+        const id = x.id || String(x.name || 'light').toLowerCase().replace(/[^a-z0-9]+/g, '-'); // saved ones have an id
+        return { id, name: x.name || 'Light', state: l.enabled ? 'connected' : 'off', errorKind: null, on: false, brightness: 50, temperature: 5000, ...set[id], target: 'demo-' + id };
+      });
+      if (l.enabled && store.get('pb-demo-hue', {}).on) {
+        for (const [id, name, range] of [['hue:shelf', 'Shelf', {}], ['hue:sofa', 'Sofa', { minTemperature: 2000, maxTemperature: 6500 }]]) lights.push({ id, name, state: 'connected', errorKind: null, ...set[id], ...range, target: 'demo-' + id });
+      }
+      if (l.enabled && l.openRgb?.enabled) {
+        for (const [id, name, locked] of [['rgb:keyboard', 'Keyboard', null], ['rgb:memory', 'Memory', 'noOn']]) lights.push({ id, name, state: 'connected', errorKind: null, on: !locked, ...set[id], brightness: null, temperature: null, locked, target: '' });
+      }
+      const profiles = l.enabled && l.openRgb?.enabled ? [{ id: 'rgb:evening', name: 'Evening' }, { id: 'rgb:work', name: 'Work' }] : [];
+      if (path === '/api/lights') return json({ enabled: !!l.enabled, configured: lights.length > 0, lights, profiles });
+      const w = panelWidget(c, q.get('widget'), 'lights'), want = String(w?.options?.light || '').trim().toLowerCase();
+      if (path.startsWith('/api/lights/profile/')) {
+        const profile = profiles.find((x) => x.id === decodeURIComponent(path.slice('/api/lights/profile/'.length)));
+        if (!profile || want || w?.options?.control !== true) return json({ error: 'This light is not on a Lights widget that may control it.', code: 'not-allowed' }, 403);
+        store.set('pb-demo-light-profile', profile.id);
+        return json({ ok: true });
+      }
+      const light = lights.find((x) => x.id === decodeURIComponent(path.slice('/api/lights/set/'.length)) && (!want || x.name.toLowerCase() === want));
+      if (!l.enabled || !light || w?.options?.control !== true) return json({ error: 'This light is not on a Lights widget that may control it.', code: 'not-allowed' }, 403);
+      if (q.get('target') !== light.target) return json({ error: 'This is not the light the panel showed.', code: 'changed' }, 409);
+      const now = { on: light.on, brightness: light.brightness, temperature: light.temperature };
+      if (q.has('on')) now.on = q.get('on') === 'true';
+      else if (q.has('brightness')) now.brightness = +q.get('brightness');
+      else now.temperature = +q.get('temperature');
+      store.set('pb-demo-lights', { ...set, [light.id]: now });
+      return json({ ok: true });
     }
     if (path === '/api/isp') {
       const c = await config(), show = q.get('show') || 'overview', at = now();
@@ -1481,13 +1544,37 @@
         : view === 'important' ? c.star : view === 'planned' ? c.date : true));
       return json({ enabled: true, snapshot: { connected: true, cards } });
     }
+    // Task board with Jira or Linear: made-up issues (an overdue one, one due today, one in six days, one without a date)
+    const tracker = (path.match(/^\/api\/(jira|linear)(?:\/open)?$/) || [])[1];
+    if (tracker) {
+      const c = await config(), board = panelWidget(c, q.get('widget'), 'trello');
+      if (board?.options?.source !== tracker) return json({}, 404);
+      const canOpen = board.options.openIssue === true;
+      if (path.endsWith('/open')) return json({ ok: canOpen }, canOpen ? 200 : 400);
+      const day = (offset) => {
+        const d = new Date(now());
+        d.setDate(d.getDate() + offset);
+        return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
+      };
+      const issue = (key, summary, status, priority, due = null) => ({ key, summary, status, priority, due });
+      return json({ enabled: c[tracker]?.enabled !== false, canOpen, list: 'demo', snapshot: { connected: true, errorKind: null, updated: now() - 60000, issues: tracker === 'linear' ? [
+        issue('ENG-81', 'Search forgets the last filter', 'In Progress', 'Urgent', day(-1)),
+        issue('ENG-93', 'Plan the next cycle', 'Todo', 'Medium', day(0)),
+        issue('DES-12', 'New icons for the menu', 'Backlog', null),
+      ] : [
+        issue('SHOP-118', 'Checkout keeps an expired voucher', 'In Progress', 'High', day(-1)),
+        issue('SHOP-124', 'Write the release notes', 'To Do', 'Medium', day(0)),
+        issue('APP-37', 'Dark theme for the order list', 'In Review', 'Medium', day(6)),
+        issue('APP-52', 'Look at the slow start', 'To Do', 'Low'),
+      ] } });
+    }
     // Task board: made-up Trello cards (an overdue one, one due today, one next week, one without a due date)
     if (path === '/api/trello/open' && method === 'POST') return json({ ok: true });
     if (path === '/api/trello') {
       const day = 86_400_000, t0 = new Date(); t0.setHours(17, 0, 0, 0);
       const card = (id, name, due, board, list, labels = [], done = false) => ({ id: id.repeat(24), name, due, done, board, list, labels });
       // as the agent: a tap opens a card only while a Task board widget has "Open cards on the PC" on
-      const canOpen = shownWidgets(await config()).some((w) => w.type === 'trello' && !['todo', 'github'].includes(w.options?.source) && w.options?.open === true);
+      const canOpen = shownWidgets(await config()).some((w) => w.type === 'trello' && !['todo', 'github', 'jira', 'linear'].includes(w.options?.source) && w.options?.open === true);
       return json({ enabled: true, canOpen, snapshot: { connected: true, error: null, updated: now() - 60000, checked: now() - 60000, cards: [
         card('a', 'Send the invoice', t0.getTime() - 2 * day, 'Work', 'Doing', [{ name: 'Urgent', color: 'red' }]),
         card('b', 'Review the release notes', t0.getTime(), 'Work', 'Review', [{ name: 'Docs', color: 'blue' }]),
@@ -1617,6 +1704,7 @@
     // Settings › NAS servers › Test: a server with a pinned certificate and a key that logs in
     if (path === '/api/truenas/test' && method === 'POST') return json((parse(body) || {}).type === 'unraid'
       ? { ok: true, errorKind: null, fingerprint: null, hostname: 'tower', version: '7.2.0' }
+      : (parse(body) || {}).type === 'proxmox' ? { ok: true, errorKind: null, fingerprint: null, hostname: 'pve1, pve2', version: '9.1.2' }
       : { ok: true, errorKind: null, fingerprint: null, hostname: 'nas', version: '25.04.2.6' });
     // NAS servers: the agent's last read of each server (made up; never an address, a user, a key or a serial number).
     // A TrueNAS server's live figures wander a little, as TrueNAS pushes them every few seconds; an Unraid server has none
@@ -1644,7 +1732,18 @@
         docker: [app('backup', 'EXITED', null, false, null, 9 * 86400, 0), app('database', 'RUNNING', true, true, 2 * 86400), app('downloads', 'RUNNING', null, true, 47 * 3600),
           app('streaming', 'RUNNING', true, true, 2 * 86400), app('photos', 'RUNNING', false, true, 10 * 3600), app('web', 'RUNNING', null, true, 300)],
       };
-      return json({ enabled: on, at: t, servers: (k.servers || []).slice(0, 4).map((s, i) => s.type === 'unraid' ? unraid(s) : !on ? { name: String(s.name || '').trim() || 'TrueNAS', type: 'truenas', state: 'off', errorKind: null, updated: null, info: null, pools: null, boot: null, live: null } : {
+      // Proxmox VE: a cluster of two nodes with a few machines, a storage on each node and a shared one
+      const node = (name, cpu, mem, memTotal, uptimeSec) => ({ name, up: true, cpu, mem: mem * 2 ** 30, memTotal: memTotal * 2 ** 30, uptimeSec, uptimeAt: t - 10000 });
+      const guest = (name, kind, on, cpu, mem, memTotal) => ({ name, kind, node: on, state: cpu == null ? 'STOPPED' : 'RUNNING', cpu: cpu ?? null,
+        mem: cpu == null ? null : mem * 2 ** 30, memTotal: cpu == null ? null : memTotal * 2 ** 30, uptimeSec: cpu == null ? null : 172800 });
+      const machines = [guest('database', 'vm', 'pve1', 18, 5.2, 8), guest('dns', 'ct', 'pve2', 1, 0.1, 0.5), guest('git', 'ct', 'pve1', 3, 0.9, 2),
+        guest('home', 'vm', 'pve2', 12, 2.8, 4), guest('web', 'ct', 'pve1', 7, 0.4, 1), guest('desktop', 'vm', 'pve1'), guest('test', 'vm', 'pve2')];
+      const proxmox = (s) => ({ name: String(s.name || '').trim() || 'Proxmox', type: 'proxmox', state: on ? 'connected' : 'off', errorKind: null, updated: on ? t - 10000 : null,
+        ...(on ? { version: '9.1.2', nodes: [node('pve1', 24, 38.4, 64, 2160000), node('pve2', 9, 11.2, 32, 777600)], guests: machines, guestCount: 7, guestsRunning: 5,
+          storages: [{ name: 'backup', node: null, shared: true, used: 5.1 * TB, size: 8 * TB }, { name: 'local', node: 'pve1', shared: false, used: 212 * GB, size: 960 * GB },
+            { name: 'local', node: 'pve2', shared: false, used: 96 * GB, size: 480 * GB }],
+          totals: { cpu: 24, cpuNode: 'pve1', mem: 49.6 * 2 ** 30, memTotal: 96 * 2 ** 30, used: 5.1 * TB + 308 * GB, size: 8 * TB + 1440 * GB, nodes: 2, storages: 3 } } : {}) });
+      return json({ enabled: on, at: t, servers: (k.servers || []).slice(0, 4).map((s, i) => s.type === 'unraid' ? unraid(s) : s.type === 'proxmox' ? proxmox(s) : !on ? { name: String(s.name || '').trim() || 'TrueNAS', type: 'truenas', state: 'off', errorKind: null, updated: null, info: null, pools: null, boot: null, live: null } : {
         name: String(s.name || '').trim() || 'TrueNAS', type: 'truenas', state: 'connected', errorKind: null, updated: t - 20000,
         info: { hostname: i ? 'backup' : 'nas', version: '25.04.2.6', uptimeSec: 1714065 - i * 86400, uptimeAt: t - 20000, model: 'AMD Ryzen 7 5700G with Radeon Graphics', cores: 16, load: [0.57, 0.7, 0.7] },
         pools: [
@@ -1854,10 +1953,10 @@
       return (demoClipboard || []).some((it) => it.id === id) ? json({ ok: true }) : json({ error: 'That copy is gone' }, 404);
     }
     if (path === '/api/batteries') return json({ devices: [
-      { name: 'WH-1000XM5', level: 64, kind: 'headphones', charging: null },
-      { name: 'MX Master 3S', level: 85, kind: 'mouse', charging: null },
-      { name: 'MX Keys', level: 18, kind: 'keyboard', charging: null },
-      { name: 'Xbox Wireless Controller', level: 40, kind: 'controller', charging: null },
+      { id: 'demo-battery-1', name: 'WH-1000XM5', level: 64, kind: 'headphones', charging: null },
+      { id: 'demo-battery-2', name: 'MX Master 3S', level: 85, kind: 'mouse', charging: null },
+      { id: 'demo-battery-3', name: 'MX Keys', level: 18, kind: 'keyboard', charging: null },
+      { id: 'demo-battery-4', name: 'Xbox Wireless Controller', level: 40, kind: 'controller', charging: null },
     ] });
     // photo frame: like the agent, ids from an enabled page's widget, then one image by id (generated pictures here)
     if (path === '/api/photos') { const c = await config(); return json(photosOn(c) ? { ids: DEMO_PHOTOS.map((p) => p[0]), error: null, scanning: false } : { ids: [], error: 'Add a Photo frame widget to a page to show photos', scanning: false }); }
@@ -2119,6 +2218,16 @@
           if (!k.password) delete k.password;
           delete k.passwordSet;
           k.port = port(k);
+        }
+        if (Array.isArray(c.lights?.elgato)) { // as LightsConfig.Normalized: an id stays when its light is renamed, and no two are the same
+          const ids = new Set();
+          for (const l of c.lights.elgato) if (!/^[a-z0-9-]{1,48}$/.test(l.id || '') || ids.has(l.id)) delete l.id; else ids.add(l.id);
+          for (const l of c.lights.elgato.filter((x) => !x.id)) {
+            const stem = String(l.name || '').trim().slice(0, 40).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'light';
+            let id = stem;
+            for (let i = 2; ids.has(id); i++) id = `${stem}-${i}`;
+            ids.add(l.id = id);
+          }
         }
         store.set('pb-demo-config', c);
         store.set('pb-demo-version', cfgVersion() + 1);

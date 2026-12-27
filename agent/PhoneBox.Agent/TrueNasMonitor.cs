@@ -331,7 +331,7 @@ internal sealed class TrueNasRpc : IAsyncDisposable
     /// <summary>
     /// The connection to a NAS: only to a local address (a name that resolves to none is refused before anything is sent),
     /// and only to the pinned certificate, which the TLS handshake checks before any request goes out. Shared by the
-    /// TrueNAS WebSocket and the Unraid GraphQL reader.
+    /// TrueNAS WebSocket and the HTTPS readers (<see cref="NasHttp"/>).
     /// </summary>
     internal static SocketsHttpHandler PinnedHandler(string pin, Func<string, CancellationToken, Task<IPAddress[]>> resolve, Trust trust) => new()
     {
@@ -532,7 +532,7 @@ public sealed class TrueNasMonitor(ConfigStore config, ILogger<TrueNasMonitor> l
     /// <summary>One Settings › Test at a time, for both server types.</summary>
     internal static readonly SemaphoreSlim TestGate = new(1, 1);
 
-    /// <summary>The views a server's widgets show: each one adds its own reads. Docker is offered for Unraid servers only.</summary>
+    /// <summary>The views a server's widgets show: each one adds its own reads. Docker is offered for Unraid, and for Proxmox VE, whose machines it lists.</summary>
     [Flags]
     internal enum Views { None = 0, Overview = 1, Pools = 2, Alerts = 4, Disks = 8, Docker = 16 }
 
@@ -592,8 +592,13 @@ public sealed class TrueNasMonitor(ConfigStore config, ILogger<TrueNasMonitor> l
     /// The answer of <c>/api/truenas</c>: every server in the settings, in their order, each from its type's reader. Each
     /// status carries its type, which picks the phone's drawing.
     /// </summary>
-    public static IReadOnlyList<object> Snapshot(TrueNasConfig cfg, TrueNasMonitor truenas, UnraidMonitor unraid) =>
-        cfg.Servers.Select(s => TrueNasConfig.CleanType(s.Type) == TrueNasConfig.UnraidType ? (object)unraid.Status(cfg, s) : truenas.Status(cfg, s)).ToList();
+    public static IReadOnlyList<object> Snapshot(TrueNasConfig cfg, TrueNasMonitor truenas, UnraidMonitor unraid, ProxmoxMonitor proxmox) =>
+        cfg.Servers.Select(s => TrueNasConfig.ReaderOf(s) switch
+        {
+            TrueNasConfig.UnraidType => (object)unraid.Status(cfg, s),
+            TrueNasConfig.ProxmoxType => proxmox.Status(cfg, s),
+            _ => truenas.Status(cfg, s),
+        }).ToList();
 
     /// <summary>One server's status, as this reader knows it.</summary>
     internal TrueNasServerStatus Status(TrueNasConfig cfg, TrueNasServer s)
@@ -616,7 +621,7 @@ public sealed class TrueNasMonitor(ConfigStore config, ILogger<TrueNasMonitor> l
     /// <summary>
     /// The servers of <paramref name="type"/> a NAS widget on an enabled page (or in an enabled Smart Stack) shows, and the
     /// views that show each (the live feed only for an overview, the alerts for their view and the overview, the disks for theirs, the overview and the pools, Docker only
-    /// for an Unraid server). A widget with no server name shows the first server. With no such widget, no server is
+    /// for an Unraid or a Proxmox VE server). A widget with no server name shows the first server. With no such widget, no server is
     /// connected.
     /// </summary>
     internal static Dictionary<string, (TrueNasServer Server, Views Views)> Shown(AgentConfig c, string type = TrueNasConfig.TrueNasType)
@@ -628,11 +633,8 @@ public sealed class TrueNasMonitor(ConfigStore config, ILogger<TrueNasMonitor> l
         {
             var want = (w.Str("server") ?? "").Trim();
             var s = want.Length == 0 ? servers[0] : servers.FirstOrDefault(x => string.Equals(x.Name, want, StringComparison.OrdinalIgnoreCase));
-            // each reader speaks to the servers of its own kind: the Unraid reader an Unraid server,
-            // the TrueNAS reader a TrueNAS or a Synology one (it runs both readers)
-            if (s is null) continue;
-            var unraid = TrueNasConfig.CleanType(s.Type) == TrueNasConfig.UnraidType;
-            if (unraid != (type == TrueNasConfig.UnraidType)) continue;
+            // each reader speaks to the servers of its own kind
+            if (s is null || TrueNasConfig.ReaderOf(s) != type) continue;
             // as the phone draws it: anything it does not know (Docker on a TrueNAS server) is the overview,
             // and an alerts view on a Synology server too: its API has no alerts to read, so the view shows
             // the overview rather than an empty alerts list that would read like a permissions problem
@@ -642,7 +644,7 @@ public sealed class TrueNasMonitor(ConfigStore config, ILogger<TrueNasMonitor> l
                 "pools" => Views.Pools,
                 "disks" => Views.Disks,
                 "alerts" when !synology => Views.Alerts,
-                "docker" when type == TrueNasConfig.UnraidType => Views.Docker,
+                "docker" when type is TrueNasConfig.UnraidType or TrueNasConfig.ProxmoxType => Views.Docker,
                 _ => Views.Overview,
             };
             shown[s.Name!] = (s, view | (shown.TryGetValue(s.Name!, out var before) ? before.Item2 : Views.None));
@@ -946,7 +948,12 @@ public sealed class TrueNasMonitor(ConfigStore config, ILogger<TrueNasMonitor> l
     internal static Task<TrueNasTestResult> TestTypedAsync(TrueNasServer sent, TrueNasConfig stored, CancellationToken ct,
         Func<string, CancellationToken, Task<IPAddress[]>>? resolve = null) =>
         TrueNasConfig.ForTest(sent, stored) is { } s
-            ? TrueNasConfig.CleanType(s.Type) == TrueNasConfig.UnraidType ? UnraidMonitor.TestAsync(s, ct, resolve) : TestAsync(s, ct, resolve)
+            ? TrueNasConfig.ReaderOf(s) switch
+            {
+                TrueNasConfig.UnraidType => UnraidMonitor.TestAsync(s, ct, resolve),
+                TrueNasConfig.ProxmoxType => ProxmoxMonitor.TestAsync(s, ct, resolve),
+                _ => TestAsync(s, ct, resolve),
+            }
             : Task.FromResult(new TrueNasTestResult(false, TrueNasConfig.IsPublicLiteral(sent.Host) ? "notLocal" : "config", null, null, null));
 
     /// <summary>

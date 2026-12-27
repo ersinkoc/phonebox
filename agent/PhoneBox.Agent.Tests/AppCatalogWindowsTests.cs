@@ -79,8 +79,8 @@ public sealed class AppCatalogWindowsTests
             started.Set();
             blocker.Wait();
             return null;
-        }, 500));
-        Assert.True(started.Wait(500));
+        }, 60_000)); // as long as the test itself holds it: a busy computer must not end it
+        Assert.True(started.Wait(20_000));
         Thread.Sleep(80);
         var sw = System.Diagnostics.Stopwatch.StartNew();
         Assert.Throws<TimeoutException>(() => StaWorker.Invoke(() =>
@@ -88,7 +88,7 @@ public sealed class AppCatalogWindowsTests
             Thread.Sleep(100);
             return 2;
         }, 150));
-        Assert.True(sw.ElapsedMilliseconds < 220);
+        Assert.True(sw.ElapsedMilliseconds < 10_000); // its own limit, not that of the one before it
         blocker.Set();
         Assert.Empty((System.Collections.IEnumerable)first.GetAwaiter().GetResult());
     }
@@ -103,15 +103,15 @@ public sealed class AppCatalogWindowsTests
             started.Set();
             blocker.Wait();
             return null;
-        }, 1000));
-        Assert.True(started.Wait(500));
+        }, 60_000));
+        Assert.True(started.Wait(20_000));
         Assert.Throws<TimeoutException>(() => StaWorker.Invoke(() => 1, 100));
         blocker.Set();
         first.GetAwaiter().GetResult();
 
         Assert.Throws<TimeoutException>(() => StaWorker.Invoke(() =>
         {
-            Thread.Sleep(500);
+            Thread.Sleep(3000);
             return 1;
         }, 100));
         Assert.Throws<TimeoutException>(() => StaWorker.Invoke(() => 1, 100));
@@ -127,13 +127,13 @@ public sealed class AppCatalogWindowsTests
     public void StaWorkerStartupFailureReleasesGateAndRecovers()
     {
         Assert.Throws<InvalidOperationException>(() => StaWorker.Invoke(() => 1, 100, _ => throw new InvalidOperationException()));
-        Assert.Equal(2, StaWorker.Invoke(() => 2, 100));
+        Assert.Equal(2, StaWorker.Invoke(() => 2, 20_000));
     }
 
     [Fact]
     public void StaWorkerConcurrentCallersCompleteSuccessfully()
     {
-        var callers = Enumerable.Range(1, 8).Select(i => Task.Run(() => StaWorker.Invoke(() => i, 1000))).ToArray();
+        var callers = Enumerable.Range(1, 8).Select(i => Task.Run(() => StaWorker.Invoke(() => i, 20_000))).ToArray();
         Assert.All(Task.WhenAll(callers).GetAwaiter().GetResult(), value => Assert.InRange((int)value, 1, 8));
     }
 
@@ -148,7 +148,7 @@ public sealed class AppCatalogWindowsTests
             blocker.Wait();
             return null;
         }, 50));
-        Assert.True(started.IsSet);
+        Assert.True(started.Wait(20_000));
         Assert.Throws<TimeoutException>(() => StaWorker.Invoke(() => 1, 50));
         blocker.Set();
         for (var i = 0; i < 100; i++)

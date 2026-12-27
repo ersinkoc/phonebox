@@ -211,7 +211,7 @@ public sealed partial class ControlDeck
             NativeLibrary.Free(_mixerLibrary); _mixerLibrary = 0; _mixerPath = null; _vmGet = null; _vmSet = null; _vmLogout = null; _vmDirty = null;
         }
     }
-    private DeckItem Describe(DeckAction action)
+    internal DeckItem Describe(DeckAction action)
     {
         var state = action.Kind is "task" or "server" ? _tasks.State(action.Id) : _actionResults.GetValueOrDefault(action.Id);
         var available = true;
@@ -236,6 +236,7 @@ public sealed partial class ControlDeck
             available = OperatingSystem.IsWindows() || state is not null;
             state ??= OperatingSystem.IsWindows() ? "Playback unavailable" : "Install ffplay, mpv, or vlc";
         }
+        if (action.Kind == StreamerBot.Kind && (!Guid.TryParse(action.Target, out _) || StreamerBot.Port(action.Device) is null)) { available = false; state = "Unavailable"; }
         if (action.Kind == "workflow" && ToolProcess.Find("gh") is null) { available = false; state = "Install GitHub CLI"; }
         if (action.Kind == "playlist" && string.IsNullOrWhiteSpace(_config.Get().Controls.SpotifyClientId) && string.IsNullOrWhiteSpace(_config.Get().Controls.SpotifyToken)) { available = false; state = "Connect Spotify in desktop settings"; }
         if (action.Kind == "plex-playlist" && (string.IsNullOrWhiteSpace(_config.Get().Controls.PlexUrl) || string.IsNullOrWhiteSpace(_config.Get().Controls.PlexToken))) { available = false; state = "Connect Plex in desktop settings"; }

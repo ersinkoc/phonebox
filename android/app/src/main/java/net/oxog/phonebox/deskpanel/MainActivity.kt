@@ -1569,6 +1569,7 @@ class MainActivity : Activity(), SensorEventListener {
         cancelHaVoiceRequests()
         cancelChatRequests()
         haVoiceExecutor.shutdownNow()
+        chatExecutor.shutdownNow()
         PhoneMediaMonitor.onChange = null
         AppBadges.onChange = null
         standbyDestroyed = true

@@ -32,6 +32,7 @@ public sealed class AdbUsbReconnectTests : IDisposable
             File.WriteAllText(cmd, string.Join("\r\n",
                 "@echo off",
                 ">>\"%~dp0calls.log\" echo %*",
+                "if \"%1\"==\"-d\" (echo error: no devices found 1>&2& exit /b 1)", // asked only for a serial that looks like Wi-Fi ADB
                 "if \"%1\"==\"devices\" if exist \"%~dp0unplugged\" (echo List of devices attached& exit /b 0)",
                 $"if \"%1\"==\"devices\" (echo List of devices attached& echo {serial}\tdevice& exit /b 0)",
                 "set \"a=%~4\"",
@@ -55,6 +56,7 @@ public sealed class AdbUsbReconnectTests : IDisposable
             "#!/bin/sh",
             "dir=$(dirname \"$0\")",
             "echo \"$*\" >> \"$dir/calls.log\"",
+            "if [ \"$1\" = -d ]; then echo 'error: no devices found' >&2; exit 1; fi",
             "if [ \"$1\" = devices ] && [ -f \"$dir/unplugged\" ]; then echo 'List of devices attached'; exit 0; fi",
             $"if [ \"$1\" = devices ]; then printf 'List of devices attached\\n{serial}\\tdevice\\n'; exit 0; fi",
             "case \"$4\" in",

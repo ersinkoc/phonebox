@@ -67,6 +67,148 @@ test('the filter narrows the index and keeps the open setting open', async ({ pa
   await expect(generalCards(page)).toHaveCount(await cardCount(page));
 });
 
+test('the filter finds a closed card by its translated label and opens that card', async ({ page }) => {
+  await page.goto('/settings/#s/connections/mqtt');
+  await settled(page);
+  const filter = page.locator('#idxFilter');
+  const display = page.locator('#nav a[data-slug="display"]');
+  await filter.fill('THEM');
+  await expect(display.locator('.idx-match')).toHaveText('Theme');
+  await expect(card(page, 'mqtt')).toBeVisible();
+  await filter.fill('heme');
+  await expect(display).toBeHidden(); // no mid-word hit from the previous subtitle
+  await filter.fill('theme');
+  await page.locator('#langSel').selectOption('es');
+  await expect(display).toBeHidden();
+  await filter.fill('tema');
+  await expect(display.locator('.idx-match')).toHaveText('Tema');
+  await display.click();
+  await expect(page.locator('#general [data-bind="display.theme"]')).toBeVisible();
+  await filter.press('Escape');
+  await expect(display.locator('.idx-match')).toBeEmpty();
+});
+
+test('titles precede label matches within and across areas, and clearing restores the list', async ({ page }) => {
+  await page.goto('/settings/#s/layout');
+  await settled(page);
+  const filter = page.locator('#idxFilter');
+  const order = () => generalCards(page).evaluateAll((links) => links.map((a) => a.dataset.slug));
+  const original = await order();
+  const results = page.locator('#idxList a:visible');
+  await filter.fill('control');
+  await expect(results.first().locator('.nm')).toHaveText('Control Deck');
+  await expect(page.locator('#nav a[data-slug="appearance"] .idx-match')).toContainText('Control icon');
+  await filter.fill('phone');
+  const phones = page.locator('#nav a[data-slug="phones"]');
+  await expect(phones).toBeVisible();
+  const hits = await results.evaluateAll((links) => links.map((a) => a.querySelector('.idx-match')?.textContent ? 'label' : a.dataset.slug));
+  expect(hits.indexOf('label')).toBeGreaterThan(hits.indexOf('phones'));
+  await filter.fill('');
+  expect(await order()).toEqual(original);
+});
+
+test('the filter follows a redrawn heading and its visibility without another keystroke', async ({ page }) => {
+  await page.goto('/settings/#s/layout');
+  await settled(page);
+  const control = page.locator('#nav a[data-slug="control"]');
+  const heading = page.locator('#controlSettings h4').filter({ hasText: 'Control bindings' });
+  await page.locator('#idxFilter').fill('bindings');
+  await expect(control.locator('.idx-match')).toHaveText('Control bindings');
+  await heading.evaluate((el) => { el.hidden = true; });
+  await expect(control).toBeHidden();
+  await heading.evaluate((el) => { el.hidden = false; });
+  await expect(control).toBeVisible();
+  await heading.evaluate((el) => el.replaceWith(Object.assign(document.createElement('h4'), { textContent: 'New actions' })));
+  await expect(control).toBeHidden();
+  await page.locator('#idxFilter').fill('new act');
+  await expect(control.locator('.idx-match')).toHaveText('New actions');
+});
+
+test('the filter finds the cutout switch in Appearance', async ({ page }) => {
+  await page.goto('/settings/#s/layout');
+  await settled(page);
+  await page.locator('#idxFilter').fill('cutout');
+  const appearance = page.locator('#nav a[data-slug="appearance"]');
+  await expect(appearance.locator('.idx-match')).toHaveText('Use the cutout strip');
+  await appearance.click();
+  await expect(page.locator('#pageEdgesCutoutLabel')).toBeVisible();
+});
+
+test('a formatted OBS switch caption appears as plain text in the filter', async ({ page }) => {
+  await page.goto('/settings/#s/layout');
+  await settled(page);
+  await page.locator('#idxFilter').fill('connect to obs');
+  const match = page.locator('#nav a[data-slug="obs"] .idx-match');
+  await expect(match).toHaveText('Connect to OBS (for the OBS widget, the On air widget and rules)');
+  await expect(match.locator('b')).toHaveCount(0);
+});
+
+test('reordering results keeps focus on a link only while it still matches', async ({ page }) => {
+  await page.goto('/settings/#s/layout');
+  await settled(page);
+  const display = page.locator('#nav a[data-slug="display"]');
+  const appearance = page.locator('#nav a[data-slug="appearance"]');
+  await page.locator('#idxFilter').fill('theme');
+  await display.focus();
+  await expect(display).toBeFocused();
+
+  // A new match in System moves the Device group containing the focused link.
+  await page.locator('#appearanceSettings').evaluate((card) => {
+    card.append(Object.assign(document.createElement('label'), { textContent: 'Theme options' }));
+  });
+  await expect(appearance).toBeVisible();
+  await expect(display).toBeFocused();
+
+  await appearance.focus();
+  await page.locator('#appearanceSettings label').filter({ hasText: 'Theme options' }).evaluate((label) => label.remove());
+  await expect(appearance).toBeHidden();
+  await expect(appearance).not.toBeFocused();
+});
+
+test('the filter ignores private rows, field values, placeholders, options and live readouts', async ({ page }) => {
+  await page.goto('/settings/#s/layout');
+  await settled(page);
+  await page.evaluate(() => {
+    for (const id of ['netAdapters', 'mediaAppsList', 'rotationPages', 'githubHosts', 'cdOutputs']) {
+      const row = document.createElement('label');
+      row.append(document.createElement('input'), 'PrivateName-' + id);
+      document.getElementById(id).append(row);
+    }
+    const field = document.getElementById('lyricsFolder');
+    field.value = 'PrivateName-path';
+    field.placeholder = 'PrivateName-placeholder';
+    document.getElementById('nbv').textContent = 'PrivateName-readout';
+    document.querySelector('[data-bind="display.theme"]').add(new Option('PrivateName-option'));
+    buildIndex();
+  });
+  const filter = page.locator('#idxFilter');
+  await filter.fill('PrivateName');
+  await expect(page.locator('#idxEmpty')).toBeVisible();
+  await filter.fill('brightness');
+  await expect(page.locator('#nav a[data-slug="night"] .idx-match')).toHaveText('Night brightness:');
+});
+
+test('platform-specific cards and fields only match where they are offered', async ({ page }) => {
+  const filter = page.locator('#idxFilter');
+  for (const os of ['windows', 'linux']) {
+    await openOn(page, os, '#s/layout');
+    await filter.fill('trusted artwork');
+    await expect(page.locator('#nav a[data-slug="mediaArtwork"]')).toBeVisible({ visible: os === 'linux' });
+    await filter.fill('start muted');
+    await expect(page.locator('#nav a[data-slug="phoneMic"]')).toBeVisible();
+  }
+});
+
+test('the phone mic says what this system needs: a virtual cable on Windows, PipeWire on Linux', async ({ page }) => {
+  const hint = page.locator('#phoneMicHint');
+  await openOn(page, 'windows', '#s/device/phoneMic');
+  await expect(hint).toContainText('VB-CABLE');
+  await openOn(page, 'linux', '#s/device/phoneMic');
+  await expect(hint).toContainText('PhoneBox Mic');
+  await expect(hint).not.toContainText('VB-CABLE');
+  await expect(page.locator('#phoneMicSetup')).toBeVisible();
+});
+
 test('a filter with no match says so and keeps a way back', async ({ page }) => {
   await page.goto('/settings/#s/device/display');
   await page.locator('#idxFilter').fill('zzzz');

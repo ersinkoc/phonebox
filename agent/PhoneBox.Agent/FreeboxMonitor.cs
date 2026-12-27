@@ -54,7 +54,8 @@ public sealed partial class FreeboxMonitor : IDisposable
     private readonly ILogger<FreeboxMonitor> _log;
     private readonly HttpClient _http;
     private readonly Func<long> _now;
-    private readonly TimeSpan _limit;
+    /// <summary>The time one answer may take; a test shortens it for a single read.</summary>
+    internal TimeSpan Limit { get; set; }
     private readonly SemaphoreSlim _gate = new(1, 1), _signIn = new(1, 1);
     private readonly ConcurrentDictionary<string, Kept> _kept = new();
     private volatile Failure? _failure;
@@ -76,7 +77,7 @@ public sealed partial class FreeboxMonitor : IDisposable
         _http = new HttpClient(handler) { BaseAddress = new Uri(Host), Timeout = Timeout.InfiniteTimeSpan }; // each read has its own deadline
         _http.DefaultRequestHeaders.UserAgent.ParseAdd("PhoneBox/" + AppPaths.Version);
         _now = now ?? (() => Environment.TickCount64); // not the time of day: setting the clock back must not keep an old answer
-        _limit = limit ?? TimeSpan.FromSeconds(8);
+        Limit = limit ?? TimeSpan.FromSeconds(8);
     }
 
     /// <summary>
@@ -217,7 +218,7 @@ public sealed partial class FreeboxMonitor : IDisposable
             if (Refused(asked) is { } late) return late; // turned off while it waited
             if (_failure is { } f && _now() < f.Until) return Answer("error", f.Kind);
             using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            limit.CancelAfter(_limit);
+            limit.CancelAfter(Limit);
             try
             {
                 var data = await Read(asked, limit.Token);
@@ -514,7 +515,7 @@ public sealed partial class FreeboxMonitor : IDisposable
     internal async Task<FreeboxPairing> Pair(CancellationToken ct)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        limit.CancelAfter(_limit);
+        limit.CancelAfter(Limit);
         try
         {
             int asked;
@@ -538,7 +539,7 @@ public sealed partial class FreeboxMonitor : IDisposable
     {
         if (_pending is not { } p) return new(Token() is not null, "none", null);
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        limit.CancelAfter(_limit);
+        limit.CancelAfter(Limit);
         try
         {
             var state = Str(await Send($"login/authorize/{p.TrackId}", null, null, limit.Token), "status");

@@ -81,7 +81,9 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
     }
     private volatile Published _pub = new([], new Dictionary<string, string>());
     // per sessions root: ~/.codex's and each extra Codex home's
-    private readonly ConcurrentDictionary<string, (long Next, string[] Files)> _codexDiscovery = new();
+    private readonly ConcurrentDictionary<string, CodexDiscovery> _codexDiscovery = new();
+    /// <summary>The rollout files of a Codex root found recently, and each file's size and last activity as of this scan.</summary>
+    private sealed record CodexDiscovery(long Next, string[] Files, Dictionary<string, (long Length, DateTime Active)> Seen);
     // per projects root: the Windows one and, with WSL watching on, each running distro's
     private readonly ConcurrentDictionary<string, (long Next, string[] Files)> _cursorDiscovery = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, (DateTime LastWrite, long Length, string? Role)> _cursorRoles = new();
@@ -521,6 +523,10 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
                 if (Str(root, "kind") == "prewarm") continue;
                 var sessionId = Str(root, "sessionId");
                 var cwd = Str(root, "cwd") ?? "";
+                // the host daemon's session is not a chat (see IsWorkBuddyHostDaemon): dropped
+                // before the name is looked up, so the daemon's temp folder name never
+                // leaves as the row's name
+                if (IsWorkBuddyHostDaemon(cwd)) continue;
                 // the workspace's display name wins, then the chat's own title — the
                 // transcript's ai-title first (the word WorkBuddy wrote when it titled the
                 // chat), the sidebar snapshot second (it catches up on its own save cadence)
@@ -1265,6 +1271,16 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
     internal static bool IsClaudeMemObserver(string cwd) =>
         (cwd.Replace('\\', '/').TrimEnd('/') + "/").Contains("/.claude-mem/observer-sessions/", StringComparison.OrdinalIgnoreCase);
 
+    // WorkBuddy 5.13's host registers a daemon session in ~/.workbuddy/sessions whose pid is the
+    // main WorkBuddy-app.exe process, whose session id is interactive-<pid>, and whose cwd is a
+    // temp folder under <temp>/workbuddy-host-cli/__workbuddy_cli_host__-<n>-<hash>. The process
+    // lives as long as the app does and its heartbeat stays fresh, and the session has no
+    // transcript, so its row read busy forever while the user ran nothing — it is not the
+    // user's work. Matching the daemon's own folder pair, not a suffix, keeps a real project
+    // that merely carries those words visible.
+    internal static bool IsWorkBuddyHostDaemon(string cwd) =>
+        cwd.Replace('\\', '/').TrimEnd('/').Contains("/workbuddy-host-cli/__workbuddy_cli_host__", StringComparison.OrdinalIgnoreCase);
+
     /// <param name="linuxAlive">For sessions running inside WSL (<paramref name="homeDir"/> is then the distro user's
     /// home on the \\wsl.localhost share): whether the Linux process with this PID and start time (the status file's
     /// procStart, in clock ticks) still runs. Its PIDs mean nothing to Windows, so they are neither checked against
@@ -1332,6 +1348,10 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
     /// </summary>
     internal static string? ReadClaudeTitle(string claudeDir, string cwd, string sessionId)
     {
+        if (string.IsNullOrEmpty(sessionId) || sessionId.Contains('/') || sessionId.Contains('\\')
+            || sessionId.Contains(':') || sessionId.Contains("..", StringComparison.Ordinal)
+            || sessionId.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+            return null;
         try
         {
             // Claude Code names the folder after the working directory with every other character turned into "-"
@@ -1423,19 +1443,39 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
         return list;
     }
 
-    internal IEnumerable<AgentSession> ReadCodex(string? sessionsRoot = null)
+    internal IEnumerable<AgentSession> ReadCodex(string? sessionsRoot = null, bool rescan = false)
     {
         var root = sessionsRoot ?? Path.Combine(Home, ".codex", "sessions");
         if (!Directory.Exists(root)) yield break;
-        var cutoff = DateTime.UtcNow.AddHours(-3);
+        var now = DateTime.UtcNow;
+        var cutoff = now.AddHours(-3);
         // A resumed session appends to its original directory, even months later.
-        if (!_codexDiscovery.TryGetValue(root, out var discovered) || Environment.TickCount64 >= discovered.Next)
+        if (!_codexDiscovery.TryGetValue(root, out var discovered) || rescan || Environment.TickCount64 >= discovered.Next)
         {
-            var found = new DirectoryInfo(root).EnumerateFiles("rollout-*.jsonl", SearchOption.AllDirectories)
-                .Where(f => f.LastWriteTimeUtc > cutoff).Select(f => f.FullName).ToArray();
-            _codexDiscovery[root] = discovered = (Environment.TickCount64 + 30_000, found);
+            // Windows can delay the write time while a rollout stays open. Remember sizes even for old files
+            // so an append brings the session back without opening every historical rollout.
+            var before = discovered?.Seen;
+            var seen = new Dictionary<string, (long Length, DateTime Active)>();
+            foreach (var f in new DirectoryInfo(root).EnumerateFiles("rollout-*.jsonl", SearchOption.AllDirectories))
+            {
+                // On Windows the directory entry can lag behind an open writer in both size and
+                // write time. Query the file itself before recording or comparing its size.
+                if (OperatingSystem.IsWindows()) f.Refresh();
+                if (!f.Exists) continue;
+                var last = f.LastWriteTimeUtc;
+                if (before is not null && before.TryGetValue(f.FullName, out var was))
+                {
+                    if (f.Length > was.Length) last = now;
+                    else if (f.Length == was.Length && was.Active > last) last = was.Active;
+                }
+                seen[f.FullName] = (f.Length, last);
+            }
+            _codexDiscovery[root] = discovered = new CodexDiscovery(Environment.TickCount64 + 30_000,
+                seen.Where(e => e.Value.Active > cutoff).Select(e => e.Key).ToArray(), seen);
         }
-        var files = discovered.Files.Select(path => new FileInfo(path)).Where(f => f.Exists && f.LastWriteTimeUtc > cutoff).ToArray();
+        var files = discovered.Files.Select(path => new FileInfo(path))
+            .Where(f => f.Exists && (f.LastWriteTimeUtc > cutoff || discovered.Seen[f.FullName].Active > cutoff))
+            .ToArray();
         var active = files.Select(f => f.FullName).ToHashSet();
         // only this root's files: another root's are dropped when that root is read
         var mine = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root)) + Path.DirectorySeparatorChar;
@@ -2006,15 +2046,33 @@ public static class WorkFeed
         // null rather than zeroes: a card of four zeros reads as "you did nothing today", which is not what a
         // switched-off feature means. The card is simply absent.
         if (!show) return null;
-        var day = WorkBuddyDaily.Read(homeDir);
+        // Both editions, each summed on its own: the sessions widget's edition filter (All / China / Global)
+        // answers about this card too, so a Global selection must not carry the CN edition's numbers. A
+        // single-edition machine reads only the folder it has; the other side is plain zero. One clock value
+        // is taken here and handed to both reads, so a frame landing across midnight cannot pair the CN
+        // edition's last day with the Global edition's new one.
+        var at = DateTime.Now;
+        var cnDay = WorkBuddyDaily.ReadFor(WorkBuddyEdition.Cn, homeDir, at);
+        var globalDay = WorkBuddyDaily.ReadFor(WorkBuddyEdition.Global, homeDir, at);
         // the frame's rows carry Claude, Codex and the rest too — only WorkBuddy's own chats
         // are what a WorkBuddy card counts. A chat running a command is working as much as one
         // writing a reply, and the phone already paints the two the same colour; "waiting" is
-        // the opposite — it is a chat stopped on a question, not one making progress
-        var live = 0;
+        // the opposite — it is a chat stopped on a question, not one making progress.
+        // A row's id prefix names its edition (workbuddy-ai: is Global, workbuddy: is CN), the
+        // same rule the edition filter itself uses.
+        var liveCn = 0;
+        var liveGlobal = 0;
         foreach (var row in rows)
-            if (row.Tool == "workbuddy" && row.Status is "busy" or "shell") live++;
-        return new WorkBuddyTodayCard(day.TasksDone, day.Files, day.Additions, day.Deletions, live, day.Capped);
+        {
+            if (row.Tool != "workbuddy" || row.Status is not ("busy" or "shell")) continue;
+            if (row.Id.StartsWith(WorkBuddyEdition.Global.IdPrefix, StringComparison.Ordinal)) liveGlobal++;
+            else liveCn++;
+        }
+        var cn = new WorkBuddyTodayNumbers(cnDay.TasksDone, cnDay.Files, cnDay.Additions, cnDay.Deletions, liveCn, cnDay.Capped);
+        var global = new WorkBuddyTodayNumbers(globalDay.TasksDone, globalDay.Files, globalDay.Additions, globalDay.Deletions, liveGlobal, globalDay.Capped);
+        return new WorkBuddyTodayCard(cnDay.TasksDone + globalDay.TasksDone, cnDay.Files + globalDay.Files,
+            cnDay.Additions + globalDay.Additions, cnDay.Deletions + globalDay.Deletions, liveCn + liveGlobal,
+            cnDay.Capped || globalDay.Capped, cn, global);
     }
 
     /// <summary>
@@ -2095,11 +2153,19 @@ public static class WorkFeed
     }
 }
 
+/// <summary>One edition's share of the today card: its own finished tasks, changed files and line totals,
+/// plus how many of its chats are working right now. <see cref="Capped"/> is per edition because each
+/// edition is read on its own: a CN count can be short while the Global one was fully read.</summary>
+public readonly record struct WorkBuddyTodayNumbers(int TasksDone, int Files, long Additions, long Deletions, int Live, bool Capped = false);
+
 /// <summary>
 /// The "today" card's numbers. <paramref name="Live"/> is counted from the rows in the same frame rather than from
 /// a second snapshot, so it always agrees with the list drawn beneath it; the other four come from files and are
-/// therefore cached (see <see cref="WorkBuddyDaily"/>).
+/// therefore cached (see <see cref="WorkBuddyDaily"/>). <paramref name="Cn"/> and <paramref name="Global"/> carry
+/// each edition's own share so the widget's edition filter can show the edition the user picked instead of the
+/// machine-wide total; both are null only for an older agent that did not send them.
 /// </summary>
 /// <param name="Live">WorkBuddy chats working right now (busy or running a command).</param>
 /// <param name="Capped">True when one read pass hit its file limit, so the counts carry a "+" until the next pass.</param>
-public readonly record struct WorkBuddyTodayCard(int TasksDone, int Files, long Additions, long Deletions, int Live, bool Capped = false);
+public readonly record struct WorkBuddyTodayCard(int TasksDone, int Files, long Additions, long Deletions, int Live,
+    bool Capped = false, WorkBuddyTodayNumbers? Cn = null, WorkBuddyTodayNumbers? Global = null);

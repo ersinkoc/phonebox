@@ -1,16 +1,47 @@
 # Changelog
 
-## Unreleased
+## 0.13.4 — 2026-12-27
 
+- **Update soon if others use your computer or can plug in a phone** ([#2613](https://github.com/ersinkoc/phonebox/pull/2613)): stricter checks of who opens a connection to the agent's local port and of phones that look like a Wi-Fi debugging connection. If the settings page doesn't load once, load it again. Wrong codes sent by others no longer end the pairing of your phone over Wi-Fi.
+- **Now playing: Sonos** ([#2555](https://github.com/ersinkoc/phonebox/issues/2555), [#2574](https://github.com/ersinkoc/phonebox/pull/2574), thanks @sammyyakk): what a Sonos speaker on your network plays, with cover and position, or a radio's station and song. Only shown, not controlled. Off by default; enter the speaker in Settings › Now playing. Not yet tried with a real speaker.
+- **Task board: Jira** ([#2562](https://github.com/ersinkoc/phonebox/issues/2562), [#2579](https://github.com/ersinkoc/phonebox/pull/2579), thanks @sammyyakk): the open Jira Cloud issues assigned to you, read only. Off by default; the token stays on the computer. See [docs/JIRA.md](docs/JIRA.md). Not yet tried with a real site.
+- **Synced lyrics: three more styles** ([#1945](https://github.com/ersinkoc/phonebox/issues/1945), [#1974](https://github.com/ersinkoc/phonebox/pull/1974), thanks @sammyyakk): Poster, Flash and Vinyl.
+- **Synced lyrics: words light up when they are sung** ([#2589](https://github.com/ersinkoc/phonebox/issues/2589), [#2601](https://github.com/ersinkoc/phonebox/pull/2601), thanks @sammyyakk), where your own `.lrc` file has the times of its words.
+- **Macros: more conditions for `if:`** ([#2588](https://github.com/ersinkoc/phonebox/issues/2588), [#2593](https://github.com/ersinkoc/phonebox/pull/2593), thanks @sammyyakk): the app in front, the microphone, the camera, the time and OBS recording, read as Rules read them. A mistake in a macro's `if:` is now named when you save. The guide has a section on conditions.
+- **Settings: the search finds single settings** ([#2549](https://github.com/ersinkoc/phonebox/issues/2549), [#2577](https://github.com/ersinkoc/phonebox/pull/2577), thanks @metergames) by the labels and headings inside each card, in your language.
+- **Exchange rates: a central bank you switch on shows its currency** ([#2606](https://github.com/ersinkoc/phonebox/issues/2606), [#2610](https://github.com/ersinkoc/phonebox/pull/2610), thanks @StolasBMR): RUB, ARS or COP no longer has to be added to the list as well.
+- **Translations: a corrected text shows everywhere** ([#2578](https://github.com/ersinkoc/phonebox/issues/2578), [#2587](https://github.com/ersinkoc/phonebox/pull/2587), thanks @tuandinh0801 and @heysosa18), also in widgets that write it only once.
+- **Lights: a change only goes to the light on the screen** ([#2584](https://github.com/ersinkoc/phonebox/issues/2584), [#2585](https://github.com/ersinkoc/phonebox/pull/2585), thanks @sammyyakk), not to one that took its place in Settings meanwhile. A phone gets only the lights its own pages show.
+- **Playback position: the slider keeps moving after you seek** ([#2597](https://github.com/ersinkoc/phonebox/pull/2597), thanks @metergames).
+- **WorkBuddy: today's card and the session count follow the edition filter** ([#2599](https://github.com/ersinkoc/phonebox/pull/2599), thanks @elong365).
+
+## 0.13.3 — 2026-12-27
+
+- **Permission prompts: update if you answer them on the phone** ([#2594](https://github.com/ersinkoc/phonebox/pull/2594)). A card now holds a request of up to 12,000 characters instead of 3,000, with the command's other fields, such as a request to leave the sandbox. **Show more** opens the whole text. A longer request gets no card and is asked on the computer; Pi and Gentle Shell, which don't ask there, stop it and say why. With Copilot CLI, also copy the [script](docs/COPILOT-CLI.md#1-install-the-script) again, as PhoneBox doesn't update your copy: requests an older copy may have cut are asked in Copilot CLI.
+- **Control Deck: Streamer.bot actions** ([#2559](https://github.com/ersinkoc/phonebox/issues/2559), [#2575](https://github.com/ersinkoc/phonebox/pull/2575), thanks @sammyyakk): a button on the Macro pad or Script pad runs an action of the Streamer.bot on the same computer, picked from its own list. Off by default, with an option on each pad. Not yet tried with a real Streamer.bot.
+- **Browser panel: a view-only browser says so** ([#2576](https://github.com/ersinkoc/phonebox/pull/2576), thanks @sammyyakk) when it refuses a tap.
+- **Codex: a session that is still running no longer disappears on Windows** ([#2586](https://github.com/ersinkoc/phonebox/pull/2586), thanks @metergames), where the time of its file can lag behind.
+
+## 0.13.2 — 2026-12-27
+
+New widget: **Lights** (Web & data).
+
+- **Lights** ([#2554](https://github.com/ersinkoc/phonebox/issues/2554), [#2573](https://github.com/ersinkoc/phonebox/pull/2573), thanks @sammyyakk): Elgato lights on your network, such as a Key Light, with their state, brightness and color temperature. A switch and sliders appear once you allow them in the widget's options. Enter the lights' addresses in Settings › Connections › Lights. Off by default, and not yet tried with a real light: a report is welcome.
+- **Browser panel: view only** ([#2565](https://github.com/ersinkoc/phonebox/issues/2565), [#2566](https://github.com/ersinkoc/phonebox/pull/2566), thanks @sammyyakk): a browser can be paired as **View only**, for a tablet on a wall that anyone can reach: it shows the panel, and the computer refuses its taps on shortcuts, controls and prompts. A Command widget on the page still refreshes at its own interval. An already paired browser can be switched in Settings.
 - **Rules: run on chosen phones** ([#1800](https://github.com/ersinkoc/phonebox/issues/1800), [#2568](https://github.com/ersinkoc/phonebox/pull/2568), thanks @minster586 for the idea): with more than one phone, **Run on** in a rule's options limits its page switch, notification or night screen to the phones you tick, for example one tablet that shows *On air* while you stream. Nothing ticked means every phone, as before. Not yet tried with two real phones.
 - **AI quotas: active hours** ([#2365](https://github.com/ersinkoc/phonebox/issues/2365), [#2544](https://github.com/ersinkoc/phonebox/pull/2544), thanks @Uguls): pick the weekdays and hours you work, and the pace and the forecast of weekly and monthly limits count only those instead of nights and weekends. Off by default.
 - **OBS in Custom HTML** ([#2177](https://github.com/ersinkoc/phonebox/issues/2177), [#2553](https://github.com/ersinkoc/phonebox/pull/2553), thanks @orlane2c for the idea): `phonebox.on('obs', fn)` gives your own page OBS's scenes, sources, audio and recording state, and `phonebox.obs.act()` controls them. Each is an option of the widget, off by default; a page you import never brings the control with it. Not yet tried against a real OBS.
 - **An own icon for Codex** ([#2522](https://github.com/ersinkoc/phonebox/issues/2522), [#2548](https://github.com/ersinkoc/phonebox/pull/2548), thanks @metergames) in the sessions, the quotas and the approval prompts, in place of a double circle.
 - **Logitech headsets on the Device batteries widget** ([#2547](https://github.com/ersinkoc/phonebox/issues/2547), [#2550](https://github.com/ersinkoc/phonebox/pull/2550), thanks @henrik813): the G535 and others that report only a voltage, with the "Read Logitech device batteries" switch. Not yet tried on a real headset.
 - **Device batteries on Linux: Bluetooth mice such as the MX Master 2S** ([#1803](https://github.com/ersinkoc/phonebox/issues/1803), [#2552](https://github.com/ersinkoc/phonebox/pull/2552), thanks @TimoTielens): when UPower knows only "normal" or "low", the percentage comes from BlueZ. Not yet tried on a real mouse.
+- **Importing pages: update before you import a file from someone else** ([#2580](https://github.com/ersinkoc/phonebox/pull/2580)). Names in the file now count only as PhoneBox writes them, so the question about code in it covers everything the file brings.
 - **Importing pages** ([#2553](https://github.com/ersinkoc/phonebox/pull/2553)): Custom HTML inside a Smart Stack is now listed in the question about code in the file.
+- **Settings: a save is no longer refused after a notification sound key** ([#2570](https://github.com/ersinkoc/phonebox/issues/2570), [#2572](https://github.com/ersinkoc/phonebox/pull/2572), thanks @Arianshabaani): switching the notification sound or the phone mic with a key while Settings was open cost the open page its edits.
 - **Settings: typing in a widget's options is no longer interrupted** ([#2546](https://github.com/ersinkoc/phonebox/pull/2546), thanks @metergames): when the page learns something new about the computer, the focus, the cursor and the selected text stay.
 - **Device batteries no longer stays on "Loading"** ([#2545](https://github.com/ersinkoc/phonebox/pull/2545), thanks @metergames) when no device reports a battery.
+- **Wi-Fi debugging: a phone that doesn't answer for a moment keeps its address** ([#2581](https://github.com/ersinkoc/phonebox/pull/2581)); it was taken for another device.
+- **OpenCode: a long compaction still shows as working** ([#2581](https://github.com/ersinkoc/phonebox/pull/2581)).
+- **Stricter checks** ([#2581](https://github.com/ersinkoc/phonebox/pull/2581)) of file names, session ids, USB serials and unexpected answers from Spotify, Unraid, Gitea and OBS. A permission request that a newer one replaced no longer closes the newer card.
 
 ## 0.13.1 — 2026-12-26
 

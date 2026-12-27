@@ -8,13 +8,18 @@ import { agentPictures, every } from './helpers.js';
 // said, never an address, a user, a key or a serial number. The type picks the drawing. Show picks the view: the overview
 // (uptime and health; a TrueNAS server's CPU, memory and network, an Unraid server's space, alerts and disks), the pools
 // (space, layout, errors, the last scrub or parity check), the alerts, the disks (their temperatures as the server keeps
-// them: nothing here wakes a disk) or, for Unraid, the Docker containers.
+// them: nothing here wakes a disk) or, for Unraid, the Docker containers. A Proxmox VE server has an overview, its storages
+// (as the pools) and its virtual machines and containers (in Docker's place).
 
 const ERRORS = ['network', 'notLocal', 'auth', 'expired', 'session', 'role', 'pinChanged', 'tls', 'notTrueNas', 'version', 'config', 'blocked'];
 /** An Unraid server has its own words where the two differ (its key, its role, its API, its Strict mode). */
 const UNRAID_ERRORS = ['network', 'auth', 'role', 'notUnraid', 'strict', 'config'];
+/** So has a Proxmox VE one (its token, its role, its port, which a failed secure connection is about too). */
+const PVE_ERRORS = ['auth', 'role', 'notProxmox'];
 const err = (kind, type) => {
   const k = ['dns', 'refused', 'timeout'].includes(kind) ? 'network' : kind;
+  if (type === 'proxmox' && (PVE_ERRORS.includes(k) || k === 'tls')) return t('w.truenas.pve.err.' + (k === 'tls' ? 'notProxmox' : k));
+  if (type === 'proxmox' && k === 'config') return t('w.truenas.unraid.err.config'); // a key and no user, as for Unraid
   if (type === 'unraid' && UNRAID_ERRORS.includes(k)) return t('w.truenas.unraid.err.' + k);
   // a version error on a Synology server is the agent and DSM disagreeing, not a TrueNAS
   // version's: the generic words would point a DSM user at a version they have not got
@@ -655,6 +660,90 @@ function uDocker(s) {
   return card(rows);
 }
 
+// ---------------------------------------------------------------- Proxmox VE
+// A whole cluster at once: its nodes, its virtual machines and containers, and its storages. The agent sends the lists only
+// while the server answers, and no figures for a node that is down or for what runs on it. Memory in powers of 1024 and
+// storages in powers of 1000, as Proxmox shows them.
+
+const pVersion = (s) => (s.version ? 'Proxmox VE ' + s.version : '');
+function pFrame(s, status) {
+  const rows = [head(s, s.name, status)];
+  if (s.state === 'error') rows.push(h('div', 'st-error', err(s.errorKind, s.type)));
+  return rows;
+}
+/** How many are not in a list the agent cut (in the overview, the storages after the nodes). */
+const notShown = (all, list) => (all > list.length ? h('div', 'tn-note', t('w.hermes.more', { n: all - list.length })) : null);
+const nodeTone = (n) => (n.up === false ? 'err' : n.up == null ? 'unk' : 'ok');
+/** A storage's name, with its node where the same name can be on several. */
+const storageName = (s, x) => (x.node && s.nodes.length > 1 ? x.name + ' · ' + x.node : x.name);
+const storageTone = (x) => fullTone(x.used, x.size, x.size == null ? null : true);
+const guestTone = (g) => ({ RUNNING: 'ok', PAUSED: 'warn', STOPPED: 'off' })[g.state] || 'unk';
+const busyTone = (pc) => (pc >= FULL ? 'warn' : 'ok');
+
+function pOverview(s) {
+  const rows = pFrame(s, pVersion(s));
+  if (!s.nodes) return card(rows);
+  const { nodes, storages, totals } = s; // the lists may be cut (what needs a look is in them), the totals cover all
+  const bad = nodes.filter((n) => n.up === false).map((n) => n.name), unk = nodes.filter((n) => n.up == null).map((n) => n.name);
+  const warn = storages.filter((x) => storageTone(x) === 'warn').map((x) => storageName(s, x));
+  const verdict = [bad.length ? 'err' : warn.length ? 'warn' : unk.length ? 'unk' : 'ok',
+    bad.length || warn.length ? t('w.truenas.attention', { names: [...bad, ...warn].join(', ') })
+      : unk.length ? t('w.truenas.unknown', { names: unk.join(', ') }) : t('w.truenas.pve.healthy')];
+  const { used, size: total, mem, memTotal } = totals;
+  const space = pct(used, total), full = space != null && space >= FULL;
+  // a cluster's CPU is its busiest node's: an average would hide the one that is full
+  const busiest = totals.cpu != null ? { cpu: totals.cpu, name: totals.cpuNode } : null, memPct = pct(mem, memTotal);
+  const line = (text) => opt(h('span', 'tn-s', text || '\u00a0'), 6);
+  const panels = nodes.length < 2 ? [] : nodes.map((n, i) => {
+    const share = pct(n.mem, n.memTotal);
+    return blk('tn-store ' + nodeTone(n), 20 + i,
+      top('cpu', n.name, h('span', 'tn-pc', n.up ? big(n.cpu != null ? n.cpu + '%' : '—') : h('span', 'tn-tag ' + nodeTone(n), n.up === false ? t('w.offline') : '?')), 'tn-name'),
+      n.up ? gauge(n.cpu, busyTone(n.cpu)) : null,
+      n.up ? h('div', 'tn-foot', h('span', 'tn-meta', t('w.truenas.memory') + ' ' + (share != null ? share + '%' : '—')),
+        n.uptimeSec != null ? opt(h('span', 'tn-meta', t('w.truenas.up', { dur: fmtDur(uptime(n)) })), 30) : null) : null);
+  });
+  rows.push(h('div', 'tn-dash', state(verdict, nodes.length === 1 ? uptime(nodes[0]) : null),
+    s.guestCount ? blk('tn-meter guests', 1, top('monitor', t('w.truenas.pve.guests')), h('b', 'tn-v', String(s.guestsRunning), h('small', null, ' / ' + s.guestCount)),
+      opt(pips(s.guests.map((g) => (g.state === 'STOPPED' ? 'unk' : guestTone(g)))), 7)) : null,
+    blk('tn-meter cpu' + (busiest?.cpu >= FULL ? ' warn' : ''), 1, top('cpu', t('w.truenas.cpu')), big(busiest ? busiest.cpu + '%' : '—'),
+      busiest ? opt(gauge(busiest.cpu, busyTone(busiest.cpu)), 6) : null, line(nodes.length > 1 && busiest?.name)),
+    blk('tn-meter ram' + (memPct >= FULL ? ' warn' : ''), 1, top('memory-stick', t('w.truenas.memory')), big(memPct != null ? memPct + '%' : '—'),
+      memPct != null ? opt(gauge(memPct, busyTone(memPct)), 6) : null, line(memTotal && t('w.truenas.usedOf', { used: size(mem), total: size(memTotal) }))),
+    storages.length ? blk('tn-meter space' + (full ? ' warn' : ''), 1, top('hard-drive', t('w.truenas.unraid.space')), big(space != null ? space + '%' : '—'),
+      space != null ? opt(gauge(space, busyTone(space)), 6) : null, line(total && t('w.truenas.usedOf', { used: usize(used), total: usize(total) }))) : null,
+    ...panels, notShown(totals.nodes, nodes),
+    totals.storages > storages.length ? h('div', 'tn-note', t('w.truenas.unraid.space') + ': ' + t('w.hermes.more', { n: totals.storages - storages.length })) : null));
+  return card(rows);
+}
+
+function pStorages(s) {
+  const rows = pFrame(s, pVersion(s)), list = s.storages;
+  if (!list) return card(rows);
+  if (!list.length) { rows.push(h('div', 'tn-note', t('w.truenas.pve.noStorages'))); return card(rows); }
+  const tones = list.map(storageTone);
+  rows.push(h('div', 'tn-pools', ...lookFirst(list.map((x, i) => store(storageName(s, x), x.used, x.size, x.size == null ? '?' : 'OK', tones[i])), (i) => SEV[tones[i]]), notShown(s.totals.storages, list)));
+  return card(rows);
+}
+
+function pGuests(s) {
+  const list = s.guests, rows = pFrame(s, list ? s.guestsRunning + '/' + s.guestCount : '');
+  if (!list) return card(rows);
+  if (!list.length) { rows.push(h('div', 'tn-note', t('w.truenas.pve.noGuests'))); return card(rows); }
+  const word = { RUNNING: 'unraid.running', PAUSED: 'unraid.pausedState', STOPPED: 'unraid.stopped', UNKNOWN: 'pve.unknownState' };
+  // counted from the list only when all are in it: what the others are is not known here
+  const count = (state) => (state === 'RUNNING' ? s.guestsRunning : s.guestCount > list.length ? 0 : list.filter((g) => g.state === state).length);
+  rows.push(h('div', 'tn-sum', ...Object.keys(word).filter((k) => k === 'RUNNING' || count(k)).map((k) =>
+    h('span', { RUNNING: 'ok', PAUSED: 'warn' }[k] || '', h('b', null, String(count(k))), h('span', 'tn-meta', t('w.truenas.' + word[k]))))));
+  rows.push(h('div', 'tn-grid', ...list.map((g) => {
+    const share = pct(g.mem, g.memTotal);
+    const sub = [g.state !== 'RUNNING' || g.cpu == null ? t('w.truenas.' + (word[g.state] || word.UNKNOWN)) : null,
+      g.cpu != null ? t('w.truenas.cpu') + ' ' + g.cpu + '%' : null, share != null ? t('w.truenas.memory') + ' ' + share + '%' : null, s.nodes.length > 1 ? g.node : null];
+    return h('div', 'tn-app ' + guestTone(g), h('span', 'tn-face', icon(g.kind === 'ct' ? 'container' : 'monitor', 'tn-ico'), h('span', 'mq-dot')),
+      h('div', 'tn-alert-text', h('span', 'tn-msg', g.name), h('span', 'kp-info', sub.filter(Boolean).join(' · '))));
+  }), notShown(s.guestCount, list)));
+  return card(rows);
+}
+
 W.truenas = {
   needs: ['tick'],
   create(box, { o, page }) {
@@ -688,11 +777,12 @@ W.truenas = {
       if (!data) { box.replaceChildren(h('div', 'empty', t(failed ? 'w.unavailable' : 'w.loading'))); return; }
       if (!data.enabled) { box.replaceChildren(h('div', 'empty', t('w.truenas.turnOn'))); return; }
       if (!s) { box.replaceChildren(h('div', 'empty', t(want ? 'w.truenas.notFound' : 'w.truenas.none'))); return; }
-      // the type picks the drawing; Docker is an Unraid view, and anything else a view does not know
+      // the type picks the drawing; Docker is an Unraid and a Proxmox view, and anything else a view does not know
       // is the overview — an alerts view on a Synology server too: its API has no alerts, so an
       // empty list (or a "role" note) would read like a permissions problem when none can fix it
       view = s.type === 'unraid'
         ? { pools: uPools, alerts: uAlerts, disks: uDisks, docker: uDocker }[o.show]?.(s) || uOverview(s)
+        : s.type === 'proxmox' ? ({ pools: pStorages, docker: pGuests }[o.show] || pOverview)(s)
         : s.type === 'synology' && o.show === 'alerts' ? overview(s, past.get(s.name))
         : { pools, alerts, disks }[o.show]?.(s) || overview(s, past.get(s.name));
       // a request that failed keeps the last answer on screen, and says how old it is

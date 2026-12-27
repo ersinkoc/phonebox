@@ -688,7 +688,7 @@ public sealed class UnraidTests : IDisposable
             await Until(() => Tower() is { Notices: not null, Docker.Count: 21 });
             Assert.Contains(nas.Queries, q => q.Contains("notifications") && q.Contains("docker"));
 
-            var phone = JsonSerializer.Serialize(new { enabled = true, servers = TrueNasMonitor.Snapshot(store.Get().TrueNas, truenas, monitor) }, JsonSerializerOptions.Web);
+            var phone = JsonSerializer.Serialize(new { enabled = true, servers = TrueNasMonitor.Snapshot(store.Get().TrueNas, truenas, monitor, new ProxmoxMonitor(store, NullLogger<ProxmoxMonitor>.Instance)) }, JsonSerializerOptions.Web);
             Assert.Contains("\"type\":\"truenas\"", phone);
             Assert.Contains("\"type\":\"unraid\"", phone);
             Assert.Contains("\"upSec\":172800", phone); // how long each container has been up, as Docker counted it

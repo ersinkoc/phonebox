@@ -61,6 +61,8 @@ public sealed class AgentConfig
     public MediaAppsConfig MediaApps { get; set; } = new();
     /// <summary>A Kodi on the local network that Now playing shows too (off by default). The address, the user name and the password stay on this computer.</summary>
     public KodiConfig Kodi { get; set; } = new();
+    /// <summary>A Sonos speaker on the local network that Now playing shows too (off by default). The address stays on this computer.</summary>
+    public SonosConfig Sonos { get; set; } = new();
     public WeatherConfig Weather { get; set; } = new();
     public PingConfig Ping { get; set; } = new();
     public NightConfig Night { get; set; } = new();
@@ -218,6 +220,10 @@ public sealed class AgentConfig
     public TrelloConfig Trello { get; set; } = new();
     /// <summary>The user's own Gitea server for the Gitea widget (off by default). The address and the access token stay on this computer.</summary>
     public GiteaConfig Gitea { get; set; } = new();
+    /// <summary>Jira Cloud as a source of the Task board widget (off by default). The site, the email and the token stay on this computer; the token is write-only.</summary>
+    public JiraConfig Jira { get; set; } = new();
+    /// <summary>Linear as a source of the Task board widget (off by default). The API key stays on this computer and is write-only.</summary>
+    public LinearConfig Linear { get; set; } = new();
 
     /// <summary>IMAP accounts whose unread messages the Mail widget and the "unread mail" rule count (off by default). Passwords are write-only; the phone gets names and counts, and the latest senders and subjects only for a widget with that option on.</summary>
     public MailConfig Mail { get; set; } = new();
@@ -225,6 +231,8 @@ public sealed class AgentConfig
     public JellyfinConfig Jellyfin { get; set; } = new();
     /// <summary>Internet providers' boxes, for the Internet box widget (off by default). The phone gets what a widget shows, never a token, a MAC address or a serial number.</summary>
     public IspConfig Isp { get; set; } = new();
+    /// <summary>Elgato lights on the local network, for the Lights widget (off by default). The phone gets their ids, names and state, never their addresses.</summary>
+    public LightsConfig Lights { get; set; } = new();
     /// <summary>Time per app, recorded on this computer for the Computer time widget (Windows; off by default). The phone cannot change it and gets only the totals its widget shows.</summary>
     public ComputerTimeConfig ComputerTime { get; set; } = new();
     /// <summary>The phone's microphone, played into a virtual audio cable (Windows; off by default).</summary>
@@ -1645,6 +1653,11 @@ public sealed class WidgetConfig
     public bool? LandscapeHidden { get; set; }
 
     public JsonElement? Opt(string key) => Options is not null && Options.TryGetValue(key, out var v) ? v : null;
+    /// <summary>The texts in a list option; empty when it isn't a list.</summary>
+    public List<string> Strings(string key) => Opt(key) is { ValueKind: JsonValueKind.Array } list
+        ? [.. list.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.String).Select(e => e.GetString()!)] : [];
+    /// <summary>Whether a list option has anything in it, also when none of it is a text: the phone takes that for a choice too.</summary>
+    public bool HasChoice(string key) => Opt(key) is { ValueKind: JsonValueKind.Array } list && list.GetArrayLength() > 0;
     public string? Str(string key) => Opt(key) is { ValueKind: JsonValueKind.String } v ? v.GetString() : null;
     public int? Int(string key) => Opt(key) is { ValueKind: JsonValueKind.Number } v && v.TryGetDouble(out var d) ? (int)d : null;
     public bool? Bool(string key) => Opt(key) is { } v ? v.ValueKind switch { JsonValueKind.True => true, JsonValueKind.False => false, _ => null } : null;
@@ -1836,7 +1849,7 @@ public sealed class PhoneMicConfig
     public bool Enabled { get; set; }
     /// <summary>scrcpy audio source: "mic-camcorder" (loud, no echo cancelling) works while an assistant holds "mic".</summary>
     public string Source { get; set; } = "mic-camcorder";
-    /// <summary>The first active playback device whose name contains this.</summary>
+    /// <summary>The first active playback device whose name contains this (Windows; on Linux the agent makes its own microphone).</summary>
     public string Endpoint { get; set; } = "CABLE Input";
     /// <summary>Audio kept buffered before playing (ms); more piles up only to <see cref="MaxBufferMs"/>.</summary>
     public int LatencyMs { get; set; } = 50;
@@ -2389,7 +2402,7 @@ public sealed partial class ConfigStore(string path)
 
     /// <summary>
     /// Puts back each write-only secret the settings page leaves out of a save: the MQTT password, the Slack token, the
-    /// Ollama and Jellyfin API keys, the Kodi password, the Klipper and OctoPrint printers' API keys, the Bambu Lab printers' access codes, the TrueNAS servers' API keys, the Trello key and token the mail accounts' passwords and the Gitea access token. Every check runs on its own; true when any
+    /// Ollama and Jellyfin API keys, the Kodi password, the Klipper and OctoPrint printers' API keys, the Bambu Lab printers' access codes, the TrueNAS servers' API keys, the Trello key and token the mail accounts' passwords, the Gitea access token, the Jira token and the Linear API key. Every check runs on its own; true when any
     /// put one back, so the body is written again from <paramref name="proposed"/>.
     /// </summary>
     internal static bool KeepWriteOnly(AgentConfig? proposed, AgentConfig current)
@@ -2411,6 +2424,8 @@ public sealed partial class ConfigStore(string path)
         kept |= TrueNasConfig.KeepApiKeys(proposed, current.TrueNas);
         kept |= TrelloConfig.KeepSecrets(proposed, current.Trello);
         kept |= GiteaConfig.KeepSecrets(proposed, current.Gitea);
+        kept |= JiraConfig.KeepSecrets(proposed, current.Jira);
+        kept |= LinearConfig.KeepSecrets(proposed, current.Linear);
         kept |= MailConfig.KeepPasswords(proposed, current.Mail);
         kept |= JellyfinConfig.KeepApiKey(proposed, current.Jellyfin);
         kept |= KodiConfig.KeepPassword(proposed, current.Kodi);
@@ -2799,6 +2814,9 @@ public sealed partial class ConfigStore(string path)
         {
             if (string.IsNullOrWhiteSpace(s.Cmd) && s.SubPage is null && s.Folder is null) return $"Shortcut '{s.Label}' has no command";
             if (s.Cmd == "builtin:wake" && WakeOnLan.ParseArgs(s.Args, out _, out _) is { } wakeError) return $"Shortcut '{s.Label}': {wakeError}";
+            // a macro that was already saved this way stays: it says so when it runs, and must not block every other change
+            if (MacroFlow.Problem(s, cfg) is { } macroError && !(onDisk.Shortcuts.FirstOrDefault(o => o.Id == s.Id) is { } old
+                && (old.Steps ?? []).SequenceEqual(s.Steps ?? []) && MacroFlow.Problem(old, onDisk) is not null)) return $"Shortcut '{s.Label}': {macroError}";
             // A toggle with separate off arguments can reuse its main command.
             var offCmd = s.OffCmd ?? (s.Toggle && s.OffArgs is not null ? s.Cmd : null);
             if (offCmd == "builtin:wake" && WakeOnLan.ParseArgs(s.OffArgs, out _, out _) is { } offWakeError) return $"Shortcut '{s.Label}' (off action): {offWakeError}";
@@ -3272,10 +3290,14 @@ public sealed partial class ConfigStore(string path)
         c.Websites = WebsiteConfig.Normalized(c.Websites);
         c.Trello = TrelloConfig.Normalized(c.Trello);
         c.Gitea = GiteaConfig.Normalized(c.Gitea);
+        c.Jira = JiraConfig.Normalized(c.Jira);
+        c.Linear = LinearConfig.Normalized(c.Linear);
         c.Mail = MailConfig.Normalized(c.Mail);
         c.Jellyfin = JellyfinConfig.Normalized(c.Jellyfin);
         c.Kodi = KodiConfig.Normalized(c.Kodi);
+        c.Sonos = SonosConfig.Normalized(c.Sonos);
         c.Isp = IspConfig.Normalized(c.Isp);
+        c.Lights = LightsConfig.Normalized(c.Lights);
         c.ComputerTime = ComputerTimeConfig.Normalized(c.ComputerTime);
         c.Translations = TranslationOverrides.Normalized(c.Translations, out var droppedTranslations);
         c.TranslationsDropped = droppedTranslations;
@@ -3820,6 +3842,7 @@ public sealed partial class ConfigStore(string path)
         var candidate = scheme + "://" + host + (path.Length > 0 ? "/" + path + "/" : "");
         return Uri.TryCreate(candidate, UriKind.Absolute, out var parsed)
             && (parsed.Scheme == Uri.UriSchemeHttp || parsed.Scheme == Uri.UriSchemeHttps)
+            && parsed.UserInfo.Length == 0
             && !string.IsNullOrWhiteSpace(parsed.Host) ? candidate : "";
     }
 

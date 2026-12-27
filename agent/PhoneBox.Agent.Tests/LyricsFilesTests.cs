@@ -78,6 +78,106 @@ public sealed class LyricsFilesTests : IDisposable
         Assert.Null(LyricsFiles.Parse("  "));
     }
 
+    private static string Times(string lrc) => string.Join(" / ", (LyricsFiles.Parse(lrc)!.Words ?? [])
+        .Select(l => $"{l.At}: " + string.Join("|", l.Pieces.Select(p => $"{p.At} {p.Text}"))));
+
+    [Fact]
+    public void TheWordTimesComeInAFieldOfTheirOwn()
+    {
+        const string lrc = "[00:01.20]<00:01.20>One <00:01.60>two<00:02.00>\n[00:03.00] Hel<00:03.50>lo <00:04.00>\n[00:05.00]plain";
+        Assert.Equal("[00:01.20]One two\n[00:03.00] Hello\n[00:05.00]plain", LyricsFiles.Parse(lrc)!.Synced);
+        Assert.Equal("1200: 1200 One |1600 two|2000  / 3000: 3000 Hel|3500 lo |4000 ", Times(lrc));
+        // the pieces are the line's text, whatever the spaces around the marks
+        foreach (var l in LyricsFiles.Parse(lrc)!.Words!)
+            Assert.Contains(string.Concat(l.Pieces.Select(p => p.Text)).Trim(), LyricsFiles.Parse(lrc)!.Synced);
+        Assert.Null(LyricsFiles.Parse("[00:01.00]no marks")!.Words);
+    }
+
+    [Fact]
+    public void TheFilesOwnOffsetMovesTheWordsToo() =>
+        Assert.Equal("700: 700 One |1100 two|1500 ", Times("[offset:+500]\n[00:01.20]<00:01.20>One <00:01.60>two<00:02.00>"));
+
+    [Theory]
+    [InlineData("<00:02.00>One <00:01.50>two")] // backwards
+    [InlineData("<00:00.50>One <00:02.00>two")] // before the line
+    [InlineData("<00:01.00>One <00:03.50>two")] // past the next line
+    public void AnOffsetThatMovesALineToTheStartDoesNotHideItsBrokenMarks(string words) =>
+        Assert.Equal("1000: 1000 last", Times($"[offset:+5000]\n[00:01.00]{words}\n[00:03.00]next\n[00:06.00]<00:06.00>last"));
+
+    [Theory]
+    [InlineData("<00:01.00>One <00:01.80>two <00:01.40>three")] // backwards
+    [InlineData("<00:00.50>One <00:01.80>two")] // before the line
+    [InlineData("<00:01.00>One <00:03.50>two")] // past the next line
+    [InlineData("<00:01.00>One <00:01.50>two<00:03.10>")] // its end too
+    [InlineData("<00:01.00><00:02.00>")] // no words
+    public void ALineWithBrokenMarksIsLeftToTheEstimate(string words)
+    {
+        var lrc = $"[00:01.00]{words}\n[00:03.00]<00:03.00>next";
+        Assert.Equal("3000: 3000 next", Times(lrc));
+        Assert.DoesNotContain("<", LyricsFiles.Parse(lrc)!.Synced);
+    }
+
+    [Fact]
+    public void ALineSungTwiceHasWordTimesWhereTheyFit() =>
+        Assert.Equal("1000: 1000 la |1500 la", Times("[00:01.00][00:09.00]<00:01.00>la <00:01.50>la\n[00:03.00]x"));
+
+    [Theory]
+    [InlineData("One<00:01.20> <00:01.40>two", "1000: 1000 One |1400 two")] // the space has a mark of its own
+    [InlineData("One<00:01.50>", "1000: 1000 One|1500 ")] // only its end is timed
+    public void WordsInFrontOfTheFirstMarkStartWithTheLine(string words, string times) =>
+        Assert.Equal(times, Times("[00:01.00]" + words));
+
+    [Fact]
+    public void DigitsOfAnotherScriptAreNoTime()
+    {
+        var odd = LyricsFiles.Parse("[00:02.00]<00:02.00>One <00:0\u0663.00>two")!;
+        Assert.Equal(("[00:02.00]One two", null), (odd.Synced, odd.Words)); // out of the text as before, and the line is estimated
+        Assert.Null(LyricsFiles.Parse("[00:02.00]<00:0\u0661.00>")); // no words: the next file or lookup has its turn
+        foreach (var empty in new[] { "[00:0\u0661.00]", "[00:0\u0661.00]\n[00:02.00]" }) Assert.Null(LyricsFiles.Parse(empty));
+        Assert.Equal("One\nTwo", LyricsFiles.Parse("[00:0\u0661.00]One\n[00:0\u0662.00]Two")!.Plain);
+        Assert.Equal("1500: 1500 Two", Times("[offset:+500]\n[00:0\u0661.00]One\n[00:02.00]<00:02.00>Two"));
+    }
+
+    [Fact]
+    public void ALineWithManyStartsIsCopiedOnlyWhereItsWordTimesFit()
+    {
+        var starts = string.Concat(Enumerable.Range(1, 5_000).Select(i => $"[{i / 60:000}:{i % 60:00}.00]"));
+        var lrc = starts + "<00:01.00>One" + new string(' ', 200_000) + "<00:01.10>two";
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        Assert.Equal(1000, Assert.Single(LyricsFiles.Parse(lrc)!.Words!).At);
+        Assert.InRange(GC.GetAllocatedBytesForCurrentThread() - before, 0, 100_000_000); // a copy for each start is 2 GB
+    }
+
+    [Theory]
+    [InlineData("[00:01.00]<00:01.00>One <00:01.50>two<00:02.00>\n[00:03.00]<00:03.00>One <00:06.00>two<00:07.00>\n[00:08.00]")]
+    [InlineData("[00:05.00]<00:05.00>One <00:06.00>two<00:07.00>\n[00:03.00]<00:03.00>One <00:04.00>two<00:04.50>\n[00:08.00]")] // the first lands right at the start
+    public void LinesTheOffsetPutsTogetherAtTheStartOfTheSongAreEstimated(string lines) =>
+        Assert.Equal("3000: 3000 next", Times("[offset:+5000]\n" + lines + "<00:08.00>next"));
+
+    [Fact]
+    public void ALineAloneAtTheStartOfTheSongKeepsItsWordTimes() =>
+        Assert.Equal("0: 0 One |500 two", Times("[offset:+5000]\n[00:05.00]<00:05.00>One <00:05.50>two"));
+
+    [Fact]
+    public void TheWordTimesHaveLimits()
+    {
+        static int Bytes(LyricsResult song) => JsonSerializer.SerializeToUtf8Bytes(song.Words, new JsonSerializerOptions(JsonSerializerDefaults.Web)).Length;
+        string Line(int second, int words) => $"[{second / 60:00}:{second % 60:00}.00]" + string.Concat(Enumerable.Repeat($"<{second / 60:00}:{second % 60:00}.10>la ", words));
+        Assert.Null(LyricsFiles.Parse(Line(1, LyricsFiles.MaxWords + 1))!.Words);
+        var song = LyricsFiles.Parse(string.Join('\n', Enumerable.Range(0, 300).Select(i => Line(i, LyricsFiles.MaxWords))))!;
+        Assert.InRange(Bytes(song), 1, LyricsFiles.MaxWordsSize);
+        Assert.InRange(song.Words!.Count, 1, 299);
+        Assert.Equal(300, song.Synced!.Split('\n').Length); // the lines are all there
+        // as many bytes as the answer has, not letters
+        foreach (var letter in new[] { '\u0001', '歌' }) Assert.Null(LyricsFiles.Parse("[00:01.00]<00:01.00>One" + new string(letter, 60_000))!.Words);
+        // many short lines, late in the file's longest times: with a word in front of their one mark, which is a piece too, and without
+        foreach (var words in new[] { "la<{0}.50>", "<{0}.00>la" })
+        {
+            var many = LyricsFiles.Parse(string.Join('\n', Enumerable.Range(49_000, 10_000).Select(i => $"{i / 60:000}:{i % 60:00}").Select(t => $"[{t}.00]" + string.Format(words, t))))!;
+            Assert.InRange(Bytes(many), LyricsFiles.MaxWordsSize / 2, LyricsFiles.MaxWordsSize);
+        }
+    }
+
     [Fact]
     public void AFileWithoutWordsGivesWayToTheNext()
     {

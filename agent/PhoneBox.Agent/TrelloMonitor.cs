@@ -71,7 +71,7 @@ public sealed class TrelloMonitor : BackgroundService
 
     /// <summary>A Task board whose source is Trello: unknown sources use Trello, matching the panel.</summary>
     private static bool IsTrello(string type, JsonElement? source) =>
-        type == WidgetType && !(source is { ValueKind: JsonValueKind.String } s && s.GetString() is GitHubTaskLists.Source or "todo");
+        type == WidgetType && !(source is { ValueKind: JsonValueKind.String } s && s.GetString() is GitHubTaskLists.Source or "todo" or JiraMonitor.Source or LinearMonitor.Source);
 
     private static bool IsTrello(WidgetConfig w) => IsTrello(w.Type, w.Opt("source"));
 

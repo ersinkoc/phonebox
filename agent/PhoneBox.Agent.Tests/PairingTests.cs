@@ -117,15 +117,15 @@ public sealed class PairingTests
     }
 
     [Fact]
-    public void TooManyWrongCodesDropTheCurrentOne()
+    public void WrongCodesDoNotEndAPhonesPairing()
     {
         var codes = new PairingCodes();
         var (code, _, _) = codes.Start(Now);
         Assert.False(codes.Claim(null, Now));
         Assert.False(codes.Claim("", Now));
-        for (var i = 0; i < PairingCodes.MaxFailures; i++) Assert.False(codes.Claim("wrong" + i, Now));
-        Assert.False(codes.Claim(code, Now));
+        for (var i = 0; i < PairingCodes.MaxFailures * 10; i++) Assert.False(codes.Claim("wrong" + i, Now));
         Assert.Equal(0, codes.Claims);
+        Assert.True(codes.Claim(code, Now));
     }
 
     [Fact]

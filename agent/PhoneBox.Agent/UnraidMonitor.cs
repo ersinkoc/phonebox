@@ -1,8 +1,6 @@
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.Net;
-using System.Net.Http.Headers;
-using System.Security.Authentication;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -237,7 +235,8 @@ internal static class UnraidReport
         var running = status is "RUNNING" or "PAUSED";
         var done = status is "COMPLETED" or "CANCELLED" or "FAILED";
         int? progress = running && Long(c, "progress") is { } p ? (int)Math.Min(100, p) : null;
-        long? ended = done && started is { } s && Long(c, "duration") is { } d ? s + d * 1000 : null;
+        long? ended = done && started is { } s && Long(c, "duration") is { } d
+            && d <= (long.MaxValue - Math.Max(0L, s)) / 1000 ? s + d * 1000 : null;
         return new UnraidCheck(status, progress, Long(c, "errors"), status == "NEVER_RUN" ? null : started, ended);
     }
 
@@ -364,92 +363,47 @@ internal sealed record UnraidAnswer(JsonElement? Data, string? Kind, string[] Fa
 
 /// <summary>
 /// The Unraid API of one server: <c>POST https://host:port/graphql</c> with the key in the <c>x-api-key</c> header. The
-/// connection goes only to a local address and only to the pinned certificate (<see cref="TrueNasRpc.PinnedHandler"/>), so
+/// connection goes only to a local address and only to the pinned certificate (<see cref="NasHttp"/>), so
 /// the key never leaves for anywhere else. It sends queries only, never a mutation.
 /// </summary>
 internal sealed class UnraidApi : IDisposable
 {
-    /// <summary>The largest answer read: 64 containers and 20 alerts stay far below it.</summary>
-    internal const int MaxAnswerBytes = 4 * 1024 * 1024;
-    private readonly HttpClient _http;
+    private readonly NasHttp _http;
     private readonly Uri _url;
     private readonly string _key;
-    private readonly TrueNasRpc.Trust _trust;
-    private readonly string _pin;
-    private readonly TimeSpan _deadline;
 
     internal UnraidApi(TrueNasServer s, Func<string, CancellationToken, Task<IPAddress[]>> resolve, TrueNasRpc.Trust trust, TimeSpan? deadline = null)
     {
-        _pin = s.Fingerprint ?? throw new TrueNasFailure("config");
         _key = s.ApiKey ?? throw new TrueNasFailure("config");
-        _trust = trust;
-        _deadline = deadline ?? TimeSpan.FromSeconds(15);
-        // the deadline is per query, in QueryAsync: HttpClient.Timeout would stop at the headers, the body being a stream
-        _http = new HttpClient(TrueNasRpc.PinnedHandler(_pin, resolve, trust)) { Timeout = Timeout.InfiniteTimeSpan };
-        var host = s.Host!.Contains(':') ? $"[{s.Host}]" : s.Host;
-        _url = new Uri($"https://{host}:{s.Port}/graphql");
+        _http = new NasHttp(s, resolve, trust, "notUnraid", deadline);
+        _url = NasHttp.Url(s, "/graphql");
     }
 
-    /// <summary>
-    /// Sends one query and answers the parsed reply. An HTTP failure becomes a <see cref="TrueNasFailure"/> with a kind; the
-    /// whole query, the answer's body included, has one deadline, and passing it is a timeout, while the caller's own cancel
-    /// stays a cancel.
-    /// </summary>
+    /// <summary>Sends one query and answers the parsed reply; a failure becomes a <see cref="TrueNasFailure"/> with a kind.</summary>
     internal async Task<JsonElement> QueryAsync(string query, CancellationToken ct)
     {
-        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        deadline.CancelAfter(_deadline);
         using var req = new HttpRequestMessage(HttpMethod.Post, _url)
         {
             Content = new StringContent(JsonSerializer.Serialize(new { query }), Encoding.UTF8, "application/json"),
         };
         req.Headers.TryAddWithoutValidation("x-api-key", _key);
-        req.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-        req.Headers.UserAgent.ParseAdd("PhoneBox/" + AppPaths.Version);
-        HttpResponseMessage res;
-        try { res = await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, deadline.Token); }
-        catch (Exception e) when (!ct.IsCancellationRequested) { throw Failure(e, deadline); }
-        using (res)
-        {
-            var code = (int)res.StatusCode;
-            // Strict mode sends every request to the server's myunraid.net name
-            if (code is >= 300 and < 400) throw new TrueNasFailure(TrueNasConfig.IsMyUnraid(res.Headers.Location?.IsAbsoluteUri == true ? res.Headers.Location.Host : null) ? "strict" : "notUnraid");
-            if (code == 401) throw new TrueNasFailure("auth");
-            if (code == 403) throw new TrueNasFailure("role");
-            if (code >= 500) throw new TrueNasFailure("other");
-            // GraphQL answers its errors with 200, a query it cannot run with 400: anything else is not this API
-            if (code is not (200 or 400)) throw new TrueNasFailure("notUnraid");
-            try
-            {
-                await using var body = await res.Content.ReadAsStreamAsync(deadline.Token);
-                using var buffer = new MemoryStream();
-                var chunk = new byte[64 * 1024];
-                for (int n; (n = await body.ReadAsync(chunk, deadline.Token)) > 0;)
-                {
-                    if (buffer.Length + n > MaxAnswerBytes) throw new TrueNasFailure("other");
-                    buffer.Write(chunk, 0, n);
-                }
-                using var doc = JsonDocument.Parse(buffer.ToArray());
-                return doc.RootElement.Clone();
-            }
-            catch (JsonException) { throw new TrueNasFailure("notUnraid"); }
-            catch (Exception e) when (e is not TrueNasFailure && !ct.IsCancellationRequested) { throw Failure(e, deadline); }
-        }
+        return await _http.SendAsync(req, Refused, ct);
     }
 
-    /// <summary>
-    /// The kind of a failed query: past the deadline it is a timeout, whatever the exception (a read stopped by it can come
-    /// as an aborted socket); else what the exception says.
-    /// </summary>
-    private TrueNasFailure Failure(Exception e, CancellationTokenSource deadline) =>
-        new(deadline.IsCancellationRequested ? "timeout" : KindOf(e, _trust, _pin));
+    private static string? Refused(HttpResponseMessage res) => (int)res.StatusCode switch
+    {
+        // Strict mode sends every request to the server's myunraid.net name
+        >= 300 and < 400 => TrueNasConfig.IsMyUnraid(res.Headers.Location?.IsAbsoluteUri == true ? res.Headers.Location.Host : null) ? "strict" : "notUnraid",
+        401 => "auth",
+        403 => "role",
+        >= 500 => "other",
+        // GraphQL answers its errors with 200, a query it cannot run with 400: anything else is not this API
+        200 or 400 => null,
+        _ => "notUnraid",
+    };
 
     /// <summary>The kind of a failed request, as for a TrueNAS connection; never its text, which names the address.</summary>
-    internal static string KindOf(Exception e, TrueNasRpc.Trust trust, string? pin) => TrueNasRpc.KindOf(e, trust, pin) switch
-    {
-        "notTrueNas" => "notUnraid",
-        var kind => kind,
-    };
+    internal static string KindOf(Exception e, TrueNasRpc.Trust trust, string? pin) => NasHttp.KindOf(e, trust, pin, "notUnraid");
 
     public void Dispose() => _http.Dispose();
 }

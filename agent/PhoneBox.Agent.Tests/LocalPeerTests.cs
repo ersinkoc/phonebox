@@ -196,15 +196,32 @@ public sealed class LocalPeerTests
     }
 
     [Fact]
-    public async Task Decision_a_table_that_cannot_be_read_lets_the_connection_through()
+    public async Task Decision_a_table_that_cannot_be_read_refuses_the_connection()
     {
-        // nothing says the program is another account's, and refusing would lock the user out of the settings page
-        Assert.Equal((true, 2, 1), await Decide(false, LocalPeer.Owner.Failed));
+        Assert.Equal((false, 2, 1), await Decide(true, LocalPeer.Owner.Failed));
+        Assert.Equal((true, 2, 1), await Decide(false, LocalPeer.Owner.Failed, LocalPeer.Owner.Same)); // a second look that works counts
         var decision = await LocalPeer.DecideAsync(() => throw new InvalidOperationException(), () => false, _ => Task.CompletedTask);
-        Assert.True(decision.Allowed);
+        Assert.False(decision.Allowed);
         Assert.Equal(LocalPeer.Owner.Failed, decision.Verdict.Owner);
         // a second look that finds another account still refuses
         Assert.Equal((false, 2, 1), await Decide(false, LocalPeer.Owner.Failed, LocalPeer.Owner.Other));
+    }
+
+    [Fact]
+    public void A_large_table_that_keeps_growing_is_still_read()
+    {
+        var need = 40 << 20; // larger than the limit there was
+        var asked = 0;
+        var table = ListeningPorts.ReadTcpTable((nint buffer, ref int size) =>
+        {
+            asked++;
+            need += 1 << 20; // new connections between the size query and the read
+            if (buffer == 0 || size < need) { size = need; return 122; }
+            size = need;
+            return 0;
+        });
+        Assert.Equal((42 << 20, 2), (table.Length, asked));
+        Assert.Empty(ListeningPorts.ReadTcpTable((nint _, ref int size) => { size = ListeningPorts.MaxTableBytes + 1; return 122; }));
     }
 
     [Fact]

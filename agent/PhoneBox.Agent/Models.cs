@@ -27,6 +27,14 @@ public sealed record MediaSnapshot(string App, string Title, string Artist, stri
     [System.Text.Json.Serialization.JsonIgnore]
     public bool NotMusic { get; init; }
 
+    /// <summary><see cref="Album"/> is the radio station's name, shown in its place. Not sent to the phone.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool AlbumIsStation { get; init; }
+
+    /// <summary>What may be looked up as a song: null for what is none, and never a station's name.</summary>
+    internal static MediaSnapshot? AsSong(MediaSnapshot? shown) =>
+        shown is null or { App: "Internet Radio" } or { NotMusic: true } ? null : shown.AlbumIsStation ? shown with { Album = "" } : shown;
+
     /// <summary>How many players have a media session now, and which of them this is (Now playing swipes between them).</summary>
     public int Players { get; init; }
     public int PlayerIndex { get; init; }

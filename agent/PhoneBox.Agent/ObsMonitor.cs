@@ -26,7 +26,8 @@ public sealed partial class ObsMonitor(ConfigStore config, ILogger<ObsMonitor> l
     private readonly SemaphoreSlim _send = new(1, 1);
 
     public ObsSnapshot Snapshot() => _snap;
-    public bool Live => _snap.Connected && (_snap.Streaming || (_snap.Recording && !_snap.RecordPaused));
+    public bool Live => Recording || _snap is { Connected: true, Streaming: true };
+    public bool Recording => _snap is { Connected: true, Recording: true, RecordPaused: false };
 
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
@@ -224,6 +225,8 @@ public sealed partial class ObsMonitor(ConfigStore config, ILogger<ObsMonitor> l
     private static Task SendOnce(ClientWebSocket ws, JsonObject msg, CancellationToken ct) =>
         ws.SendAsync(Encoding.UTF8.GetBytes(msg.ToJsonString()), WebSocketMessageType.Text, true, ct);
 
+    private const int MaxMessageBytes = 8 * 1024 * 1024;
+
     private static async Task<JsonNode?> Receive(ClientWebSocket ws, CancellationToken ct)
     {
         var buffer = new byte[16 * 1024];
@@ -232,6 +235,7 @@ public sealed partial class ObsMonitor(ConfigStore config, ILogger<ObsMonitor> l
         {
             var r = await ws.ReceiveAsync(buffer, ct);
             if (r.MessageType == WebSocketMessageType.Close) return null;
+            if (ms.Length + r.Count > MaxMessageBytes) throw new IOException("OBS message too large");
             ms.Write(buffer, 0, r.Count);
             if (r.EndOfMessage) break;
         }

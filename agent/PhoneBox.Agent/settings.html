@@ -94,7 +94,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 .tone-row .btn:disabled { opacity: .55; }
 .ha-row { padding: 8px 0; border-bottom: 1px solid var(--line, rgba(255,255,255,.08)); }
 .ha-row input[type=text] { min-width: 0; }
-.klipper-printer input[type=password], .octoprint-printer input[type=password], .truenas-server input[type=password], .cam-onvif input[type=password], #jellyfinKey { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; outline: none; }
+.klipper-printer input[type=password], .octoprint-printer input[type=password], .truenas-server input[type=password], .cam-onvif input[type=password], #jellyfinKey, #jiraToken, #linearKey { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; outline: none; }
 #mqttSubs input[aria-invalid="true"] { border-color: var(--danger); }
 
 /* switch */
@@ -659,6 +659,10 @@ nav a.on::before { color: var(--accent); }
 .idx-group a .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .idx-group a .st { flex: none; font-size: 11px; color: var(--muted); max-width: 92px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .idx-group a .st.warn { color: var(--warn); }
+.idx-caption { flex: 1; min-width: 0; }
+.idx-caption .nm, .idx-match { display: block; }
+.idx-match { margin-top: 2px; font-size: 11px; font-weight: 400; color: var(--muted); overflow-wrap: anywhere; }
+.idx-match:empty { display: none; }
 .idx-group a[hidden], .idx-group[hidden], .idx-rest[hidden], .idx-rest a[hidden] { display: none; }
 /* focus mode hides through a class, never the hidden attribute: loadInfo() already uses that attribute per system */
 .card.solo-off { display: none; }
@@ -1022,7 +1026,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
       </div>
 
       <!-- the id stays: the card's address (#s/data/mediaArtwork) and its search words ("artwork") are the ones it had -->
-      <div class="card" data-area="data" id="mediaArtworkCard" data-keywords="artwork cover album art now playing media player apps follow ignore spotify browser lyrics lrc kodi libreelec">
+      <div class="card" data-area="data" id="mediaArtworkCard" data-keywords="artwork cover album art now playing media player apps follow ignore spotify browser lyrics lrc kodi libreelec sonos speaker">
         <h3 data-i18n="s.mediaApps.title">Now playing</h3>
         <div class="field">
           <label for="mediaAppsMode" data-i18n="s.mediaApps.mode">Apps on this computer</label>
@@ -1063,6 +1067,12 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
               <button class="btn sm" id="kodiPasswordRemove" data-i18n="s.mqtt.removePassword" hidden>Remove the saved password</button></div>
           </div>
           <div class="row" style="margin-bottom:12px"><button class="btn sm" id="kodiTest" data-i18n="s.test">Test</button><span class="hint" id="kodiState" role="status"></span></div>
+        </div>
+        <div class="row" style="margin:14px 0 8px"><label class="switch"><input type="checkbox" data-bind="sonos.enabled" aria-labelledby="sonosEnabledLabel"><span></span></label> <span id="sonosEnabledLabel" data-i18n="s.sonos.enable">Show what a Sonos speaker plays too</span></div>
+        <div id="sonosFields" hidden>
+          <p class="hint" style="margin:0 0 12px" data-i18n="s.sonos.hint">For a Sonos speaker on your local network. Enter its IP address, as your router or the Sonos app lists it; for a group, the speaker that leads it. What plays on this computer comes first. The buttons of Now playing do not control Sonos.</p>
+          <div class="field"><label for="sonosHost" data-i18n="s.ha.address">Address</label><input id="sonosHost" type="text" data-bind="sonos.host" maxlength="253" placeholder="192.168.1.40" autocomplete="off" spellcheck="false"></div>
+          <div class="row" style="margin-bottom:12px"><button class="btn sm" id="sonosTest" data-i18n="s.test">Test</button><span class="hint" id="sonosState" role="status"></span></div>
         </div>
         <div id="mediaArtworkRow" hidden>
           <div class="field" style="margin-top:12px">
@@ -1196,8 +1206,10 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 
       <div class="card" data-area="connections">
         <h3>Microsoft To Do</h3>
-        <p class="hint"><span>Microsoft Graph</span> · <code>Tasks.Read</code> · <a href="https://github.com/ersinkoc/phonebox/blob/main/docs/MICROSOFT-TODO.md" target="_blank" rel="noopener noreferrer">docs/MICROSOFT-TODO.md</a></p>
-        <p class="hint" data-i18n="todo.hint">Read-only access while the task board is visible.</p>
+        <p class="hint"><span>Microsoft Graph</span> · <code id="todoScope">Tasks.Read</code> · <a href="https://github.com/ersinkoc/phonebox/blob/main/docs/MICROSOFT-TODO.md" target="_blank" rel="noopener noreferrer">docs/MICROSOFT-TODO.md</a></p>
+        <div class="row"><label class="switch"><input id="todoWrite" type="checkbox" aria-labelledby="todoWriteLabel" disabled><span></span></label>
+          <span id="todoWriteLabel" data-i18n="todo.write">Allow paired panels to complete tasks</span></div>
+        <p class="hint" data-i18n="todo.hint">Read-only by default. Disconnect before changing this permission.</p>
         <div class="field"><label for="todoClient" data-i18n="s.discord.clientId">Client ID</label><input id="todoClient" autocomplete="off" spellcheck="false" maxlength="36"></div>
         <div class="row"><button type="button" class="btn sm" id="todoConnect" data-i18n="todo.connect">Connect</button>
           <button type="button" class="btn sm" id="todoDisconnect" data-i18n="todo.disconnect">Disconnect</button>
@@ -1214,6 +1226,27 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
           <div class="field"><label for="trelloToken" data-i18n="s.trello.token">Token</label><input id="trelloToken" type="password" autocomplete="new-password" spellcheck="false">
             <button class="btn sm" id="trelloTokenRemove" data-i18n="s.trello.removeToken" hidden>Remove the saved token</button></div>
         </div>
+      </div>
+
+      <div class="card" data-status="jira.enabled" data-area="connections">
+        <h3>Jira</h3>
+        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="jira.enabled" aria-labelledby="jiraEnabledLabel"><span></span></label> <span id="jiraEnabledLabel" data-i18n="s.jira.enable">Connect Jira Cloud (for the Task board widget)</span></div>
+        <p class="hint" style="margin:0 0 12px" data-i18n="s.jira.hint">Read-only: every 5 minutes the agent reads the issues that are assigned to you and not done, only while a Task board widget with Jira as its source is on an enabled page, and never changes anything in Jira. Enter your site's address, your Atlassian account's email and an API token. The token is write-only: it goes only to Atlassian, never to the phone or the log. Step by step: docs/JIRA.md.</p>
+        <div class="grid2">
+          <div class="field"><label for="jiraSite" data-i18n="s.jira.site">Site address</label><input id="jiraSite" type="text" autocomplete="off" spellcheck="false" placeholder="https://example.atlassian.net"></div>
+          <div class="field"><label for="jiraEmail" data-i18n="s.jira.email">Account email</label><input id="jiraEmail" type="text" inputmode="email" autocomplete="off" spellcheck="false"></div>
+          <div class="field"><label for="jiraToken" data-i18n="s.trello.token">Token</label><input id="jiraToken" type="password" autocomplete="new-password" spellcheck="false">
+            <button class="btn sm" id="jiraTokenRemove" data-i18n="s.trello.removeToken" hidden>Remove the saved token</button></div>
+        </div>
+        <div class="row"><label class="switch"><input type="checkbox" data-bind="jira.scoped" aria-labelledby="jiraScopedLabel"><span></span></label> <span id="jiraScopedLabel" data-i18n="s.jira.scoped">The token has scopes (it can be limited to reading; recommended)</span></div>
+      </div>
+
+      <div class="card" data-status="linear.enabled" data-area="connections">
+        <h3>Linear</h3>
+        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="linear.enabled" aria-labelledby="linearEnabledLabel"><span></span></label> <span id="linearEnabledLabel" data-i18n="s.linear.enable">Connect Linear (for the Task board widget)</span></div>
+        <p class="hint" style="margin:0 0 12px" data-i18n="s.linear.hint">Read-only: every 5 minutes the agent reads the issues that are assigned to you and not done, only while a Task board widget with Linear as its source is on an enabled page, and never changes anything in Linear. Enter a personal API key; one that can only read is enough. The key is write-only: it goes only to Linear, never to the phone or the log. Step by step: docs/LINEAR.md.</p>
+        <div class="field" style="max-width:420px"><label for="linearKey" data-i18n="s.trello.key">API key</label><input id="linearKey" type="password" autocomplete="new-password" spellcheck="false">
+          <button class="btn sm" id="linearKeyRemove" data-i18n="s.trello.removeKey" hidden>Remove the saved key</button></div>
       </div>
 
       <div class="card" data-status="gitea.enabled" data-area="connections">
@@ -1297,6 +1330,18 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <p class="hint" style="margin:0 0 12px" data-i18n="s.freebox.hint">Read-only, for a Freebox from Free (France) on this computer's network. The box asks you once, on its own front, to accept PhoneBox. The access it grants stays on this computer and never reaches the phone; to withdraw it, remove PhoneBox in Freebox OS › Access management › Applications. The box is asked only while an enabled page shows the widget. See docs/FREEBOX.md.</p>
         <div class="row"><button class="btn sm" id="freeboxConnect" data-i18n="s.freebox.connect">Connect the Freebox</button><button class="btn sm" id="freeboxDisconnect" data-i18n="s.freebox.forget" hidden>Forget this Freebox</button><span class="hint" id="freeboxState" role="status"></span></div>
       </div>
+      <div class="card" data-status="lights.enabled" data-area="connections" id="lightsCard" data-keywords="elgato key light air ring light philips hue bridge bulb openrgb rgb keyboard ram fan strip lamp brightness color temperature">
+        <h3 data-i18n="s.lights.title">Lights</h3>
+        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="lights.enabled" aria-labelledby="lightsEnabledLabel"><span></span></label> <span id="lightsEnabledLabel" data-i18n="s.lights.enable">Read Elgato, Hue &amp; OpenRGB lights (for the Lights widget)</span></div>
+        <p class="hint" style="margin:0 0 12px" data-i18n="s.lights.hint">For Elgato lights on your local network, such as a Key Light. Enter each light's IP address, as your router lists it. A light is asked only while an enabled page shows it. It changes only from a Lights widget whose own option allows it, which is off by default. The phone never gets the address.</p>
+        <div id="lightsElgato"></div>
+        <button class="btn sm" id="lightsAdd" data-i18n="s.lights.add">＋ Add a light</button>
+        <p class="hint" style="margin:16px 0 12px" data-i18n="s.hue.hint">For Philips Hue lights: enter the bridge's IP address, press the round button on the bridge, then press Connect within 30 seconds. The key the bridge gives stays on this computer and never reaches the phone.</p>
+        <div class="row" style="gap:8px;flex-wrap:wrap"><input type="text" id="hueHost" class="technical-input" maxlength="253" spellcheck="false" autocomplete="off" style="flex:1 1 140px;min-width:0"><button class="btn sm" id="hueConnect" data-i18n="s.hue.connect">Connect the bridge</button><button class="btn sm" id="hueForget" data-i18n="s.hue.forget" hidden>Forget this bridge</button><span class="hint" id="hueState" role="status"></span></div>
+        <div class="row" style="margin:16px 0 8px"><label class="switch"><input type="checkbox" data-bind="lights.openRgb.enabled" aria-labelledby="openRgbEnabledLabel"><span></span></label> <span id="openRgbEnabledLabel" data-i18n="s.rgb.enable">Read OpenRGB on this computer</span></div>
+        <p class="hint" style="margin:0 0 12px" data-i18n="s.rgb.hint">For the RGB devices that OpenRGB (0.9 or newer) controls on this computer. Start the SDK server in OpenRGB first. PhoneBox is connected to it only while an enabled page shows a Lights widget. A widget whose option allows it switches a device off and back to what it showed before, and loads the profiles you saved in OpenRGB.</p>
+        <div class="field" style="max-width:140px"><label for="openRgbPort" data-i18n="s.lhm.port">Port</label><input id="openRgbPort" type="number" min="1" max="65535" data-bind="lights.openRgb.port" data-type="int"></div>
+      </div>
 
       <div class="card" data-status="computerTime.enabled" data-area="data" id="computerTimeCard">
         <h3 data-i18n="s.computerTime.title">Computer time</h3>
@@ -1325,7 +1370,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <h3 data-i18n="s.phoneMic.title">Phone mic</h3>
         <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="phoneMic.enabled" aria-labelledby="phoneMicEnabledLabel"><span></span></label> <span id="phoneMicEnabledLabel" data-i18n="s.phoneMic.enable">Use the phone's microphone as a computer microphone</span></div>
         <div class="row" style="margin-bottom:8px"><button class="btn sm" id="phoneMicSetup" data-setup="/api/phone-mic/setup" data-i18n="s.phoneMic.setup">Set up</button><span class="hint" id="phoneMicSetupState" aria-live="polite"></span></div>
-        <p class="hint" style="margin:0 0 12px" data-i18n="s.phoneMic.hint">The phone's mic plays into a virtual cable such as VB-CABLE; apps pick the cable's other end (CABLE Output) as their microphone. Set up checks for the cable, downloads scrcpy-server 5.0.1 from GitHub if it is missing, and turns the mic on. The phone must be on USB. More options: Advanced › JSON (phoneMic).</p>
+        <p class="hint" id="phoneMicHint" style="margin:0 0 12px" data-i18n="s.phoneMic.hint">The phone's mic plays into a virtual cable such as VB-CABLE; apps pick the cable's other end (CABLE Output) as their microphone. Set up checks for the cable, downloads scrcpy-server 5.0.1 from GitHub if it is missing, and turns the mic on. The phone must be on USB. More options: Advanced › JSON (phoneMic).</p>
         <div class="row" style="margin:4px 0 8px"><label class="switch"><input type="checkbox" data-bind="phoneMic.startMuted" aria-labelledby="phoneMicMutedLabel"><span></span></label> <span id="phoneMicMutedLabel" data-i18n="s.phoneMic.startMuted">Start muted</span></div>
         <div class="row" style="margin:4px 0 4px"><label class="switch"><input type="checkbox" data-bind="phoneMic.bluetooth" aria-labelledby="phoneMicBluetoothLabel"><span></span></label> <span id="phoneMicBluetoothLabel" data-i18n="s.phoneMic.bluetooth">Use the Bluetooth headset's microphone</span></div>
         <p class="hint" style="margin:0 0 8px" data-i18n="s.phoneMic.bluetoothHint">While the mic is on and not muted, the phone keeps a call link to the connected Bluetooth headset and records from its microphone. Meanwhile everything the headset plays, computer audio included, has call quality; mute the mic to get music quality back.</p>
@@ -2190,6 +2235,7 @@ codex</pre>
 <script src="../panel/locale-zz-metric-details.js"></script>
 <script src="../panel/locale-zz-disk-metric.js"></script>
 <script src="../panel/locale-zz-disk-rates.js"></script>
+<script src="../panel/locale-zz-macro-conditions.js"></script>
 <script src="../panel/locale-zz-disk-temp.js"></script>
 <script src="../panel/locale-zz-sensor-sources.js"></script>
 <script src="../panel/locale-zz-any-sensor.js"></script>
@@ -2229,6 +2275,7 @@ codex</pre>
 <script src="../panel/locale-zz-mail-from.js"></script>
 <script src="../panel/locale-zz-jellyfin.js"></script>
 <script src="../panel/locale-zz-isp.js"></script>
+<script src="../panel/locale-zz-lights.js"></script>
 <script src="../panel/locale-zz-computertime.js"></script>
 <script src="../panel/locale-zz-pagepicture.js"></script>
 <script src="../panel/locale-zz-changelog.js"></script>
@@ -2244,6 +2291,7 @@ codex</pre>
 <script src="../panel/locale-zz-computernotifications.js"></script>
 <script src="../panel/locale-zz-wifiadb.js"></script>
 <script src="../panel/locale-zz-kodi.js"></script>
+<script src="../panel/locale-zz-sonos.js"></script>
 <script src="../panel/locale-zz-notify-with.js"></script>
 <script src="../panel/locale-zz-phonechoice.js"></script>
 <script src="../panel/locale-zz-tones.js"></script>
@@ -2338,6 +2386,7 @@ codex</pre>
 <script src="../panel/locale-zz-html-wake.js"></script>
 <script src="../panel/locale-zz-battery-setup.js"></script>
 <script src="../panel/locale-zz-worldclock.js"></script>
+<script src="../panel/locale-zz-streamerbot.js"></script>
 <script src="../panel/locale-zz-lyrics-files.js"></script>
 <script src="../panel/locale-zz-extra-folder-quota.js"></script>
 <script src="../panel/locale-zz-photobg-fit.js"></script>
@@ -2351,6 +2400,9 @@ codex</pre>
 <script src="../panel/locale-zz-notify-sound-key.js"></script>
 <script src="../panel/locale-zz-eink-contrast.js"></script>
 <script src="../panel/locale-zz-quota-active-hours.js"></script>
+<script src="../panel/locale-zz-battery-gauge.js"></script>
+<script src="../panel/locale-zz-jira.js"></script>
+<script src="../panel/locale-zz-linear.js"></script>
 <script src="../panel/i18n.js"></script>
 <script src="../panel/translation-notes.js"></script>
 <script src="../panel/appearance.js"></script>
@@ -4360,8 +4412,9 @@ function outputEdit(w, stack, id) {
 function syncOutputPictureControls() {
   for (const el of document.querySelectorAll('[data-output-picture]')) el.disabled = !!saving;
 }
-function outputDeviceRow(check, name, value, edit, choose) {
-  const title = t('s.output.icon') + ' · ' + name;
+function devicePictureRow(check, title, value, edit, choose, { battery = false } = {}) {
+  const choices = battery ? [] : outputChoices;
+  const uploadUrl = battery ? '/api/settings/output-icon?battery=true' : '/api/settings/output-icon';
   const picker = h('div', { class: 'output-picker', hidden: true });
   const toggle = h('button', { class: 'btn sm', type: 'button', title, 'aria-label': title, 'aria-expanded': 'false',
     onclick: () => { picker.hidden = !picker.hidden; toggle.setAttribute('aria-expanded', String(!picker.hidden)); } });
@@ -4391,7 +4444,7 @@ function outputDeviceRow(check, name, value, edit, choose) {
       try {
         if (!current()) return;
         const headers = cfgVersion ? { 'X-Config-Version': cfgVersion } : {};
-        const res = await fetch('/api/settings/output-icon', { method: 'POST', headers, body: picture });
+        const res = await fetch(uploadUrl, { method: 'POST', headers, body: picture });
         const j = await res.json().catch(() => ({}));
         if (!current()) return;
         if (!res.ok || !/^[a-f0-9]{64}$/.test(j.id)) throw new Error(j.error || t('s.k.uploadFailed'));
@@ -4405,15 +4458,15 @@ function outputDeviceRow(check, name, value, edit, choose) {
   } });
   function render(current) {
     let preview = icon('image');
-    if (outputChoices.includes(current)) preview = emo(current);
+    if (choices.includes(current)) preview = emo(current);
     else if (typeof current === 'string' && /^[a-f0-9]{64}$/.test(current)) {
       preview = h('img', { alt: '', src: outputPreviews.get(current) || '/api/shortcuts/icon?output=true&id=' + current,
         onerror: (e) => e.target.replaceWith(icon('image')) });
     }
     toggle.replaceChildren(preview, icon('chevron-down'));
-    picker.replaceChildren(h('div', { class: 'opts' }, outputChoices.map((symbol) =>
+    picker.replaceChildren(choices.length ? h('div', { class: 'opts' }, choices.map((symbol) =>
       h('button', { type: 'button', class: 'icon-btn', title: symbol, 'aria-label': symbol, 'aria-pressed': String(symbol === current),
-        onclick: () => select(symbol) }, emo(symbol)))),
+        onclick: () => select(symbol) }, emo(symbol)))) : '',
       h('div', { class: 'row' }, file,
         h('button', { type: 'button', class: 'btn sm', 'data-output-picture': '', disabled: !!saving, onclick: () => file.click() }, t('s.k.upload') + '…'),
         h('button', { type: 'button', class: 'btn sm', disabled: !current, onclick: () => select(null) }, t('s.k.remove')),
@@ -4430,22 +4483,31 @@ function outputIconMap(widget) {
 
 // A slow upload can outlive its inspector. Never call the old stack editor's save callback: it would
 // write back its entire snapshot, undoing any card moves, removals or changes made in the meantime.
-function finishDetachedOutputUpload(page, output, stack, id, previous, next) {
-  const original = stack?.parent || output;
+function finishDetachedPictureUpload(page, owner, stack, id, previous, next) {
+  const original = stack?.parent || owner;
   if (!cfg.pages.includes(page)) return;
   // New widgets have no id until the first save.
   const widget = page.widgets.find(w => original.id ? w.id === original.id : w === original);
   if (!widget || widget.type !== original.type) return;
   const cards = stack && getStackItems(widget, stack.option);
   const target = stack ? cards.find(card => card.id === stack.cardId) : widget;
-  if (target?.type !== 'audio-outputs') return;
-  const icons = outputIconMap(target);
-  if (icons.get(id) !== previous) return; // a newer choice wins
-  icons.set(id, next);
+  if (target?.type !== owner.type) return;
+  let key, value;
+  if (target.type === 'batteries') {
+    if ((target.options?.picture || '') !== (previous || '')) return;
+    key = 'picture';
+    value = next;
+  } else {
+    const icons = outputIconMap(target);
+    if (icons.get(id) !== previous) return; // a newer choice wins
+    icons.set(id, next);
+    key = 'outputIcons';
+    value = Object.fromEntries(icons);
+  }
   if (stack) {
-    target.options = { ...target.options, outputIcons: Object.fromEntries(icons) };
+    target.options = { ...target.options, [key]: value };
     setWOpt(widget, stack.option.key, cards);
-  } else setWOpt(widget, 'outputIcons', Object.fromEntries(icons));
+  } else setWOpt(widget, key, value);
   if (curPage()?.widgets[selWidget] === widget) renderInspector();
 }
 
@@ -4454,8 +4516,71 @@ function nasServerType(w) {
   const servers = cfg.trueNas?.servers || [];
   const want = String(w.options?.server || '').trim().toLowerCase();
   const s = want ? servers.find((x) => String(x.name || '').trim().toLowerCase() === want) : servers[0];
-  return ['unraid', 'synology'].includes(s?.type) ? s.type : 'truenas';
+  return ['unraid', 'synology', 'proxmox'].includes(s?.type) ? s.type : 'truenas';
 }
+
+// Remember devices seen while Settings is open. Save only the identity and fallback label,
+// never a stale battery level. The panel phone has its own choice, separate from PC devices.
+const seenBatteries = new Map();
+function batteryDeviceField(label, selected, choose) {
+  const saved = typeof selected?.id === 'string' && selected.id && selected.name && selected.kind ? selected : null;
+  if (saved && !seenBatteries.has(saved.id)) seenBatteries.set(saved.id, saved);
+  const select = h('select', { 'aria-label': label, onchange: () => {
+    const device = seenBatteries.get(select.value);
+    choose(device || select.value);
+  } });
+  const fill = (live, anonymous = [], scanned = true) => {
+    const initial = saved ? saved.id : selected === 'phone' ? 'phone' : '';
+    const value = select.options.length ? select.value : initial;
+    const counts = new Map();
+    for (const { name } of seenBatteries.values()) counts.set(name, (counts.get(name) || 0) + 1);
+    const options = [...seenBatteries].map(([id, device]) => {
+      const duplicate = counts.get(device.name) > 1;
+      let text = device.name;
+      if (duplicate) {
+        text += ' · ' + device.id.slice(-6);
+        if (live?.has(id)) text += ' · ' + live.get(id) + '%';
+      }
+      if (scanned && live && !live.has(id)) text += ' (' + t('s.js.unavailable') + ')';
+      return h('option', { value: id }, text);
+    });
+    // A name, level or scan position cannot pin an anonymous reading to one physical device.
+    for (const name of anonymous) {
+      options.push(h('option', { disabled: true, value: '' }, name + ' (' + t('s.js.unavailable') + ')'));
+    }
+    select.replaceChildren(h('option', { value: '' }, t('s.batteries.choose')),
+      h('option', { value: 'phone' }, window.PhoneBoxI18n.tp('This phone')), ...options);
+    select.value = value;
+  };
+  const refresh = h('button', { type: 'button', class: 'btn sm', onclick: () => load() }, t('s.js.refresh'));
+  let retry;
+  async function load(attempt = 0) {
+    clearTimeout(retry);
+    refresh.disabled = true;
+    try {
+      const res = await fetch('/api/batteries?individual=true');
+      const { devices, scanned } = res.ok ? await res.json() : {};
+      if (!Array.isArray(devices)) return fill(null);
+      const live = new Map(), anonymous = [];
+      for (const { id, name, kind, level } of devices) {
+        if (typeof id !== 'string' || !id) { anonymous.push(name); continue; }
+        seenBatteries.set(id, { id, name, kind });
+        live.set(id, level);
+      }
+      fill(live, anonymous, scanned);
+      // Give an initial scan time to finish without polling a closed editor or retrying indefinitely.
+      // Back off after ten seconds to cover two more regular receiver polls.
+      if (scanned === false && attempt < 20) {
+        retry = setTimeout(() => { if (select.isConnected) load(attempt + 1); }, attempt < 10 ? 1000 : 5000);
+      }
+    } catch (_) { fill(null); }
+    finally { refresh.disabled = false; }
+  }
+  fill(null);
+  load();
+  return h('div', { class: 'row', style: { gap: '8px' } }, select, refresh);
+}
+
 function optionField(w, o, onValChange, stack) {
   const field = buildOptionField(w, o, onValChange, stack);
   field.dataset.inspectorField = stack ? 'card:' + o.key : 'option:' + o.key;
@@ -4509,10 +4634,13 @@ function buildOptionField(w, o, onValChange, stack) {
       const ringOn = (choices) => o.key === 'provider' && w.type === 'quotaring'
         ? choices.filter(([k]) => { const base = String(k).split('@')[0]; return k === optVal(w, o) || !ALL_PROVIDERS.includes(base) || sharedProviders().includes(base); }) : choices;
       // NAS: Docker is offered for an Unraid server only, Alerts for anything but a Synology one (its API has no
-      // alerts to read); a widget that already shows the dropped choice keeps it
+      // alerts to read); a widget that already shows the dropped choice keeps it. A Proxmox VE server shows its storages
+      // in the pools' place and its machines in Docker's
       const showType = nasServerType(w);
+      const pveShow = { pools: 'w.truenas.unraid.space', docker: 'w.truenas.pve.guests' };
       const nasShow = (choices) => w.type === 'truenas' && o.key === 'show'
-        ? choices.filter(([k]) =>
+        ? showType === 'proxmox' ? choices.filter(([k]) => k === 'overview' || pveShow[k] || k === optVal(w, o)).map(([k, l]) => [k, pveShow[k] ? t(pveShow[k]) : l])
+        : choices.filter(([k]) =>
           (k !== 'docker' || showType === 'unraid' || k === optVal(w, o))
           && (k !== 'alerts' || showType !== 'synology' || k === optVal(w, o))) : choices;
       fill(nasShow(ringOn([...(o.choices || [])])));
@@ -4797,6 +4925,16 @@ function buildOptionField(w, o, onValChange, stack) {
       load();
       return field(h('div', { class: 'row', style: { gap: '8px' } }, select, h('button', { class: 'btn sm', onclick: load }, t('s.js.refresh'))));
     }
+    case 'battery-device':
+      return field(batteryDeviceField(label, v, value => set(o.key, value)));
+    case 'battery-picture': {
+      const page = curPage();
+      const row = devicePictureRow(h('span', {}, label), label, v, outputEdit(w, stack, o.key), (next, replaced, previous) => {
+        if (replaced) return finishDetachedPictureUpload(page, w, stack, o.key, previous, next);
+        set(o.key, next || '');
+      }, { battery: true });
+      return h('div', { class: 'field' }, row);
+    }
     case 'device-list': {
       // The audio devices of the option's direction (o.group): the ticked ones are the only ones the widget shows,
       // and none ticked shows them all.
@@ -4818,8 +4956,8 @@ function buildOptionField(w, o, onValChange, stack) {
         const live = new Set((items || []).map((item) => item.id));
         devices = items;
         const icons = outputs ? outputIconMap(w) : new Map();
-        const deviceRow = (id, text) => outputs ? outputDeviceRow(check(id, text), text, icons.get(id), outputEdit(w, stack, id), (next, replaced, previous) => {
-          if (!list.isConnected) return finishDetachedOutputUpload(page, w, stack, id, previous, next);
+        const deviceRow = (id, text) => outputs ? devicePictureRow(check(id, text), t('s.output.icon') + ' · ' + text, icons.get(id), outputEdit(w, stack, id), (next, replaced, previous) => {
+          if (!list.isConnected) return finishDetachedPictureUpload(page, w, stack, id, previous, next);
           const updated = outputIconMap(w);
           if (replaced && updated.get(id) !== previous) return;
           if (next) updated.set(id, next); else updated.delete(id);
@@ -5941,7 +6079,10 @@ async function importPages() {
   const pages = Array.isArray(data) ? data : Array.isArray(data.pages) ? data.pages : data.widgets ? [data] : null;
   if (!pages?.length || !pages.every((x) => x && typeof x === 'object' && Array.isArray(x.widgets))) { toast(t('s.js.noPagesInFile'), true); return; }
   const known = new Set(catalog.widgets.map((w) => w.type));
-  const clean = fitPages(pages.map((x) => ({ ...JSON.parse(JSON.stringify(x)), id: '', widgets: x.widgets.filter((w) => known.has(w.type)).map((w) => ({ ...w, id: '' })) })));
+  // The agent reads these names in any capitals and lets the last one win; the checks below read only the exact ones.
+  const read = ['type', 'options', 'widgets', 'template'];
+  const exact = (x) => Object.fromEntries(Object.entries(x).filter(([k]) => read.includes(k) || !read.some((n) => k.toLowerCase() === n || k.toUpperCase() === n.toUpperCase())));
+  const clean = fitPages(pages.map((x) => ({ ...exact(JSON.parse(JSON.stringify(x))), id: '', widgets: x.widgets.filter((w) => known.has(w?.type)).map((w) => ({ ...exact(w), id: '' })) })));
   const dropped = pages.reduce((n, x) => n + x.widgets.length, 0) - clean.reduce((n, x) => n + x.widgets.length, 0);
   // Command widgets run their command on this computer once saved, and custom HTML can run shortcuts: a file from
   // someone else must not bring those in unseen. Show them and keep them only with an explicit yes.
@@ -6374,12 +6515,18 @@ $('mqttPassword').oninput = () => {
 };
 $('mqttPasswordRemove').onclick = () => { markRemoving(cfg.mqtt); cfg.mqtt.password = ''; $('mqttPassword').value = ''; renderMqtt(); changed(); };
 // Only the one-time user code is displayed. Closing Settings stops device-code polling.
-let todoRun = 0;
+let todoRun = 0, todoConnected = false;
+function todoScope() {
+  $('todoScope').textContent = $('todoWrite').checked ? 'Tasks.ReadWrite' : 'Tasks.Read';
+}
+$('todoWrite').onchange = todoScope;
 async function todoAccount(action, attempt) {
   const run = ++todoRun;
   const status = $('todoStatus'), code = $('todoCode');
-  const suffix = action === 'connect' ? '?client=' + encodeURIComponent($('todoClient').value.trim())
+  const write = $('todoWrite');
+  const suffix = action === 'connect' ? '?client=' + encodeURIComponent($('todoClient').value.trim()) + (write.checked ? '&write=true' : '')
     : action === 'poll' ? '?attempt=' + encodeURIComponent(attempt) : '';
+  write.disabled = true;
   $('todoConnect').disabled = true;
   if (action !== 'poll') code.hidden = true;
   try {
@@ -6396,6 +6543,9 @@ async function todoAccount(action, attempt) {
       setTimeout(() => { if (run === todoRun) todoAccount('poll', result.attempt || attempt); }, result.interval * 1000);
       return;
     }
+    todoConnected = !!result.connected;
+    write.checked = todoConnected && result.write === true;
+    todoScope();
     status.textContent = t(result.connected ? 's.cd.connected' : 's.cd.disconnected');
   } catch {
     if (run !== todoRun) return;
@@ -6403,7 +6553,8 @@ async function todoAccount(action, attempt) {
   }
   code.hidden = true;
   code.querySelector('strong').textContent = '';
-  $('todoConnect').disabled = false;
+  write.disabled = todoConnected;
+  $('todoConnect').disabled = todoConnected;
 }
 $('todoConnect').onclick = () => todoAccount('connect');
 $('todoDisconnect').onclick = () => todoAccount('disconnect');
@@ -6469,6 +6620,40 @@ $('giteaToken').oninput = () => {
   changed();
 };
 $('giteaTokenRemove').onclick = () => { markRemoving(cfg.gitea); cfg.gitea.token = ''; $('giteaToken').value = ''; renderGitea(); changed(); };
+// Jira: the API token is write-only like the Gitea one ("tokenSet" instead); "Remove" sends an empty one
+function renderJira() {
+  const saved = !!cfg.jira.tokenSet && cfg.jira.token !== '';
+  if (cfg.jira.tokenSet && cfg.jira.token === '') markRemoving(cfg.jira);
+  $('jiraSite').value = typeof cfg.jira.site === 'string' ? cfg.jira.site : '';
+  $('jiraEmail').value = typeof cfg.jira.email === 'string' ? cfg.jira.email : '';
+  $('jiraToken').value = typeof cfg.jira.token === 'string' ? cfg.jira.token : '';
+  $('jiraToken').placeholder = saved ? '••••••••' : '';
+  $('jiraTokenRemove').hidden = !saved;
+}
+$('jiraSite').oninput = () => { cfg.jira.site = $('jiraSite').value; changed(); };
+$('jiraEmail').oninput = () => { cfg.jira.email = $('jiraEmail').value; changed(); };
+$('jiraToken').oninput = () => {
+  if ($('jiraToken').value) cfg.jira.token = $('jiraToken').value;
+  else if (cfg.jira.tokenSet && cfg.jira.removing) cfg.jira.token = '';
+  else delete cfg.jira.token;
+  changed();
+};
+$('jiraTokenRemove').onclick = () => { markRemoving(cfg.jira); cfg.jira.token = ''; $('jiraToken').value = ''; renderJira(); changed(); };
+// Linear: the API key is write-only as well ("apiKeySet" instead)
+function renderLinear() {
+  const saved = !!cfg.linear.apiKeySet && cfg.linear.apiKey !== '';
+  if (cfg.linear.apiKey === '') markRemoving(cfg.linear); // also from Apply JSON without "apiKeySet"
+  $('linearKey').value = typeof cfg.linear.apiKey === 'string' ? cfg.linear.apiKey : '';
+  $('linearKey').placeholder = saved ? '••••••••' : '';
+  $('linearKeyRemove').hidden = !saved;
+}
+$('linearKey').oninput = () => {
+  if ($('linearKey').value) cfg.linear.apiKey = $('linearKey').value;
+  else if (cfg.linear.removing) cfg.linear.apiKey = '';
+  else delete cfg.linear.apiKey;
+  changed();
+};
+$('linearKeyRemove').onclick = () => { markRemoving(cfg.linear); cfg.linear.apiKey = ''; $('linearKey').value = ''; renderLinear(); changed(); };
 // Remove was pressed for this section's saved secret: kept on the object but never saved (not enumerable), and gone with
 // it when the settings are loaded again. A redraw that shows Remove again (typing a new key, then something else
 // redrawing the form) must not turn an emptied field back into "keep the stored one".
@@ -6821,11 +7006,15 @@ setInterval(renderOctoPrintState, 3000);
 // fingerprint (nothing else is sent); the key goes on the next Test, to that certificate only; another certificate is
 // refused before the key is sent, and only a press on "Pin the new certificate" replaces the pin
 const TRUENAS_MAX = 4;
+const nasPort = (type) => ({ synology: 5001, proxmox: 8006 })[type] || 443;
 // an Unraid server has its own words where the two differ (its key, its role, its API, its Strict mode);
 // a Synology one ends the session at times, which the agent answers with a fresh login
 const truenasError = (kind, type) => {
   const k = ['dns', 'refused', 'timeout'].includes(kind) ? 'network' : kind;
   if (type === 'unraid' && ['network', 'auth', 'role', 'notUnraid', 'strict', 'config'].includes(k)) return t('w.truenas.unraid.err.' + k);
+  // so has a Proxmox VE one (its token, its role, its port, which a failed secure connection is about too)
+  if (type === 'proxmox' && ['auth', 'role', 'notProxmox', 'tls'].includes(k)) return t('w.truenas.pve.err.' + (k === 'tls' ? 'notProxmox' : k));
+  if (type === 'proxmox' && k === 'config') return t('w.truenas.unraid.err.config'); // a key and no user, as for Unraid
   // a version error on a Synology server is the agent and DSM disagreeing, not a TrueNAS
   // version's: the generic words would point a DSM user at a version they have not got
   if (type === 'synology' && k === 'version') return t('w.truenas.err.blockedSynVersion');
@@ -6843,26 +7032,27 @@ function renderTrueNas() {
     let testRun = 0;
     const edited = () => { truenasEdited.add(p); testRun++; state.textContent = ''; repin.hidden = true; };
     const text = (key, label, flex, max) => h('input', { type: 'text', class: key === 'name' ? '' : 'technical-input', value: p[key] ?? '', placeholder: label, 'aria-label': label, maxlength: max, spellcheck: 'false', autocomplete: 'off', style: { flex, minWidth: '0' }, oninput: (e) => { p[key] = e.target.value; edited(); changed(); } });
-    // NAS type selector: TrueNAS, Unraid, Synology (declared before the port, which uses it)
+    // NAS type selector (declared before the port, which uses it)
     const nasType = p.type || 'truenas';
     // the port starts at the type's default and keeps the user's own one: an explicitly entered port
     // (typed, or saved with the row) is never overwritten by a type change — only a port still at its
     // automatic default (undefined here) follows the type
-    const defaultPort = nasType === 'synology' ? 5001 : 443;
+    const defaultPort = nasPort(nasType);
     const port = h('input', { type: 'number', min: 1, max: 65535, value: p.port ?? defaultPort, placeholder: String(defaultPort), 'aria-label': t('s.klipper.port'), title: t('s.klipper.port'), style: { flex: '0 0 84px', minWidth: '0' },
       oninput: (e) => { p.port = Number(e.target.value) || defaultPort; edited(); changed(); } });
     // the saved key is never sent back: left out, the agent keeps it; "" (Remove the saved key) removes it
     const saved = !!p.apiKeySet && p.apiKey !== '';
     if (p.apiKeySet && p.apiKey === '') markRemoving(p);
-    // Synology signs in with the account's password, the other kinds with an API key: the field says so
-    const credential = nasType === 'synology' ? 's.truenas.password' : 's.truenas.key';
+    // Synology signs in with the account's password, Proxmox with a whole token, the other kinds with an API key: the
+    // field says so
+    const credential = { synology: 's.truenas.password', proxmox: 's.truenas.token' }[nasType] || 's.truenas.key';
     const key = h('input', { type: 'password', autocomplete: 'new-password', spellcheck: 'false', maxlength: 256, value: typeof p.apiKey === 'string' ? p.apiKey : '',
       placeholder: saved ? '••••••••' : t(credential), 'aria-label': t(credential), style: { flex: '1 1 140px', minWidth: '0' },
       oninput: (e) => { if (e.target.value) p.apiKey = e.target.value; else if (p.apiKeySet && p.removing) p.apiKey = ''; else delete p.apiKey; edited(); changed(); } });
     const removeKey = saved ? h('button', { class: 'btn sm', onclick: () => { markRemoving(p); p.apiKey = ''; truenasEdited.add(p); renderTrueNas(); changed(); } }, t('s.klipper.removeKey')) : null;
-    const unraid = p.type === 'unraid';
-    // the type picks the reader and the phone's drawing; an Unraid key needs no user.
-    // Synology's web interface listens on 5001 by default (TrueNAS/Unraid on 443); the port follows
+    const unraid = p.type === 'unraid', keyOnly = (type) => ['unraid', 'proxmox'].includes(type);
+    // the type picks the reader and the phone's drawing; an Unraid key and a Proxmox token need no user.
+    // each type's web interface has its own default port (nasPort); the port follows
     // the type only while it still is the previous type's own default: one the user typed or that
     // came with the saved row is theirs, whatever it is, and a change of type never overwrites it
     const type = h('select', { 'aria-label': t('s.truenas.type'), title: t('s.truenas.type'), style: { flex: '0 0 auto' },
@@ -6870,16 +7060,15 @@ function renderTrueNas() {
         const newType = e.target.value;
         // a port left at the previous type's default still follows; one already handed over by an
         // earlier switch counts as the user's from then on only once it differs from a default
-        const previousDefault = (p.type || 'truenas') === 'synology' ? 5001 : 443;
-        if (p.port === undefined || p.port === previousDefault) p.port = newType === 'synology' ? 5001 : 443;
-        if (newType === 'unraid') delete p.username; else p.username ??= '';
+        if (p.port === undefined || p.port === nasPort(p.type)) p.port = nasPort(newType);
+        if (keyOnly(newType)) delete p.username; else p.username ??= '';
         // a credential is for the type it was saved with: a TrueNAS API key is not a Synology
         // password, and neither is an Unraid key, so a change of type clears it and the saved one
         // is not reused (the server's Stored() also matches on type, so it would not follow anyway)
         if (newType !== (p.type || 'truenas')) { delete p.apiKey; delete p.apiKeySet; delete p.removing; }
         p.type = newType; edited(); changed(); renderTrueNas();
       } },
-      ...[['truenas', 'TrueNAS'], ['unraid', 'Unraid'], ['synology', 'Synology']].map(([v, l]) => h('option', { value: v, selected: nasType === v }, l)));
+      ...[['truenas', 'TrueNAS'], ['unraid', 'Unraid'], ['synology', 'Synology'], ['proxmox', 'Proxmox VE']].map(([v, l]) => h('option', { value: v, selected: nasType === v }, l)));
     const state = h('span', { class: 'hint truenas-state', role: 'status' });
     const repin = h('button', { class: 'btn sm', hidden: true }, t('s.bambu.repin'));
     const fp = h('code', { class: 'hint', style: { overflowWrap: 'anywhere' } }, p.fingerprint || t('s.bambu.noPin'));
@@ -6904,7 +7093,7 @@ function renderTrueNas() {
           // DSM's version already says "DSM" (e.g. "DSM 7.2.1-69057 Update 5"): the
           // translations' template must not say it a second time
           const v = (r.version || '?').replace(/^DSM\s+/i, '');
-          text = t(nasType === 'synology' ? 's.truenas.testOkSynology' : unraid ? 's.truenas.testOkUnraid' : 's.truenas.testOk', { host: r.hostname || '?', version: v });
+          text = t(nasType === 'synology' ? 's.truenas.testOkSynology' : nasType === 'proxmox' ? 's.truenas.testOkProxmox' : unraid ? 's.truenas.testOkUnraid' : 's.truenas.testOk', { host: r.hostname || '?', version: v });
         }
         else if (r.errorKind === 'pinChanged' && r.fingerprint) {
           text = t('s.truenas.pinChanged');
@@ -6916,11 +7105,12 @@ function renderTrueNas() {
     };
     const row = h('div', { class: 'ha-row truenas-server' },
       h('div', { class: 'row', style: { gap: '6px', flexWrap: 'wrap' } }, type, text('name', t('s.klipper.name'), '1 1 110px', 40), text('host', t('s.klipper.host'), '1 1 130px', 253), port,
-        unraid ? null : text('username', t('s.truenas.user'), '1 1 100px', nasType === 'synology' ? 64 : 32), key,
+        keyOnly(nasType) ? null : text('username', t('s.truenas.user'), '1 1 100px', nasType === 'synology' ? 64 : 32), key,
         h('button', { class: 'btn sm', title: t('s.ha.remove'), 'aria-label': t('s.ha.remove'), onclick: () => { rows.splice(i, 1); renderTrueNas(); changed(); } }, '✕')),
       h('div', { class: 'row', style: { gap: '8px', marginTop: '6px', flexWrap: 'wrap', alignItems: 'center' } }, h('button', { class: 'btn sm', onclick: runTest }, t('s.test')), repin, removeKey, state),
       h('div', { style: { marginTop: '4px', fontSize: '12px' } }, h('span', { class: 'hint' }, t('s.bambu.pin') + ' '), fp),
       unraid ? h('div', { class: 'hint', style: { marginTop: '4px', fontSize: '12px' } }, t('s.truenas.unraidHint'))
+        : nasType === 'proxmox' ? h('div', { class: 'hint', style: { marginTop: '4px', fontSize: '12px' } }, t('s.truenas.proxmoxHint'))
         : nasType === 'synology' ? h('div', { class: 'hint', style: { marginTop: '4px', fontSize: '12px' } }, t('s.truenas.synologyHint')) : null);
     row.truenasServer = p;
     return row;
@@ -6948,6 +7138,64 @@ async function renderTrueNasState() {
   } catch (_) {}
 }
 setInterval(renderTrueNasState, 3000);
+// Lights: one row per Elgato light. Test asks the address typed in the row what it is, once
+const LIGHTS_MAX = 8;
+const lightError = (kind) => t('w.lights.err.' + (['notLocal', 'notLight'].includes(kind) ? kind : 'network'));
+function renderLights() {
+  const rows = cfg.lights.elgato ??= [];
+  $('lightsElgato').replaceChildren(...rows.map((l, i) => {
+    const state = h('span', { class: 'hint', role: 'status' });
+    let run = 0;
+    const edited = () => { run++; state.textContent = ''; changed(); };
+    const text = (key, label, flex, max) => h('input', { type: 'text', class: key === 'name' ? '' : 'technical-input', value: l[key] ?? '', placeholder: label, 'aria-label': label, maxlength: max, spellcheck: 'false', autocomplete: 'off', style: { flex, minWidth: '0' }, oninput: (e) => { l[key] = e.target.value; edited(); } });
+    const port = h('input', { type: 'number', min: 1, max: 65535, value: l.port ?? 9123, placeholder: '9123', 'aria-label': t('s.klipper.port'), title: t('s.klipper.port'), style: { flex: '0 0 84px', minWidth: '0' },
+      oninput: (e) => { l.port = Number(e.target.value) || 9123; edited(); } });
+    const test = async () => {
+      const mine = ++run;
+      state.textContent = t('panel.connecting');
+      let r;
+      try { r = await (await fetch('/api/lights/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(l) })).json(); } catch (_) { r = { ok: false }; }
+      if (mine === run) state.textContent = r.ok ? t('s.lights.testOk', { name: r.product || '?' }) : lightError(r.errorKind);
+    };
+    return h('div', { class: 'ha-row elgato-light' },
+      h('div', { class: 'row', style: { gap: '6px', flexWrap: 'wrap' } }, text('name', t('s.klipper.name'), '1 1 120px', 40), text('host', t('s.klipper.host'), '1 1 140px', 253), port,
+        h('button', { class: 'btn sm', title: t('s.ha.remove'), 'aria-label': t('s.ha.remove'), onclick: () => { rows.splice(i, 1); renderLights(); changed(); } }, '✕')),
+      h('div', { class: 'row', style: { gap: '8px', marginTop: '6px', flexWrap: 'wrap', alignItems: 'center' } }, h('button', { class: 'btn sm', onclick: test }, t('s.test')), state));
+  }));
+  $('lightsAdd').disabled = rows.length >= LIGHTS_MAX;
+}
+$('lightsAdd').onclick = () => {
+  const rows = cfg.lights.elgato ??= [];
+  if (rows.length >= LIGHTS_MAX) return;
+  rows.push({ name: '', host: '', port: 9123 });
+  renderLights();
+  $('lightsElgato').querySelector('.elgato-light:last-child input')?.focus();
+  changed();
+};
+// Lights › Philips Hue: the agent asks the bridge for a key right after its button is pressed, and keeps it. This page gets
+// the bridge's address and whether it is connected
+let hueRun = 0, huePress = false;
+async function huePairing(method, query = '') {
+  const press = method !== 'GET';
+  if (!press && huePress) return; // the form is drawn again while Connect or Forget runs: their answer is the newer one
+  const mine = ++hueRun;
+  huePress = press;
+  if (press) { $('hueConnect').disabled = $('hueForget').disabled = true; $('hueState').textContent = t('panel.connecting'); }
+  let r = null;
+  try {
+    const res = await fetch('/api/lights/hue' + query, { method, cache: 'no-store' });
+    if (res.ok) r = await res.json();
+  } catch (_) { /* no answer: said below */ }
+  if (mine !== hueRun) return;
+  huePress = false;
+  $('hueConnect').disabled = $('hueForget').disabled = false;
+  if (r) $('hueForget').hidden = !r.paired;
+  if (r?.host && !r.errorKind) $('hueHost').value = r.host;
+  $('hueState').textContent = !r ? t('w.unavailable') : r.errorKind === 'button' ? t('s.hue.press')
+    : r.errorKind ? t('w.lights.err.' + (['notLocal', 'hueAgain', 'hueOther'].includes(r.errorKind) ? r.errorKind : 'hue')) : r.paired ? t('s.cd.connected') : '';
+}
+$('hueConnect').onclick = () => huePairing('POST', '?' + new URLSearchParams({ host: $('hueHost').value.trim() }));
+$('hueForget').onclick = () => huePairing('DELETE');
 // Website status: one row per site. Test checks the address typed in the row once; a certificate it refused can be pinned
 // with one press (there is no switch to skip the check)
 const WEBSITES_MAX = 8;
@@ -7112,6 +7360,21 @@ $('jellyfinConnect').onclick = async () => {
     changed();
   }
   $('jellyfinState').textContent = r.ok ? t('s.jellyfin.connected', { n: r.users.length }) : jellyfinError(r.errorKind);
+};
+
+// Sonos in Now playing (#2555)
+let sonosSeq = 0; // the newest test: an older answer, or one for another address, is dropped
+const renderSonos = () => { $('sonosFields').hidden = cfg.sonos.enabled !== true; };
+const sonosChanged = () => { sonosSeq++; $('sonosState').textContent = ''; renderSonos(); };
+$('sonosHost').addEventListener('input', () => setTimeout(sonosChanged)); // once data-bind has written it
+document.querySelector('[data-bind="sonos.enabled"]').addEventListener('change', () => setTimeout(sonosChanged));
+$('sonosTest').onclick = async () => {
+  const seq = ++sonosSeq, form = cfg;
+  $('sonosState').textContent = t('panel.connecting');
+  let r;
+  try { r = await (await fetch('/api/sonos/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ host: cfg.sonos.host }) })).json(); } catch (_) { r = {}; }
+  if (seq !== sonosSeq) return;
+  $('sonosState').textContent = form !== cfg ? '' : r.ok ? t('s.sonos.ok') : t('s.sonos.err.' + (['config', 'follower', 'notSonos'].includes(r.errorKind) ? r.errorKind : 'unreachable'));
 };
 
 // Kodi in Now playing (#1278): the password is write-only ("passwordSet" instead), and the agent keeps it only for the
@@ -7294,7 +7557,7 @@ async function renderMqttState() {
   } catch (_) { $('mqttState').textContent = ''; }
 }
 setInterval(renderMqttState, 3000);
-// Phone mic: live state under the settings (Windows only; the agent leaves it off elsewhere).
+// Phone mic: live state under the settings (Windows and Linux; the agent leaves it off elsewhere).
 async function renderPhoneMicState() {
   if (document.hidden || !$('phoneMicState')) return;
   try {
@@ -9258,7 +9521,7 @@ function actionFields(s, upd, text, cmdIn, preset) {
   } else {
     fields.push(h('div', { class: 'field' }, h('label', {}, t('s.k.steps')),
       area((s.steps || []).join('\n'), 'keys:ctrl+c\nwait:200\ntext:Hello\nshortcut:terminal', 6, (e) => { upd('steps', e.target.value.split('\n').map((x) => x.trim()).filter(Boolean), false); renderChargeShortcuts(); }),
-      h('span', { class: 'hint macro-help' }, t('s.k.macroHint')), h('span', { class: 'hint' }, t('s.k.clipboardWarn'))));
+      h('span', { class: 'hint macro-help' }, t('s.k.macroHint')), h('span', { class: 'hint', dir: 'auto' }, t('s.k.macroMore')), h('span', { class: 'hint' }, t('s.k.clipboardWarn'))));
   }
   if (osName === 'macos' && kind !== 'run' && kind !== 'cycle') fields.push(h('p', { class: 'hint' }, t('s.k.macosPermission')));
   if (osName === 'linux' && kind !== 'run' && kind !== 'cycle') fields.push(h('p', { class: 'hint' }, t('s.k.linuxNeedsXdotool')));
@@ -9538,6 +9801,7 @@ function renderControlSettings() {
   const hintsRaw={shortcut:'Target: existing shortcut ID.',app:'Target: application shortcut ID.',macro:'Target: macro shortcut ID.',snippet:'Target: text shortcut ID.',meeting:'Target: meeting shortcut ID.',discord:'Target: Discord shortcut ID.',focus:'Target: work/focus macro shortcut ID.',project:'Target: folder/project shortcut ID.',keys:'Target: chord, e.g. Ctrl+Shift+M.',text:'Target: text to type.',task:'Target: executable shortcut ID. Output remains on the computer.',server:'Target: executable shortcut ID. Stop affects only the process started by this control.',sound:'Target: full sound file path. Device: output ID. Value: volume 0–100.',radio:'Target: direct HTTP(S) stream or Windows-only HLS (.m3u8) URL. Device: output ID. Value: volume 0–100.',playlist:'Target: spotify:playlist:… (also album, track or episode).',midi:'Target: hex MIDI bytes, e.g. B0 07 {value}. Device: numeric output port. Value: 0–127.',osc:'Target: OSC address, e.g. /volume. Device: host:port. Value: whole number (sent as an OSC float).',service:'Target: Windows service name. Argument: start, stop, restart.',workflow:'Target: owner/repo. Argument: workflow filename. Device: optional branch/ref.','window-layout':'Target: process name. Argument: left, right, center, max.','display-profile':'Target: monitor ID. Argument: JSON with width, height, hz, optional x/y.','audio-route':"Target: process.exe (Windows) or the application's name (Linux). Device: output ID. Requires SoundVolumeView on Windows or pactl on Linux.",mixer:'Target: Strip[0].Gain or Bus[0].Gain. Value: −60 to 12 dB.','mixer-mute':'Target: Strip[0].Mute (or supported toggle). Value: 0 or 1.',presentation:'Target: POWERPNT or soffice. Argument: start, next, prev, end, blank.'};
   const hints = Object.fromEntries(Object.entries(hintsRaw).map(([k, v]) => [k, tl(v)]));
   hints['plex-playlist'] = t('s.cd.plexPlaylistHint');
+  hints.streamerbot = t('s.cd.streamerbotHint');
   const stationFilter = h('input', { type: 'search', placeholder: t('s.cd.filterStations'), style: { marginBottom: '6px' } });
   const stationList = h('div', { class: 'stack-list' });
   const radioDetails = h('details', {}, h('summary', {}, t('s.cd.stations')),
@@ -9651,12 +9915,37 @@ function renderControlSettings() {
       }); });
       const plexBox = h('div', { class: 'field' }, plexLoad, plexPick, plexLoadStatus);
       plexBox.hidden = a.kind !== 'plex-playlist';
-      kind.onchange = () => { a.kind = kind.value; hint.textContent = hints[a.kind]; iconField.hidden = a.kind !== 'radio'; plexBox.hidden = a.kind !== 'plex-playlist'; changed(); renderStations(); };
+      // Streamer.bot (#2559): its own list fills Target with the action's id, and the label while it is still the new control's
+      const deviceField = field(t('s.cd.device'), a, 'device');
+      const botStatus = h('p', { class: 'hint', role: 'status' });
+      const botPick = h('select', { 'aria-label': t('s.cd.streamerbotChoose'), hidden: true, onchange: () => {
+        const picked = botPick.selectedOptions[0];
+        if (!picked?.value) return;
+        a.target = picked.value; targetField.querySelector('input').value = a.target;
+        if (!a.label || a.label === t('s.cd.newControl')) { a.label = picked.textContent; lblField.querySelector('input').value = a.label; box.querySelector('summary').textContent = a.label; }
+        changed();
+      } });
+      let botSeq = 0;
+      // another port is another server: its list is not loaded yet, and an answer still on its way is for the old one
+      deviceField.querySelector('input').addEventListener('input', () => { botSeq++; botPick.hidden = true; botPick.replaceChildren(); botStatus.textContent = ''; });
+      const botLoad = btn(t('s.cd.streamerbotLoad'), async () => {
+        const mine = ++botSeq; botStatus.textContent = t('panel.connecting');
+        let r;
+        try { r = await (await fetch('/api/controls/streamerbot/actions?port=' + encodeURIComponent(a.device ?? ''))).json(); } catch (_) { r = {}; }
+        if (mine !== botSeq) return;
+        const list = Array.isArray(r.actions) && !r.errorKind ? r.actions : null;
+        botPick.hidden = !list?.length;
+        botPick.replaceChildren(h('option', { value: '' }, t('s.cd.streamerbotChoose')), ...(list || []).map((x) => h('option', { value: x.id, selected: x.id === String(a.target ?? '').trim().toLowerCase() }, x.name)));
+        botStatus.textContent = list ? (list.length ? '' : t('s.cd.streamerbotNone')) : t('s.cd.streamerbot.' + (['port', 'notStreamerBot'].includes(r.errorKind) ? r.errorKind : 'unreachable'));
+      });
+      const botBox = h('div', { class: 'field' }, botLoad, botPick, botStatus);
+      botBox.hidden = a.kind !== 'streamerbot';
+      kind.onchange = () => { a.kind = kind.value; hint.textContent = hints[a.kind]; iconField.hidden = a.kind !== 'radio'; plexBox.hidden = a.kind !== 'plex-playlist'; botBox.hidden = a.kind !== 'streamerbot'; changed(); renderStations(); };
       const enField = field(t('s.cd.enabled'), a, 'enabled', 'checkbox');
       enField.querySelector('input').addEventListener('change', () => renderStations());
       const lblField = field(t('s.cd.controlLabel'), a, 'label');
       lblField.querySelector('input').addEventListener('change', () => renderStations());
-      box.append(enField, field(t('s.cd.controlId'), a, 'id'), lblField, h('label', {}, t('s.cd.controlKind')), kind, hint, targetField, plexBox, iconField, field(t('s.cd.argument'), a, 'argument'), field(t('s.cd.device'), a, 'device'), field(t('s.cd.value'), a, 'value', 'number'));
+      box.append(enField, field(t('s.cd.controlId'), a, 'id'), lblField, h('label', {}, t('s.cd.controlKind')), kind, hint, targetField, plexBox, botBox, iconField, field(t('s.cd.argument'), a, 'argument'), deviceField, field(t('s.cd.value'), a, 'value', 'number'));
       const output = h('pre', { style: { maxHeight: '240px', overflow: 'auto', whiteSpace: 'pre-wrap' } });
       box.append(btn(t('s.cd.showOutput'), async () => { const r = await fetch('/api/controls/task-output/' + encodeURIComponent(a.id)); if (!r.ok) throw new Error(t('s.cd.outputUnavailable')); output.textContent = await r.text(); }), btn(t('s.cd.removeControl'), () => { c.actions = c.actions.filter((x) => x !== a); changed(); renderActions(); }), output);
       return box;
@@ -9842,7 +10131,7 @@ function appearanceEditor(owner, parents, label, widget = false) {
       fields.push(h('div', { class: 'field' },
         h('div', { class: 'row', style: { gap: '8px' } },
           h('label', { class: 'switch' }, cutout, h('span')),
-          h('span', { id: 'pageEdgesCutoutLabel' }, t('s.display.pageEdgesCutout'))),
+          h('span', { id: 'pageEdgesCutoutLabel', 'data-i18n': 's.display.pageEdgesCutout' }, t('s.display.pageEdgesCutout'))),
         h('span', { class: 'hint', id: 'pageEdgesCutoutHint' }, t('s.display.pageEdgesCutoutHint'))));
     }
     // A page's own album art tint (#1802): pages only. The global level is Display's, and a widget has no background.
@@ -9949,7 +10238,7 @@ function renderLhmSetup() {
   if (Number.isInteger(port) && port >= 1 && port <= 65535) $('lhmSetup').textContent = t('s.lhm.setup', { port });
 }
 // tc() with {name} placeholders filled in after the lookup; a declaration so code above may call it too
-function tcv(s, vars) { return Object.entries(vars).reduce((r, [k, v]) => r.split(`{${k}}`).join(String(v)), tc(s)); }
+function tcv(s, vars) { return tc(s).replace(/\{([^{}]+)\}/g, (m, k) => Object.prototype.hasOwnProperty.call(vars, k) ? String(vars[k]) : m); } // one pass, as in i18n.js translate(): a value is never re-scanned for placeholders
 
 /** The catalog ships English names, descriptions and option labels; translate a copy so every render site
  *  keeps working unchanged. The English original stays in catalogRaw for the next language switch. */
@@ -10147,16 +10436,23 @@ function bindForm() {
   renderKlipper();
   renderBambu();
   renderOctoPrint();
+  renderLights();
   renderTrueNas();
   renderWebsites();
   renderMail();
   renderJellyfin();
   renderKodi();
+  sonosChanged(); // another form (Revert, a reload, Apply JSON): what Test said was about the one before
   readFreeboxPairing();
+  $('hueHost').placeholder = t('s.klipper.host');
+  $('hueHost').setAttribute('aria-label', 'Philips Hue: ' + t('s.klipper.host'));
+  huePairing('GET');
   renderComputerTimeApps();
   renderSlack();
   renderTrello();
   renderGitea();
+  renderJira();
+  renderLinear();
   renderOllamaKey();
   renderBasaltKey();
   renderZaiKey();
@@ -10501,7 +10797,13 @@ async function loadInfo() {
     }
     $('cameraScreen').hidden = false;
     $('cameraAddScreen').hidden = osName !== 'windows'; // ffmpeg's gdigrab: Windows only; a browser tab works everywhere
-    if ($('phoneMicCard')) { $('phoneMicCard').hidden = osName !== 'windows'; if (osName === 'windows') renderPhoneMicState(); }
+    if ($('phoneMicCard')) {
+      const has = osName === 'windows' || osName === 'linux';
+      $('phoneMicCard').hidden = !has;
+      // on Linux the agent makes the microphone itself: no cable to install or to pick the other end of
+      if (osName === 'linux') { $('phoneMicHint').dataset.i18n = 's.phoneMic.hintLinux'; $('phoneMicHint').textContent = t('s.phoneMic.hintLinux'); }
+      if (has) renderPhoneMicState();
+    }
     $('deviceBatteriesCard').hidden = osName !== 'windows' && osName !== 'linux';
     $('windowsBatteries').hidden = osName !== 'windows';
     $('linuxBatteries').hidden = osName !== 'linux';
@@ -10634,6 +10936,9 @@ function fillDefaults() {
   cfg.slack ??= { enabled: false };
   cfg.trello ??= { enabled: false };
   cfg.gitea ??= { enabled: false };
+  cfg.jira ??= { enabled: false };
+  cfg.linear ??= { enabled: false };
+  cfg.jira.scoped ??= true;
   cfg.ollama ??= {};
   cfg.basalt ??= { url: '', refreshSeconds: 30 };
   cfg.zai ??= {};
@@ -10647,8 +10952,10 @@ function fillDefaults() {
   cfg.websites ??= { enabled: false, everySec: 60, sites: [] };
   cfg.jellyfin ??= { enabled: false };
   cfg.kodi ??= { enabled: false, port: 8080 };
+  cfg.sonos ??= { enabled: false };
   cfg.isp ??= {};
   cfg.isp.freebox ??= { enabled: false };
+  cfg.lights ??= { enabled: false, elgato: [] };
   cfg.computerTime = { enabled: false, idleMin: 5, ignore: [], ...cfg.computerTime };
   cfg.stocks ??= [];
   cfg.workBuddy = { sessions: false, phoneApprovals: false, answerElicitations: false, onlyWhenAway: false, timeoutSec: 90, alwaysAllow: false, alwaysCountdownSec: 10, showProgress: false, shareSessionTitles: false, progressDetail: 'off', showUsage: false, showToday: false, ...cfg.workBuddy };
@@ -10670,16 +10977,17 @@ const KEYED_SETTINGS_LISTS = new Set([
   '.mail.accounts',
   '.klipper.printers',
   '.octoPrint.printers',
+  '.lights.elgato',
   '.bambu.printers',
   '.trueNas.servers',
 ]);
 function settingsRowKey(path, row) {
   if (!settingsRecord(row)) return null;
   if (path === '.mail.accounts') return mailHost(row) ? mailId(row) : null;
-  if (path === '.klipper.printers' || path === '.octoPrint.printers') {
+  if (path === '.klipper.printers' || path === '.octoPrint.printers' || path === '.lights.elgato') {
     const host = mailHost(row);
     if (!host) return null;
-    const def = path === '.klipper.printers' ? 7125 : 80;
+    const def = path === '.klipper.printers' ? 7125 : path === '.lights.elgato' ? 9123 : 80;
     const n = Number(row.port);
     const port = Number.isInteger(n) && n >= 1 && n <= 65535 ? n : def;
     return JSON.stringify([host, port]);
@@ -11066,7 +11374,7 @@ const trI18n = () => window.PhoneBoxI18n;
 const TR_WIDGETS = { a: 'Audio', bambu: 'Bambu Lab', camera: 'Camera', checklist: 'Checklist', computerTime: 'Computer time', console: 'App console',
   dictate: 'Dictate', discord: 'Discord', gh: 'GitHub', ghstars: 'GitHub stars', haVoice: 'Home Assistant voice', hermes: 'Hermes', jellyfin: 'Jellyfin', isp: 'Internet box', freebox: 'Freebox',
   klipper: 'Klipper', lyrics: 'Lyrics', mail: 'Mail', note: 'Note', octoprint: 'OctoPrint', spl: 'Spotify playlists', steam: 'Steam friends',
-  steamlib: 'Steam library', trello: 'Trello', websites: 'Websites' };
+  steamlib: 'Steam library', trello: 'Trello', jira: 'Jira', linear: 'Linear', websites: 'Websites' };
 
 // every string of the interface: the dictionary keys, then the catalog and panel entries by their English text
 function trKeys() {
@@ -12742,8 +13050,68 @@ function currentRoute() {
   return { legacy: '', area, slug: asked ? parts[2] : (area === 'layout' ? '' : (first?.dataset.slug || '')) };
 }
 
+// These lists use labels for the user's own devices, accounts, apps and pages, not setting names.
+const indexPrivateLists = '#netAdapters, #mediaAppsList, #rotationPages, .phone-pages, #githubHosts, #cdOutputs';
+// Switches draw the translated caption beside the slider.
+const indexLabelSelector = 'label:not(.switch), label.switch + span[data-i18n], label.switch + span[data-i18n-html], h1, h2, h3, h4, h5, h6';
+const indexLabels = new Map();
+let labelObserver;
+
+function cardLabels(card) {
+  const title = card.querySelector('h3');
+  const labels = new Set();
+  // Routing can hide the whole card with solo-off. Check only the content inside it.
+  const visible = (el) => {
+    for (; el && el !== card; el = el.parentElement) {
+      if (el.hidden || el.matches('details:not([open]), [aria-hidden="true"]')) return false;
+      const style = getComputedStyle(el);
+      if (style.display === 'none' || style.visibility === 'hidden') return false;
+    }
+    return true;
+  };
+  for (const el of card.querySelectorAll(indexLabelSelector)) {
+    if (el === title || el.closest(indexPrivateLists) || !visible(el)) continue;
+    // Read only the caption. A label can wrap a form control, output or live brightness value.
+    const text = [...el.childNodes].filter((n) => {
+      if (n.nodeType === Node.TEXT_NODE) return true;
+      if (n.nodeType !== Node.ELEMENT_NODE || n.childElementCount) return false;
+      // Translated captions such as OBS can emphasize a word within the sentence.
+      const inline = el.hasAttribute('data-i18n-html') && n.matches('b, i, strong, em, code');
+      return (inline || n.matches('span:not(.hint):not(#nbv)')) && visible(n);
+    }).map((n) => n.textContent).join('').replace(/\s+/g, ' ').trim();
+    if (text) labels.add(text);
+  }
+  return [...labels].map((text) => ({ text, lower: text.toLowerCase() }));
+}
+
+// A renderer can replace fields or reveal a platform-specific option after buildIndex.
+// Revisit only the affected cards, once per batch, never while typing in the filter.
+function observeIndexLabels() {
+  const containsLabel = (node) => node.matches?.(indexLabelSelector) || node.querySelector?.(indexLabelSelector);
+  const observer = new MutationObserver((changes) => {
+    const cards = new Set();
+    for (const change of changes) {
+      const el = change.type === 'characterData' ? change.target.parentElement : change.target;
+      const card = el?.closest('.card');
+      if (!card || cards.has(card) || el.closest(indexPrivateLists)) continue;
+      if (change.type === 'attributes' && el === card) continue; // opening another card
+      const affected = change.type === 'attributes' ? containsLabel(el)
+        : [...change.addedNodes, ...change.removedNodes].some(containsLabel);
+      if (affected || el.closest(indexLabelSelector)) cards.add(card);
+    }
+    for (const card of cards) indexLabels.set(card.dataset.slug, cardLabels(card));
+    if (cards.size && $('idxFilter').value) filterIndex($('idxFilter').value);
+  });
+  observer.observe($('general'), { subtree: true, childList: true, characterData: true,
+    attributeFilter: ['hidden', 'style', 'class', 'open', 'aria-hidden'] });
+  return observer;
+}
+
+const indexAreas = [];
 function indexRow(href, slug, title) {
-  const a = h('a', { href }, h('span', { class: 'nm' }, title), h('span', { class: 'st' }));
+  const name = h('span', { class: 'nm' }, title);
+  const caption = slug ? h('span', { class: 'idx-caption' }, name, h('small', { class: 'idx-match' })) : name;
+  const a = h('a', { href }, caption, h('span', { class: 'st' }));
   if (slug) a.dataset.slug = slug; else a.dataset.section = href.slice(1);
   return a;
 }
@@ -12768,13 +13136,18 @@ function indexGroup(id, title, more = false) {
 function buildIndex({ keepView = false } = {}) {
   const host = $('idxList');
   if (!host) return;
-  const query = $('idxFilter')?.value || '';
   const nav = $('nav');
   const focusedIndex = host.contains(document.activeElement) ? document.activeElement : null;
   const focusedHref = focusedIndex?.getAttribute('href');
   const focusedId = focusedIndex?.id;
   const navTop = nav ? nav.scrollTop : 0;
-  for (const card of generalCards()) card.dataset.slug = slugOf(card);
+  labelObserver.takeRecords(); // the full rebuild below already sees pending changes
+  indexLabels.clear();
+  indexAreas.length = 0;
+  for (const card of generalCards()) {
+    card.dataset.slug = slugOf(card);
+    indexLabels.set(card.dataset.slug, cardLabels(card));
+  }
   host.textContent = '';
   for (const area of AREAS) {
     const { group, items } = indexGroup(area.id, t(area.key));
@@ -12795,8 +13168,17 @@ function buildIndex({ keepView = false } = {}) {
   const { group: rest, items } = indexGroup('more', t('s.idx.more'), true);
   for (const id of LEGACY_ROWS) items.append(indexRow('#' + id, '', t('s.nav.' + id)));
   host.append(rest);
+  for (const group of host.children) {
+    const items = group.lastElementChild;
+    const heading = h('button', { class: 'idx-title', disabled: true, 'aria-expanded': 'true' }, group.firstElementChild.textContent);
+    const overflow = h('div', { class: 'idx-group', 'data-area': group.dataset.area }, heading, h('div', { class: 'idx-links' }));
+    const rows = [...items.children].map((link) => ({
+      link, title: link.querySelector('.nm').textContent.toLowerCase(),
+      status: link.querySelector('.st'), hint: link.querySelector('.idx-match'),
+    }));
+    indexAreas.push({ group, items, rows, overflow });
+  }
   refreshIndexStatus();
-  filterIndex(query);
   markIndex({ reveal: !keepView });
   if (keepView) {
     if (nav) nav.scrollTop = navTop;
@@ -12852,34 +13234,63 @@ function revealIndexRow(row) {
   else if (bottom + pad > nav.scrollTop + nav.clientHeight) nav.scrollTop = bottom + pad - nav.clientHeight;
 }
 
+// Keep the same links (and keyboard order) when label-only hits move below all title hits.
+function showIndexRows(items, rows) {
+  rows.forEach((row, i) => {
+    if (items.children[i] !== row) items.insertBefore(row, items.children[i] || null);
+  });
+}
+
 function filterIndex(query) {
+  const focused = document.activeElement?.closest('#idxList a');
   const needle = (query || '').trim().toLowerCase();
-  let shown = 0;
-  document.querySelectorAll('#idxList .idx-group, #idxList .idx-rest').forEach((group) => {
-    let visible = 0;
+  const wordStart = (text) => text.startsWith(needle) || text.includes(' ' + needle);
+  const main = [], extra = [];
+  let laterDirect = false;
+  for (const { group, items, rows, overflow } of [...indexAreas].reverse()) {
     const toggle = group.firstElementChild;
-    // an area's name matches only from the start of one of its words, so "on" doesn't list every Connections row
-    const matchesGroup = !needle || (toggle.textContent || '').toLowerCase().split(/\s+/).some((w) => w.startsWith(needle));
-    group.querySelectorAll('a').forEach((a) => {
-      // a row the page keeps off this system matches nothing, whatever it says
-      const hit = !a.classList.contains('idx-off') && (matchesGroup || (a.textContent || '').toLowerCase().includes(needle)
-        || (a.dataset.keywords || '').includes(needle));
-      a.hidden = !hit;
-      if (hit) visible++;
-    });
-    group.hidden = visible === 0;
+    const matchesGroup = !needle || wordStart(toggle.textContent.toLowerCase().replace(/\s+/g, ' '));
+    const primary = [], secondary = [];
+    for (const { link, title, status, hint } of rows) {
+      const available = !link.classList.contains('idx-off');
+      const direct = matchesGroup || title.includes(needle) || status.textContent.toLowerCase().includes(needle)
+        || (link.dataset.keywords || '').includes(needle);
+      const label = available && !direct && indexLabels.get(link.dataset.slug)?.find((l) => wordStart(l.lower));
+      if (hint && hint.textContent !== (label?.text || '')) hint.textContent = label?.text || '';
+      link.hidden = !available || !(direct || label);
+      (label ? secondary : primary).push(link);
+    }
+    const directHit = primary.some((a) => !a.hidden);
+    // Split a mixed area only if another area's direct matches still have to come first.
+    if (directHit && secondary.length && laterDirect) {
+      showIndexRows(overflow.lastElementChild, secondary);
+      extra.unshift(overflow);
+    } else {
+      overflow.remove();
+      primary.push(...secondary);
+    }
+    showIndexRows(items, primary);
+    group.hidden = !directHit && !secondary.length;
+    (directHit || group.hidden ? main : extra).unshift(group);
+    if (directHit) laterDirect = true;
     const expanded = !!needle || group.dataset.area === revealedIndexGroup || !collapsedIndexGroups.has(group.dataset.area);
     // Keep matches open during search and preserve the manual state for when the filter clears.
     toggle.setAttribute('aria-expanded', String(expanded));
     toggle.disabled = !!needle;
-    group.querySelector('.idx-links').hidden = !expanded;
-    shown += visible;
-  });
+    items.hidden = !expanded;
+  }
+  showIndexRows($('idxList'), [...main, ...extra]);
   const empty = $('idxEmpty');
-  if (empty) empty.hidden = shown > 0 || !needle;
+  if (empty) empty.hidden = !needle || laterDirect || extra.length > 0;
+  // A live caption update can move the focused link or its group and drop focus to the body.
+  if (focused && document.activeElement === document.body && focused.isConnected
+      && !focused.closest('[hidden]') && focused.getClientRects().length) {
+    focused.focus({ preventScroll: true });
+  }
 }
 
 function bindIndex() {
+  labelObserver = observeIndexLabels();
   // a link to a section is handled here: the browser's own jump runs before the section is shown and can stop short under
   // the header. The hash is still set, so Back and Forward keep working through hashchange.
   $('nav')?.addEventListener('click', (e) => {

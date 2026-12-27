@@ -17,7 +17,8 @@ public interface IPcmOutput : IDisposable
 /// The phone's microphone as a computer microphone, without scrcpy.exe: the agent pushes scrcpy-server 5.0.1 to the
 /// phone (only the official file, checked by SHA-256), starts it audio-only with raw PCM, reads it through an adb forward
 /// on 127.0.0.1 and plays it into a playback device picked by name, normally VB-Cable's "CABLE Input", so apps use
-/// "CABLE Output" as their mic. Reconnects by itself: when the phone is unplugged, and when another tool that uses
+/// "CABLE Output" as their mic. On Linux it plays into a virtual microphone of its own instead (PipeWireMic), which needs
+/// no cable. Reconnects by itself: when the phone is unplugged, and when another tool that uses
 /// scrcpy stops every scrcpy server on the phone, this one included. Muting keeps the connection and plays silence.
 /// </summary>
 public sealed class PhoneMic : BackgroundService
@@ -49,7 +50,8 @@ public sealed class PhoneMic : BackgroundService
 #if WINDOWS
         return (name, latency, buffer) => new WasapiPcmOutput(name, latency, buffer);
 #else
-        return null;
+        // the name is not looked for: the microphone is made here, under its own name
+        return OperatingSystem.IsLinux() ? (_, latency, buffer) => new PipeWireMic(latency, buffer) : null;
 #endif
     }
 
@@ -104,7 +106,7 @@ public sealed class PhoneMic : BackgroundService
         var next = on ?? !c.Enabled; // decided once: what is checked here is what is saved
         if (next)
         {
-            if (_outputFactory is null) return "The phone mic works on Windows only";
+            if (_outputFactory is null) return "The phone mic works on Windows and Linux only";
             if (ServerFile(c) is not { } file || !File.Exists(file)) return SetupHint;
         }
         return _cfg.SetPhoneMic(next);
@@ -272,6 +274,14 @@ public sealed class PhoneMic : BackgroundService
         try { await Task.Delay(ms, ct); } catch (OperationCanceledException) { }
     }
 
+    /// <summary>The playback device to look for; on Linux the microphone the agent makes, whatever is configured.</summary>
+    internal static string OutputName(PhoneMicConfig c) =>
+#if WINDOWS
+        (c.Endpoint ?? "").Trim();
+#else
+        OperatingSystem.IsLinux() ? PipeWireMic.Name : (c.Endpoint ?? "").Trim();
+#endif
+
     /// <summary>Keeps one output open on the configured device while the mic is on; reopens it when it faults.</summary>
     private async Task OutputLoop(CancellationToken ct)
     {
@@ -287,7 +297,7 @@ public sealed class PhoneMic : BackgroundService
                 {
                     var c = _cfg.Get().PhoneMic;
                     Buffer.Configure(c.LatencyMs, c.MaxBufferMs, c.Gain);
-                    var want = c.Enabled ? (c.Endpoint ?? "").Trim() : "";
+                    var want = c.Enabled ? OutputName(c) : "";
                     if (output is not null && (output.Faulted || want != name || c.LatencyMs != latency))
                     {
                         if (output.Faulted) _log.LogWarning("phone mic: playback on {Device} stopped; reopening", output.DeviceName);

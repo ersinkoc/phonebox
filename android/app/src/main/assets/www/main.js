@@ -5,7 +5,7 @@ import { designGrid, gridForViewport, hasUprightLayout, landscapePlace, placeWid
 import { W, widgetDef, typeClass } from './registry.js';
 import './appearance.js';
 import { depthMotion } from './theme-depth.js';
-import { startBrowserPanel } from './browser.js';
+import { refreshAccess, startBrowserPanel } from './browser.js';
 import { cardEditActive, cardEditCheck, cardEditRebuilt, exitCardEdit, startCardEdit } from './card-edit.js';
 import './tones.js';
 import { batteryReminder } from './battery-reminder.js';
@@ -47,6 +47,7 @@ import './widgets/truenas.js';
 import './widgets/websites.js';
 import './widgets/jellyfin.js';
 import './widgets/isp.js';
+import './widgets/lights.js';
 import './widgets/computer-time.js';
 import './widgets/pet.js';
 import './widgets/phoneapps.js';
@@ -363,6 +364,27 @@ export async function safeFetch(url, opts = {}) {
   }
 }
 
+// A browser paired as view only is refused every write: say why, once in a while, after the caller's own message.
+let viewOnlyAt = 0, viewOnlyShown = 0;
+async function viewOnlyNote() {
+  const now = Date.now();
+  if (now - viewOnlyAt < 4000) return;
+  viewOnlyAt = now;
+  // asked again: Settings may have changed this browser since the last check
+  // (and no longer than this: without an answer the last one known counts)
+  await Promise.race([refreshAccess(API, PANEL_HEADERS), new Promise((done) => setTimeout(done, 2500))]).catch(() => {});
+  if (!window.__pbViewOnly) return;
+  // it takes no message's place, whoever sent that one: it waits until the screen is free, and is dropped after 10 seconds
+  const until = Date.now() + 10_000;
+  const show = () => {
+    if (!window.__pbViewOnly || Date.now() - viewOnlyShown < 4000 || Date.now() > until) return; // full control again meanwhile: nothing to say
+    if ($('toast').classList.contains('on')) { setTimeout(show, 300); return; }
+    viewOnlyShown = Date.now();
+    toast(t('bp.viewOnly'), 'warn');
+  };
+  setTimeout(show, 120); // the caller's own message first
+}
+
 export async function api(path, method = 'GET', timeout = 2500) {
   const ctl = new AbortController();
   // The deadline rejects the caller itself instead of only aborting the request. Aborting is not enough: a body
@@ -381,7 +403,10 @@ export async function api(path, method = 'GET', timeout = 2500) {
       // The same stalled code cache lookup affects fetch. Never extend the lifetime of a control action.
       const r = await fetch(API + path, { method, keepalive: !!window.__pbRecovered && method === 'GET',
         signal: ctl.signal, cache: 'no-store', headers: { ...PANEL_HEADERS, 'X-PhoneBox-Timeout': String(timeout) } });
-      if (!r.ok) throw Object.assign(new Error('HTTP ' + r.status), { status: r.status });
+      if (!r.ok) {
+        if (BROWSER && r.status === 403 && method !== 'GET') viewOnlyNote();
+        throw Object.assign(new Error('HTTP ' + r.status), { status: r.status });
+      }
       const ct = r.headers.get('content-type') || '';
       // Awaited on purpose: the timer is cleared in finally, so returning the promise unawaited let a response that
       // sent its headers and then stalled hold the caller for good, past its own deadline.
@@ -1794,7 +1819,7 @@ function applyShortcutIcon(b, icon, id, rev, cover, upload) {
   }, cover);
 }
 
-// Both output buttons and shortcut keys may stay mounted across an outage. Retry only interrupted
+// Device pictures and shortcut keys may stay mounted across an outage. Retry only interrupted
 // requests after settings arrive, leaving the label or built-in icon in place until the image loads.
 export function loadPanelPicture(b, url, show, cover = false) {
   const request = appliedConfigRequest;
@@ -3542,7 +3567,7 @@ export function handleEvent(e) {
   else if (e.kind === 'reload') location.reload();
 }
 
-export const WIDGET_ICONS = { equalizer: '🎚️', phoneapps: '📱', camera: '📹', dictate: '🎙️', spectrum: '📶', 'app-console': '🎛️', discord: '💬', 'discord-bar': '🔊', 'discord-chat': '🗨️', 'discord-pings': '📣', steam: '👥', 'steam-activity': '🔔', slack: '💼', bambu: '🖨️', klipper: '🖨️', octoprint: '🖨️', truenas: '🗄️', isp: '🌐', websites: '🌐', trello: '🗂️', mail: '✉️', jellyfin: '🎬', rules: '⚡', chargecare: '🔋', nextup: '⏭️', moon: '🌙', wordclock: '🔤', clock: '🕒', weather: '⛅', forecast: '🌦️', media: '🎵', 'audio-devices': '🎧', clipboard: '📋', 'computer-time': '⌛', lyrics: '🎤', stat: '📈', gauge: '⏲️', chart: '📊', meters: '💾', gpu: '🎮', games: '🕹️', quotas: '✳️', sessions: '🤖', 'llama-swap': '🦙', 'hermes-office': '☿',
+export const WIDGET_ICONS = { equalizer: '🎚️', phoneapps: '📱', camera: '📹', dictate: '🎙️', spectrum: '📶', 'app-console': '🎛️', discord: '💬', 'discord-bar': '🔊', 'discord-chat': '🗨️', 'discord-pings': '📣', steam: '👥', 'steam-activity': '🔔', slack: '💼', bambu: '🖨️', klipper: '🖨️', octoprint: '🖨️', truenas: '🗄️', isp: '🌐', lights: '💡', websites: '🌐', trello: '🗂️', mail: '✉️', jellyfin: '🎬', rules: '⚡', chargecare: '🔋', nextup: '⏭️', moon: '🌙', wordclock: '🔤', clock: '🕒', weather: '⛅', forecast: '🌦️', media: '🎵', 'audio-devices': '🎧', clipboard: '📋', 'computer-time': '⌛', lyrics: '🎤', stat: '📈', gauge: '⏲️', chart: '📊', meters: '💾', gpu: '🎮', games: '🕹️', quotas: '✳️', sessions: '🤖', 'llama-swap': '🦙', 'hermes-office': '☿',
   github: '🐙', gitea: '🍵', 'github-stars': '⭐', processes: '⚙️', shortcuts: '🎛️', button: '🔘', worldclock: '🌍', calendar: '📅', pomodoro: '🍅', focushistory: '📈', countdown: '⏳', note: '📝', command: '💻', 'ha-voice': '🎙️',
   push: '📡', mqtt: '🛰️', inbox: '📬', label: '🔤', analog: '🕰️', progress: '📆', stopwatch: '⏱️', timer: '⏲️', alarm: '⏰', counter: '🔢', pet: '💧', breathe: '🫁', quote: '💬',
   checklist: '✅', battery: '🔋', topprocs: '🔥', quotaring: '🎯', volume: '🔊', sun: '🌅', air: '🍃', 'prayer-times': '🕌', hackernews: '📰', hadash: '🏡', feeds: '🗞️', photos: '🖼️', exchange: '💱', crypto: '🪙', image: '🖼️', pcswitch: '🖥️', pagebuttons: '🧭', 'plex-queue': '🎛️', 'phone-queue': '🎛️', 'plex-playlists': '🎶', 'spotify-library': '🎶' };
@@ -6277,7 +6302,12 @@ export function applyDisplay() {
   fitApproval();
   applyToastLook(d);
   applyPageSwipe();
-  if (langChanged) { buildLayout(); renderApproval(); }
+  if (langChanged) {
+    // Clear layoutKey so widgets that render their text once rebuild with the new translation overrides (#2578).
+    if (textChanged) layoutKey = '';
+    buildLayout();
+    renderApproval();
+  }
   ringSettle(); // the ring switched on or off, or reduced motion changed under it
   setActive(); // and pages that just became (or stopped being) neighbours catch up
   renderRulesBtn();
@@ -6343,7 +6373,7 @@ export async function loadConfig() {
       watchOtherPcs(); // Settings › Display › Show prompts waiting on my other computers
       loadWeather();
     }
-    document.querySelectorAll('#pager .key, #pager .k-mini, #pager .deck-chooser .deck-button, .folder-panel .key').forEach(b => b._panelPictureAttempt?.retry?.());
+    document.querySelectorAll('#pager .key, #pager .k-mini, #pager .deck-chooser .deck-button, #pager .bt-picture, .folder-panel .key').forEach(b => b._panelPictureAttempt?.retry?.());
   } catch (_) {}
 }
 

@@ -742,6 +742,7 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
 
     internal async Task<string> DownloadAsync(string url, string name, CancellationToken ct)
     {
+        name = SafeFileName(name);
         Directory.CreateDirectory(DownloadsDir);
         var path = Path.Combine(DownloadsDir, name);
         if (File.Exists(path)) return path;
@@ -1228,7 +1229,15 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
         automatic && last is { } l && l.Version == version && now < l.Next;
 
     /// <summary>The asset's file name: the last segment of its download link.</summary>
-    internal static string AssetName(string url) => Uri.UnescapeDataString(new Uri(url).Segments[^1]);
+    internal static string AssetName(string url) => SafeFileName(Uri.UnescapeDataString(new Uri(url).Segments[^1]));
+
+    private static string SafeFileName(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name) || name is "." or ".." || name.IndexOfAny(['/', '\\']) >= 0
+            || Path.GetFileName(name) != name)
+            throw new InvalidOperationException($"invalid release asset name: {name}");
+        return name;
+    }
 
     /// <summary>
     /// The SHA-256 that a "sha256sum" listing gives for a file ("&lt;hex&gt;  name" or "&lt;hex&gt; *name"), lower case,

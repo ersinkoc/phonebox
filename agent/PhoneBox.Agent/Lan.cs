@@ -245,13 +245,19 @@ public static class Lan
         || path == "/api/websites"
         // the Task board widget: card titles, due dates, board, list and label names (read-only; never the key, the token or a
         // link), and opening a card on the PC by id, which the agent checks against the widget's own option and its own list
-        // Read-only tasks for a configured board. Microsoft sign-in stays local.
-        || path == "/api/todo"
+        // Task summaries and opt-in completion of a displayed task. Sign-in stays local.
+        || path == "/api/todo" || path == "/api/todo/complete"
         || path == "/api/trello" || path == "/api/trello/open"
         // the Task board widget with GitHub as its source: the issues' numbers, titles and tasks for a widget of this phone
         // (never the repositories asked for, the rest of the issue or the address behind a link), and ticking one of those
         // tasks by its id, which the agent checks against the widget's own option (off by default) and its own list
         || path == "/api/task-lists" || path == "/api/task-lists/tick"
+        // the Task board widget with Jira as its source: the issues' keys, summaries, status and priority names and due dates for
+        // a widget of this phone (never the site, the email or the token), and opening one of them on the PC by its key, which
+        // the agent checks against the widget's own option (off by default) and its own list
+        || path == "/api/jira" || path == "/api/jira/open"
+        // the same two for a Task board with Linear as its source (never the key or an issue's address)
+        || path == "/api/linear" || path == "/api/linear/open"
         // the Gitea widget: the pull requests' repository, number, title, author and CI state (read-only; never the address
         // or the token)
         || path == "/api/gitea"
@@ -266,6 +272,10 @@ public static class Lan
         // names of nearby networks only with the widget's options). Connecting the box,
         // /api/isp/freebox/pair, stays local
         || path == "/api/isp"
+        // the Lights widget: the lights' ids, names and how they are set (never an address), and a change to one of them: its
+        // id and one checked value, sent only for a widget of this phone with its control option on (off by default) that
+        // shows that light, or the id of a profile saved in OpenRGB. /api/lights/test, which asks a typed address, and /api/lights/hue, which connects a bridge, stay local
+        || path == "/api/lights" || path.StartsWithSegments("/api/lights/set") || path.StartsWithSegments("/api/lights/profile")
         // the Computer time widget: the totals and the top apps' names that one widget shows (read-only; off unless switched
         // on in Settings). The list of all recorded apps and Clear, /api/computer-time/apps and /clear, stay local
         || path == "/api/computer-time"
