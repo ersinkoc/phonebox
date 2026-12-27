@@ -16,6 +16,8 @@ public sealed record LightStatus(string Id, string Name, string State, string? E
     /// <summary>The light's own range in kelvin, when it is not the Elgato one.</summary>
     public int? MinTemperature { get; init; }
     public int? MaxTemperature { get; init; }
+    /// <summary>Why this light can't be switched now (<see cref="OpenRgbMonitor.NoOn"/>), null when it can.</summary>
+    public string? Locked { get; init; }
 }
 
 /// <summary>The answer to Settings › Lights › Test: the product's own name, or the kind of failure.</summary>
