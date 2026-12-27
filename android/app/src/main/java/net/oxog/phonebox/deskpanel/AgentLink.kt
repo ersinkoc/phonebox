@@ -727,6 +727,7 @@ class AgentLink(private val context: Context, private val onConnectedRouteChange
         c.instanceFollowRedirects = false
         c.requestMethod = method
         c.setRequestProperty("X-PhoneBox-App", appVersion) // lets the agent offer updates
+        if (BuildConfig.FROM_PLAY) c.setRequestProperty("X-PhoneBox-Store", "play") // the agent leaves those to Google Play
         c.setRequestProperty("X-PhoneBox-Device", deviceId)
         c.setRequestProperty("X-PhoneBox-Model", deviceModel)
         if (webViewInfo.isNotEmpty()) c.setRequestProperty("X-PhoneBox-WebView", webViewInfo)

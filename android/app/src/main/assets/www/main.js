@@ -103,7 +103,7 @@ export const $ = (id) => document.getElementById(id);
 // the panel's own frames receive (MainActivity.bridgeKey). This wrapper adds it.
 const BRIDGE = ['weatherLocation', 'battery', 'buzz', 'buzzAtStrength', 'haptic', 'is24Hour', 'pcs', 'connectionSettings', 'selectPc', 'forgetPc', 'setPcLook', 'setBrightness', 'setHomeScreen', 'setCallScreen', 'setOrientation',
   'setPinned', 'setVolumeKeys', 'graphics', 'setGraphics', 'setStandby', 'setHostLocked', 'setLanguage', 'transport', 'sensors', 'version', 'canListen', 'listen', 'stopListening', 'cancelListening', 'setBluetoothMic', 'trackpad', 'trackpadDrop', 'screenVideo', 'screenVideoPlace', 'screenVideoStop', 'clipboardText', 'setClipboardText', 'postClipboard', 'canWake', 'wakePc', 'openBridge', 'openPhoneMedia', 'phoneMedia', 'phoneMediaArt', 'phoneMediaControl', 'phoneMediaPlayers', 'phoneMediaPlayerIcon', 'selectPhoneMediaPlayer', 'openPhoneMediaPlayer', 'setPhoneMediaPlayerOrder', 'phoneQueue', 'phoneQueuePlay', 'phoneAudio', 'phoneVolume', 'phoneMute', 'openGitHubPullRequest', 'openGitHubPullRequestHost', 'openYouTubeVideo', 'nextAlarm', 'openAlarms', 'setTorch',
-  'phoneApps', 'appInfo', 'appBadges', 'launchApp', 'updateApp', 'postHaVoice', 'cancelHaVoice', 'postOpencodeChat', 'cancelOpencodeChat', 'speakHaVoice', 'speakNotification', 'stopHaVoice', 'systemTheme', 'pluginRecovery', 'canMinimize', 'minimizePanel', 'watchOtherPcs'];
+  'phoneApps', 'appInfo', 'appBadges', 'launchApp', 'updateApp', 'fromPlay', 'postHaVoice', 'cancelHaVoice', 'postOpencodeChat', 'cancelOpencodeChat', 'speakHaVoice', 'speakNotification', 'stopHaVoice', 'systemTheme', 'pluginRecovery', 'canMinimize', 'minimizePanel', 'watchOtherPcs'];
 export const bridge = typeof Android === 'undefined' ? null : Object.fromEntries(BRIDGE.filter((m) => typeof Android[m] === 'function')
   .map((m) => [m, (...args) => Android[m](window.__phoneboxKey || '', ...args)]));
 // Live preview inside the agent's layout editor: the layout comes from the editor (unsaved), not from the agent.
@@ -1653,9 +1653,10 @@ export function renderStatus(el, o = {}) {
   if (waiting) kids.push(h('span', 'sep', '·'), h('span', 'smini', t('status.waitingCount', { n: waiting })));
   const u = D.state?.update;
   // u.app follows whichever phone spoke to the agent last: this phone decides by its own version where it can tell
-  let mine = '';
-  try { mine = bridge?.version?.() || ''; } catch (_) {}
-  const appOld = u ? (mine ? olderVersion(mine, u.latest) : !!u.app) : false;
+  let mine = '', play = false;
+  try { mine = bridge?.version?.() || ''; play = !!bridge?.fromPlay?.(); } catch (_) {}
+  // Google Play updates its own app, and may have a release later than GitHub: no notice for that one
+  const appOld = u && !play ? (mine ? olderVersion(mine, u.latest) : !!u.app) : false;
   if (u && (appOld || u.agent)) {
     // a phone not on USB (its port may only charge) gets the app from the agent itself when tapped (#1274), when the agent
     // can hand it over (u.wifiApk: a release with SHA256SUMS, and an agent that has the path); otherwise it still says to

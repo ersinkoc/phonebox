@@ -79,6 +79,11 @@ cd android
 .\gradlew.bat lintDebug assembleDebug
 ```
 
+The app is built in two flavours with the same package name and signing key. `github` is the APK of the releases
+(`assembleGithubDebug`); `play` is for Google Play and can't update itself: `AppUpdate` and `REQUEST_INSTALL_PACKAGES` are only in
+`android/app/src/github`. Code that only one of them needs goes into its folder under `android/app/src`, or asks
+`BuildConfig.FROM_PLAY`. `assembleDebug`, `lintDebug` and `testDebugUnitTest` cover both.
+
 Run the Windows agent from the repository root:
 
 ```powershell

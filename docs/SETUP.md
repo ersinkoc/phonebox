@@ -431,7 +431,8 @@ The agent checks the latest GitHub release every 6 hours (or **Settings › Gene
 automatic updates on, installs the new APK on the phone with `adb install -r` while it is plugged in or connected over
 [Wi-Fi ADB](#updating-the-app-over-wi-fi-adb-android-11-or-later) (no prompt on the phone) and replaces its own files,
 then restarts. Android only accepts an update signed with the same key as the installed app; the agent never
-uninstalls to force one.
+uninstalls to force one. It also leaves an app from Google Play alone: Google Play updates that one, and **Phone app** under
+**Updates** says so.
 A phone on PhoneBox's own Wi-Fi link (one whose USB port only charges, for example) updates itself when you tap the
 update notice on the panel's status line: it gets the new APK from the agent over the paired connection, and Android
 asks you to allow PhoneBox to install apps (the first time) and to confirm the install. The agent fetches the APK from

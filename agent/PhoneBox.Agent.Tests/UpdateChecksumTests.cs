@@ -222,6 +222,18 @@ b47da3d09583268d7bacef2d4375555313bf455af8a3ab16fd4d7ee95082826e  PhoneBoxAgent-
     }
 
     [Fact]
+    public void AnAppFromGooglePlayIsLeftToGooglePlay()
+    {
+        const string dump = "Packages:\n  Package [net.oxog.phonebox.deskpanel] (3ec2f24):\n    versionName=0.9.26\n    installerPackageName=com.android.vending\n    installerPackageUid=10123\n";
+        Assert.True(UpdateService.AppFromPlayOn(dump));
+        Assert.True(UpdateService.AppFromPlayOn(dump.Replace("\n", "\r\n")));
+        Assert.False(UpdateService.AppFromPlayOn(dump.Replace("com.android.vending", "com.google.android.packageinstaller"))); // by hand
+        Assert.False(UpdateService.AppFromPlayOn(dump.Replace("com.android.vending", "null")));                               // adb install
+        Assert.False(UpdateService.AppFromPlayOn(dump.Replace("installerPackageName", "initiatingPackageName")));
+        Assert.False(UpdateService.AppFromPlayOn(""));
+    }
+
+    [Fact]
     public void TheAppCountsAsInstalledOnlyForTheUserOnTheScreen()
     {
         Assert.Equal(0, UpdateService.ForegroundUser("0\n"));

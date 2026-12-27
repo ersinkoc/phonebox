@@ -8,7 +8,7 @@ using System.Text.Json;
 namespace PhoneBox.Agent;
 
 public sealed record UpdateStatus(string AgentVersion, string? AppVersion, string? Latest, string? ReleaseUrl,
-    bool AgentUpdate, bool AppUpdate, long? LastCheck, string State, string? Error);
+    bool AgentUpdate, bool AppUpdate, long? LastCheck, string State, string? Error, bool AppFromPlay = false);
 
 /// <summary>
 /// Keeps the agent and the phone app up to date from GitHub releases (PhoneBox-&lt;v&gt;.apk and
@@ -41,6 +41,9 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
 
     /// <summary>Android app version reported by the Android client.</summary>
     public static volatile string? AppVersion;
+
+    /// <summary>The app that reported <see cref="AppVersion"/> is the one from Google Play, which updates it: never offered here.</summary>
+    public static volatile bool AppFromPlay;
 
     public static bool RunningInstalled => SameFolder(AppContext.BaseDirectory, InstallDir);
 
@@ -100,8 +103,8 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
         return new UpdateStatus(AppPaths.Version, appVersion, latest, _latest?.Url,
             latest is not null && Newer(latest, AppPaths.Version) && (RunningInBundle ? _latest!.AgentDmg : _latest!.AgentZip) is not null,
             includeAndroid && latest is not null && _latest!.Apk is not null
-                && (appVersion is not null && Newer(latest, appVersion) || PhoneRetryPending),
-            _lastCheck, _state, _error);
+                && (appVersion is not null && !AppFromPlay && Newer(latest, appVersion) || PhoneRetryPending),
+            _lastCheck, _state, _error, includeAndroid && AppFromPlay);
     }
 
     protected override async Task ExecuteAsync(CancellationToken ct)
@@ -480,6 +483,13 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
                 {
                     withoutApp.Add(serial);
                     SkipOnce(serial, "the PhoneBox app is not installed there, and an update never installs it (Settings › General › Install the phone app does)");
+                    continue;
+                }
+                // Google Play updates the app it installed. Its release can come later than GitHub's, so the version says nothing here.
+                if (AppFromPlayOn(dump))
+                {
+                    _phoneFailures.TryRemove(adb.StableIdOf(serial), out _);
+                    SkipOnce(serial, "the PhoneBox app there comes from Google Play, which updates it");
                     continue;
                 }
                 // updated another way meanwhile (by hand, or from a store): nothing to install, and no retry left (#353)
@@ -1206,6 +1216,10 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
         // the whole versionName field, and only a version that compares: 0.9.25+local or 0.9.26_local installs as before
         System.Text.RegularExpressions.Regex.Match(dumpsys, @"versionName=(\S+)") is { Success: true } m
         && Version.TryParse(latest, out var l) && Version.TryParse(m.Groups[1].Value.Split('-')[0], out var i) && i >= l;
+
+    /// <summary>Google Play installed the app on this phone, or updated it last ("dumpsys package").</summary>
+    internal static bool AppFromPlayOn(string dumpsys) =>
+        System.Text.RegularExpressions.Regex.IsMatch(dumpsys, @"(?m)^\s*installerPackageName=com\.android\.vending\s*$");
 
     internal static string[] PhoneTargets(string[] connected, bool appCurrent, string[] retry, Func<string, string>? idOf = null) =>
         appCurrent ? connected.Where(d => retry.Contains(idOf?.Invoke(d) ?? d)).ToArray() : connected;

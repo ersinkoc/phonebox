@@ -2664,6 +2664,10 @@ class MainActivity : Activity(), SensorEventListener {
          */
         @JavascriptInterface
         fun updateApp(key: String) { if (ok(key)) runOnUiThread { if (!destroyed) appUpdateLazy.value.start() } }
+
+        /** Google Play updates this app: the panel leaves out its notice about a newer app. */
+        @JavascriptInterface
+        fun fromPlay(key: String): Boolean = ok(key) && BuildConfig.FROM_PLAY
     }
 
     companion object {

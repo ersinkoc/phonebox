@@ -26,9 +26,6 @@
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <!-- Next alarm widget only: opens the Clock app's screen for a new alarm (a normal permission, never asked) -->
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
-    <!-- The app's own update over the paired link, for a phone whose USB port only charges (#1274): only when the update
-         notice is tapped, with the APK the agent checked; Android asks the user to allow it and to confirm each install -->
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Settings › Phone connection › Reconnect the phone when the computer starts (off by default): keeps the processor
          on while the agent's script decides or tries (UsbWakeReceiver), never the screen, at most a minute after each ask -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
@@ -222,9 +219,6 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
-
-        <!-- The package installer's answer for the app's own update (AppUpdate); only the installer's PendingIntent reaches it -->
-        <receiver android:name=".AppUpdate$Receiver" android:exported="false" />
 
         <!-- The agent's USB reconnect script asks for a wake lock here (am broadcast from adb's shell). DUMP: only the shell
              and the system can send it, no ordinary app can (a developer can give DUMP to an app by hand with pm grant). -->
