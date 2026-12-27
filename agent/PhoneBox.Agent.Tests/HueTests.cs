@@ -192,25 +192,47 @@ public sealed class HueTests
     }
 
     [Theory]
-    [InlineData("", """{"pages":[]}""")]
-    [InlineData("", """{"Host":"example","pages":[]}""")]
-    [InlineData("", "")]
-    [InlineData(".tmp", """{"pages":[]}""")]
-    public async Task AnotherAgentsSettingsWithTheNameOfTheKeyFileAreLeftAlone(string end, string settings)
+    [InlineData("""{"pages":[]}""")]
+    [InlineData("""{"Host":"example","pages":[]}""")]
+    [InlineData("")]
+    public async Task AnotherAgentsSettingsWithTheNameOfTheKeyFileAreLeftAlone(string settings)
     {
         var f = new Fixture();
-        File.WriteAllText(f.Monitor.GrantPath + end, settings);
+        File.WriteAllText(f.Monitor.GrantPath, settings);
         Assert.False((await f.Monitor.Pair("192.168.1.50", default)).Paired);
         Assert.Empty(f.Calls); // no key is asked for that could not be kept
         await f.Monitor.Disconnect(default);
-        Assert.Equal(settings, File.ReadAllText(f.Monitor.GrantPath + end));
-        File.Delete(f.Monitor.GrantPath + end);
-        File.WriteAllText(f.Monitor.GrantPath + ".tmp", """{"Hos"""); // half a file of an interrupted save is no obstacle
+        Assert.Equal(settings, File.ReadAllText(f.Monitor.GrantPath));
+        File.Delete(f.Monitor.GrantPath);
         Assert.True((await f.Monitor.Pair("192.168.1.50", default)).Paired);
         Assert.True((await f.Monitor.Pair("192.168.1.50", default)).Paired); // and a whole one is replaced
         Assert.True(f.New().Paired);
         await f.Monitor.Disconnect(default);
         Assert.False(File.Exists(f.Monitor.GrantPath));
+    }
+
+    [Fact]
+    public async Task ForgettingABridgeWhoseKeyFileCannotBeReadIsNoSuccess()
+    {
+        if (OperatingSystem.IsWindows() || Environment.IsPrivilegedProcess) return; // no file modes there
+        var f = await new Fixture().Ready();
+        File.SetUnixFileMode(f.Monitor.GrantPath, UnixFileMode.None);
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => f.Monitor.Disconnect(default));
+        Assert.True(f.Monitor.Paired); // still there, and Settings goes on offering to forget it
+        File.SetUnixFileMode(f.Monitor.GrantPath, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        await f.Monitor.Disconnect(default);
+        Assert.False(f.New().Paired);
+    }
+
+    [Fact]
+    public async Task OnlyTheKeyFileIsLeftAfterConnecting()
+    {
+        var f = new Fixture();
+        File.WriteAllText(f.Monitor.GrantPath + ".tmp", ""); // someone else's
+        await f.Ready();
+        Assert.Equal(2, Directory.GetFiles(Path.GetDirectoryName(f.Monitor.GrantPath)!, "*.hue-bridge.json*").Length);
+        await f.Monitor.Disconnect(default);
+        Assert.Equal([f.Monitor.GrantPath + ".tmp"], Directory.GetFiles(Path.GetDirectoryName(f.Monitor.GrantPath)!, "*.hue-bridge.json*"));
     }
 
     [Fact]
@@ -220,6 +242,7 @@ public sealed class HueTests
         f.SlowReads = true;
         Assert.Null(await f.Set(Sofa, on: false));
         Assert.Equal(LightsMonitor.Connected, f.Phone()[0].State); // slow is no error
+        Assert.False(f.Phone().Single(l => l.Id == "hue:" + Sofa).On); // a tap to undo it must not send the same again
         f.SlowReads = false;
         await f.Monitor.PollOnce(default);
         Assert.StartsWith("GET", f.Calls[^1]);
