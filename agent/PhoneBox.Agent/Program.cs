@@ -937,9 +937,14 @@ app.MapPost("/api/phone-mic/mute", (bool? muted, PhoneMic mic) =>
 // Set up: the only way the mic starts (the user presses it in the settings page; local port only).
 app.MapPost("/api/phone-mic/setup", async (ConfigStore cfg, CancellationToken ct) =>
 {
-    if (!OperatingSystem.IsWindows()) return Results.Json(new PhoneDeviceSetup.Result(false, "The phone mic needs Windows."));
+    if (!OperatingSystem.IsWindows() && !OperatingSystem.IsLinux()) return Results.Json(new PhoneDeviceSetup.Result(false, "The phone mic needs Windows or Linux."));
     using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(1) };
-    var r = await PhoneDeviceSetup.SetupMicAsync(cfg, PhoneDeviceSetup.PlaybackDevices, (url, t) => PhoneDeviceSetup.DownloadAsync(http, url, t), ct);
+    Task<byte[]> Download(string url, CancellationToken t) => PhoneDeviceSetup.DownloadAsync(http, url, t);
+#if WINDOWS
+    var r = await PhoneDeviceSetup.SetupMicAsync(cfg, PhoneDeviceSetup.PlaybackDevices, Download, ct);
+#else
+    var r = await PhoneDeviceSetup.SetupLinuxMicAsync(cfg, PipeWireMic.Problem, Download, ct);
+#endif
     return Results.Json(r);
 });
 app.MapPost("/api/phone/open", async (AdbReverse adb) => { await adb.OpenPanelAsync(); return Results.Ok(); });

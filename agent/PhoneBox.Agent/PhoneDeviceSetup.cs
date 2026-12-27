@@ -7,7 +7,7 @@ namespace PhoneBox.Agent;
 /// <summary>
 /// The phone mic stays off until the user presses its Set up button in the settings page; nothing here runs on its
 /// own. Set up checks that a playback device to play into exists (a virtual cable cannot be
-/// installed for the user: it is a driver), fetches the official scrcpy-server 5.0.1 from the scrcpy release on
+/// installed for the user: it is a driver), or on Linux that PipeWire can make the microphone, fetches the official scrcpy-server 5.0.1 from the scrcpy release on
 /// GitHub when no copy is found (checked against its SHA-256 before it is kept), and turns the mic on.
 /// </summary>
 public static class PhoneDeviceSetup
@@ -52,16 +52,26 @@ public static class PhoneDeviceSetup
         Func<string, CancellationToken, Task<byte[]>> download, CancellationToken ct) =>
         SetupMicAsync(cfg, playbackDevices, download, ScrcpyAudio.ServerSha256, ct);
 
+    /// <summary>Set up on Linux: no cable to look for. <paramref name="problem"/> says why the microphone can't be made, or null.</summary>
+    public static Task<Result> SetupLinuxMicAsync(ConfigStore cfg, Func<string?> problem,
+        Func<string, CancellationToken, Task<byte[]>> download, CancellationToken ct) =>
+        SetupMicAsync(cfg, () => [], download, ScrcpyAudio.ServerSha256, ct, problem);
+
     /// <param name="sha256">The server's expected hash (tests pass the hash of their own stand-in file).</param>
+    /// <param name="linuxProblem">On Linux, asked instead of the playback devices.</param>
     internal static async Task<Result> SetupMicAsync(ConfigStore cfg, Func<IReadOnlyList<string>> playbackDevices,
-        Func<string, CancellationToken, Task<byte[]>> download, string sha256, CancellationToken ct)
+        Func<string, CancellationToken, Task<byte[]>> download, string sha256, CancellationToken ct, Func<string?>? linuxProblem = null)
     {
         // the settings as Set up found them: a change made while the download runs (turning the mic off) makes the
         // save below fail with the usual "settings changed" message instead of being overwritten
         var (initial, version) = cfg.GetLive();
         var c = initial.PhoneMic;
         var endpoint = string.IsNullOrWhiteSpace(c.Endpoint) ? new PhoneMicConfig().Endpoint : c.Endpoint;
-        if (FindPlaybackDevice(playbackDevices(), d => d, endpoint) is null)
+        if (linuxProblem is not null)
+        {
+            if (linuxProblem() is { } problem) return new(false, problem);
+        }
+        else if (FindPlaybackDevice(playbackDevices(), d => d, endpoint) is null)
             return new(false, $"No playback device named like \"{endpoint}\". Install a virtual cable such as VB-CABLE ({CableUrl}), restart the computer, then press Set up again.");
 
         var have = new[] { c.ServerPath, ManagedServerPath(cfg), Path.Combine(AppContext.BaseDirectory, "scrcpy-server") }
@@ -95,7 +105,8 @@ public static class PhoneDeviceSetup
         else if (have != c.ServerPath) serverPath = null;
 
         return Save(cfg, version, x => { x.PhoneMic.Enabled = true; x.PhoneMic.ServerPath = serverPath; },
-            "Phone mic is on. Connect the phone through adb (USB or Android's wireless debugging); apps pick the cable's other end (for VB-CABLE: CABLE Output) as their microphone.");
+            "Phone mic is on. Connect the phone through adb (USB or Android's wireless debugging); apps pick "
+            + (linuxProblem is null ? "the cable's other end (for VB-CABLE: CABLE Output)" : "\"PhoneBox Mic\"") + " as their microphone.");
     }
 
     /// <summary>
