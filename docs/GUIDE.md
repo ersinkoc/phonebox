@@ -777,6 +777,10 @@ Jira**: the agent reads them every 5 minutes, only while such a widget is on an 
 Jira. With **Open issues on the PC** on (off by default), a tap opens the issue in the computer's browser. More in
 [JIRA.md](JIRA.md).
 
+With its **Source** option set to **Linear**, the widget does the same for the Linear issues that are assigned to you and not
+done. Enter a personal API key in **Settings › General › Linear**; one that can only read is enough. More in
+[LINEAR.md](LINEAR.md).
+
 With its **Source** option set to **GitHub**, the widget shows the task lists (`- [ ]`) of your open GitHub issues that carry a
 label (`phonebox` unless you change it) in the repositories you list. Swipe its title bar, or tap ‹ and ›, for the next
 issue; tap the title to choose one. The agent reads them with `gh` every 3 minutes, only while such a widget is on an

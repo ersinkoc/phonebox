@@ -195,6 +195,10 @@
   // was made with scopes. None of them reaches the phone. The issues are read only while a Task board widget with Jira as
   // its source is on an enabled page, every 5 minutes, with GET requests.
   "jira": { "enabled": false },
+  // Linear as a source of the Task board widget (off by default; Settings › General › Linear, see docs/LINEAR.md). "apiKey" is
+  // a personal API key (write-only; it never reaches the phone). The issues are read only while a Task board widget with
+  // Linear as its source is on an enabled page, every 5 minutes, with one fixed query.
+  "linear": { "enabled": false },
   // Mail (off by default; Settings › General › Mail, see docs/MAIL.md). Each account: "name", "host", "port" (993, or 143
   // with "startTls"), "username", "password" (write-only; an app password for Gmail) and "folders" (comma-separated,
   // INBOX when empty). Only unread counts are read, with STATUS, every "everySec" (at least 60) seconds while a Mail

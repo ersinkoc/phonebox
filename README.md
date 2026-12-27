@@ -232,6 +232,7 @@ Musl Linux (such as Alpine) has no release build. See the [full compatibility ta
 | [Task board (GitHub)](docs/GITHUB-TASKS.md) | The task lists of your labelled GitHub issues, to read and, if you allow it, to tick |
 | [Task board (Microsoft To Do)](docs/MICROSOFT-TODO.md) | Your Microsoft To Do tasks by due date, read-only |
 | [Task board (Jira)](docs/JIRA.md) | The Jira Cloud issues assigned to you that are not done, by due date, read-only |
+| [Task board (Linear)](docs/LINEAR.md) | The Linear issues assigned to you that are not done, by due date, read-only |
 | [WorkBuddy](docs/WORKBUDDY.md) | How far each WorkBuddy chat's task list has got and what its last turn changed, read from its own files |
 | [Watch-style notifications](docs/WATCH-NOTIFICATIONS.md) | A full-screen page that shows a notification the way a smartwatch does |
 | [Pet characters](docs/PET-CHARACTERS.md) | Drawing your own character for the Pet widget from PNG frames |
