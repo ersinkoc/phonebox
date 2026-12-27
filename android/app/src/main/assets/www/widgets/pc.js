@@ -429,7 +429,7 @@ const batteryColor = (level, low) => level <= low ? '#ef4444' : level <= low * 2
 function batteryGauge(box, o, low) {
   const selected = o.device;
   const phone = selected === 'phone';
-  if (!phone && (!selected?.name || !selected.kind)) {
+  if (!phone && (!selected?.id || !selected.name || !selected.kind)) {
     box.append(h('div', 'empty', t('s.batteries.choose')));
     return { update() {} };
   }
@@ -468,8 +468,7 @@ function batteryGauge(box, o, low) {
     let devices;
     try { devices = (await api('/batteries?individual=true')).devices; } catch (_) {}
     // A sleeping device must not show another device's charge or a stale reading.
-    const matches = devices?.filter(d => selected.id ? d.id === selected.id
-      : !d.id && d.kind === kind && d.name === name);
+    const matches = devices?.filter(d => d.id === selected.id);
     render(matches?.length === 1 ? matches[0] : null);
   });
   return { update: phone ? () => render(panelBattery()) : update };

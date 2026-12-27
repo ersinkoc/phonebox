@@ -1,6 +1,6 @@
 const { test, expect } = require('@playwright/test');
 
-const mouse = { name: 'Corsair Darkstar Wireless', level: 29, kind: 'mouse' };
+const mouse = { id: 'darkstar', name: 'Corsair Darkstar Wireless', level: 29, kind: 'mouse' };
 const phone = { name: 'This phone', level: 100, kind: 'phone', charging: true };
 
 async function showBatteries(page, devices, w, h, options = {}) {
@@ -11,8 +11,12 @@ async function showBatteries(page, devices, w, h, options = {}) {
   await page.evaluate(async ({ devices, w, h, options }) => {
     const demoFetch = window.fetch;
     window.batteryDevices = devices;
-    window.fetch = (url, options) => new URL(url, location.href).pathname.endsWith('/api/batteries')
-      ? Promise.resolve(Response.json({ devices: window.batteryDevices })) : demoFetch(url, options);
+    window.fetch = (url, init) => {
+      const request = new URL(url, location.href);
+      if (!request.pathname.endsWith('/api/batteries')) return demoFetch(url, init);
+      if ((request.searchParams.get('individual') === 'true') !== (options.layout === 'single')) return Promise.resolve(Response.json({ devices: [] }));
+      return Promise.resolve(Response.json({ devices: window.batteryDevices }));
+    };
     localStorage.setItem('pb-demo-config', JSON.stringify({
       display: { language: 'en' }, night: { enabled: false }, shortcuts: [],
       pages: [{ id: 'battery-layout', title: 'Batteries', widgets: [
@@ -81,8 +85,8 @@ test('a one-row battery tile shows a complete reading and scrolls to other devic
 });
 
 test('a 2×2 gauge follows the selected device across sleep and reconnect', async ({ page }) => {
-  const other = { ...mouse, kind: 'keyboard', level: 79 };
-  const options = { layout: 'single', device: { name: mouse.name, kind: mouse.kind } };
+  const other = { ...mouse, id: 'keyboard', kind: 'keyboard', level: 79 };
+  const options = { layout: 'single', device: { id: mouse.id, name: mouse.name, kind: mouse.kind } };
   const widget = await showBatteries(page, [other, { ...mouse, level: 100, charging: true }], 2, 2, options);
   const pct = widget.locator('.bt-pct');
   await expect(pct).toHaveText('100%');
@@ -137,7 +141,7 @@ test('the single phone gauge reads the panel battery even if the list hides it',
 });
 
 test('a battery picture loads inside the gauge and a missing picture keeps the device icon', async ({ page }) => {
-  const options = { layout: 'single', device: { name: mouse.name, kind: mouse.kind }, picture: 'a'.repeat(64) };
+  const options = { layout: 'single', device: { id: mouse.id, name: mouse.name, kind: mouse.kind }, picture: 'a'.repeat(64) };
   await page.route('**/shortcuts/icon?output=true&id=' + options.picture, route => route.fulfill({
     contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"></svg>',
   }));
@@ -200,6 +204,26 @@ test('Settings distinguishes identical models and restores the saved device afte
   expect(saved).toEqual({ name: 'Desk mouse', kind: 'mouse', id: 'device-two' });
   await expect(devices).toHaveValue('device-two');
   await expect(devices.locator('option:checked')).toContainText('Unavailable');
+});
+
+test('anonymous readings stay in the list but cannot be mistaken for a saved device', async ({ page }) => {
+  const anonymous = { ...mouse, id: null };
+  const list = await showBatteries(page, [anonymous, { ...anonymous, level: 87 }], 4, 2);
+  await expect(list.locator('.bt-pct')).toHaveText(['29%', '87%']);
+  const widget = await showBatteries(page, [anonymous], 2, 2, {
+    layout: 'single', device: { id: 'missing', kind: mouse.kind, name: mouse.name },
+  });
+  await expect(widget.locator('.bt-pct')).toHaveText('—');
+
+  const { probe, devices } = await batteryEditor(page);
+  await page.evaluate(device => {
+    const original = window.fetch;
+    window.fetch = (url, init) => url === '/api/batteries?individual=true'
+      ? Promise.resolve(Response.json({ devices: [device, { ...device, level: 87 }] })) : original(url, init);
+  }, anonymous);
+  await probe.getByRole('button', { name: 'Refresh' }).click();
+  await expect(devices.locator('option:disabled').filter({ hasText: mouse.name })).toHaveCount(2);
+  await expect(devices).toHaveValue('');
 });
 
 test('battery settings keep a sleeping device selected and store only the uploaded picture id', async ({ page }) => {

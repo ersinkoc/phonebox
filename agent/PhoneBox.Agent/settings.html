@@ -4481,28 +4481,31 @@ function nasServerType(w) {
 // never a stale battery level. The panel phone has its own choice, separate from PC devices.
 const seenBatteries = new Map();
 function batteryDeviceField(label, selected, choose) {
-  const key = device => device.id || device.kind + ':' + device.name;
-  const saved = selected?.name && selected.kind ? selected : null;
-  if (saved && !seenBatteries.has(key(saved))) seenBatteries.set(key(saved), saved);
+  const saved = typeof selected?.id === 'string' && selected.id && selected.name && selected.kind ? selected : null;
+  if (saved && !seenBatteries.has(saved.id)) seenBatteries.set(saved.id, saved);
   const select = h('select', { 'aria-label': label, onchange: () => {
     const device = seenBatteries.get(select.value);
     choose(device || select.value);
   } });
-  const fill = (live) => {
-    const initial = saved ? key(saved) : selected === 'phone' ? 'phone' : '';
+  const fill = (live, anonymous = []) => {
+    const initial = saved ? saved.id : selected === 'phone' ? 'phone' : '';
     const value = select.options.length ? select.value : initial;
     const counts = new Map();
     for (const { name } of seenBatteries.values()) counts.set(name, (counts.get(name) || 0) + 1);
     const options = [...seenBatteries].map(([id, device]) => {
       const duplicate = counts.get(device.name) > 1;
       let text = device.name;
-      if (duplicate && device.id) {
+      if (duplicate) {
         text += ' · ' + device.id.slice(-6);
         if (live?.has(id)) text += ' · ' + live.get(id) + '%';
       }
       if (live && !live.has(id)) text += ' (' + t('s.js.unavailable') + ')';
       return h('option', { value: id }, text);
     });
+    // A name, level or scan position cannot pin an anonymous reading to one physical device.
+    for (const name of anonymous) {
+      options.push(h('option', { disabled: true, value: '' }, name + ' (' + t('s.js.unavailable') + ')'));
+    }
     select.replaceChildren(h('option', { value: '' }, t('s.batteries.choose')),
       h('option', { value: 'phone' }, window.PhoneBoxI18n.tp('This phone')), ...options);
     select.value = value;
@@ -4514,13 +4517,13 @@ function batteryDeviceField(label, selected, choose) {
       const res = await fetch('/api/batteries?individual=true');
       const devices = res.ok && (await res.json()).devices;
       if (!Array.isArray(devices)) return fill(null);
-      const live = new Map();
+      const live = new Map(), anonymous = [];
       for (const { id, name, kind, level } of devices) {
-        const device = { id, name, kind };
-        seenBatteries.set(key(device), device);
-        live.set(key(device), level);
+        if (typeof id !== 'string' || !id) { anonymous.push(name); continue; }
+        seenBatteries.set(id, { id, name, kind });
+        live.set(id, level);
       }
-      fill(live);
+      fill(live, anonymous);
     } catch (_) { fill(null); }
     finally { refresh.disabled = false; }
   }

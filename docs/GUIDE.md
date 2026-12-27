@@ -2135,6 +2135,12 @@ select a device or **This phone**. You can upload a **Device picture** (PNG, Web
 the paired panel for display. If the device stops reporting, the gauge shows a dash until it
 returns. Use separate widgets for several gauges.
 
+If the same model appears twice, the picker shows a short ID and the current percentage to help
+you choose. A cable and a wireless receiver can report separate readings for the same accessory.
+The gauge follows the one you choose. If that connection disappears, select the other one to
+switch. Devices without a usable ID remain in the list. On macOS, a device identified only by its
+registry entry may need to be selected again after reconnecting or restarting the agent.
+
 **Device batteries** (Settings › General, Windows) can also show Corsair wireless headsets, mice and keyboards on
 the Device batteries widget. This is off by default: while it is on, PhoneBox asks their USB receiver, or the device
 on its cable, for the battery level and charging state. Nothing is changed on the device, and iCUE keeps working.
