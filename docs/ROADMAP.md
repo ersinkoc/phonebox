@@ -99,6 +99,7 @@ people who proposed or prototyped something are credited in the [changelog](../C
   decision on whether app updates should reach the other phones that have the app, not only the chosen one. Device
   names, one entry per phone, the app version per phone and the missing-phone warning are in.
 
+- **A key for each phone**: phones share one pairing key today and are trusted alike, so the pages chosen for a phone are its layout and not a limit. With a key of its own, as each browser has, a phone could be limited to its pages or to view only, and disconnecting one would not make the others pair again. Needs a new step in pairing over Wi-Fi and USB, and a way over for phones that are paired already.
 - **Follow the computer lock: panels on the Wi-Fi port** ([#997](https://github.com/ersinkoc/phonebox/issues/997)):
   Power standby only acts on the phone chosen in **Phone to use** (USB or Wi-Fi ADB), so a panel that connects only
   over the agent's Wi-Fi port keeps its screen on while Windows is locked. Letting standby reach such a panel, with the

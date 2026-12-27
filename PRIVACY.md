@@ -658,7 +658,8 @@ Last updated: 2026-12-27 (PhoneBox 0.13.5).
   500 ms and keeps the last 10 texts copied after that (up to 20,000 characters each) in memory only. It is never
   written to disk, `data.json` or the log. A phone whose own pages show such a widget gets the start of each text (up
   to 300 characters), over the same USB / paired Wi-Fi link as other panel data, and the text shows on a panel other
-  people in the room may see. The agent skips copies that Windows marks as private (the clipboard history and
+  people in the room may see. Every paired phone is trusted alike: the pages chosen for a phone are its layout, not a
+  limit ([SECURITY.md](SECURITY.md#fixes)). The agent skips copies that Windows marks as private (the clipboard history and
   monitoring exclusion formats that password managers which support them set); a program that sets none of them,
   including a password manager that doesn't, is **not** recognised, so its passwords show too. A tap puts a text back
   on the computer's clipboard, and also pastes it into the window in front (Ctrl+V) only when that widget's own

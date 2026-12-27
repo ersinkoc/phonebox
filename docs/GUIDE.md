@@ -1140,7 +1140,8 @@ section.
   Windows, optionally follow the computer's
   [lock, sleep and resume](#follow-the-computers-lock-sleep-and-resume-windows); [battery care](#rules);
   [AI agent permission prompts](#ai-agent-permission-prompts);
-  phones (several at once, each with its own pages and home page); Wi-Fi & Tailscale; updates.
+  phones (several at once, each with its own pages and home page; that is layout, not a limit: see
+  [SECURITY.md](../SECURITY.md#fixes)); Wi-Fi & Tailscale; updates.
 - **The panel on a monitor:** `http://127.0.0.1:8765/panel/?device=monitor` (any name of letters and digits, up to 32 of them) opens the
   panel in a browser as a device of its own. It shows up under **Phones** once it has loaded, so it can get its own
   pages and home page there, like a phone; without `?device=` the browser shows every page and follows the global

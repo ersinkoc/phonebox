@@ -254,7 +254,8 @@ public sealed class AgentConfig
         string.IsNullOrWhiteSpace(deviceId) ? null : Phones.FirstOrDefault(p => p.Id == deviceId);
 
     /// <summary>The pages a phone shows: its own selection (Settings › Phones), or all of them. Sub pages always come
-    /// along: they only open from a key, and that key may be on any of the phone's pages.</summary>
+    /// along: they only open from a key, and that key may be on any of the phone's pages. This is layout, not a limit: the
+    /// phone names itself, and every paired phone is trusted alike (SECURITY.md).</summary>
     public IEnumerable<PageConfig> PagesFor(string? deviceId)
     {
         var ids = PhoneFor(deviceId)?.Pages;
