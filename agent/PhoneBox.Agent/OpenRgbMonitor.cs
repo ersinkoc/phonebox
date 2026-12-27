@@ -245,23 +245,18 @@ public sealed class OpenRgbMonitor : BackgroundService
             if (asked.Color is { } preset)
             {
                 if (Plain(device, preset.Rgb) is not { } plain) return false;
-                var kept = _before.GetValueOrDefault(id);
                 await Apply(client, device, plain.Mode, plain.Raw, plain.Leds, limit);
+                // from here the next "off" keeps the color, not what an earlier one was to bring back, also when the reading fails
+                _before.Remove(id, out var kept);
                 await Read(limit);
                 var now = _last.Devices.FirstOrDefault(d => d.Id == id).Device;
-                if (now is not null && ColorOf(now) == preset.Id)
-                {
-                    // the next "off" keeps this color, not what an earlier one was to bring back
-                    if (_before.Remove(id)) await Read(limit);
-                    return true;
-                }
-                // the mode was taken and the color was not: back to what the device showed
-                if (now is not null && now.ActiveMode != device.ActiveMode && device.Modes.ElementAtOrDefault(device.ActiveMode) is { } was)
-                {
-                    await Apply(client, device, device.ActiveMode, was.Raw, was.ColorMode == OpenRgbMode.PerLed ? device.Colors : null, limit);
-                    if (kept is not null) _before[id] = kept;
-                    await Read(limit);
-                }
+                if (now is null || ColorOf(now) == preset.Id) return now is not null;
+                // the mode was taken and the color was not: back to what the device showed, at its place in the list of now
+                if (now.ActiveMode != device.ActiveMode && device.Modes.ElementAtOrDefault(device.ActiveMode) is { } was
+                    && Fits(now, new(device.ActiveMode, was.Name, was.Raw, device.Colors, null)))
+                    await Apply(client, now, device.ActiveMode, was.Raw, was.ColorMode == OpenRgbMode.PerLed ? device.Colors : null, limit);
+                if (kept is not null) _before[id] = kept;
+                await Read(limit);
                 return false;
             }
             var want = asked.On == true;

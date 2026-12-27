@@ -355,6 +355,36 @@ public sealed class OpenRgbTests
         f.Server.IgnoreLeds = true;
         Assert.Equal(LightsMonitor.NotTaken, await Paint(f, "Keyboard", "blue"));
         Assert.Equal(1, f.Server.Devices[0].Active);
+
+        f.Server.Calls.Clear();
+        f.Server.TradeAt = 1050; // the devices trade places before the answer is read: the way back goes to the same one
+        Assert.Equal(LightsMonitor.NotTaken, await Paint(f, "Keyboard", "blue"));
+        Assert.Equal(["0 mode Direct", "0 leds", "1 mode Rainbow"], f.Server.Calls);
+        Assert.Equal(("Keyboard", 1), (f.Server.Devices[1].Name, f.Server.Devices[1].Active));
+    }
+
+    [Fact]
+    public async Task AColorWhoseReadingFailedIsWhatComesBack()
+    {
+        using var f = new Fixture();
+        f.Server.Devices[0].Active = 1; // Rainbow
+        Array.Fill(f.Server.Devices[0].Leds, 0x0000FFu); // all red
+        await f.Ready();
+        f.Server.IgnoreLeds = true;
+        Assert.Equal(LightsMonitor.NotTaken, await f.Switch("Keyboard", false));
+        f.Server.IgnoreLeds = false;
+        var written = false;
+        f.Server.Raw = id => { if (written) return []; written = id == 1050; return null; }; // the connection ends after the color
+        Assert.Equal(LightsMonitor.NotTaken, await Paint(f, "Keyboard", "red"));
+        f.Server.Raw = null;
+        foreach (var on in new[] { false, true }) // off and on in Settings: read again now, not after the wait of a failure
+        {
+            f.Write(enabled: on);
+            await f.Monitor.PollOnce(default);
+        }
+        Assert.Null(await f.Switch("Keyboard", false));
+        Assert.Null(await f.Switch("Keyboard", true));
+        Assert.Equal((0, "red"), (f.Server.Devices[0].Active, f.Row("Keyboard").Color));
     }
 
     [Fact]
