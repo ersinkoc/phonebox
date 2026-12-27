@@ -1069,18 +1069,36 @@ public sealed class SpeakerConfig
 
 public sealed class LyricsStudioConfig
 {
-    /// <summary>default | brat | wallpaper | canvas</summary>
+    /// <summary>Legacy preset id (default | brat | wallpaper | canvas) kept synced with TextStyle + Bg.</summary>
     public string Mode { get; set; } = "default";
-    /// <summary>slow | medium | fast</summary>
+    /// <summary>Text engine: classic | brat | focus</summary>
+    public string TextStyle { get; set; } = "classic";
+    /// <summary>Background layer: wallpaper | black | canvas | ambient</summary>
+    public string Bg { get; set; } = "wallpaper";
+    /// <summary>Text alignment: center | left</summary>
+    public string Align { get; set; } = "center";
+    /// <summary>Show subtle floating track title/artist header on Android fullscreen lyrics.</summary>
+    public bool ShowHeader { get; set; } = true;
+    /// <summary>Motion speed for animated backgrounds: off | slow | medium | fast</summary>
     public string Speed { get; set; } = "medium";
-    public int Dim { get; set; } = 52;
+    public int Dim { get; set; } = 45;
     public int FontScale { get; set; } = 100;
     public int OffsetMs { get; set; }
     /// <summary>Up to 3 custom photo URLs or data URIs for the 3-photo canvas; empty strings auto-use the playing song's cover art.</summary>
     public List<string> Photos { get; set; } = ["", "", ""];
 }
 
-public sealed record LyricsStudioPatch(string? Mode, string? Speed, int? Dim, int? FontScale, int? OffsetMs, List<string>? Photos);
+public sealed record LyricsStudioPatch(
+    string? Mode,
+    string? TextStyle,
+    string? Bg,
+    string? Align,
+    bool? ShowHeader,
+    string? Speed,
+    int? Dim,
+    int? FontScale,
+    int? OffsetMs,
+    List<string>? Photos);
 
 public sealed class UpdateConfig
 {

@@ -1211,10 +1211,27 @@ app.MapPost("/api/lyrics-studio", async (HttpRequest req, ConfigStore cfg, PushS
     cfg.SetLyricsStudio(ls =>
     {
         if (patch.Mode is { } m)
-            ls.Mode = m.Trim().ToLowerInvariant() is "brat" or "wallpaper" or "canvas" ? m.Trim().ToLowerInvariant() : "default";
+        {
+            var mv = m.Trim().ToLowerInvariant();
+            ls.Mode = mv is "brat" or "wallpaper" or "canvas" ? mv : "default";
+            if (patch.TextStyle is null && patch.Bg is null)
+            {
+                if (ls.Mode == "brat") { ls.TextStyle = "brat"; ls.Bg = "black"; }
+                else if (ls.Mode == "wallpaper") { ls.TextStyle = "classic"; ls.Bg = "wallpaper"; }
+                else if (ls.Mode == "canvas") { ls.TextStyle = "classic"; ls.Bg = "canvas"; }
+                else { ls.TextStyle = "classic"; ls.Bg = "black"; }
+            }
+        }
+        if (patch.TextStyle is { } ts)
+            ls.TextStyle = ts.Trim().ToLowerInvariant() is "brat" or "focus" ? ts.Trim().ToLowerInvariant() : "classic";
+        if (patch.Bg is { } bg)
+            ls.Bg = bg.Trim().ToLowerInvariant() is "black" or "canvas" or "ambient" ? bg.Trim().ToLowerInvariant() : "wallpaper";
+        if (patch.Align is { } al)
+            ls.Align = al.Trim().ToLowerInvariant() == "left" ? "left" : "center";
+        if (patch.ShowHeader.HasValue) ls.ShowHeader = patch.ShowHeader.Value;
         if (patch.Speed is { } sp)
-            ls.Speed = sp.Trim().ToLowerInvariant() is "slow" or "fast" ? sp.Trim().ToLowerInvariant() : "medium";
-        if (patch.Dim.HasValue) ls.Dim = Math.Clamp(patch.Dim.Value, 15, 85);
+            ls.Speed = sp.Trim().ToLowerInvariant() is "off" or "slow" or "fast" ? sp.Trim().ToLowerInvariant() : "medium";
+        if (patch.Dim.HasValue) ls.Dim = Math.Clamp(patch.Dim.Value, 0, 85);
         if (patch.FontScale.HasValue) ls.FontScale = Math.Clamp(patch.FontScale.Value, 75, 145);
         if (patch.OffsetMs.HasValue) ls.OffsetMs = Math.Clamp(patch.OffsetMs.Value, -3000, 3000);
         if (patch.Photos is not null)

@@ -1,10 +1,14 @@
-/* Lyrics Studio: 4 live display modes (Default, Brat, Wallpaper, 3-Photo Moving Canvas) + dedicated PWA Remote Controller. */
-import { API, BROWSER, api, h, haptic, media } from '../main.js';
+/* Hybrid Lyrics Studio: true edge-to-edge fullscreen Android stage (mix any Text Style × Background Layer) + PWA Remote Controller. */
+import { API, api, h, haptic, media } from '../main.js';
 
 const DEFAULT_STUDIO = {
-  mode: 'default',
+  mode: 'wallpaper',
+  textStyle: 'classic',
+  bg: 'wallpaper',
+  align: 'center',
+  showHeader: true,
   speed: 'medium',
-  dim: 52,
+  dim: 25,
   fontScale: 100,
   offsetMs: 0,
   photos: ['', '', ''],
@@ -23,14 +27,22 @@ export function applyLyricsStudioEvent(data) {
 }
 
 function normalizeStudio(raw) {
-  const mode = ['default', 'brat', 'wallpaper', 'canvas'].includes(raw?.mode) ? raw.mode : 'default';
-  const speed = ['slow', 'medium', 'fast'].includes(raw?.speed) ? raw.speed : 'medium';
-  const dim = Math.max(15, Math.min(85, Number(raw?.dim ?? 52) || 52));
+  const mode = ['default', 'brat', 'wallpaper', 'canvas'].includes(raw?.mode) ? raw.mode : 'wallpaper';
+  const textStyle = ['classic', 'brat', 'focus'].includes(raw?.textStyle)
+    ? raw.textStyle
+    : (mode === 'brat' ? 'brat' : 'classic');
+  const bg = ['wallpaper', 'black', 'canvas', 'ambient'].includes(raw?.bg)
+    ? raw.bg
+    : (mode === 'canvas' ? 'canvas' : mode === 'default' ? 'black' : 'wallpaper');
+  const align = raw?.align === 'left' ? 'left' : 'center';
+  const showHeader = raw?.showHeader !== false;
+  const speed = ['off', 'slow', 'medium', 'fast'].includes(raw?.speed) ? raw.speed : 'medium';
+  const dim = Math.max(0, Math.min(85, Number(raw?.dim ?? 25)));
   const fontScale = Math.max(75, Math.min(145, Number(raw?.fontScale ?? 100) || 100));
   const offsetMs = Math.max(-3000, Math.min(3000, Number(raw?.offsetMs ?? 0) || 0));
   const arr = Array.isArray(raw?.photos) ? raw.photos : [];
   const photos = [0, 1, 2].map((i) => (typeof arr[i] === 'string' ? arr[i] : ''));
-  return { mode, speed, dim, fontScale, offsetMs, photos };
+  return { mode, textStyle, bg, align, showHeader, speed, dim: Number.isFinite(dim) ? dim : 25, fontScale, offsetMs, photos };
 }
 
 async function fetchStudio() {
@@ -57,8 +69,7 @@ async function patchStudio(patch) {
       body: JSON.stringify(patch),
     });
     if (res.ok) {
-      const next = normalizeStudio(await res.json());
-      studioCache = next;
+      studioCache = normalizeStudio(await res.json());
       window.dispatchEvent(new CustomEvent('phonebox-lyrics-studio', { detail: studioCache }));
     }
   } catch (_) {}
@@ -86,7 +97,7 @@ function resizePhotoFile(file) {
         const c = document.createElement('canvas');
         c.width = cw; c.height = ch;
         c.getContext('2d').drawImage(img, 0, 0, cw, ch);
-        resolve(c.toDataURL('image/jpeg', 0.8));
+        resolve(c.toDataURL('image/jpeg', 0.82));
       };
       img.src = reader.result;
     };
@@ -94,10 +105,11 @@ function resizePhotoFile(file) {
   });
 }
 
-/** Dedicated PWA Lyrics Studio Remote Controller (shown on Browser/iOS PWA instead of duplicate lyrics). */
+/** Dedicated PWA Hybrid Lyrics Studio Remote Controller (shown on iPhone/Web PWA instead of duplicate lyrics). */
 export function createPwaLyricsController(box, ctx) {
   box.classList.add('w-lyrics-ctrl');
 
+  // 1. Hero Now Playing card + media controls
   const artImg = document.createElement('img');
   artImg.className = 'lyc-art';
   artImg.alt = '';
@@ -126,26 +138,88 @@ export function createPwaLyricsController(box, ctx) {
     ),
   );
 
-  // Mode selector (4 crisp studio modes)
-  const MODES = [
-    { id: 'default', name: 'Default', sub: 'Pure black studio' },
-    { id: 'brat', name: 'Brat', sub: 'Kinetic word stage' },
-    { id: 'wallpaper', name: 'Wallpaper', sub: 'Float over wall' },
-    { id: 'canvas', name: '3-Photo Canvas', sub: '3 moving photos' },
+  // 2. Android Display Quick Actions (Show on Android + Lock & Hide Nav)
+  const statusEl = h('div', 'lyc-status', '');
+  const sendAndroid = async (params, msg) => {
+    statusEl.textContent = msg + '…';
+    try {
+      const r = await fetch(`${API}/browser/android-page?${new URLSearchParams(params)}`, {
+        method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'X-PhoneBox-Panel': '1' },
+      });
+      statusEl.textContent = r.ok ? msg : 'Could not reach Android.';
+    } catch (_) {
+      statusEl.textContent = 'Could not reach Android.';
+    }
+  };
+  const showBtn = document.createElement('button');
+  showBtn.type = 'button'; showBtn.className = 'lyc-act primary'; showBtn.textContent = 'Show Fullscreen on Android';
+  showBtn.onclick = () => { haptic(); sendAndroid({ page: ctx.page?.id || 'music' }, 'Showing Lyrics on Android'); };
+
+  let locked = false;
+  const lockBtn = document.createElement('button');
+  lockBtn.type = 'button'; lockBtn.className = 'lyc-act'; lockBtn.textContent = 'Lock & Hide Nav';
+  lockBtn.onclick = () => {
+    haptic();
+    locked = !locked;
+    lockBtn.classList.toggle('on', locked);
+    lockBtn.textContent = locked ? 'Locked (Nav Hidden)' : 'Lock & Hide Nav';
+    sendAndroid({ page: ctx.page?.id || 'music', lock: locked ? 'on' : 'off' }, locked ? 'Locked Android & hid nav bar' : 'Unlocked Android');
+  };
+  const actionsBar = h('div', 'lyc-acts', showBtn, lockBtn);
+
+  // 3. 1-Tap Hybrid Combos strip
+  const COMBOS = [
+    { name: 'Wall Float', patch: { textStyle: 'classic', bg: 'wallpaper', dim: 15, showHeader: true } },
+    { name: 'Brat × Canvas', patch: { textStyle: 'brat', bg: 'canvas', dim: 42, speed: 'medium', showHeader: false } },
+    { name: '3-Photo Studio', patch: { textStyle: 'classic', bg: 'canvas', dim: 45, speed: 'medium', showHeader: true } },
+    { name: 'Focus Ambient', patch: { textStyle: 'focus', bg: 'ambient', dim: 48, speed: 'slow', showHeader: true } },
+    { name: 'Pure OLED', patch: { textStyle: 'classic', bg: 'black', dim: 0, showHeader: true } },
   ];
-  const modeBtns = new Map();
-  const modeGrid = h('div', 'lyc-modes', ...MODES.map((m) => {
+  const comboStrip = h('div', 'lyc-combos', ...COMBOS.map((c) => {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'lyc-mode';
-    b.dataset.mode = m.id;
-    b.append(h('strong', '', m.name), h('span', '', m.sub));
-    b.onclick = () => { haptic(); patchStudio({ mode: m.id }); };
-    modeBtns.set(m.id, b);
+    b.className = 'lyc-combo';
+    b.textContent = c.name;
+    b.onclick = () => { haptic(); patchStudio(c.patch); };
     return b;
   }));
 
-  // 3-Photo Canvas slots
+  // 4. Hybrid Text Engine selector (mix with ANY background!)
+  const TEXT_STYLES = [
+    { id: 'classic', name: 'Classic', sub: 'Synced scroll' },
+    { id: 'brat', name: 'Brat', sub: 'Kinetic words' },
+    { id: 'focus', name: 'Focus', sub: 'Single spotlight' },
+  ];
+  const textBtns = new Map();
+  const textGrid = h('div', 'lyc-seg3', ...TEXT_STYLES.map((m) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'lyc-tile';
+    b.append(h('strong', '', m.name), h('span', '', m.sub));
+    b.onclick = () => { haptic(); patchStudio({ textStyle: m.id }); };
+    textBtns.set(m.id, b);
+    return b;
+  }));
+
+  // 5. Hybrid Background Layer selector (mix with ANY text style!)
+  const BGS = [
+    { id: 'wallpaper', name: 'Wallpaper', sub: 'Fullscreen · no box' },
+    { id: 'black', name: 'Pure Black', sub: 'True OLED #000' },
+    { id: 'canvas', name: '3-Photo Canvas', sub: '3 moving photos' },
+    { id: 'ambient', name: 'Ambient Blur', sub: 'Breathing cover art' },
+  ];
+  const bgBtns = new Map();
+  const bgGrid = h('div', 'lyc-modes', ...BGS.map((m) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'lyc-tile';
+    b.append(h('strong', '', m.name), h('span', '', m.sub));
+    b.onclick = () => { haptic(); patchStudio({ bg: m.id }); };
+    bgBtns.set(m.id, b);
+    return b;
+  }));
+
+  // 6. 3-Photo Canvas slots
   const fileInput = document.createElement('input');
   fileInput.type = 'file';
   fileInput.accept = 'image/*';
@@ -154,7 +228,7 @@ export function createPwaLyricsController(box, ctx) {
   const slotEls = [0, 1, 2].map((i) => {
     const img = document.createElement('img');
     img.alt = `Photo ${i + 1}`;
-    const tag = h('span', 'lyc-slot-tag', `Photo ${i + 1}`);
+    const tag = h('span', 'lyc-slot-tag', `Song ${i + 1}`);
     const clear = document.createElement('button');
     clear.type = 'button';
     clear.className = 'lyc-slot-x';
@@ -177,31 +251,41 @@ export function createPwaLyricsController(box, ctx) {
       const dataUrl = await resizePhotoFile(f);
       const next = [...studioCache.photos];
       next[activeSlot] = dataUrl;
-      await patchStudio({ mode: 'canvas', photos: next });
+      await patchStudio({ bg: 'canvas', photos: next });
     } catch (_) {}
   };
-  const canvasBox = h('div', 'lyc-canvas-sec',
-    h('div', 'lyc-sec-head', h('span', '', '3-Photo Moving Canvas'), h('small', '', 'Tap slot to customize · Auto uses song art')),
+  const canvasBox = h('div', 'lyc-card',
+    h('div', 'lyc-sec-head', h('span', '', '3-Photo Canvas Slots'), h('small', '', 'Tap to pick photo · Auto = song art')),
     h('div', 'lyc-slots', ...slotEls.map((s) => s.slot)),
   );
 
-  // Speed pills
-  const speedBtns = new Map();
-  const speedRow = h('div', 'lyc-speed',
-    ...[['slow', 'Slow'], ['medium', 'Medium'], ['fast', 'Fast']].map(([val, lbl]) => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.textContent = lbl;
-      b.onclick = () => { haptic(); patchStudio({ speed: val }); };
-      speedBtns.set(val, b);
-      return b;
-    }),
-  );
+  // 7. Hybrid Layout & Tuning Controls
+  const alignBtns = new Map();
+  const alignRow = h('div', 'lyc-pills', ...[['center', 'Center'], ['left', 'Left']].map(([val, lbl]) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = lbl;
+    b.onclick = () => { haptic(); patchStudio({ align: val }); };
+    alignBtns.set(val, b);
+    return b;
+  }));
 
-  // Sliders (Dim + Size + Sync Offset)
-  const dimVal = h('span', '', '52%');
+  const headerBtn = document.createElement('button');
+  headerBtn.type = 'button'; headerBtn.className = 'lyc-toggle';
+  headerBtn.textContent = 'Track Pill: On';
+  headerBtn.onclick = () => { haptic(); patchStudio({ showHeader: !studioCache.showHeader }); };
+
+  const speedBtns = new Map();
+  const speedRow = h('div', 'lyc-pills', ...[['off', 'Still'], ['slow', 'Slow'], ['medium', 'Med'], ['fast', 'Fast']].map(([val, lbl]) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = lbl;
+    b.onclick = () => { haptic(); patchStudio({ speed: val }); };
+    speedBtns.set(val, b);
+    return b;
+  }));
+
+  const dimVal = h('span', '', '25%');
   const dimRange = document.createElement('input');
-  dimRange.type = 'range'; dimRange.min = '15'; dimRange.max = '85'; dimRange.step = '5'; dimRange.value = '52';
+  dimRange.type = 'range'; dimRange.min = '0'; dimRange.max = '85'; dimRange.step = '5'; dimRange.value = '25';
   dimRange.oninput = () => { dimVal.textContent = `${dimRange.value}%`; };
   dimRange.onchange = () => patchStudio({ dim: Number(dimRange.value) });
 
@@ -214,8 +298,7 @@ export function createPwaLyricsController(box, ctx) {
   const offVal = h('span', 'lyc-off-v', '0 ms');
   const mkOff = (lbl, delta, reset = false) => {
     const b = document.createElement('button');
-    b.type = 'button';
-    b.textContent = lbl;
+    b.type = 'button'; b.textContent = lbl;
     b.onclick = () => {
       haptic();
       const next = reset ? 0 : Math.max(-3000, Math.min(3000, (studioCache.offsetMs || 0) + delta));
@@ -223,54 +306,37 @@ export function createPwaLyricsController(box, ctx) {
     };
     return b;
   };
-  const offRow = h('div', 'lyc-off', mkOff('-250ms', -250), mkOff('0', 0, true), mkOff('+250ms', 250), offVal);
+  const offRow = h('div', 'lyc-off', mkOff('-250', -250), mkOff('0', 0, true), mkOff('+250', 250), offVal);
 
-  // Android screen push & lock bar
-  const statusEl = h('div', 'lyc-status', '');
-  const sendAndroid = async (params, msg) => {
-    statusEl.textContent = msg + '…';
-    try {
-      const r = await fetch(`${API}/browser/android-page?${new URLSearchParams(params)}`, {
-        method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'X-PhoneBox-Panel': '1' },
-      });
-      statusEl.textContent = r.ok ? msg + ' done.' : 'Could not reach Android.';
-    } catch (_) {
-      statusEl.textContent = 'Could not reach Android.';
-    }
-  };
-  const showBtn = document.createElement('button');
-  showBtn.type = 'button'; showBtn.className = 'lyc-act'; showBtn.textContent = 'Show on Android';
-  showBtn.onclick = () => { haptic(); sendAndroid({ page: ctx.page?.id || 'music' }, 'Opened Lyrics on Android'); };
+  const mixCard = h('div', 'lyc-card',
+    h('div', 'lyc-sec-head', h('span', '', 'Text Style'), h('small', '', 'Mix with any background')),
+    textGrid,
+    h('div', 'lyc-sec-head', h('span', '', 'Background Layer'), h('small', '', 'Edge-to-edge fullscreen')),
+    bgGrid,
+  );
 
-  let locked = false;
-  const lockBtn = document.createElement('button');
-  lockBtn.type = 'button'; lockBtn.className = 'lyc-act'; lockBtn.textContent = 'Lock & Hide Nav';
-  lockBtn.onclick = () => {
-    haptic();
-    locked = !locked;
-    lockBtn.classList.toggle('on', locked);
-    lockBtn.textContent = locked ? 'Locked (Nav Hidden)' : 'Lock & Hide Nav';
-    sendAndroid({ page: ctx.page?.id || 'music', lock: locked ? 'on' : 'off' }, locked ? 'Locked Android & hid nav' : 'Unlocked Android');
-  };
-
-  const controlsBox = h('div', 'lyc-tune',
+  const tuneCard = h('div', 'lyc-card',
+    h('div', 'lyc-row', h('label', '', 'Layout'), alignRow, headerBtn),
     h('div', 'lyc-row', h('label', '', 'Motion'), speedRow),
     h('div', 'lyc-row', h('label', '', 'Dim', dimVal), dimRange),
     h('div', 'lyc-row', h('label', '', 'Size', sizeVal), sizeRange),
     h('div', 'lyc-row', h('label', '', 'Sync'), offRow),
   );
 
-  const actionsBar = h('div', 'lyc-acts', showBtn, lockBtn);
-  box.append(mediaBar, modeGrid, canvasBox, controlsBox, actionsBar, statusEl, fileInput);
+  box.append(mediaBar, actionsBar, comboStrip, mixCard, canvasBox, tuneCard, statusEl, fileInput);
 
   let lastArt = '';
   const paintStudio = (st) => {
-    for (const [id, b] of modeBtns) b.classList.toggle('on', st.mode === id);
+    for (const [id, b] of textBtns) b.classList.toggle('on', st.textStyle === id);
+    for (const [id, b] of bgBtns) b.classList.toggle('on', st.bg === id);
+    for (const [id, b] of alignBtns) b.classList.toggle('on', st.align === id);
     for (const [id, b] of speedBtns) b.classList.toggle('on', st.speed === id);
+    headerBtn.classList.toggle('on', !!st.showHeader);
+    headerBtn.textContent = st.showHeader ? 'Header: On' : 'Header: Off';
     dimRange.value = String(st.dim); dimVal.textContent = `${st.dim}%`;
     sizeRange.value = String(st.fontScale); sizeVal.textContent = `${st.fontScale}%`;
     offVal.textContent = `${st.offsetMs > 0 ? '+' : ''}${st.offsetMs} ms`;
-    canvasBox.classList.toggle('active', st.mode === 'canvas');
+    canvasBox.classList.toggle('active', st.bg === 'canvas');
     const coverUrl = artUrlFor(media);
     slotEls.forEach(({ img, tag, clear }, i) => {
       const custom = st.photos[i];
@@ -313,16 +379,23 @@ export function createPwaLyricsController(box, ctx) {
   };
 }
 
-/** Android & Live-Preview 4-mode Lyrics Stage wrapper (Default | Brat | Wallpaper | 3-Photo Moving Canvas). */
+/** True Fullscreen Edge-to-Edge Hybrid Android Lyrics Stage (ZERO box/border/card frame!). */
 export function createAndroidLyricsStudio(box, ctx, createStandard, createBrat) {
   box.classList.add('w-lyrics-studio');
+  // Strip outer page padding so Lyrics takes 100% edge-to-edge fullscreen with zero box!
+  const markFullPage = () => {
+    const pageEl = box.closest('.page');
+    if (pageEl && (ctx.page?.widgets?.length || 1) === 1) pageEl.classList.add('page-lyrics-full');
+  };
+  markFullPage();
+  requestAnimationFrame(markFullPage);
 
-  // 3-Photo Moving Canvas backdrop (only visible in mode === 'canvas')
+  // Full-bleed Ambient & 3-Photo Moving Canvas backdrop
   const ambImg = document.createElement('img');
   ambImg.className = 'ly-canv-amb'; ambImg.alt = '';
   const photoImgs = [0, 1, 2].map((i) => {
     const img = document.createElement('img');
-    img.className = `ly-canv-img`;
+    img.className = 'ly-canv-img';
     img.alt = '';
     const card = h('div', `ly-canv-card ly-canv-p${i + 1}`, img);
     return { card, img };
@@ -331,17 +404,39 @@ export function createAndroidLyricsStudio(box, ctx, createStandard, createBrat) 
   const canvasLayer = h('div', 'ly-canvas-bg', ambImg, ...photoImgs.map((p) => p.card), scrim);
   canvasLayer.hidden = true;
 
-  const host = h('div', 'ly-studio-host');
-  box.append(canvasLayer, host);
+  // Floating minimal track pill (toggleable from PWA)
+  const pillArt = document.createElement('img');
+  pillArt.className = 'ly-tp-art'; pillArt.alt = '';
+  const pillTitle = h('span', 'ly-tp-title', '');
+  const pillArtist = h('span', 'ly-tp-artist', '');
+  const trackPill = h('div', 'ly-track-pill', pillArt, h('div', 'ly-tp-txt', pillTitle, pillArtist));
+  trackPill.hidden = true;
 
-  let activeMode = '';
+  const host = h('div', 'ly-studio-host');
+  box.append(canvasLayer, trackPill, host);
+
+  let activeEngine = '';
   let activeOffset = 0;
   let inner = null;
   let lastArtKey = '';
 
-  const syncCanvasPhotos = () => {
+  const syncTrackAndPhotos = () => {
     const st = studioCache;
     const coverUrl = artUrlFor(media);
+    // Floating track pill
+    const showPill = st.showHeader && !!media?.title;
+    trackPill.hidden = !showPill;
+    if (showPill) {
+      pillTitle.textContent = media.title || '';
+      pillArtist.textContent = media.artist || '';
+      if (coverUrl) {
+        if (pillArt.dataset.src !== coverUrl) { pillArt.dataset.src = coverUrl; pillArt.src = coverUrl; }
+        pillArt.hidden = false;
+      } else {
+        pillArt.hidden = true;
+      }
+    }
+    // Background photos (3-Photo Canvas or Ambient Blur)
     const ambSrc = st.photos[0] || coverUrl;
     if (ambSrc) {
       if (ambImg.dataset.src !== ambSrc) { ambImg.dataset.src = ambSrc; ambImg.src = ambSrc; }
@@ -349,9 +444,10 @@ export function createAndroidLyricsStudio(box, ctx, createStandard, createBrat) 
     } else {
       ambImg.hidden = true;
     }
+    const show3 = st.bg === 'canvas';
     photoImgs.forEach(({ card, img }, i) => {
       const src = st.photos[i] || coverUrl;
-      if (src) {
+      if (show3 && src) {
         if (img.dataset.src !== src) { img.dataset.src = src; img.src = src; }
         card.hidden = false;
       } else {
@@ -361,36 +457,41 @@ export function createAndroidLyricsStudio(box, ctx, createStandard, createBrat) 
   };
 
   const applyStudio = (st) => {
-    const mode = st.mode || 'default';
-    box.classList.remove('ly-mode-default', 'ly-mode-brat', 'ly-mode-wallpaper', 'ly-mode-canvas');
-    box.classList.add('ly-mode-' + mode);
+    const textStyle = st.textStyle || 'classic';
+    const bg = st.bg || 'wallpaper';
+    box.classList.remove(
+      'ly-bg-wallpaper', 'ly-bg-black', 'ly-bg-canvas', 'ly-bg-ambient',
+      'ly-text-classic', 'ly-text-brat', 'ly-text-focus',
+      'ly-align-center', 'ly-align-left'
+    );
+    box.classList.add('ly-bg-' + bg, 'ly-text-' + textStyle, 'ly-align-' + (st.align || 'center'));
     box.dataset.lySpeed = st.speed || 'medium';
-    box.style.setProperty('--ly-dim', String((st.dim ?? 52) / 100));
+    box.style.setProperty('--ly-dim', String((st.dim ?? 25) / 100));
     box.style.setProperty('--ly-scale', String((st.fontScale ?? 100) / 100));
-    canvasLayer.hidden = mode !== 'canvas';
-    if (mode === 'canvas') syncCanvasPhotos();
+
+    canvasLayer.hidden = !(bg === 'canvas' || bg === 'ambient');
+    syncTrackAndPhotos();
 
     const baseOffset = Number(ctx.o?.offset) || 0;
     const totalOffset = baseOffset + (Number(st.offsetMs) || 0);
-    const wantEngine = mode === 'brat' ? 'brat' : 'std';
-    const curEngine = activeMode === 'brat' ? 'brat' : (activeMode ? 'std' : '');
+    const wantEngine = textStyle === 'brat' ? 'brat' : 'std';
 
-    if (wantEngine !== curEngine || totalOffset !== activeOffset) {
+    if (wantEngine !== activeEngine || totalOffset !== activeOffset) {
       if (inner?.destroy) inner.destroy();
       host.replaceChildren();
       host.className = 'ly-studio-host';
-      activeMode = mode;
+      activeEngine = wantEngine;
       activeOffset = totalOffset;
       const mergedOpts = {
         ...ctx.o,
         lookup: true,
         plain: true,
         offset: totalOffset,
-        theme: mode === 'brat' ? 'brat' : 'default',
-        wallpaperOnly: mode === 'brat',
+        theme: textStyle === 'brat' ? 'brat' : 'default',
+        wallpaperOnly: textStyle === 'brat',
       };
       const innerCtx = { ...ctx, o: mergedOpts };
-      if (mode === 'brat') {
+      if (textStyle === 'brat') {
         host.classList.add('w', 'card', 'w-lyrics', 'brat');
         inner = createBrat(host, innerCtx);
       } else {
@@ -398,8 +499,6 @@ export function createAndroidLyricsStudio(box, ctx, createStandard, createBrat) 
         inner = createStandard(host, innerCtx);
       }
       inner?.update?.('state');
-    } else {
-      activeMode = mode;
     }
   };
 
@@ -411,14 +510,16 @@ export function createAndroidLyricsStudio(box, ctx, createStandard, createBrat) 
 
   return {
     update(kind) {
-      const ak = `${media?.artRev || ''}|${media?.title || ''}`;
+      const ak = `${media?.artRev || ''}|${media?.title || ''}|${media?.artist || ''}`;
       if (ak !== lastArtKey) {
         lastArtKey = ak;
-        if (studioCache.mode === 'canvas') syncCanvasPhotos();
+        syncTrackAndPhotos();
       }
       inner?.update?.(kind);
     },
     destroy() {
+      const pageEl = box.closest('.page');
+      if (pageEl) pageEl.classList.remove('page-lyrics-full');
       window.removeEventListener('phonebox-lyrics-studio', onStudioEvent);
       if (inner?.destroy) inner.destroy();
       inner = null;
