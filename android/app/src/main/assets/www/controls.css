@@ -161,6 +161,36 @@ html[data-theme="neumorphism"] .dev-servers .dev-card,html[data-theme="neumorphi
 .deck-app-output-options>button{overflow-wrap:anywhere}
 
 /* Listen controls the phone's media volume without consuming the hardware keys. */
+
+/* Studio Vertical Fader Mixer (IcePad-inspired layout in Pure OLED Black + White + Coral Muted) */
+.w-studio-mixer { padding:10px 14px 14px !important; gap:10px !important; background:rgba(6,6,8,.88) !important; backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); border:1px solid rgba(255,255,255,.12) !important; }
+.w-studio-mixer > .w-title { display:none !important; }
+.smx-hint { align-self:center; flex:none; display:inline-flex; align-items:center; gap:7px; padding:4px 12px; border-radius:999px; background:#0b0b0c; border:1px solid rgba(255,255,255,.13); font-size:11px; font-weight:600; color:#d4d4d8; letter-spacing:.01em; }
+.smx-hint i { width:7px; height:7px; border-radius:50%; background:#ffffff; flex:none; }
+.smx-strip { flex:1; min-height:0; display:flex; align-items:stretch; justify-content:space-evenly; gap:12px; overflow-x:auto; overflow-y:hidden; scrollbar-width:none; padding:2px 4px 4px; }
+.smx-strip::-webkit-scrollbar { display:none; }
+.smx-col { flex:0 0 88px; display:flex; flex-direction:column; align-items:center; gap:7px; min-height:0; user-select:none; -webkit-user-select:none; }
+.smx-ico-ring { padding:4px; border-radius:20px; border:1.5px solid rgba(255,255,255,.14); transition:border-color .16s ease, transform .14s ease; flex:none; }
+.smx-col.is-master .smx-ico-ring { border-color:rgba(255,255,255,.45); }
+.smx-col.muted .smx-ico-ring { border-color:#ef4444; }
+.smx-ico { width:56px; height:56px; border-radius:15px; border:0; background:#141417; color:#ffffff; display:grid; place-items:center; cursor:pointer; touch-action:manipulation; padding:0; transition:transform .12s ease, background-color .14s ease, opacity .14s ease; }
+.smx-ico.master { background:#ffffff; color:#000000; }
+.smx-ico:active { transform:scale(.93); }
+.smx-col.muted .smx-ico { opacity:.72; }
+.smx-mono { font-family:Manrope,system-ui,sans-serif; font-size:18px; font-weight:800; letter-spacing:-.03em; }
+.smx-name { max-width:86px; font-size:12px; font-weight:700; color:#f4f4f5; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-align:center; flex:none; }
+.smx-val { flex:none; min-width:52px; padding:3px 8px; border-radius:8px; background:#141417; border:1px solid rgba(255,255,255,.12); font-size:11.5px; font-weight:750; font-variant-numeric:tabular-nums; color:#ffffff; text-align:center; }
+.smx-col.muted .smx-val { background:rgba(239,68,68,.16); border-color:rgba(239,68,68,.55); color:#f87171; letter-spacing:.03em; }
+.smx-track { flex:1; min-height:76px; width:44px; display:flex; justify-content:center; padding:12px 0; box-sizing:border-box; cursor:ns-resize; touch-action:none; }
+.smx-rail { position:relative; width:11px; height:100%; border-radius:999px; background:rgba(255,255,255,.15); }
+.smx-fill { position:absolute; left:0; right:0; bottom:0; height:100%; border-radius:999px; background:#ffffff; transition:height 45ms linear; }
+.smx-col.dragging .smx-fill, .smx-col.dragging .smx-thumb { transition:none; }
+.smx-thumb { position:absolute; left:50%; bottom:100%; width:26px; height:26px; border-radius:50%; background:#ffffff; transform:translate(-50%, 50%); box-shadow:0 4px 14px rgba(0,0,0,.65); display:grid; place-items:center; transition:bottom 45ms linear, background-color .14s ease, transform .12s ease; }
+.smx-thumb i { width:7px; height:7px; border-radius:50%; background:#000000; display:block; }
+.smx-col.dragging .smx-thumb { transform:translate(-50%, 50%) scale(1.1); }
+.smx-col.muted .smx-fill { height:0% !important; }
+.smx-col.muted .smx-thumb { background:#ef4444; }
+.smx-col.muted .smx-thumb i { background:#ffffff; }
 .control-deck.w-pc-listen{padding:0;gap:0}
 .listen-body{display:flex;flex-direction:column;gap:8px;padding:9px 12px;min-height:0;min-width:0;flex:1}
 .w-pc-listen.has-widget-padding>.listen-body{padding:0}

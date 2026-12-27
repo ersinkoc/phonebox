@@ -275,7 +275,170 @@ function chooseAppOutput(box, row, outputs, widget) {
   dialog.showModal();
 }
 
+function mixerAppIconSvg(name, isMaster) {
+  if (isMaster) {
+    return '<svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg>';
+  }
+  const n = String(name || '').toLowerCase();
+  if (n.includes('spotify')) {
+    return '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M8 9.6c2.7-.8 5.9-.6 8.3.8M8.6 12.8c2.2-.6 4.8-.4 6.8.7M9.3 15.8c1.6-.4 3.5-.3 5 .5"/></svg>';
+  }
+  if (n.includes('discord')) {
+    return '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 12a1 1 0 1 0 0 .01M15 12a1 1 0 1 0 0 .01"/><path d="M7.5 7.5c3.5-1 5.5-1 9 0M7 16.5c3.5 1 6.5 1 10 0M15.5 17c0 1 1.5 3 2 3 1.5 0 2.833-1.667 3.5-3 .667-1.667.5-5.833-1.5-11.5-1.457-1.015-3-1.34-4.5-1.5l-1 2.5M8.5 17c0 1-1.356 3-1.832 3-1.429 0-2.698-1.667-3.333-3-.635-1.667-.476-5.833 1.428-11.5C6.151 4.485 7.545 4.16 9 4l1 2.5"/></svg>';
+  }
+  if (n.includes('steam')) {
+    return '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="15" cy="9" r="3"/><circle cx="7" cy="17" r="2.5"/><path d="M12.5 11.2L8.8 14.9M3 13l3.2 2.2"/></svg>';
+  }
+  if (n.includes('chrome') || n.includes('brave') || n.includes('edge') || n.includes('firefox') || n.includes('opera')) {
+    return '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8M12 3a13 13 0 0 1 0 18M12 3a13 13 0 0 0 0 18"/></svg>';
+  }
+  if (n.includes('system')) {
+    return '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M2 14h4M10 8h4M18 16h4"/></svg>';
+  }
+  if (n.includes('phonebox')) {
+    return '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="3"/><line x1="10" y1="18" x2="14" y2="18"/></svg>';
+  }
+  const initials = String(name || '?').replace(/[^A-Za-z0-9 ]/g, '').trim().split(/\s+/).map(s => s[0]).join('').slice(0, 2).toUpperCase() || '♪';
+  return `<span class="smx-mono">${initials}</span>`;
+}
+
+function studioMixerView(box, options) {
+  box.classList.add('w-studio-mixer');
+  const pill = h('div', 'smx-hint', h('i'), h('span', '', 'Drag a slider · tap an icon to mute'));
+  const strip = h('div', 'smx-strip');
+  box.append(pill, strip);
+  const cols = new Map();
+
+  function makeColumn(key, kind, isMaster) {
+    const iconBtn = document.createElement('button');
+    iconBtn.type = 'button';
+    iconBtn.className = 'smx-ico' + (isMaster ? ' master' : '');
+    const iconRing = h('div', 'smx-ico-ring', iconBtn);
+    const label = h('div', 'smx-name');
+    const badge = h('div', 'smx-val');
+    const fill = h('div', 'smx-fill');
+    const thumb = h('div', 'smx-thumb', h('i'));
+    const rail = h('div', 'smx-rail', fill, thumb);
+    const track = h('div', 'smx-track', rail);
+    const col = h('div', 'smx-col' + (isMaster ? ' is-master' : ''), iconRing, label, badge, track);
+
+    const state = {
+      key, kind, isMaster, col, iconBtn, label, badge, fill, thumb, track,
+      item: null, dragging: false, val: 100, muted: false, lastSend: 0, timer: 0,
+    };
+
+    const paintVisual = (v, m) => {
+      const pct = Math.max(0, Math.min(100, Math.round(v)));
+      state.val = pct;
+      state.muted = !!m;
+      col.classList.toggle('muted', !!m);
+      iconBtn.setAttribute('aria-pressed', String(!!m));
+      badge.textContent = m ? 'MUTED' : `${pct}%`;
+      const showPct = m ? 0 : pct;
+      fill.style.height = `${showPct}%`;
+      thumb.style.bottom = `${showPct}%`;
+    };
+
+    iconBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+    iconBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!state.item) return;
+      const nextMute = !state.muted;
+      paintVisual(state.val, nextMute);
+      deckCommand(kind, { id: state.item.id, muted: nextMute }).catch(() => {});
+    });
+
+    const pctFromEvent = (e) => {
+      const rect = rail.getBoundingClientRect();
+      if (rect.height <= 0) return state.val;
+      const ratio = 1 - (e.clientY - rect.top) / rect.height;
+      return Math.max(0, Math.min(100, Math.round(ratio * 100)));
+    };
+
+    const pushValue = (v, immediate = false) => {
+      if (!state.item) return;
+      const now = performance.now();
+      clearTimeout(state.timer);
+      const fire = () => {
+        state.lastSend = performance.now();
+        deckCommand(kind, { id: state.item.id, value: v, muted: false }).catch(() => {});
+      };
+      if (immediate || now - state.lastSend >= 65) fire();
+      else state.timer = setTimeout(fire, 65);
+    };
+
+    track.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+      state.dragging = true;
+      col.classList.add('dragging');
+      try { track.setPointerCapture(e.pointerId); } catch (_) {}
+      const v = pctFromEvent(e);
+      paintVisual(v, false);
+      pushValue(v, false);
+    });
+    track.addEventListener('pointermove', (e) => {
+      if (!state.dragging) return;
+      e.stopPropagation();
+      const v = pctFromEvent(e);
+      if (v !== state.val || state.muted) {
+        paintVisual(v, false);
+        pushValue(v, false);
+      }
+    });
+    const endDrag = (e) => {
+      if (!state.dragging) return;
+      e.stopPropagation();
+      state.dragging = false;
+      col.classList.remove('dragging');
+      try { track.releasePointerCapture(e.pointerId); } catch (_) {}
+      pushValue(state.val, true);
+    };
+    track.addEventListener('pointerup', endDrag);
+    track.addEventListener('pointercancel', endDrag);
+
+    state.paintVisual = paintVisual;
+    return state;
+  }
+
+  return data => {
+    if (!data.audio?.available) { empty(strip, data.audio?.error || tp('Audio is unavailable on this computer')); return; }
+    const devices = (data.audio.devices || []).filter(d => d.direction === 'output' && !d.hidden);
+    const masterDev = devices.find(d => d.default || d.isDefault) || devices[0];
+    let sessions = (data.audio.sessions || []).filter(listed);
+    const wanted = [options.application].flat().filter(a => typeof a === 'string' && a).map(a => a.toLowerCase());
+    if (wanted.length) sessions = sessions.filter(d => [d.name, d.processName].some(n => wanted.some(w => n?.toLowerCase().includes(w))));
+
+    const list = [];
+    if (masterDev) list.push({ key: 'master:' + masterDev.id, kind: 'device', isMaster: true, item: masterDev, title: 'Master' });
+    for (const s of sessions) list.push({ key: 'app:' + s.id, kind: 'session', isMaster: false, item: s, title: s.name || s.processName || s.id });
+
+    if (!list.length) { empty(strip, tp('Start an application and play audio')); return; }
+
+    const activeKeys = new Set();
+    const nodes = list.map(entry => {
+      activeKeys.add(entry.key);
+      let c = cols.get(entry.key);
+      if (!c) {
+        c = makeColumn(entry.key, entry.kind, entry.isMaster);
+        cols.set(entry.key, c);
+      }
+      c.item = entry.item;
+      if (c.label.textContent !== entry.title) {
+        c.label.textContent = entry.title;
+        c.iconBtn.setAttribute('aria-label', 'Mute ' + entry.title);
+        c.iconBtn.innerHTML = mixerAppIconSvg(entry.title, entry.isMaster);
+      }
+      if (!c.dragging) c.paintVisual(entry.item.volume ?? 100, !!entry.item.muted);
+      return c.col;
+    });
+    for (const k of [...cols.keys()]) if (!activeKeys.has(k)) cols.delete(k);
+    strip.replaceChildren(...nodes);
+  };
+}
+
 function audioView(box, options, mode, widget) {
+  if (mode === 'apps' && options.routeOutput !== true) return studioMixerView(box, options);
   const bigMic = mode === 'mic' && options.layout === 'big';
   const root = h('div', `deck-list ${options.layout === 'vertical' ? 'deck-vertical' : ''}${bigMic ? ' deck-mic-big-list' : ''}`);
   box.append(root);

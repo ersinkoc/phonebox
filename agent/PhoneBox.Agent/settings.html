@@ -939,20 +939,29 @@ body:not(.show-all-nav) #crumb { display: none; }
 .mx-out-btn { border: 1px solid rgba(255,255,255,.12); background: #141417; color: #a1a1aa; border-radius: 9px; padding: 6px 12px; font-size: 12.5px; font-weight: 650; cursor: pointer; transition: background-color .12s, color .12s, border-color .12s; }
 .mx-out-btn:hover { color: #f4f4f5; border-color: rgba(255,255,255,.24); }
 .mx-out-btn.on { background: #ffffff; color: #000000; border-color: #ffffff; font-weight: 750; }
-.mx-master { padding: 12px 14px; border-radius: 12px; background: #050506; border: 1px solid rgba(255,255,255,.14); display: grid; gap: 8px; }
-.mx-apps { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
-.mx-ch { padding: 11px 12px; border-radius: 12px; background: #050506; border: 1px solid rgba(255,255,255,.10); display: grid; gap: 8px; transition: border-color .12s; }
-.mx-ch:hover { border-color: rgba(255,255,255,.22); }
-.mx-ch.muted { opacity: .62; }
-.mx-ch-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
-.mx-ch-name { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mx-ch-val { font-size: 13px; font-weight: 750; font-variant-numeric: tabular-nums; color: #f4f4f5; min-width: 36px; text-align: right; }
-.mx-ch-row { display: flex; align-items: center; gap: 8px; }
-.mx-ch-row input[type="range"] { flex: 1; min-width: 0; accent-color: #ffffff; height: 22px; }
-.mx-mute { border: 1px solid rgba(255,255,255,.14); background: #141417; color: #f4f4f5; border-radius: 8px; padding: 4px 9px; font-size: 11.5px; font-weight: 700; cursor: pointer; flex: none; }
-.mx-mute.on { background: #ffffff; color: #000000; border-color: #ffffff; }
-.mx-peak { height: 4px; border-radius: 999px; background: #141417; overflow: hidden; }
-.mx-peak i { display: block; height: 100%; width: 0%; background: #ffffff; border-radius: 999px; transition: width 110ms linear; }
+.mx-hint { align-self: center; display: inline-flex; align-items: center; gap: 7px; padding: 4px 12px; border-radius: 999px; background: #050506; border: 1px solid rgba(255,255,255,.12); font-size: 11.5px; font-weight: 600; color: #a1a1aa; }
+.mx-hint i { width: 7px; height: 7px; border-radius: 50%; background: #ffffff; display: block; }
+.mx-faders { display: flex; align-items: stretch; justify-content: flex-start; gap: 18px; overflow-x: auto; padding: 14px 12px 16px; border-radius: 14px; background: #050506; border: 1px solid rgba(255,255,255,.08); min-height: 310px; }
+.mx-col { flex: 0 0 92px; display: flex; flex-direction: column; align-items: center; gap: 9px; user-select: none; }
+.mx-ico-ring { padding: 4px; border-radius: 20px; border: 1.5px solid rgba(255,255,255,.14); transition: border-color .15s; }
+.mx-col.is-master .mx-ico-ring { border-color: rgba(255,255,255,.45); }
+.mx-col.muted .mx-ico-ring { border-color: #ef4444; }
+.mx-ico { width: 58px; height: 58px; border-radius: 15px; border: 0; background: #141417; color: #ffffff; display: grid; place-items: center; cursor: pointer; padding: 0; transition: transform .12s, opacity .14s; }
+.mx-ico.master { background: #ffffff; color: #000000; }
+.mx-ico:active { transform: scale(.93); }
+.mx-col.muted .mx-ico { opacity: .72; }
+.mx-mono { font-size: 18px; font-weight: 800; letter-spacing: -.03em; }
+.mx-col-name { max-width: 90px; font-size: 12.5px; font-weight: 700; color: #f4f4f5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
+.mx-col-val { min-width: 54px; padding: 3px 9px; border-radius: 8px; background: #141417; border: 1px solid rgba(255,255,255,.12); font-size: 12px; font-weight: 750; font-variant-numeric: tabular-nums; color: #ffffff; text-align: center; }
+.mx-col.muted .mx-col-val { background: rgba(239,68,68,.16); border-color: rgba(239,68,68,.55); color: #f87171; }
+.mx-track { flex: 1; min-height: 150px; width: 44px; display: flex; justify-content: center; padding: 14px 0; cursor: ns-resize; touch-action: none; }
+.mx-rail { position: relative; width: 12px; height: 100%; border-radius: 999px; background: rgba(255,255,255,.15); }
+.mx-fill { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 999px; background: #ffffff; }
+.mx-thumb { position: absolute; left: 50%; width: 28px; height: 28px; border-radius: 50%; background: #ffffff; transform: translate(-50%, 50%); box-shadow: 0 4px 14px rgba(0,0,0,.65); display: grid; place-items: center; }
+.mx-thumb i { width: 8px; height: 8px; border-radius: 50%; background: #000000; display: block; }
+.mx-col.muted .mx-fill { height: 0% !important; }
+.mx-col.muted .mx-thumb { background: #ef4444; }
+.mx-col.muted .mx-thumb i { background: #ffffff; }
 
 .spk-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 10px; }
 .spk-badge { font-size: 11.5px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: var(--panel-2); color: var(--muted); border: 1px solid var(--line); }
@@ -1118,11 +1127,11 @@ body:not(.show-all-nav) #crumb { display: none; }
       <div class="mx-card">
         <div class="mx-head">
           <h3>Windows Audio Mixer</h3>
+          <span class="mx-hint"><i></i>Drag a slider · tap an icon to mute</span>
           <span class="spk-badge" id="mxAppCount">0 apps</span>
         </div>
         <div class="mx-outputs" id="mxOutputs"></div>
-        <div class="mx-master" id="mxMaster"><span class="hint" style="margin:0">Loading master output…</span></div>
-        <div class="mx-apps" id="mxApps"><p class="hint" style="margin:0">Loading app sessions…</p></div>
+        <div class="mx-faders" id="mxApps"><p class="hint" style="margin:auto">Loading audio mixer…</p></div>
       </div>
       <div class="mx-card">
         <div class="mx-head">
@@ -13602,56 +13611,78 @@ async function pollStudioMixer() {
     renderStudioMixer(data?.audio || {});
   } catch (_) {}
 }
+function mxIconHtml(name, isMaster) {
+  if (isMaster) return '<svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg>';
+  const n = String(name || '').toLowerCase();
+  if (n.includes('spotify')) return '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M8 9.6c2.7-.8 5.9-.6 8.3.8M8.6 12.8c2.2-.6 4.8-.4 6.8.7M9.3 15.8c1.6-.4 3.5-.3 5 .5"/></svg>';
+  if (n.includes('discord')) return '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 12a1 1 0 1 0 0 .01M15 12a1 1 0 1 0 0 .01"/><path d="M7.5 7.5c3.5-1 5.5-1 9 0M7 16.5c3.5 1 6.5 1 10 0M15.5 17c0 1 1.5 3 2 3 1.5 0 2.833-1.667 3.5-3 .667-1.667.5-5.833-1.5-11.5-1.457-1.015-3-1.34-4.5-1.5l-1 2.5M8.5 17c0 1-1.356 3-1.832 3-1.429 0-2.698-1.667-3.333-3-.635-1.667-.476-5.833 1.428-11.5C6.151 4.485 7.545 4.16 9 4l1 2.5"/></svg>';
+  if (n.includes('steam')) return '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="15" cy="9" r="3"/><circle cx="7" cy="17" r="2.5"/><path d="M12.5 11.2L8.8 14.9M3 13l3.2 2.2"/></svg>';
+  if (n.includes('chrome') || n.includes('brave') || n.includes('edge') || n.includes('firefox')) return '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8M12 3a13 13 0 0 1 0 18M12 3a13 13 0 0 0 0 18"/></svg>';
+  if (n.includes('system')) return '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M2 14h4M10 8h4M18 16h4"/></svg>';
+  if (n.includes('phonebox')) return '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="3"/><line x1="10" y1="18" x2="14" y2="18"/></svg>';
+  const ini = String(name || '?').replace(/[^A-Za-z0-9 ]/g, '').trim().split(/\s+/).map(s => s[0]).join('').slice(0, 2).toUpperCase() || '♪';
+  return `<span class="mx-mono">${ini}</span>`;
+}
 function renderStudioMixer(audio) {
   const outputs = (audio.devices || []).filter((d) => d.direction === 'output' && !d.hidden);
-  const defOut = outputs.find((d) => d.isDefault) || outputs[0];
-  const outEl = $('mxOutputs'), masEl = $('mxMaster'), appsEl = $('mxApps'), cntEl = $('mxAppCount');
+  const defOut = outputs.find((d) => d.isDefault || d.default) || outputs[0];
+  const outEl = $('mxOutputs'), appsEl = $('mxApps'), cntEl = $('mxAppCount');
   if (outEl) {
     outEl.replaceChildren(...outputs.map((d) =>
-      h('button', { type: 'button', class: 'mx-out-btn' + (d.isDefault ? ' on' : ''), onclick: () => mxCmd('default', { id: d.id, op: 'all' }) }, d.name || d.id)));
-  }
-  if (masEl) {
-    if (!defOut) {
-      masEl.replaceChildren(h('span', { class: 'hint', style: { margin: 0 } }, 'No active output device detected.'));
-    } else {
-      const val = h('span', { class: 'mx-ch-val' }, defOut.muted ? 'Muted' : `${defOut.volume}%`);
-      const peak = Math.min(100, Math.round((defOut.peak || 0) * 100));
-      const rng = h('input', { type: 'range', min: 0, max: 100, value: defOut.volume ?? 100,
-        onpointerdown: () => { mxDragging = true; },
-        onpointerup: () => { mxDragging = false; },
-        oninput: (e) => { val.textContent = `${e.target.value}%`; },
-        onchange: (e) => { mxDragging = false; mxCmd('device', { id: defOut.id, value: Number(e.target.value), muted: false }); } });
-      masEl.replaceChildren(
-        h('div', { class: 'mx-ch-top' }, h('span', { class: 'mx-ch-name' }, `Master · ${defOut.name || 'Output'}`), val),
-        h('div', { class: 'mx-ch-row' },
-          h('button', { type: 'button', class: 'mx-mute' + (defOut.muted ? ' on' : ''), onclick: () => mxCmd('device', { id: defOut.id, muted: !defOut.muted }) }, defOut.muted ? 'Unmute' : 'Mute'),
-          rng),
-        h('div', { class: 'mx-peak' }, h('i', { style: { width: `${peak}%` } })));
-    }
+      h('button', { type: 'button', class: 'mx-out-btn' + ((d.isDefault || d.default) ? ' on' : ''), onclick: () => mxCmd('default', { id: d.id, op: 'all' }) }, d.name || d.id)));
   }
   const sessions = Array.isArray(audio.sessions) ? audio.sessions : [];
   if (cntEl) cntEl.textContent = `${sessions.length} ${sessions.length === 1 ? 'app' : 'apps'}`;
-  if (appsEl) {
-    if (!sessions.length) {
-      appsEl.replaceChildren(h('p', { class: 'hint', style: { margin: 0 } }, 'No apps are playing audio right now.'));
-      return;
-    }
-    appsEl.replaceChildren(...sessions.map((s) => {
-      const val = h('span', { class: 'mx-ch-val' }, s.muted ? 'Muted' : `${s.volume}%`);
-      const peak = Math.min(100, Math.round((s.peak || 0) * 100));
-      const rng = h('input', { type: 'range', min: 0, max: 100, value: s.volume ?? 100,
-        onpointerdown: () => { mxDragging = true; },
-        onpointerup: () => { mxDragging = false; },
-        oninput: (e) => { val.textContent = `${e.target.value}%`; },
-        onchange: (e) => { mxDragging = false; mxCmd('session', { id: s.id, value: Number(e.target.value), muted: false }); } });
-      return h('div', { class: 'mx-ch' + (s.muted ? ' muted' : '') },
-        h('div', { class: 'mx-ch-top' }, h('span', { class: 'mx-ch-name', title: s.name || s.id }, s.name || s.id), val),
-        h('div', { class: 'mx-ch-row' },
-          h('button', { type: 'button', class: 'mx-mute' + (s.muted ? ' on' : ''), onclick: () => mxCmd('session', { id: s.id, muted: !s.muted }) }, s.muted ? 'Unmute' : 'Mute'),
-          rng),
-        h('div', { class: 'mx-peak' }, h('i', { style: { width: `${peak}%` } })));
-    }));
+  if (!appsEl) return;
+  const entries = [];
+  if (defOut) entries.push({ kind: 'device', isMaster: true, id: defOut.id, name: 'Master', volume: defOut.volume ?? 100, muted: !!defOut.muted });
+  for (const s of sessions) entries.push({ kind: 'session', isMaster: false, id: s.id, name: s.name || s.id, volume: s.volume ?? 100, muted: !!s.muted });
+  if (!entries.length) {
+    appsEl.replaceChildren(h('p', { class: 'hint', style: { margin: 'auto' } }, 'No active audio devices or apps playing right now.'));
+    return;
   }
+  appsEl.replaceChildren(...entries.map((e) => {
+    const ico = h('button', { type: 'button', class: 'mx-ico' + (e.isMaster ? ' master' : ''), title: `Mute ${e.name}` });
+    ico.innerHTML = mxIconHtml(e.name, e.isMaster);
+    const val = h('div', { class: 'mx-col-val' }, e.muted ? 'MUTED' : `${e.volume}%`);
+    const fill = h('div', { class: 'mx-fill', style: { height: `${e.muted ? 0 : e.volume}%` } });
+    const thumb = h('div', { class: 'mx-thumb', style: { bottom: `${e.muted ? 0 : e.volume}%` } }, h('i'));
+    const rail = h('div', { class: 'mx-rail' }, fill, thumb);
+    const track = h('div', { class: 'mx-track' }, rail);
+    const col = h('div', { class: 'mx-col' + (e.isMaster ? ' is-master' : '') + (e.muted ? ' muted' : '') },
+      h('div', { class: 'mx-ico-ring' }, ico),
+      h('div', { class: 'mx-col-name', title: e.name }, e.name),
+      val, track);
+    let curVol = e.volume, curMuted = e.muted;
+    const paint = (v, m) => {
+      curVol = Math.max(0, Math.min(100, Math.round(v))); curMuted = !!m;
+      col.classList.toggle('muted', curMuted);
+      val.textContent = curMuted ? 'MUTED' : `${curVol}%`;
+      const p = curMuted ? 0 : curVol;
+      fill.style.height = `${p}%`; thumb.style.bottom = `${p}%`;
+    };
+    ico.onclick = () => { paint(curVol, !curMuted); mxCmd(e.kind, { id: e.id, muted: curMuted }); };
+    let dragging = false, lastPush = 0;
+    const pct = (ev) => { const r = rail.getBoundingClientRect(); return r.height > 0 ? Math.max(0, Math.min(100, Math.round((1 - (ev.clientY - r.top) / r.height) * 100))) : curVol; };
+    track.onpointerdown = (ev) => {
+      ev.preventDefault(); dragging = true; mxDragging = true;
+      try { track.setPointerCapture(ev.pointerId); } catch (_) {}
+      paint(pct(ev), false);
+    };
+    track.onpointermove = (ev) => {
+      if (!dragging) return;
+      const v = pct(ev); paint(v, false);
+      if (performance.now() - lastPush > 70) { lastPush = performance.now(); mxCmd(e.kind, { id: e.id, value: v, muted: false }); }
+    };
+    const end = (ev) => {
+      if (!dragging) return;
+      dragging = false; mxDragging = false;
+      try { track.releasePointerCapture(ev.pointerId); } catch (_) {}
+      mxCmd(e.kind, { id: e.id, value: curVol, muted: false });
+    };
+    track.onpointerup = end; track.onpointercancel = end;
+    return col;
+  }));
 }
 function buildSpeakerRows(devices) {
   if (!devices.length) {
