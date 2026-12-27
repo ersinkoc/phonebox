@@ -120,7 +120,11 @@ public sealed class PipeWireMicTests : IDisposable
         File.Delete(PhoneDeviceSetup.ManagedServerPath(store));
         File.WriteAllBytes(Path.Combine(_dir, "scrcpy-server"), server);
         Assert.True((await Run(null)).Ok);
-        Assert.Equal(1, fetched);
+        Assert.Equal((1, null), (fetched, store.Get().PhoneMic.ServerPath));
+        // with a broken one in the place that comes first, it is named, or the mic would take the broken one
+        File.WriteAllBytes(PhoneDeviceSetup.ManagedServerPath(store), [9]);
+        Assert.True((await Run(null)).Ok);
+        Assert.Equal((1, Path.Combine(_dir, "scrcpy-server")), (fetched, store.Get().PhoneMic.ServerPath));
     }
 }
 #endif
