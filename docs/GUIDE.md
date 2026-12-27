@@ -860,9 +860,9 @@ next to your settings, readable by your user only; it is never shown and never s
 deletes it here; the bridge itself keeps PhoneBox in its own list of apps. A **Connect** that fails after the press of the
 button, or connecting another bridge, can leave an entry there too; you can remove them in the Hue app.
 
-Color lamps, and RGB devices of OpenRGB (below), also have a row of **colors** when the control option is on: a tap gives the
-whole light that color and switches it on. **White** on a Hue lamp that has its own white uses that one, at 4000 K. A color set
-elsewhere has no mark in the row.
+Color lamps, and RGB devices of OpenRGB (below) with a Direct, Custom or Static mode, also have a row of **colors** when the
+control option is on: a tap gives the whole light that color and switches it on. **White** on a Hue lamp that has its own white
+uses that one, at 4000 K. A light that shows any other color has no mark in the row.
 
 For the **RGB devices of this computer** (keyboard, memory, fans...), PhoneBox uses [OpenRGB](https://openrgb.org) 0.9 or newer:
 start its SDK server (**SDK Server** tab), then turn on **Read OpenRGB on this computer** in the same card. The port is 6742
