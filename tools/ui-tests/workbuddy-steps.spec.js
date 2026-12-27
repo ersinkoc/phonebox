@@ -60,9 +60,11 @@ test('full: every step with its state and name under the meta line', async ({ pa
   await expect(row.locator('.sess-main .sess-steps-list .sess-step')).toHaveCount(3);
   await expect(row.locator('.sess-step.completed .sess-step-subject')).toHaveText('Read the spreadsheet');
   await expect(row.locator('.sess-step.pending .sess-step-subject')).toHaveText('Write the summary');
-  const meta = await row.locator('.sess-meta').boundingBox();
-  const list = await row.locator('.sess-steps-list').boundingBox();
-  expect(list.y).toBeGreaterThanOrEqual(meta.y + meta.height - 1);
+  // both in one go, and again if the row is being drawn anew just then
+  await expect.poll(() => page.evaluate(() => {
+    const [meta, list] = ['.sess-meta', '.sess-steps-list'].map((s) => document.querySelector(`button.sess ${s}`)?.getBoundingClientRect());
+    return !!meta?.height && !!list?.height && list.top >= meta.bottom - 1;
+  })).toBe(true);
 });
 
 test('full: the running step is named on the meta line only when the list sent does not hold it', async ({ page }) => {
