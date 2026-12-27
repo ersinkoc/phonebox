@@ -23,7 +23,7 @@ public sealed class OpenRgbTests
         public readonly string Name = name, Serial = serial;
         public int Active = active;
         public uint[] Leds = leds;
-        public readonly Mode[] Modes = modes;
+        public Mode[] Modes = modes;
 
         public byte[] Bytes()
         {
@@ -364,6 +364,47 @@ public sealed class OpenRgbTests
     }
 
     [Fact]
+    public async Task AModeChosenInOpenRgbMeanwhileIsLeftAlone()
+    {
+        using var f = new Fixture();
+        var keyboard = f.Server.Devices[0];
+        keyboard.Active = 1; // Rainbow
+        keyboard.Modes = [.. keyboard.Modes, new Mode("Wave", 0)];
+        await f.Ready();
+        var written = false;
+        f.Server.Asked = id => { if (written) keyboard.Active = 2; written |= id == 1050; };
+        Assert.Equal(LightsMonitor.NotTaken, await Paint(f, "Keyboard", "blue"));
+        Assert.Equal((2, 2), (keyboard.Active, f.Server.Calls.Count));
+    }
+
+    [Fact]
+    public async Task ADarkDeviceThatTookNoColorCanStillBeSwitchedOn()
+    {
+        using var f = new Fixture();
+        f.Server.Devices[0].Active = 1; // Rainbow
+        await f.Ready();
+        Assert.Null(await f.Switch("Keyboard", false));
+        await CutOffAfterTheColor(f, "Keyboard", "blue", ignore: true);
+        Assert.Null(await f.Switch("Keyboard", true));
+        Assert.Equal(1, f.Server.Devices[0].Active);
+    }
+
+    /// <summary>The connection ends after the color, before it is read again; then it is back.</summary>
+    private static async Task CutOffAfterTheColor(Fixture f, string name, string color, bool ignore)
+    {
+        var written = false;
+        f.Server.Raw = id => { if (written) return []; written = id == 1050; return null; };
+        f.Server.Ignore = ignore;
+        Assert.Equal(LightsMonitor.NotTaken, await Paint(f, name, color));
+        (f.Server.Raw, f.Server.Ignore) = (null, false);
+        foreach (var on in new[] { false, true }) // off and on in Settings: read again now, not after the wait of a failure
+        {
+            f.Write(enabled: on);
+            await f.Monitor.PollOnce(default);
+        }
+    }
+
+    [Fact]
     public async Task AColorWhoseReadingFailedIsWhatComesBack()
     {
         using var f = new Fixture();
@@ -373,15 +414,7 @@ public sealed class OpenRgbTests
         f.Server.IgnoreLeds = true;
         Assert.Equal(LightsMonitor.NotTaken, await f.Switch("Keyboard", false));
         f.Server.IgnoreLeds = false;
-        var written = false;
-        f.Server.Raw = id => { if (written) return []; written = id == 1050; return null; }; // the connection ends after the color
-        Assert.Equal(LightsMonitor.NotTaken, await Paint(f, "Keyboard", "red"));
-        f.Server.Raw = null;
-        foreach (var on in new[] { false, true }) // off and on in Settings: read again now, not after the wait of a failure
-        {
-            f.Write(enabled: on);
-            await f.Monitor.PollOnce(default);
-        }
+        await CutOffAfterTheColor(f, "Keyboard", "red", ignore: false);
         Assert.Null(await f.Switch("Keyboard", false));
         Assert.Null(await f.Switch("Keyboard", true));
         Assert.Equal((0, "red"), (f.Server.Devices[0].Active, f.Row("Keyboard").Color));
