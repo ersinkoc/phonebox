@@ -84,17 +84,27 @@ public sealed class BatteryDeviceIdsTests : IDisposable
     }
 
     [Fact]
-    public async Task AKeyThatAnotherProgramHoldsForAMomentIsReadAfterThat()
+    public void AKeyThatAnotherProgramHoldsForAMomentIsReadAfterThat()
     {
         var id = Start().ForPanel(Mouse).Id;
         Assert.NotNull(id);
-        Task<string?> read;
+        var held = File.Open(KeyPath, FileMode.Open, FileAccess.Read, FileShare.None);
+        var pauses = 0;
+        Assert.Equal(id, new BatteryDeviceIds(_directory.FullName, () => { if (++pauses == 2) held.Dispose(); }).ForPanel(Mouse).Id);
+        Assert.Equal(2, pauses);
+    }
+
+    [Fact]
+    public void AKeyThatStaysHeldGivesNoIdAndADamagedOneIsNotTriedAgain()
+    {
+        Assert.NotNull(Start().ForPanel(Mouse).Id);
+        var pauses = 0;
         using (File.Open(KeyPath, FileMode.Open, FileAccess.Read, FileShare.None))
-        {
-            read = Task.Run(() => Start().ForPanel(Mouse).Id);
-            await Task.Delay(75);
-        }
-        Assert.Equal(id, await read);
+            Assert.Null(new BatteryDeviceIds(_directory.FullName, () => pauses++).ForPanel(Mouse).Id);
+        Assert.Equal(5, pauses);
+        using (var file = File.OpenWrite(KeyPath)) file.SetLength(1);
+        Assert.Null(new BatteryDeviceIds(_directory.FullName, () => pauses++).ForPanel(Mouse).Id);
+        Assert.Equal(5, pauses);
     }
 
     [Fact]
