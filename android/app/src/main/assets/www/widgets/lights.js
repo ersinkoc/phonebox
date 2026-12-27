@@ -22,11 +22,11 @@ W.lights = {
     const busy = (id) => sent.get(id) > 0;
     let shown = '';
 
-    const send = async (light, field, value) => {
+    const send = async (light, field, value, target = rows.get(light)?.target) => {
       haptic();
       sent.set(light, (sent.get(light) || 0) + 1);
       try {
-        const q = new URLSearchParams({ widget: `${page.id}/${w.id}`, [field]: String(value) });
+        const q = new URLSearchParams({ widget: `${page.id}/${w.id}`, [field]: String(value), target: target || '' });
         await api(`/lights/set/${encodeURIComponent(light)}?${q}`, 'POST', 10000); // a light that is off the network takes the agent a few seconds
       } catch (e) {
         toast(e.status === 429 ? tp('Too many taps. Try again in a moment.') : t(e.status ? 'w.lights.refused' : 'panel.pcNoAnswer'), 'err');
@@ -38,12 +38,24 @@ W.lights = {
       const input = h('input', 'lt-range ' + field), value = h('span', 'lt-value'), [min, max, step] = RANGES[field];
       Object.assign(input, { type: 'range', min, max, step });
       input.setAttribute('aria-label', t('w.lights.' + field));
-      const s = { el: h('div', 'lt-slider', input, value), held: false };
+      const s = { el: h('div', 'lt-slider', input, value), held: false, from: undefined };
+      let finger;
       const label = () => { value.textContent = show[field](+input.value); input.setAttribute('aria-valuetext', value.textContent); };
-      input.addEventListener('pointerdown', () => { s.held = true; });
-      for (const end of ['pointerup', 'pointercancel']) input.addEventListener(end, () => { s.held = false; });
+      // window: a finger or mouse let go beside the slider ends the drag too
+      const ends = ['pointerup', 'pointercancel'], end = (e) => {
+        if (e.pointerId !== finger) return;
+        s.held = false;
+        for (const type of ends) removeEventListener(type, end, true);
+      };
+      // a drag is for the light it began on
+      input.addEventListener('pointerdown', (e) => {
+        if (s.held) return; // a second finger
+        s.held = true; s.from = rows.get(light)?.target; finger = e.pointerId;
+        for (const type of ends) addEventListener(type, end, true);
+      });
+      input.addEventListener('keydown', () => { if (!s.held) s.from = undefined; });
       input.addEventListener('input', label);
-      input.addEventListener('change', () => { s.held = false; send(light, field, +input.value); });
+      input.addEventListener('change', () => { send(light, field, +input.value, s.from); if (!s.held) s.from = undefined; });
       s.set = (v) => { s.el.hidden = v == null; if (v != null && !s.held) { input.value = v; label(); } };
       return s;
     };
@@ -57,6 +69,7 @@ W.lights = {
     };
     const draw = (l) => {
       const r = rows.get(l.id), ok = l.state === 'connected';
+      r.target = l.target; // goes back with a change: the agent refuses it once this is another light
       r.on = ok ? l.on : null;
       r.name.textContent = l.name;
       r.state.textContent = l.state === 'error' ? t(ERR(l.errorKind)) : !ok ? t('panel.connecting')
@@ -70,7 +83,8 @@ W.lights = {
     const render = (a) => {
       if (!a) return say('w.unavailable');
       if (!a.enabled) return say('w.lights.turnOn');
-      if (!a.lights.length) return say('w.lights.none');
+      // configured, but none for this phone: a widget not saved yet, or a name no light has
+      if (!a.lights.length) return say(!a.configured ? 'w.lights.none' : want ? 'w.lights.notFound' : 'w.loading');
       const list = a.lights.filter((l) => !want || l.name.toLowerCase() === want), key = JSON.stringify(list.map((l) => l.id));
       if (!list.length) return say('w.lights.notFound');
       const fresh = key !== shown;

@@ -22,10 +22,10 @@ public sealed class LightsTests
         public Func<HttpRequestMessage, HttpResponseMessage>? Override;
         public string Lights = KeyLight;
 
-        public Fixture(bool enabled = true, bool control = true, string light = "", bool page = true)
+        public Fixture(bool enabled = true, bool control = true, string light = "", bool page = true, bool cached = false)
         {
             Write(enabled, control, light, page);
-            Config = new ConfigStore(_file);
+            Config = new ConfigStore(_file, cached ? TimeSpan.FromHours(1) : TimeSpan.Zero);
             Monitor = new(Config, NullLogger<LightsMonitor>.Instance, new HttpClient(this, false)) { PollEvery = TimeSpan.Zero };
         }
 
@@ -34,13 +34,15 @@ public sealed class LightsTests
             File.WriteAllText(_file, JsonSerializer.Serialize(new
             {
                 lights = new { enabled, elgato = new[] { new { name = "Left", host, port = 9123 }, new { name = "Right", host = "192.168.1.31", port = 9123 } } },
+                phones = new[] { new { id = "hall", name = "Hall", pages = new[] { "home" } } },
                 pages = new object[] { new { id = "home", title = "Home", widgets = Array.Empty<object>() }, new { id = "desk", title = "Desk", enabled = page, widgets = new[] { new { id = "l1", type = "lights", x = 0, y = 0, w = 4, h = 3, options = new { control, light } } } } },
             }));
             File.SetLastWriteTimeUtc(_file, DateTime.UtcNow.AddSeconds(Interlocked.Increment(ref _writes)));
         }
 
         public Task<LightsMonitor.Refusal?> Set(string id, bool? on = null, int? brightness = null, int? temperature = null, string? widget = "desk/l1") =>
-            Monitor.Set(null, widget, id, on, brightness, temperature, new ValueRateGate(), default);
+            Monitor.Set(null, widget, id, on, brightness, temperature, Target(id), new ValueRateGate(), default);
+        public string? Target(string id) => Config.Get().Lights.Elgato.Where(l => l.Id == id).Select(Monitor.TargetOf).FirstOrDefault();
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken ct)
         {
@@ -84,6 +86,20 @@ public sealed class LightsTests
     }
 
     [Fact]
+    public async Task ALightThatTakesItsTimeDoesNotHoldBackTheOthers()
+    {
+        var f = new Fixture();
+        using var hold = new ManualResetEventSlim();
+        f.Override = r => { if (r.RequestUri!.Host == "192.168.1.30") hold.Wait(TimeSpan.FromSeconds(10)); return Json(KeyLight); };
+        var slow = Task.Run(() => f.Set("left", on: true));
+        while (true) { lock (f.Calls) if (f.Calls.Count > 0) break; await Task.Delay(5); }
+        await f.Monitor.PollOnce(default).WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal([LightsMonitor.Connecting, LightsMonitor.Connected], f.Monitor.Snapshot(f.Config.Get().Lights).Select(l => l.State));
+        hold.Set();
+        Assert.Null(await slow);
+    }
+
+    [Fact]
     public async Task AChangeIsOnePutAndTheLightIsReadAgain()
     {
         var f = new Fixture();
@@ -123,14 +139,84 @@ public sealed class LightsTests
         Assert.Empty(f.Calls);
     }
 
+    [Theory]
+    [InlineData(false, true, "192.168.1.30")]
+    [InlineData(true, false, "192.168.1.30")]
+    [InlineData(true, true, "192.168.1.99")]
+    public async Task AChangeThatWaitedIsNotSentOnceSettingsTookItAway(bool enabled, bool control, string host)
+    {
+        var f = new Fixture(cached: true); // the file is edited by hand: nothing tells the store
+        using var hold = new ManualResetEventSlim();
+        f.Override = r => { hold.Wait(TimeSpan.FromSeconds(2)); return Json(KeyLight); };
+        var first = Task.Run(() => f.Set("left", on: true)); // holds the light's turn
+        while (true) { lock (f.Calls) if (f.Calls.Count > 0) break; await Task.Delay(5); }
+        var second = f.Set("left", on: false);
+        Assert.False(second.IsCompleted);
+        f.Write(enabled, control, host: host);
+        hold.Set();
+        Assert.Null(await first);
+        Assert.Equal(LightsMonitor.NotAllowed, await second);
+        Assert.Single(f.Calls, c => c.StartsWith("PUT"));
+    }
+
+    [Theory]
+    [InlineData("Right", "192.168.1.30")] // no widget shows it
+    [InlineData("", "192.168.1.99")] // another address
+    public async Task ALightTakenAwayAndPutBackKeepsItsChangesInOrder(string light, string host)
+    {
+        var f = new Fixture();
+        using var hold = new ManualResetEventSlim();
+        f.Override = r => { if (r.RequestUri!.Host == "192.168.1.30") hold.Wait(TimeSpan.FromSeconds(10)); return Json(KeyLight); };
+        var first = Task.Run(() => f.Set("left", brightness: 10));
+        while (true) { lock (f.Calls) if (f.Calls.Count > 0) break; await Task.Delay(5); }
+        var second = f.Set("left", brightness: 20);
+        f.Write(light: light, host: host);
+        await f.Monitor.PollOnce(default);
+        f.Write();
+        await f.Monitor.PollOnce(default);
+        var third = Task.Run(() => f.Set("left", brightness: 30));
+        await Task.Delay(200);
+        lock (f.Calls) Assert.Single(f.Calls, c => c.StartsWith("PUT")); // the third waits as well
+        hold.Set();
+        Assert.Equal([null, null, null], await Task.WhenAll(first, second, third));
+        Assert.Equal([10, 20, 30], f.Calls.Where(c => c.StartsWith("PUT")).Select(c => int.Parse(System.Text.RegularExpressions.Regex.Match(c, "brightness\":(\\d+)").Groups[1].Value)));
+    }
+
+    [Fact]
+    public async Task AChangeIsOnlyForTheLightThePanelShowed()
+    {
+        var f = new Fixture();
+        Task<LightsMonitor.Refusal?> Tap(string? target) => f.Monitor.Set(null, "desk/l1", "left", true, null, null, target, new ValueRateGate(), default);
+        var shown = f.Monitor.Snapshot(f.Config.Get().Lights)[0].Target;
+        Assert.NotEqual(shown, new Fixture().Target("left")); // the same light on another computer
+        Assert.Equal(LightsMonitor.Changed, await Tap(new Fixture().Target("left")));
+        Assert.Equal(LightsMonitor.Changed, await Tap("")); // a panel that knows of it but had none
+        f.Write(host: "192.168.1.99");
+        Assert.Equal(LightsMonitor.Changed, await Tap(shown)); // the id stayed, the light behind it did not
+        Assert.Empty(f.Calls);
+        Assert.Null(await Tap(f.Target("left")));
+        Assert.Null(await Tap(null)); // the app of 0.13.2 sends none
+    }
+
+    [Fact]
+    public void APhoneGetsOnlyTheLightsItsOwnWidgetsShow()
+    {
+        string[] Names(Fixture f) => f.Monitor.ForPhone(f.Config.Get(), null).Select(l => l.Name).ToArray();
+        Assert.Equal(["Left", "Right"], Names(new()));
+        Assert.Equal(["Right"], Names(new(light: "right")));
+        Assert.Empty(Names(new(page: false)));
+        var f = new Fixture();
+        Assert.Empty(f.Monitor.ForPhone(f.Config.Get(), "hall")); // its only page has no Lights widget
+    }
+
     [Fact]
     public async Task ChangesAreLimitedPerLight()
     {
         var f = new Fixture();
         var gate = new ValueRateGate(() => 0);
-        for (var i = 0; i < ValueRateGate.PerSecond; i++) Assert.Null(await f.Monitor.Set(null, "desk/l1", "left", true, null, null, gate, default));
-        Assert.Equal(LightsMonitor.TooFast, await f.Monitor.Set(null, "desk/l1", "left", true, null, null, gate, default));
-        Assert.Null(await f.Monitor.Set(null, "desk/l1", "right", true, null, null, gate, default));
+        for (var i = 0; i < ValueRateGate.PerSecond; i++) Assert.Null(await f.Monitor.Set(null, "desk/l1", "left", true, null, null, f.Target("left"), gate, default));
+        Assert.Equal(LightsMonitor.TooFast, await f.Monitor.Set(null, "desk/l1", "left", true, null, null, f.Target("left"), gate, default));
+        Assert.Null(await f.Monitor.Set(null, "desk/l1", "right", true, null, null, f.Target("right"), gate, default));
     }
 
     [Fact]
