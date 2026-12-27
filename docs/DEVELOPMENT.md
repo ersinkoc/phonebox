@@ -85,6 +85,19 @@ Run the Windows agent from the repository root:
 dotnet run --project agent/PhoneBox.Agent -f net10.0-windows10.0.19041.0
 ```
 
+Or run it in the background, without keeping a terminal open:
+
+```powershell
+.\scripts\dev-agent.ps1         # start it (builds it the first time)
+.\scripts\dev-agent.ps1 build   # after a code change: stop, build, start
+.\scripts\dev-agent.ps1 restart
+.\scripts\dev-agent.ps1 stop
+```
+
+It stops only the agent built in this checkout, never an installed one. Arguments after the action go to the agent; see
+[Isolated agent runs](#isolated-agent-runs) for running it beside an installed PhoneBox. The script doesn't remember them:
+give them again with `restart` and `build`.
+
 
 On macOS or Linux, `./scripts/build.sh` turns a checkout into ready-to-run files in `dist/`: a `.dmg` (PhoneBox.app) on a Mac,
 a `.tar.gz` holding one executable on Linux. Pass a target (`osx-arm64`, `osx-x64`, `linux-x64`, `linux-arm64`) or `all`.
@@ -120,6 +133,11 @@ The panel is plain ES modules: [`main.js`](../android/app/src/main/assets/www/ma
 from the agent) and the widgets in [`widgets/`](../android/app/src/main/assets/www/widgets). A widget is a
 `{ needs, create(box, ctx) → { update(kind) } }` entry in the `W` registry, plus its styles in `style.css` and its catalogue entry
 (name, size, options) in [`widgets.json`](../agent/PhoneBox.Agent/widgets.json), which drives the settings editor.
+The Numpad is the pilot of a folder per widget family ([#2261](https://github.com/ersinkoc/phonebox/issues/2261)):
+[`widgets/numpad/`](../android/app/src/main/assets/www/widgets/numpad) holds `widget.js` (with its `icon`), `widget.css` and
+`widget.json`, a list with the family's catalogue entries. `widgets.json` keeps the order: `{"type": "numpad", "folder":
+"numpad"}` stands where the entry goes. The agent (`Catalog.cs`) and the Python tools (`tools/widget_catalog.py`) put the
+entries in; the demo mock stays in `tools/pages/demo.js`. Other widgets stay as they are until the pilot is judged.
 Templates live in [`templates.json`](../agent/PhoneBox.Agent/templates.json).
 
 ### Orientation layout compatibility

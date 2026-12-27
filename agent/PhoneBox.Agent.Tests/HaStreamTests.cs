@@ -278,15 +278,16 @@ public sealed class HaStreamTests : IAsyncDisposable
     public async Task AConnectionThatSignsInButSendsNoStatesIsNotKept()
     {
         var ha = Client();
-        ha.Stream.FirstBackoff = ha.Stream.MaxBackoff = TimeSpan.FromMilliseconds(150);
-        ha.Stream.SnapshotTimeout = TimeSpan.FromMilliseconds(150);
-        ha.Stream.FirstWait = TimeSpan.FromMilliseconds(1000); // the first try fails (150 ms) before it ends
+        ha.Stream.FirstBackoff = ha.Stream.MaxBackoff = TimeSpan.FromMilliseconds(400);
+        ha.Stream.SnapshotTimeout = TimeSpan.FromMilliseconds(400);
+        ha.Stream.FirstWait = TimeSpan.FromMilliseconds(3000); // the first try fails (400 ms) before it ends
         _fake.NoSnapshot = true;
         Assert.Equal("on", StateOf(await States(ha, "light.desk"), "light.desk")); // REST after the first wait
         // only one read per attempt waits: the next ones are answered at once
         var timer = System.Diagnostics.Stopwatch.StartNew();
         for (var i = 0; i < 5; i++) await States(ha, "light.desk");
-        Assert.True(timer.ElapsedMilliseconds < 250, $"{timer.ElapsedMilliseconds} ms");
+        // at most the backoff and one attempt; reads that wait for each of the attempts left take over 1.5 s
+        Assert.True(timer.ElapsedMilliseconds < 1200, $"{timer.ElapsedMilliseconds} ms");
         for (var i = 0; i < 40 && ha.Stream.Running; i++) { await States(ha, "light.desk"); await Task.Delay(50); }
         await Until(() => !ha.Stream.Running);
         var tries = ha.Stream.Connects;
@@ -329,10 +330,12 @@ public sealed class HaStreamTests : IAsyncDisposable
     public async Task TheConnectionClosesWhenThePanelStopsAsking()
     {
         var ha = Client();
-        ha.Stream.IdleClose = TimeSpan.FromSeconds(1); // long enough for the first answer on a busy machine
         await States(ha, "light.desk");
-        Assert.Equal(1, _fake.Connections); // not whether it is still open: a slow run may get here after the close
-        await Until(() => !ha.Stream.Running && _fake.OpenSockets == 0, 10_000);
+        Assert.Equal(1, _fake.OpenSockets);
+        // short only while nothing asks: a busy machine may take longer than this to connect
+        ha.Stream.IdleClose = TimeSpan.FromMilliseconds(200);
+        await Until(() => !ha.Stream.Running && _fake.OpenSockets == 0, 8000); // the stream looks once a second
+        ha.Stream.IdleClose = TimeSpan.FromMinutes(1);
         // and opens again when it asks again
         Assert.Equal("on", StateOf(await States(ha, "light.desk"), "light.desk"));
         Assert.Equal(2, _fake.Connections);
@@ -343,9 +346,10 @@ public sealed class HaStreamTests : IAsyncDisposable
     public async Task ValuesFromBeforeAnIdleCloseAreNotBridged()
     {
         var ha = Client();
-        ha.Stream.IdleClose = TimeSpan.FromMilliseconds(200);
         Assert.Equal("on", StateOf(await States(ha, "light.desk"), "light.desk"));
-        await Until(() => !ha.Stream.Running, 4000);
+        ha.Stream.IdleClose = TimeSpan.FromMilliseconds(200);
+        await Until(() => !ha.Stream.Running, 8000);
+        ha.Stream.IdleClose = TimeSpan.FromMinutes(1);
         _fake.SetState("light.desk", "off");
         _fake.BlockSockets = true;
         // both within the 5 s bridge: the first reads REST after the failed connect, the next must not fall back to the old map

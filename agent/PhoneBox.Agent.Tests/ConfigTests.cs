@@ -240,7 +240,21 @@ public class ConfigTests
         var all = new JsonSerializerOptions(ConfigStore.WriteOpts) { DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.Never };
         var full = JsonSerializer.SerializeToElement(new CodexBarConfig(), all).EnumerateObject().Select(p => p.Name);
         var phone = JsonSerializer.SerializeToElement(new CodexBarConfig().ForPhone(), all).EnumerateObject().Select(p => p.Name);
-        Assert.Equal(full.Where(n => n != "extraCodexHomes").Order(), phone.Order());
+        Assert.Equal(full.Where(n => n is not "extraCodexHomes" and not "cliIntervalMinutes").Order(), phone.Order());
+        Assert.False(JsonSerializer.SerializeToElement(c.ToPublic(), ConfigStore.WriteOpts).GetProperty("codexBar").TryGetProperty("cliIntervalMinutes", out _));
+    }
+
+    [Fact]
+    public void CliQuotaIntervalDefaultsToThreeMinutesAndClampsToThreeThroughSixty()
+    {
+        var fresh = Load("{}");
+        Assert.Equal(3, fresh.CodexBar.CliIntervalMinutes);
+
+        var low = Load("""{"codexBar":{"cliIntervalMinutes":1}}""");
+        Assert.Equal(3, low.CodexBar.CliIntervalMinutes);
+
+        var high = Load("""{"codexBar":{"cliIntervalMinutes":99}}""");
+        Assert.Equal(60, high.CodexBar.CliIntervalMinutes);
     }
 
     [Fact(DisplayName = "A batteries section that is not an object reads as the defaults, and the rest still loads")]
@@ -293,6 +307,54 @@ public class ConfigTests
         Assert.Equal("Kept", Assert.Single(c.Pages).Title); // the saved pages load, not the defaults
         Assert.Equal(url, c.LlamaSwap.Url);
         Assert.Equal(refresh, c.LlamaSwap.RefreshSeconds);
+    }
+
+    [Theory(DisplayName = "A wrong type in the Basalt refreshSeconds falls back to the 30-second default, and the rest still loads")]
+    [InlineData("""{"url":"localhost:8080","refreshSeconds":null}""", "http://localhost:8080", 30)]
+    [InlineData("""{"url":"localhost:8080","refreshSeconds":"30"}""", "http://localhost:8080", 30)]
+    [InlineData("""{"url":"localhost:8080","refreshSeconds":12.6}""", "http://localhost:8080", 13)]
+    [InlineData("""{"url":"localhost:8080","refreshSeconds":99999999999}""", "http://localhost:8080", 3600)]
+    [InlineData("""{"url":"localhost:8080","refreshSeconds":0}""", "http://localhost:8080", 10)]
+    [InlineData("""{"url":42,"refreshSeconds":20}""", "", 20)]
+    [InlineData("""{"url":null}""", "", 30)]
+    [InlineData("null", "", 30)]
+    [InlineData("5", "", 30)]
+    public void BasaltWrongTypesKeepTheRestOfTheConfig(string section, string url, int refresh)
+    {
+        var c = Load($$"""{ "basalt": {{section}}, "pages": [ { "title": "Kept", "widgets": [ { "type": "clock" } ] } ] }""");
+        Assert.Equal("Kept", Assert.Single(c.Pages).Title); // the saved pages load, not the defaults
+        Assert.Equal(url, c.Basalt.Url);
+        Assert.Equal(refresh, c.Basalt.RefreshSeconds);
+    }
+
+    [Fact(DisplayName = "The Basalt key is kept only for the address it was saved for")]
+    public void BasaltKeyStaysWithItsAddress()
+    {
+        static AgentConfig Proposed(string url, string? key) => new() { Basalt = new BasaltConfig { Url = url, ApiKey = key } };
+        static BasaltConfig Stored(string url, string? key) => new() { Url = url, ApiKey = key };
+
+        // the same address, the key left out (the page never had it): kept
+        var same = Proposed("http://h:1", null);
+        Assert.True(BasaltConfig.KeepApiKey(same, Stored("http://h:1", "k1")));
+        Assert.Equal("k1", same.Basalt.ApiKey);
+
+        // the same place typed without a scheme: kept - the save runs before the config's own normalization
+        var bare = Proposed("h:1", null);
+        Assert.True(BasaltConfig.KeepApiKey(bare, Stored("http://h:1", "k1")));
+        Assert.Equal("k1", bare.Basalt.ApiKey);
+
+        // a different address: not kept - the key must not follow it somewhere else
+        var moved = Proposed("http://other:2", null);
+        Assert.False(BasaltConfig.KeepApiKey(moved, Stored("http://h:1", "k1")));
+        Assert.Null(moved.Basalt.ApiKey);
+
+        // "": an explicit empty key is a clearing, not "left out"
+        var cleared = Proposed("http://h:1", "");
+        Assert.False(BasaltConfig.KeepApiKey(cleared, Stored("http://h:1", "k1")));
+        Assert.Equal("", cleared.Basalt.ApiKey);
+
+        // nothing stored: nothing to keep
+        Assert.False(BasaltConfig.KeepApiKey(Proposed("http://h:1", null), Stored("http://h:1", null)));
     }
 
     [Fact]
@@ -420,6 +482,9 @@ public class ConfigTests
         Assert.Equal(1440, Load("""{ "display": { "pixelShift": true, "idleDimMin": 99999 } }""").Display.IdleDimMin);
         Assert.Equal(0, Load("""{ "display": { "idleDimMin": -5 } }""").Display.IdleDimMin);
         Assert.True(Load("""{ "display": { "pixelShift": true } }""").Display.PixelShift);
+        Assert.False(Load("{}").Display.LcdRetention);
+        Assert.True(Load("""{ "display": { "lcdRetention": true } }""").Display.LcdRetention);
+        Assert.False(Load("""{ "display": { "lcdRetention": "true" } }""").Display.LcdRetention);
     }
 
     [Fact]
@@ -657,6 +722,11 @@ public class ConfigTests
     {
         Assert.False(Load("{}").Display.NotifySound);
         Assert.Equal(on, Load($$"""{ "display": { "notifySound": {{value}} } }""").Display.NotifySound);
+        Assert.False(Load("{}").Display.NotifySpeak);
+        var speak = Load($$"""{ "display": { "notifySpeak": {{value}} } }""");
+        Assert.Equal(on, speak.Display.NotifySpeak);
+        // the phone gets it, so it can stay silent
+        Assert.Equal(on, JsonSerializer.SerializeToElement(speak.ToPublic(), ConfigStore.WriteOpts).GetProperty("display").GetProperty("notifySpeak").GetBoolean());
         var rules = Load($$"""{ "rules": [ { "when": "always", "then": "notify" }, { "when": "always", "then": "notify", "sound": {{value}} } ] }""").Rules;
         Assert.Equal([false, on], rules.Select(r => r.Sound));
     }
@@ -694,6 +764,15 @@ public class ConfigTests
         var d = Load($$"""{ "display": { "finishTone": {{value}}, "approvalTone": {{value}}, "notifyTone": {{value}} } }""").Display;
         Assert.Equal((expected ?? "rising", expected ?? "beeps", expected ?? "beeps"), (d.FinishTone, d.ApprovalTone, d.NotifyTone));
     }
+
+    [Theory] // how a notification is announced (#1835)
+    [InlineData("show", "show")]
+    [InlineData(" Vibrate ", "vibrate")]
+    [InlineData("both", "both")]
+    [InlineData("loud", "both")]
+    [InlineData(null, "both")]
+    public void NotifyWithTakesOnlyItsThreeValues(string? given, string kept) =>
+        Assert.Equal(kept, ConfigStore.Normalize(new AgentConfig { Display = new() { NotifyWith = given! } }).Display.NotifyWith);
 
     [Fact]
     public void SavingAnUnknownToneKeepsTheDefaultAndPreservesOtherSettings()
@@ -755,6 +834,17 @@ public class ConfigTests
     [InlineData("""{"display":{"finishStyle":null}}""", "banner")]
     public void FinishStyleIsBannerOrCard(string json, string expected) =>
         Assert.Equal(expected, Load(json).Display.FinishStyle);
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WorkBuddyUsageSettingReachesPublicConfig(bool enabled)
+    {
+        var c = Load("{}");
+        c.WorkBuddy.ShowUsage = enabled;
+        var workBuddy = JsonSerializer.SerializeToElement(c.ToPublic(), ConfigStore.WriteOpts).GetProperty("workBuddy");
+        Assert.Equal(enabled, workBuddy.GetProperty("showUsage").GetBoolean());
+    }
 
     // #1379: high-risk second tap stays on by default and reaches the phone through ToPublic
     [Fact]
@@ -1073,6 +1163,21 @@ public class ConfigTests
         Assert.Equal(12, p.Widgets!.Single(w => w.Type == "clock").W); // no media: the clock takes the row
     }
 
+    [Theory]
+    [InlineData(null, true)] // on unless it says otherwise
+    [InlineData("true", true)]
+    [InlineData("false", false)]
+    [InlineData("\"false\"", false)] // a hand-written value that isn't true or false counts as off
+    [InlineData("\"yes\"", false)]
+    [InlineData("0", false)]
+    [InlineData("null", false)]
+    public void EndingProcessesIsAllowedByTrueOrByNothingWrittenOnly(string? value, bool allowed)
+    {
+        var option = value is null ? "" : ", \"allowKill\": " + value;
+        var c = Load("{\"pages\":[{\"id\":\"p\",\"widgets\":[{\"id\":\"w\",\"type\":\"processes\",\"x\":0,\"y\":0,\"w\":6,\"h\":3,\"options\":{\"top\":5" + option + "}}]}]}");
+        Assert.Equal(allowed, c.AllowKill());
+    }
+
     [Fact]
     public void LegacyProcessPageKeepsTheKillSetting()
     {
@@ -1357,12 +1462,13 @@ public class ConfigTests
     [InlineData("""{"computerNotifications": {"enabled": false, "titleOnly": null}}""")]
     [InlineData("""{"computerNotifications": {"enabled": "yes", "titleOnly": 1}}""")]
     [InlineData("""{"computerNotifications": {"enabled": null, "titleOnly": "true"}}""")]
-    public void ComputerNotificationsMalformedSwitchesReadAsOff(string json)
+    public void ComputerNotificationsMalformedSwitchesReadAsTheirCarefulSide(string json)
     {
-        // a bad value must not make the whole file unreadable (which would keep an earlier, enabled configuration)
+        // a bad value must not make the whole file unreadable (which would keep an earlier, enabled configuration);
+        // it reads as the side that sends less: off for the switch, titles only (ConfigLoad.Careful)
         var config = Load(json);
         Assert.False(config.ComputerNotifications.Enabled);
-        Assert.False(config.ComputerNotifications.TitleOnly);
+        Assert.True(config.ComputerNotifications.TitleOnly);
     }
 
     [Fact]
@@ -2029,6 +2135,16 @@ public class DisplayThemeConfigTests
     [InlineData("{}", false)]
     public void EInkRequiresAnExplicitBooleanTrue(string input, bool expected) =>
         Assert.Equal(expected, SavedDisplay(input).EInk);
+
+    [Theory]
+    [InlineData("""{"display":{"eInk":true,"eInkContrast":true}}""", true)]
+    [InlineData("""{"display":{"eInk":true,"eInkContrast":false}}""", false)]
+    [InlineData("""{"display":{"eInk":true,"eInkContrast":"true"}}""", false)]
+    [InlineData("""{"display":{"eInk":true,"eInkContrast":null}}""", false)]
+    [InlineData("""{"display":{"eInk":true}}""", false)]
+    [InlineData("{}", false)]
+    public void EInkContrastRequiresAnExplicitBooleanTrue(string input, bool expected) =>
+        Assert.Equal(expected, SavedDisplay(input).EInkContrast);
 }
 
 /// <summary>The shared "Tracked AI services" list (#351) that widgets without their own Providers list follow.</summary>

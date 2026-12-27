@@ -67,7 +67,11 @@ public sealed class UsbTrust(ConfigStore cfg, ILogger<UsbTrust> log)
     internal string[] Filter(string[] chosen, AgentConfig settings)
     {
         var waiting = chosen.Where(d => !IsTrusted(settings, d)).ToList();
-        if (waiting.Count > 0 && GraceOpen && Keep(waiting)) waiting.Clear();
+        if (waiting.Count > 0 && GraceOpen)
+        {
+            var valid = waiting.Where(IsValidSerial).ToList();
+            if (valid.Count > 0 && Keep(valid)) waiting.RemoveAll(s => valid.Contains(s, StringComparer.Ordinal));
+        }
         // the window is for the phones that were on the cable when the agent was updated, not for the next one plugged in
         if (Interlocked.Read(ref _graceUntil) != 0 && (chosen.Any(d => !AgentConfig.IsNetworkSerial(d)) || !GraceOpen))
             Interlocked.Exchange(ref _graceUntil, 0);
@@ -187,6 +191,9 @@ public sealed class UsbTrust(ConfigStore cfg, ILogger<UsbTrust> log)
         Func<string, bool> blocked, ILogger log)
     {
         if (cfg.Get().TrustedUsbSerials is not null) return false;
+        // valid JSON with a value of the wrong type can't be loaded either: the settings in use are the defaults then, and saving
+        // them here would replace everything the file holds
+        if (cfg.Unreadable) return false;
         JsonObject? settings = null;
         if (File.Exists(cfg.Path))
         {

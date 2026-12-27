@@ -138,11 +138,45 @@ test('the device batteries row is on when any of its readers is on', async ({ pa
   await page.goto('/settings/#s/device/display');
   await expect(page.locator('#nav a[data-slug="deviceBatteries"] .st')).toHaveText('Off');
 });
+test('the device batteries row counts only the readers this system shows', async ({ page }) => {
+  test.slow(); // nine page loads: over the default 30 s on a busy runner
+  const st = page.locator('#nav a[data-slug="deviceBatteries"] .st');
+  // Linux shows only the receiver switch: a saved Windows reader does not count
+  await seed(page, { ...seeded, batteries: { corsair: true, linuxReceivers: false } });
+  await openOn(page, 'linux', '#s/device/display');
+  await expect(st).toHaveText('Off');
+  // Windows shows only its own readers: a saved Linux receiver switch does not count
+  const linuxOnly = { corsair: false, sonix: false, vgn: false, logitech: false, linuxReceivers: true };
+  await seed(page, { ...seeded, batteries: linuxOnly });
+  await openOn(page, 'windows', '#s/device/display');
+  await expect(st).toHaveText('Off');
+  // a switch with nothing saved shows unchecked: the other system's saved reader leaves this one's off, not blank
+  await seed(page, { ...seeded, batteries: { corsair: true } });
+  await openOn(page, 'linux', '#s/device/display');
+  await expect(st).toHaveText('Off');
+  await seed(page, { ...seeded, batteries: { linuxReceivers: true } });
+  await openOn(page, 'windows', '#s/device/display');
+  await expect(st).toHaveText('Off');
+  // the switch this system shows still counts
+  await openOn(page, 'linux', '#s/device/display');
+  await expect(st).toHaveText('On');
+});
+test('an option shown on Windows only does not count elsewhere', async ({ page }) => {
+  const st = page.locator('#nav a[data-slug="copilot"] .st');
+  await seed(page, { ...seeded, copilot: { sessions: false, watchWsl: true } });
+  await openOn(page, 'linux', '#s/device/display');
+  await expect(st).toHaveText('Off');
+  await openOn(page, 'windows', '#s/device/display');
+  await expect(st).toHaveText('On');
+});
 
 test('battery care that can switch nothing asks for setup instead of reading On', async ({ page }) => {
-  test.slow(); // eight full page loads: over the default 30 s on a busy runner
+  test.slow(); // nine full page loads: over the default 30 s on a busy runner
   const shortcuts = [{ id: 'usb-on', label: 'USB on', cmd: 'uhubctl', args: '-a on' }, { id: 'usb-off', label: 'USB off', cmd: 'uhubctl', args: '-a off' },
-    { id: 'tools', label: 'Tools', subPage: 'tools' }]; // the last key only opens a sub page on the phone
+    { id: 'tools', label: 'Tools', subPage: 'tools' }, // this key only opens a sub page on the phone
+    { id: 'lock', label: 'Lock', cmd: 'builtin:lock' }, // and this one locks the computer
+    { id: 'macro-lock', label: 'Macro lock', cmd: 'builtin:macro', steps: ['shortcut:lock'] }, // these reach it
+    { id: 'cycle-lock', label: 'Cycle lock', cmd: 'builtin:cycle', cycle: ['usb-off', 'lock'] }];
   const row = page.locator('#nav a[data-slug="battery"] .st');
   const message = page.locator('#chargeSetup');
   const open = async (charge, homeAssistant) => {
@@ -167,6 +201,9 @@ test('battery care that can switch nothing asks for setup instead of reading On'
     [{ entity: 'switch' }, ha, 'not an entity id'],
     [{ method: 'shortcuts', onShortcut: 'usb-on', offShortcut: 'deleted' }, {}, 'a shortcut that is gone'],
     [{ method: 'shortcuts', onShortcut: 'usb-on', offShortcut: 'tools' }, {}, 'a key that runs no command'],
+    [{ method: 'shortcuts', onShortcut: 'usb-on', offShortcut: 'lock' }, {}, 'a key that locks the computer (#2289)'],
+    [{ method: 'shortcuts', onShortcut: 'usb-on', offShortcut: 'macro-lock' }, {}, 'a macro that reaches a key that locks the computer'],
+    [{ method: 'shortcuts', onShortcut: 'cycle-lock', offShortcut: 'usb-off' }, {}, 'a cycle that reaches a key that locks the computer'],
   ]) {
     await open(charge, homeAssistant);
     await expect(row, why).toHaveText('Needs setup');
@@ -176,6 +213,10 @@ test('battery care that can switch nothing asks for setup instead of reading On'
   await expect(row).toHaveText('On');
   await open({ method: 'shortcuts', onShortcut: 'usb-on', offShortcut: 'usb-off' }, {});
   await expect(row).toHaveText('On');
+  await expect(page.locator('#chargeOffSel option', { hasText: 'USB off' })).toHaveCount(1);
+  await expect(page.locator('#chargeOffSel option', { hasText: 'Lock' })).toHaveCount(0);
+  await expect(page.locator('#chargeOffSel option', { hasText: 'Macro lock' })).toHaveCount(0);
+  await expect(page.locator('#chargeOffSel option', { hasText: 'Cycle lock' })).toHaveCount(0);
   await open({ enabled: false }, {});
   await expect(row).toHaveText('Off');
   await expect(message).toBeHidden();
@@ -381,14 +422,17 @@ async function openOn(page, os, hash) {
     await loadInfo();
   }, os);
 }
-test('the trusted artwork server setting is offered on Linux', async ({ page }) => {
+test('the Now playing setting is offered everywhere, its trusted artwork server on Linux only', async ({ page }) => {
   const row = page.locator('#nav a[data-slug="mediaArtwork"]');
   await openOn(page, 'linux', '#s/layout');
   await expect(row).toBeVisible();
   await row.click();
   await expect(page.getByLabel('Trusted artwork server')).toBeVisible();
   await openOn(page, 'macos', '#s/layout');
-  await expect(row).toBeHidden();
+  await expect(row).toBeVisible(); // which apps count (#1826) is a choice on every system
+  await row.click();
+  await expect(page.getByLabel('Apps on this computer')).toBeVisible();
+  await expect(page.getByLabel('Trusted artwork server')).toBeHidden();
 });
 
 test('an artwork address that blocks Save is opened so its message can be seen', async ({ page }) => {
@@ -403,9 +447,10 @@ test('an artwork address that blocks Save is opened so its message can be seen',
   await expect(page).toHaveURL(/#s\/data\/mediaArtwork$/);
 });
 
-test('a direct artwork settings link opens after Linux is detected', async ({ page }) => {
+test('a direct artwork settings link opens the Now playing setting, with its artwork field once Linux is detected', async ({ page }) => {
   await page.goto('/settings/#s/data/mediaArtwork');
-  await expect(card(page, 'weather')).toBeVisible();
+  await expect(card(page, 'mediaArtwork')).toBeVisible();
+  await expect(card(page, 'weather')).toBeHidden();
   await openOn(page, 'linux', '#s/data/mediaArtwork');
   await expect(page.getByLabel('Trusted artwork server')).toBeVisible();
   await expect(card(page, 'weather')).toBeHidden();

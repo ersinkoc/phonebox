@@ -203,6 +203,7 @@ public sealed class WorkBuddyHistoryTests : IDisposable
         // One more row: now the page is full and something follows, so the cursor
         // must appear and be derived from the PageSize-th row (the look-ahead row is dropped).
         Add("overflow", "completed", Now - 60_000 - exact);
+        WorkBuddyHistory.Forget(); // a write in the same tick of the file clock (some 16 ms on Windows) as the one before leaves the stamp as it was
         var withMore = Read();
         Assert.Equal(exact, withMore.Items.Count); // the look-ahead row never leaks into the page
         Assert.NotNull(withMore.Next);
@@ -285,6 +286,37 @@ public sealed class WorkBuddyHistoryTests : IDisposable
         WorkBuddyHistory.Forget();
         var r = Read();
         Assert.Equal("workbuddy:second", Assert.Single(r.Items).Id);
+    }
+
+    [Fact]
+    public void ExternalSettingsReloadForgetsCachedHistoryBeforeAnyHistoryRequest()
+    {
+        CreateStore();
+        Add("cached", "completed", Now - 60_000);
+        var path = Path.Combine(_home, "config.json");
+        File.WriteAllText(path, """{"workBuddy":{"sessions":true}}""");
+        var config = new ConfigStore(path);
+        WorkBuddyHistory.ObserveSettings(config);
+        Assert.True(config.Get().WorkBuddy.Sessions);
+        Assert.Single(Read().Items);
+        Assert.Equal(1, WorkBuddyHistory.CacheCount);
+        var prior = WorkBuddyHistory.Generation;
+        var stamp = File.GetLastWriteTimeUtc(path);
+        File.WriteAllText(path, """{"workBuddy":{"sessions":false}}""");
+        File.SetLastWriteTimeUtc(path, stamp.AddSeconds(2));
+        Assert.False(config.GetLive().Config.WorkBuddy.Sessions);
+        Assert.Equal(0, WorkBuddyHistory.CacheCount);
+        Assert.True(WorkBuddyHistory.Generation > prior);
+    }
+
+    [Fact]
+    public void OnlyAMissingTitleColumnIsAnOptionalSchemaDifference()
+    {
+        Assert.True(WorkBuddyHistory.TitleAvailability(WorkBuddyDb.Schema.Ok));
+        Assert.False(WorkBuddyHistory.TitleAvailability(WorkBuddyDb.Schema.Bad(WorkBuddyDb.Unavailable.NoSuchColumn)));
+        foreach (var reason in new[] { WorkBuddyDb.Unavailable.Locked, WorkBuddyDb.Unavailable.Other,
+                     WorkBuddyDb.Unavailable.NoSuchTable, WorkBuddyDb.Unavailable.Corrupt })
+            Assert.Null(WorkBuddyHistory.TitleAvailability(WorkBuddyDb.Schema.Bad(reason)));
     }
 
     [Fact]

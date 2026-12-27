@@ -445,6 +445,7 @@
       'w.checklist.save': 'Save',
       'w.checklist.cancel': 'Cancel',
       'w.checklist.done': 'Done',
+      'w.checklist.streak': 'Days in a row: {n}',
       'w.checklist.changed': 'The list was changed elsewhere',
       'w.checklist.failed': 'Could not save the change',
       'w.measuring': 'Measuring…',
@@ -627,6 +628,7 @@
       's.display.theme.graphite': 'Graphite',
       's.display.theme.white': 'White',
       's.display.eInk': 'E-ink screen',
+      's.display.eInkContrast': 'High contrast (White theme)',
       's.ap.widgetSettingsTab': 'Settings',
       's.ap.widgetAppearanceTab': 'Appearance',
       's.ap.useGlobalFill': 'Use global widget fill',
@@ -775,6 +777,7 @@
       's.opencode.hint': 'OpenCode permission prompts and agent questions reach the phone while its background service is running. Off until you turn it on here. Allow always saves the requested pattern for the project, so it arms only after a short countdown.',
       's.opencode.askOnPhone': 'Ask on the phone',
       's.opencode.sessions': 'Show OpenCode sessions',
+      's.opencode.chat': 'Let the phone send a prompt to an OpenCode session (off by default; the prompt rides a JSON body, about 16 KB)',
       's.opencode.countdown': 'Seconds before Allow always can be pressed (0 = at once)',
       's.opencode.watchWsl': 'Also watch OpenCode in WSL (stopped distros are never started for this)',
       's.approvals.cursor': 'Cursor',
@@ -828,6 +831,13 @@
       's.claude.installHook': 'Install hook',
       's.claude.removeHook': 'Remove hook',
       's.claude.askOnPhone': 'Ask on the phone',
+      's.approvals.dshHint': 'DSH has no hook file: install the DSH phone-bridge plugin in DSH and turn this on. The computer\'s own approval and the phone are asked at the same time and the first answer wins; without a phone, or with no answer, DSH asks in its own approval UI. DSH\'s approval request carries no command or file, so the phone shows the tool and DSH\'s reason only: an Allow there approves without showing what will run.',
+      's.approvals.dshTimeout': 'Seconds to answer before DSH\'s own approval takes over (the computer and the phone are asked at the same time; the first answer wins)',
+      's.approvals.dshTimeoutHint': 'The plugin has its own limit (timeoutMs, 80 seconds by default): a longer value here does not keep the phone able to answer past it.',
+'s.approvals.dshSessions': 'Show DSH sessions on the AI sessions widget',
+'s.approvals.dshTitles': 'Show DSH session titles on the phone (DSH draws them from your first prompt)',
+      's.approvals.dshHome': 'DSH home folder (empty = DSH_HOME, else ~/.dsh)',
+      's.approvals.dshConversation': 'Show the conversation on the phone (the session log holds your prompts and replies)',
       's.claude.timeout': 'Seconds to answer before the terminal takes over',
       's.quotas.title': 'AI quotas & CodexBar',
       's.quotas.codexLive': 'Read live Codex quotas with the Codex CLI',
@@ -1913,6 +1923,13 @@
       's.claude.installHook': 'Kancayı yükle',
       's.claude.removeHook': 'Kancayı kaldır',
       's.claude.askOnPhone': 'Telefonda sor',
+      's.approvals.dshHint': 'DSH\'de kanca dosyası yoktur: DSH\'ye phone-bridge eklentisini kurun ve bunu açın. Bilgisayarın kendi onayı ile telefon aynı anda sorulur ve ilk yanıt kazanır; telefon yoksa ya da yanıt gelmezse DSH kendi onay penceresinde sorar. DSH\'nin isteği komut veya dosya taşımaz, bu yüzden telefonda yalnızca araç ve DSH\'nin nedeni görünür: oradaki İzin ver, neyin çalışacağını göstermeden onaylar.',
+      's.approvals.dshTimeout': 'DSH onayı devralmadan önce yanıt için saniye (bilgisayar ve telefon aynı anda sorulur; ilk yanıt kazanır)',
+      's.approvals.dshTimeoutHint': 'Eklentinin kendi sınırı vardır (timeoutMs, varsayılan 80 saniye): buradaki daha büyük bir değer telefonu onun ötesinde yanıt verebilir tutmaz.',
+      's.approvals.dshSessions': 'DSH oturumlarını yapay zekâ oturumları bileşeninde göster',
+      's.approvals.dshTitles': 'DSH oturum başlıklarını telefonda göster (DSH bunları ilk isteminizden üretir)',
+      's.approvals.dshHome': 'DSH ana klasörü (boş = DSH_HOME, değilse ~/.dsh)',
+      's.approvals.dshConversation': 'Konuşmayı telefonda göster (oturum günlüğü istemlerinizi ve yanıtları saklar)',
       's.quotas.title': 'AI kotaları & CodexBar',
       's.quotas.codexLive': 'Codex CLI ile canlı Codex kotalarını oku',
       's.quotas.grokCli': 'Grok Build kotalarını Grok CLI ile oku',
@@ -2555,6 +2572,7 @@
       's.opencode.hint': 'OpenCode-Berechtigungsanfragen und Agent-Fragen erreichen das Telefon, während der Hintergrunddienst läuft. Aus, bis Sie es hier einschalten. „Immer erlauben“ speichert das angefragte Muster für das Projekt, darum wird der Knopf erst nach kurzem Countdown freigeschaltet.',
       's.opencode.askOnPhone': 'Auf dem Telefon fragen',
       's.opencode.sessions': 'OpenCode-Sitzungen zeigen',
+      's.opencode.chat': 'Dem Telefon erlauben, eine Eingabe an eine OpenCode-Sitzung zu senden (standardmäßig aus; die Eingabe läuft als JSON-Body, etwa 16 KB)',
       's.opencode.shareSessionTitles': 'OpenCode-Sitzungstitel auf dem Telefon zeigen (OpenCode leitet sie aus dem Gespräch ab)',
       's.opencode.shareConversation': 'OpenCode-Gespräch auf dem Telefon zeigen (letzte Eingaben und Antworten des lokalen Dienstes)',
       's.opencode.watchWsl': 'OpenCode auch in WSL beobachten (gestoppte Distributionen werden dafür nie gestartet)',
@@ -2582,6 +2600,13 @@
       's.claude.installHook': 'Hook installieren',
       's.claude.removeHook': 'Hook entfernen',
       's.claude.askOnPhone': 'Auf dem Telefon fragen',
+      's.approvals.dshHint': 'DSH hat keine Hook-Datei: das phone-bridge-Plugin in DSH installieren und dies einschalten. Die eigene Freigabe des Computers und das Telefon werden gleichzeitig gefragt, und die erste Antwort gewinnt; ohne Telefon oder ohne Antwort fragt DSH in seiner eigenen Freigabe. DSHs Anfrage enthält weder Befehl noch Datei, daher zeigt das Telefon nur das Werkzeug und DSHs Begründung: Erlauben dort genehmigt, ohne zu zeigen, was ausgeführt wird.',
+      's.approvals.dshTimeout': 'Sekunden bis zur Antwort, bevor DSHs eigene Freigabe übernimmt (Computer und Telefon werden gleichzeitig gefragt; die erste Antwort gewinnt)',
+      's.approvals.dshTimeoutHint': 'Das Plugin hat sein eigenes Limit (timeoutMs, standardmäßig 80 Sekunden): ein größerer Wert hier hält das Telefon nicht länger antwortfähig.',
+      's.approvals.dshSessions': 'DSH-Sitzungen im KI-Sitzungen-Widget zeigen',
+      's.approvals.dshTitles': 'DSH-Sitzungstitel auf dem Telefon zeigen (DSH leitet sie aus Ihrer ersten Eingabe ab)',
+      's.approvals.dshHome': 'DSH-Hauptordner (leer = DSH_HOME, sonst ~/.dsh)',
+      's.approvals.dshConversation': 'Die Unterhaltung auf dem Telefon zeigen (das Sitzungsprotokoll enthält Ihre Eingaben und Antworten)',
       's.quotas.title': 'KI-Kontingente & CodexBar',
       's.quotas.codexLive': 'Live-Codex-Kontingente mit der Codex-CLI lesen',
       's.quotas.grokCli': 'Grok-Build-Kontingente mit der Grok-CLI lesen',
@@ -3224,6 +3249,7 @@
       's.opencode.hint': 'Les demandes d\'autorisation d\'OpenCode et les questions des agents arrivent sur le téléphone pendant que son service d\'arrière-plan tourne. Désactivé jusqu\'à ce que vous l\'activiez ici. « Toujours autoriser » enregistre le motif demandé pour le projet, aussi le bouton ne s\'arme qu\'après un court compte à rebours.',
       's.opencode.askOnPhone': 'Demander sur le téléphone',
       's.opencode.sessions': 'Afficher les sessions OpenCode',
+      's.opencode.chat': 'Permettre au téléphone d\'envoyer une invite à une session OpenCode (désactivé par défaut ; l\'invite voyage dans un corps JSON, environ 16 Ko)',
       's.opencode.shareSessionTitles': 'Afficher les titres de sessions OpenCode sur le téléphone (OpenCode les tire de la conversation)',
       's.opencode.shareConversation': 'Afficher la conversation OpenCode sur le téléphone (dernières demandes et réponses du service local)',
       's.opencode.watchWsl': 'Surveiller aussi OpenCode dans WSL (les distributions arrêtées ne sont jamais démarrées pour cela)',
@@ -3251,6 +3277,13 @@
       's.claude.installHook': 'Installer le hook',
       's.claude.removeHook': 'Supprimer le hook',
       's.claude.askOnPhone': 'Demander sur le téléphone',
+      's.approvals.dshHint': 'DSH n\'a pas de fichier de hook : installez le plugin phone-bridge dans DSH et activez ceci. L\'approbation de l\'ordinateur et le téléphone sont interrogés en même temps, et la première réponse l\'emporte ; sans téléphone, ou sans réponse, DSH demande dans sa propre fenêtre d\'approbation. La demande de DSH ne contient ni commande ni fichier : le téléphone n\'affiche que l\'outil et la raison de DSH, donc Autoriser là approuve sans montrer ce qui va s\'exécuter.',
+      's.approvals.dshTimeout': 'Secondes pour répondre avant que l\'approbation de DSH ne reprenne (l\'ordinateur et le téléphone sont interrogés en même temps ; la première réponse l\'emporte)',
+      's.approvals.dshTimeoutHint': 'Le plugin a sa propre limite (timeoutMs, 80 secondes par défaut) : une valeur plus grande ici ne garde pas le téléphone capable de répondre au-delà.',
+      's.approvals.dshSessions': 'Afficher les sessions DSH dans le widget des sessions IA',
+      's.approvals.dshTitles': 'Afficher les titres des sessions DSH sur le téléphone (DSH les tire de votre première demande)',
+      's.approvals.dshHome': 'Dossier principal de DSH (vide = DSH_HOME, sinon ~/.dsh)',
+      's.approvals.dshConversation': 'Afficher la conversation sur le téléphone (le journal de session contient vos demandes et les réponses)',
       's.quotas.title': 'Quotas IA & CodexBar',
       's.quotas.codexLive': 'Lire les quotas Codex en direct avec la CLI Codex',
       's.quotas.grokCli': 'Lire les quotas Grok Build avec la CLI Grok',
@@ -3368,7 +3401,7 @@
       'panel.stay': 'Quedarse',
       'panel.goNow': 'Ir ahora',
       'panel.nobodyAround': 'Nadie cerca',
-      'panel.done': 'Hecho',
+      'panel.done': 'Listo',
       'panel.pageSwitch': 'Cambio de página',
       'panel.switchingTo': 'Cambiando a {target}',
       'panel.backTo': 'Volviendo a {target}',
@@ -3387,7 +3420,7 @@
       'panel.webviewWarn': 'WebView desactualizado — actualiza Android System WebView o Google Chrome.',
       'panel.switchingPc': 'Cambiando a {name}…',
       'panel.otherComputer': 'el otro ordenador',
-      'panel.computer': 'Ordenador',
+      'panel.computer': 'Computador',
 
       'panel.end': 'Finalizar',
       'panel.endAll': 'Finalizar todo',
@@ -3889,10 +3922,11 @@
       's.pageSwitch.homePage': 'Página de inicio',
       's.phones.homeDefault': 'Igual que en todos los dispositivos',
       's.kiosk.title': 'Kiosco',
-      's.battery.title': 'Cuidado de batería',
+      's.battery.title': 'Cuidado de la batería',
       's.opencode.hint': 'Las solicitudes de permiso de OpenCode y las preguntas de los agentes llegan al teléfono mientras su servicio en segundo plano esté en ejecución. Apagado hasta que lo actives aquí. Permitir siempre guarda el patrón solicitado para el proyecto, por eso el botón se activa tras una cuenta atrás corta.',
       's.opencode.askOnPhone': 'Preguntar en el teléfono',
       's.opencode.sessions': 'Mostrar las sesiones de OpenCode',
+      's.opencode.chat': 'Permitir que el teléfono envíe un prompt a una sesión de OpenCode (desactivado de serie; el prompt viaja en un cuerpo JSON, unos 16 KB)',
       's.opencode.shareSessionTitles': 'Mostrar los títulos de las sesiones de OpenCode en el teléfono (OpenCode los saca de la conversación)',
       's.opencode.shareConversation': 'Mostrar la conversación de OpenCode en el teléfono (últimas consultas y respuestas del servicio local)',
       's.opencode.watchWsl': 'Vigilar también OpenCode en WSL (las distribuciones apagadas nunca se inician para esto)',
@@ -3920,6 +3954,13 @@
       's.claude.installHook': 'Instalar hook',
       's.claude.removeHook': 'Desinstalar hook',
       's.claude.askOnPhone': 'Preguntar en el teléfono',
+      's.approvals.dshHint': 'DSH no tiene archivo de hook: instala el plugin phone-bridge en DSH y activa esto. La aprobación del ordenador y el teléfono se preguntan a la vez, y gana la primera respuesta; sin teléfono, o sin respuesta, DSH pregunta en su propia ventana de aprobación. La petición de DSH no lleva comando ni archivo, así que el teléfono solo muestra la herramienta y el motivo de DSH: Permitir allí aprueba sin mostrar qué se ejecutará.',
+      's.approvals.dshTimeout': 'Segundos para responder antes de que la aprobación de DSH tome el relevo (el ordenador y el teléfono se preguntan a la vez; gana la primera respuesta)',
+      's.approvals.dshTimeoutHint': 'El plugin tiene su propio límite (timeoutMs, 80 segundos por defecto): un valor mayor aquí no mantiene al teléfono respondiendo más allá.',
+      's.approvals.dshSessions': 'Mostrar las sesiones de DSH en el widget de sesiones de IA',
+      's.approvals.dshTitles': 'Mostrar los títulos de las sesiones de DSH en el teléfono (DSH los crea a partir de tu primera petición)',
+      's.approvals.dshHome': 'Carpeta principal de DSH (vacío = DSH_HOME, si no ~/.dsh)',
+      's.approvals.dshConversation': 'Mostrar la conversación en el teléfono (el registro de la sesión guarda tus peticiones y las respuestas)',
       's.quotas.title': 'Cuotas IA & CodexBar',
       's.quotas.codexLive': 'Leer cuotas de Codex en vivo con la CLI de Codex',
       's.quotas.grokCli': 'Leer cuotas de Grok Build con la CLI de Grok',
@@ -3943,7 +3984,7 @@
       's.updTop.busy': 'Actualizando…',
       's.webhooks.lead': 'Envía datos al panel desde scripts, trabajos de CI, Home Assistant, cron … Los valores aparecen en los widgets «Pushed value» (clave = última parte de la URL), las notificaciones en un aviso en el teléfono y en el widget «Notifications». Los valores sobreviven a los reinicios.',
       's.webhooks.tryIt': 'Probar',
-      's.webhooks.testNotify': 'Enviar notificación de prueba',
+      's.webhooks.testNotify': 'Enviar una notificación de prueba',
       's.webhooks.testPush': 'Enviar valor de prueba ("demo")',
       's.webhooks.refresh': 'Refrescar panel',
       's.webhooks.reload': 'Recargar panel',
@@ -4562,6 +4603,7 @@
       's.opencode.hint': 'Le richieste di permesso di OpenCode e le domande degli agenti arrivano sul telefono mentre il servizio in background è in esecuzione. Spento finché non lo attivi qui. Consenti sempre salva il pattern richiesto per il progetto, per questo il pulsante si attiva solo dopo un breve countdown.',
       's.opencode.askOnPhone': 'Chiedi sul telefono',
       's.opencode.sessions': 'Mostra le sessioni OpenCode',
+      's.opencode.chat': 'Consenti al telefono di inviare un prompt a una sessione OpenCode (disattivata per difetto; il prompt viaggia in un corpo JSON, circa 16 KB)',
       's.opencode.shareSessionTitles': 'Mostra i titoli delle sessioni OpenCode sul telefono (OpenCode li ricava dalla conversazione)',
       's.opencode.shareConversation': 'Mostra la conversazione di OpenCode sul telefono (ultime richieste e risposte del servizio locale)',
       's.opencode.watchWsl': 'Controlla anche OpenCode in WSL (le distribuzioni fermate non vengono mai avviate per farlo)',
@@ -4589,6 +4631,13 @@
       's.claude.installHook': 'Installa hook',
       's.claude.removeHook': 'Disinstalla hook',
       's.claude.askOnPhone': 'Chiedi sul telefono',
+      's.approvals.dshHint': 'DSH non ha un file di hook: installa il plugin phone-bridge in DSH e attiva questa opzione. L\'approvazione del computer e il telefono vengono chiesti insieme, e vince la prima risposta; senza telefono, o senza risposta, DSH chiede nella propria finestra di approvazione. La richiesta di DSH non contiene comando né file, quindi il telefono mostra solo lo strumento e il motivo di DSH: Consenti lì approva senza mostrare cosa verrà eseguito.',
+      's.approvals.dshTimeout': 'Secondi per rispondere prima che subentri l\'approvazione di DSH (computer e telefono vengono chiesti insieme; vince la prima risposta)',
+      's.approvals.dshTimeoutHint': 'Il plugin ha il proprio limite (timeoutMs, 80 secondi per impostazione predefinita): un valore più alto qui non tiene il telefono in grado di rispondere oltre.',
+      's.approvals.dshSessions': 'Mostra le sessioni DSH nel widget delle sessioni IA',
+      's.approvals.dshTitles': 'Mostra i titoli delle sessioni DSH sul telefono (DSH li ricava dalla tua prima richiesta)',
+      's.approvals.dshHome': 'Cartella principale di DSH (vuoto = DSH_HOME, altrimenti ~/.dsh)',
+      's.approvals.dshConversation': 'Mostra la conversazione sul telefono (il registro della sessione contiene le tue richieste e le risposte)',
       's.quotas.title': 'Quote IA & CodexBar',
       's.quotas.codexLive': 'Leggi le quote Codex in tempo reale con la CLI Codex',
       's.quotas.grokCli': 'Leggi le quote Grok Build con la CLI Grok',
@@ -5231,6 +5280,7 @@
       's.opencode.hint': 'Os pedidos de permissão do OpenCode e as perguntas dos agentes chegam ao telefone enquanto o serviço de fundo estiver a correr. Desligado até ser ativado aqui. Permitir sempre guarda o padrão pedido para o projeto, por isso o botão só fica ativo após uma contagem decrescente curta.',
       's.opencode.askOnPhone': 'Perguntar no telefone',
       's.opencode.sessions': 'Mostrar as sessões OpenCode',
+      's.opencode.chat': 'Permitir que o telefone envie um prompt a uma sessão do OpenCode (desativada por predefinição; o prompt viaja num corpo JSON, cerca de 16 KB)',
       's.opencode.shareSessionTitles': 'Mostrar os títulos das sessões OpenCode no telefone (o OpenCode tira-os da conversa)',
       's.opencode.shareConversation': 'Mostrar a conversa do OpenCode no telemóvel (últimos pedidos e respostas do serviço local)',
       's.opencode.watchWsl': 'Vigiar também o OpenCode em WSL (as distribuições paradas nunca são iniciadas para isso)',
@@ -5258,6 +5308,13 @@
       's.claude.installHook': 'Instalar hook',
       's.claude.removeHook': 'Remover hook',
       's.claude.askOnPhone': 'Perguntar no telefone',
+      's.approvals.dshHint': 'O DSH não tem ficheiro de hook: instale o plugin phone-bridge no DSH e ative isto. A aprovação do computador e o telemóvel são perguntados ao mesmo tempo, e a primeira resposta ganha; sem telemóvel, ou sem resposta, o DSH pergunta na sua própria janela de aprovação. O pedido do DSH não leva comando nem ficheiro, por isso o telemóvel mostra apenas a ferramenta e o motivo do DSH: Permitir aí aprova sem mostrar o que vai correr.',
+      's.approvals.dshTimeout': 'Segundos para responder antes de a aprovação do DSH assumir (o computador e o telemóvel são perguntados ao mesmo tempo; a primeira resposta ganha)',
+      's.approvals.dshTimeoutHint': 'O plugin tem o seu próprio limite (timeoutMs, 80 segundos por predefinição): um valor maior aqui não mantém o telemóvel capaz de responder para lá dele.',
+      's.approvals.dshSessions': 'Mostrar sessões do DSH no widget de sessões de IA',
+      's.approvals.dshTitles': 'Mostrar no telemóvel os títulos das sessões do DSH (o DSH cria-os a partir do seu primeiro pedido)',
+      's.approvals.dshHome': 'Pasta inicial do DSH (vazio = DSH_HOME, senão ~/.dsh)',
+      's.approvals.dshConversation': 'Mostrar a conversa no telemóvel (o registo da sessão guarda os seus pedidos e as respostas)',
       's.quotas.title': 'Quotas IA & CodexBar',
       's.quotas.codexLive': 'Ler quotas Codex em tempo real com a CLI Codex',
       's.quotas.grokCli': 'Ler quotas Grok Build com a CLI Grok',
@@ -5861,6 +5918,7 @@
       's.opencode.hint': 'Os pedidos de permissão do OpenCode e as perguntas dos agentes chegam ao telefone enquanto o serviço de fundo estiver em execução. Fica desligado até ser ativado aqui. Permitir sempre guarda o padrão pedido para o projeto, por isso o botão só fica ativo após uma contagem decrescente curta.',
       's.opencode.askOnPhone': 'Perguntar no telefone',
       's.opencode.sessions': 'Mostrar as sessões do OpenCode',
+      's.opencode.chat': 'Permitir que o telefone envie um prompt para uma sessão do OpenCode (desativada por padrão; o prompt vai em um corpo JSON, cerca de 16 KB)',
       's.opencode.shareSessionTitles': 'Mostrar os títulos das sessões do OpenCode no telefone (o OpenCode tira-os da conversa)',
       's.opencode.shareConversation': 'Mostrar a conversa do OpenCode no celular (últimas solicitações e respostas do serviço local)',
       's.opencode.watchWsl': 'Vigiar também o OpenCode em WSL (as distribuições paradas nunca são iniciadas para isso)',
@@ -5890,6 +5948,13 @@
       's.claude.installHook': 'Instalar hook',
       's.claude.removeHook': 'Remover hook',
       's.claude.askOnPhone': 'Perguntar no telefone',
+      's.approvals.dshHint': 'O DSH não tem arquivo de hook: instale o plugin phone-bridge no DSH e ative esta opção. A aprovação do próprio computador e o telefone são perguntados ao mesmo tempo, e a primeira resposta vence; sem telefone ou sem resposta, o DSH pergunta na própria interface de aprovação. O pedido de aprovação do DSH não contém comando nem arquivo, por isso o telefone mostra apenas a ferramenta e o motivo do DSH: Permitir ali aprova sem mostrar o que será executado.',
+      's.approvals.dshTimeout': 'Segundos para responder antes que a aprovação do próprio DSH assuma (o computador e o telefone são perguntados ao mesmo tempo; a primeira resposta vence)',
+      's.approvals.dshTimeoutHint': 'O plugin tem o seu próprio limite (timeoutMs, 80 segundos por predefinição): um valor maior aqui não mantém o telefone capaz de responder além dele.',
+      's.approvals.dshSessions': 'Mostrar sessões do DSH no widget de sessões de IA',
+      's.approvals.dshTitles': 'Mostrar no telefone os títulos das sessões do DSH (o DSH os cria a partir do seu primeiro pedido)',
+      's.approvals.dshHome': 'Pasta inicial do DSH (vazio = DSH_HOME, senão ~/.dsh)',
+      's.approvals.dshConversation': 'Mostrar a conversa no telefone (o log da sessão guarda os seus pedidos e as respostas)',
       's.quotas.title': 'Cotas de IA & CodexBar',
       's.conn.title': 'Conexão do telefone',
       's.conn.phoneToUse': 'Telefone para usar',
@@ -7114,6 +7179,7 @@
       's.opencode.hint': 'OpenCode-machtigingsverzoeken en agentvragen bereiken de telefoon terwijl de achtergronddienst draait. Uit tot je het hier aanzet. Altijd toestaan slaat het gevraagde patroon voor het project op, daarom wordt de knop pas na een korte aftelling actief.',
       's.opencode.askOnPhone': 'Vraag op de telefoon',
       's.opencode.sessions': 'OpenCode-sessies tonen',
+      's.opencode.chat': 'Sta het telefoon toe om een prompt naar een OpenCode-sessie te sturen (standaard uit; de prompt gaat in een JSON-body, ongeveer 16 KB)',
       's.opencode.shareSessionTitles': 'OpenCode-sessietitels op de telefoon tonen (OpenCode haalt ze uit het gesprek)',
       's.opencode.shareConversation': 'OpenCode-gesprek op de telefoon tonen (recente vragen en antwoorden van de lokale service)',
       's.opencode.watchWsl': 'Ook OpenCode in WSL volgen (gestopte distro\'s worden hiervoor nooit gestart)',
@@ -7141,6 +7207,13 @@
       's.claude.installHook': 'Hook installeren',
       's.claude.removeHook': 'Hook verwijderen',
       's.claude.askOnPhone': 'Vragen op telefoon',
+      's.approvals.dshHint': 'DSH heeft geen hookbestand: installeer de phone-bridge-plugin in DSH en zet dit aan. De eigen goedkeuring van de computer en de telefoon worden tegelijk gevraagd, en het eerste antwoord wint; zonder telefoon, of zonder antwoord, vraagt DSH het in het eigen goedkeuringsvenster. Het verzoek van DSH bevat geen opdracht of bestand, dus de telefoon toont alleen het gereedschap en de reden van DSH: Toestaan daar keurt goed zonder te tonen wat er gaat draaien.',
+      's.approvals.dshTimeout': 'Seconden om te antwoorden voordat de eigen goedkeuring van DSH overneemt (de computer en de telefoon worden tegelijk gevraagd; het eerste antwoord wint)',
+      's.approvals.dshTimeoutHint': 'De plugin heeft zijn eigen limiet (timeoutMs, standaard 80 seconden): een hogere waarde hier houdt de telefoon niet langer antwoordbaar.',
+      's.approvals.dshSessions': 'DSH-sessies tonen in de widget voor AI-sessies',
+      's.approvals.dshTitles': 'DSH-sessietitels op de telefoon tonen (DSH maakt ze van je eerste opdracht)',
+      's.approvals.dshHome': 'DSH-hoofdmap (leeg = DSH_HOME, anders ~/.dsh)',
+      's.approvals.dshConversation': 'Het gesprek op de telefoon tonen (het sessielog bevat je opdrachten en de antwoorden)',
       's.quotas.title': 'AI-quota & CodexBar',
       's.quotas.codexLive': 'Live Codex-quota lezen met de Codex-CLI',
       's.quotas.grokCli': 'Grok Build-quota lezen met de Grok-CLI',
@@ -7784,6 +7857,7 @@
       's.opencode.hint': 'Prośby o uprawnienia OpenCode i pytania agentów docierają do telefonu, dopóki działa jego usługa w tle. Wyłączone, dopóki nie włączysz tego tutaj. Zawsze zezwalaj zapisuje żądany wzorzec dla projektu, dlatego przycisk odblokowuje się dopiero po krótkim odliczaniu.',
       's.opencode.askOnPhone': 'Pytaj na telefonie',
       's.opencode.sessions': 'Pokazuj sesje OpenCode',
+      's.opencode.chat': 'Pozwól telefonowi wysłać podpowiedź do sesji OpenCode (domyślnie wyłączone; podpowiedź jedzie ciałem JSON, około 16 KB)',
       's.opencode.shareSessionTitles': 'Pokazuj tytuły sesji OpenCode na telefonie (OpenCode tworzy je z rozmowy)',
       's.opencode.shareConversation': 'Pokazuj rozmowę OpenCode na telefonie (ostatnie pytania i odpowiedzi z lokalnej usługi)',
       's.opencode.watchWsl': 'Obserwuj także OpenCode w WSL (zatrzymane dystrybucje nie są dla tego uruchamiane)',
@@ -7811,6 +7885,13 @@
       's.claude.installHook': 'Zainstaluj hook',
       's.claude.removeHook': 'Odinstaluj hook',
       's.claude.askOnPhone': 'Pytaj na telefonie',
+      's.approvals.dshHint': 'DSH nie ma pliku hooka: zainstaluj w DSH wtyczkę phone-bridge i włącz tę opcję. Zatwierdzenie komputera i telefon są pytane jednocześnie, a pierwsza odpowiedź wygrywa; bez telefonu lub bez odpowiedzi DSH pyta we własnym oknie zatwierdzania. Żądanie DSH nie zawiera polecenia ani pliku, więc telefon pokazuje tylko narzędzie i powód DSH: Zezwól tam zatwierdza bez pokazania, co zostanie uruchomione.',
+      's.approvals.dshTimeout': 'Sekundy na odpowiedź, zanim zatwierdzenie DSH przejmie sprawę (komputer i telefon są pytane jednocześnie; pierwsza odpowiedź wygrywa)',
+      's.approvals.dshTimeoutHint': 'Wtyczka ma własny limit (timeoutMs, domyślnie 80 sekund): większa wartość tutaj nie utrzyma telefonu w gotowości do odpowiedzi dłużej.',
+      's.approvals.dshSessions': 'Pokazuj sesje DSH w widżecie sesji AI',
+      's.approvals.dshTitles': 'Pokazuj tytuły sesji DSH na telefonie (DSH tworzy je z twojego pierwszego polecenia)',
+      's.approvals.dshHome': 'Folder główny DSH (puste = DSH_HOME, inaczej ~/.dsh)',
+      's.approvals.dshConversation': 'Pokazuj rozmowę na telefonie (dziennik sesji zawiera twoje polecenia i odpowiedzi)',
       's.quotas.title': 'Limity AI & CodexBar',
       's.quotas.codexLive': 'Odczytuj bieżące limity Codex przez CLI Codex',
       's.quotas.grokCli': 'Odczytuj limity Grok Build przez CLI Grok',
@@ -8457,6 +8538,7 @@
       's.opencode.hint': 'Запросы разрешений и вопросы агента OpenCode приходят на телефон, пока работает его фоновая служба. Выключено, пока вы не включите здесь. «Разрешать всегда» сохраняет запрошенный шаблон для проекта, поэтому эта кнопка становится активной только после короткого отсчёта.',
       's.opencode.askOnPhone': 'Спрашивать на телефоне',
       's.opencode.sessions': 'Показывать сеансы OpenCode',
+      's.opencode.chat': 'Разрешить телефону отправлять запрос в сеанс OpenCode (по умолчанию выключено; запрос едет в JSON-теле, около 16 КБ)',
       's.opencode.shareSessionTitles': 'Показывать названия сеансов OpenCode на телефоне (OpenCode берёт их из переписки)',
       's.opencode.shareConversation': 'Показывать переписку OpenCode на телефоне (последние запросы и ответы локальной службы)',
       's.opencode.watchWsl': 'Следить и за OpenCode в WSL (остановленные дистрибутивы для этого не запускаются)',
@@ -8484,6 +8566,13 @@
       's.claude.installHook': 'Установить хук',
       's.claude.removeHook': 'Удалить хук',
       's.claude.askOnPhone': 'Спрашивать на телефоне',
+      's.approvals.dshHint': 'У DSH нет файла хука: установите плагин phone-bridge в DSH и включите это. Подтверждение компьютера и телефон спрашиваются одновременно, и побеждает первый ответ; без телефона или без ответа DSH спрашивает в своём окне подтверждения. Запрос DSH не содержит команды или файла, поэтому телефон показывает только инструмент и причину DSH: «Разрешить» там подтверждает, не показывая, что будет выполнено.',
+      's.approvals.dshTimeout': 'Секунд на ответ, прежде чем подтверждение DSH возьмёт дело на себя (компьютер и телефон спрашиваются одновременно; побеждает первый ответ)',
+      's.approvals.dshTimeoutHint': 'У плагина свой предел (timeoutMs, по умолчанию 80 секунд): большее значение здесь не позволит телефону отвечать дольше.',
+      's.approvals.dshSessions': 'Показывать сеансы DSH в виджете сеансов ИИ',
+      's.approvals.dshTitles': 'Показывать заголовки сеансов DSH на телефоне (DSH создаёт их из вашего первого запроса)',
+      's.approvals.dshHome': 'Основная папка DSH (пусто = DSH_HOME, иначе ~/.dsh)',
+      's.approvals.dshConversation': 'Показывать разговор на телефоне (журнал сеанса хранит ваши запросы и ответы)',
       's.quotas.title': 'Квоты ИИ и CodexBar',
       's.quotas.codexLive': 'Получать актуальные квоты Codex через Codex CLI',
       's.quotas.grokCli': 'Получать квоты Grok Build через Grok CLI',
@@ -9189,6 +9278,13 @@
       's.claude.installHook': 'Εγκατάσταση hook',
       's.claude.removeHook': 'Αφαίρεση hook',
       's.claude.askOnPhone': 'Ερώτηση στο τηλέφωνο',
+      's.approvals.dshHint': 'Το DSH δεν έχει αρχείο hook: εγκαταστήστε το πρόσθετο phone-bridge στο DSH και ενεργοποιήστε το. Η έγκριση του υπολογιστή και το τηλέφωνο ρωτιούνται ταυτόχρονα, και κερδίζει η πρώτη απάντηση· χωρίς τηλέφωνο ή χωρίς απάντηση, το DSH ρωτά στο δικό του παράθυρο έγκρισης. Το αίτημα του DSH δεν περιέχει εντολή ή αρχείο, οπότε το τηλέφωνο δείχνει μόνο το εργαλείο και τον λόγο του DSH: «Αποδοχή» εκεί εγκρίνει χωρίς να δείξει τι θα εκτελεστεί.',
+      's.approvals.dshTimeout': 'Δευτερόλεπτα για απάντηση πριν αναλάβει η έγκριση του DSH (ο υπολογιστής και το τηλέφωνο ρωτιούνται ταυτόχρονα· κερδίζει η πρώτη απάντηση)',
+      's.approvals.dshTimeoutHint': 'Το πρόσθετο έχει το δικό του όριο (timeoutMs, 80 δευτερόλεπτα από προεπιλογή): μεγαλύτερη τιμή εδώ δεν κρατά το τηλέφωνο ικανό να απαντήσει πέρα από αυτό.',
+      's.approvals.dshSessions': 'Εμφάνιση συνεδριών DSH στο widget συνεδριών AI',
+      's.approvals.dshTitles': 'Εμφάνιση τίτλων συνεδριών DSH στο τηλέφωνο (το DSH τους φτιάχνει από το πρώτο σας αίτημα)',
+      's.approvals.dshHome': 'Φάκελος αρχικού καταλόγου DSH (κενό = DSH_HOME, αλλιώς ~/.dsh)',
+      's.approvals.dshConversation': 'Εμφάνιση της συνομιλίας στο τηλέφωνο (το αρχείο συνεδρίας κρατά τα αιτήματα και τις απαντήσεις σας)',
       's.claude.timeout': 'Δευτερόλεπτα για να απαντήσεις πριν αναλάβει το τερματικό',
       's.quotas.title': 'Όρια AI & CodexBar',
       's.quotas.codexLive': 'Ανάγνωση ζωντανών ορίων Codex με το Codex CLI',
@@ -9740,6 +9836,7 @@
       's.opencode.hint': 'Τα αιτήματα άδειας του OpenCode και οι ερωτήσεις των agents φτάνουν στο τηλέφωνο ενώ τρέχει η υπηρεσία παρασκηνίου. Μένει ανενεργό μέχρι να το ενεργοποιήσετε εδώ. Το «Να επιτρέπεται πάντα» αποθηκεύει το ζητούμενο μοτίβο για το project, γι αυτό το κουμπί ενεργοποιείται μετά από λίγα δευτερόλεπτα.',
       's.opencode.askOnPhone': 'Ρώτα στο τηλέφωνο',
       's.opencode.sessions': 'Εμφάνιση συνεδριών OpenCode',
+      's.opencode.chat': 'Να επιτρέπεται στο τηλέφωνο να στέλνει ένα prompt σε μια συνεδρία OpenCode (ανενεργό από προεπιλογή; το prompt ταξιδεύει σε ένα JSON σώμα, περίπου 16 KB)',
       's.opencode.countdown': 'Δευτερόλεπτα πριν μπορεί να πατηθεί το «Να επιτρέπεται πάντα» (0 = αμέσως)',
       's.opencode.watchWsl': 'Παρακολούθηση και του OpenCode μέσα σε WSL (οι απενεργοποιημένες διανομές δεν εκκινούνται γι αυτό)',
       's.approvals.cursor': 'Cursor',
@@ -10485,6 +10582,7 @@
       's.opencode.hint': 'Lời nhắc cấp quyền của OpenCode và các câu hỏi của agent hiển thị trên điện thoại khi dịch vụ nền của nó đang chạy. Tắt cho đến khi bạn bật tại đây. Luôn cho phép lưu mẫu được yêu cầu cho dự án, nên nút chỉ được bấm sau vài giây đếm ngược.',
       's.opencode.askOnPhone': 'Hỏi trên điện thoại',
       's.opencode.sessions': 'Hiện các phiên OpenCode',
+      's.opencode.chat': 'Cho phép điện thoại gửi một yêu cầu đến một phiên OpenCode (tắt mặc định; yêu cầu đi trong một thân JSON, khoảng 16 KB)',
       's.opencode.countdown': 'Số giây trước khi có thể bấm Luôn cho phép (0 = ngay)',
       's.opencode.watchWsl': 'Cũng theo dõi OpenCode trong WSL (không bao giờ khởi động distro đang tắt vì việc này)',
       's.approvals.cursor': 'Cursor',
@@ -10535,6 +10633,13 @@
       's.claude.installHook': 'Cài hook',
       's.claude.removeHook': 'Gỡ hook',
       's.claude.askOnPhone': 'Hỏi trên điện thoại',
+      's.approvals.dshHint': 'DSH không có tệp hook: hãy cài plugin phone-bridge trong DSH rồi bật mục này. Phê duyệt trên máy tính và điện thoại được hỏi cùng lúc, câu trả lời nào đến trước sẽ thắng; không có điện thoại hoặc không có câu trả lời thì DSH hỏi trong cửa sổ phê duyệt của chính nó. Yêu cầu của DSH không có lệnh hay tệp, nên điện thoại chỉ hiện công cụ và lý do DSH đưa ra: bấm Cho phép ở đó là phê duyệt mà không thấy nội dung sẽ chạy.',
+      's.approvals.dshTimeout': 'Số giây để trả lời trước khi phê duyệt của DSH tiếp quản (máy tính và điện thoại được hỏi cùng lúc; câu trả lời đầu tiên thắng)',
+      's.approvals.dshTimeoutHint': 'Plugin có giới hạn riêng (timeoutMs, mặc định 80 giây): đặt giá trị lớn hơn ở đây cũng không giữ điện thoại trả lời được lâu hơn.',
+      's.approvals.dshSessions': 'Hiện các phiên DSH trong widget phiên AI',
+      's.approvals.dshTitles': 'Hiện tiêu đề phiên DSH trên điện thoại (DSH tạo chúng từ yêu cầu đầu tiên của bạn)',
+      's.approvals.dshHome': 'Thư mục chính của DSH (trống = DSH_HOME, nếu không thì ~/.dsh)',
+      's.approvals.dshConversation': 'Hiện cuộc trò chuyện trên điện thoại (nhật ký phiên chứa yêu cầu và câu trả lời của bạn)',
       's.claude.timeout': 'Số giây để trả lời trước khi terminal tiếp quản',
       's.quotas.title': 'Hạn mức AI & CodexBar',
       's.quotas.codexLive': 'Đọc hạn mức Codex trực tiếp bằng Codex CLI',
@@ -11567,6 +11672,7 @@
       's.opencode.hint': 'OpenCode 的权限请求和 agent 提问会在其后台服务运行时发送到手机。默认关闭，需在此开启后才会发送。“始终允许”会为项目保存所请求的模式，因此要等短暂倒计时后才能按下。',
       's.opencode.askOnPhone': '在手机上询问',
       's.opencode.sessions': '显示 OpenCode 会话',
+      's.opencode.chat': '允许手机向 OpenCode 会话发送提示（默认关闭；提示随 JSON 正文发送，约 16 KB）',
       's.opencode.shareSessionTitles': '在手机上显示 OpenCode 会话标题（OpenCode 从对话中生成标题）',
       's.opencode.shareConversation': '在手机上显示 OpenCode 对话（本地服务中的近期提示和回复）',
       's.opencode.watchWsl': '同时监视 WSL 中的 OpenCode（不会为此启动已停止的发行版）',
@@ -11594,6 +11700,13 @@
       's.claude.installHook': '安装 Hook',
       's.claude.removeHook': '移除 Hook',
       's.claude.askOnPhone': '在手机上询问',
+      's.approvals.dshHint': 'DSH 没有钩子文件：在 DSH 里安装 phone-bridge 插件后打开这个开关。电脑自己的审批和手机会同时被询问，谁先回答就以谁为准；没有手机或无人应答时，DSH 会在自己的审批界面里询问。DSH 的审批请求不包含命令或文件，所以手机上只显示工具和 DSH 给出的原因：在那里点“允许”就等于批准，但看不到将要运行什么。',
+      's.approvals.dshTimeoutHint': '插件有自己的时限（timeoutMs，默认 80 秒），这里的值设得再大，手机也不会超过它继续等待。',
+      's.approvals.dshSessions': '在 AI 会话小组件里显示 DSH 会话',
+      's.approvals.dshTitles': '在手机上显示 DSH 会话标题（DSH 用你的第一句提示词生成）',
+      's.approvals.dshHome': 'DSH 主目录（留空则用 DSH_HOME，再否则 ~/.dsh）',
+      's.approvals.dshConversation': '在手机上显示对话内容（会话日志里是你的提示词和回复）',
+      's.approvals.dshTimeout': '手机等待多少秒后交回 DSH 自己的审批（电脑和手机会同时询问，谁先回答就以谁为准）',
       's.quotas.title': 'AI 配额 & CodexBar',
       's.quotas.codexLive': '通过 Codex CLI 读取实时 Codex 配额',
       's.quotas.grokCli': '通过 Grok CLI 读取 Grok Build 配额',
@@ -14408,11 +14521,22 @@
       "No rate data": "沒有匯率資料",
     },
   };
-  for (const [lang, entries] of Object.entries(FX_CATALOG)) CATALOG[lang] = { ...CATALOG[lang], ...entries };
+  for (const [lang, entries] of Object.entries(FX_CATALOG)) CATALOG[lang] = Object.assign(CATALOG[lang] || {}, entries);
 
 
   const PANEL = {
     'pt-BR': {
+      'Nothing to send.': 'Nada para enviar.',
+      'That message is too long (about 16 KB at most).': 'A mensagem é longa demais (no máximo cerca de 16 KB).',
+      'That session id is not valid.': 'Esse id de sessão não é válido.',
+      'That OpenCode session is no longer listed.': 'Essa sessão do OpenCode não está mais listada.',
+      'That OpenCode session was not found.': 'Essa sessão do OpenCode não foi encontrada.',
+      'OpenCode answered with an error.': 'O OpenCode respondeu com um erro.',
+      'The prompt could not be sent.': 'O prompt não pôde ser enviado.',
+      'Message…': 'Mensagem…',
+      'Send': 'Enviar',
+      'Done': 'Feito',
+      'Chat failed': 'Bate-papo falhou',
       'Provider disabled or pair unavailable': 'Provedor desativado ou par indisponível',
       'No rate data': 'Não há dados de cotação',
       // Control Deck buttons, trackpad hint, moon phases and GPU chips
@@ -14732,6 +14856,7 @@
       'model': 'modelo',
       'The conversation is off. Turn it on in Settings › Claude Code › Show the conversation on the phone.': 'A conversa está desligada. Ative em Configurações › Claude Code › Mostrar a conversa no celular.',
       'The conversation is off. Turn it on in Settings › General › OpenCode › Show the conversation on the phone.': 'A conversa está desligada. Ative em Configurações › Geral › OpenCode › Mostrar a conversa no celular.',
+      'The conversation is off. Turn on Show DSH sessions and Show the conversation on the phone in Settings › General › DeepSeek Harness.': 'A conversa está desligada. Ative Mostrar sessões do DSH e Mostrar a conversa no telefone em Configurações › Geral › DeepSeek Harness.',
       'No messages yet.': 'Nenhuma mensagem ainda.',
       'Could not read the conversation.': 'Não foi possível ler a conversa.',
       'Token totals are for this local session, not your account allowance.': 'Os totais de tokens são desta sessão local, não do limite da sua conta.',
@@ -14770,6 +14895,17 @@
       '{n} sessions': '{n} sesiuni',
     },
     vi: {
+      'Nothing to send.': 'Không có gì để gửi.',
+      'That message is too long (about 16 KB at most).': 'Tin nhắn đó quá dài (tối đa khoảng 16 KB).',
+      'That session id is not valid.': 'Id phiên đó không hợp lệ.',
+      'That OpenCode session is no longer listed.': 'Phiên OpenCode đó không còn được liệt kê.',
+      'That OpenCode session was not found.': 'Không tìm thấy phiên OpenCode đó.',
+      'OpenCode answered with an error.': 'OpenCode trả lời bằng một lỗi.',
+      'The prompt could not be sent.': 'Không gửi được yêu cầu.',
+      'Message…': 'Tin nhắn…',
+      'Send': 'Gửi',
+      'Done': 'Xong',
+      'Chat failed': 'Chat thất bại',
       'Provider disabled or pair unavailable': 'Nhà cung cấp đã bị tắt hoặc cặp tiền không khả dụng',
       'No rate data': 'Không có dữ liệu tỷ giá',
       'A microphone could not be muted; retrying': 'Không tắt tiếng được một micrô; đang thử lại',
@@ -14919,6 +15055,136 @@
       'unknown': 'không rõ',
       '{n}s ago': '{n} giây trước',
       '{n} sessions': '{n} phiên',
+    },
+    de: {
+      'Nothing to send.': 'Nichts zu senden.',
+      'That message is too long (about 16 KB at most).': 'Diese Nachricht ist zu lang (höchstens etwa 16 KB).',
+      'That session id is not valid.': 'Diese Sitzungs-ID ist nicht gültig.',
+      'That OpenCode session is no longer listed.': 'Diese OpenCode-Sitzung ist nicht mehr gelistet.',
+      'That OpenCode session was not found.': 'Diese OpenCode-Sitzung wurde nicht gefunden.',
+      'OpenCode answered with an error.': 'OpenCode antwortete mit einem Fehler.',
+      'The prompt could not be sent.': 'Die Eingabe konnte nicht gesendet werden.',
+      'Message…': 'Nachricht…',
+      'Send': 'Senden',
+      'Done': 'Fertig',
+      'Chat failed': 'Chat fehlgeschlagen',
+    },
+    fr: {
+      'Nothing to send.': 'Rien à envoyer.',
+      'That message is too long (about 16 KB at most).': 'Ce message est trop long (environ 16 Ko maximum).',
+      'That session id is not valid.': "Cet identifiant de session n'est pas valide.",
+      'That OpenCode session is no longer listed.': 'Cette session OpenCode n\'est plus listée.',
+      'That OpenCode session was not found.': 'Cette session OpenCode est introuvable.',
+      'OpenCode answered with an error.': 'OpenCode a répondu avec une erreur.',
+      'The prompt could not be sent.': "L'invite n'a pas pu être envoyée.",
+      'Message…': 'Message…',
+      'Send': 'Envoyer',
+      'Done': 'Terminé',
+      'Chat failed': 'Échec du chat',
+    },
+    es: {
+      'Nothing to send.': 'Nada que enviar.',
+      'That message is too long (about 16 KB at most).': 'Ese mensaje es demasiado largo (unos 16 KB como máximo).',
+      'That session id is not valid.': 'Ese id de sesión no es válido.',
+      'That OpenCode session is no longer listed.': 'Esa sesión de OpenCode ya no está listada.',
+      'That OpenCode session was not found.': 'No se encontró esa sesión de OpenCode.',
+      'OpenCode answered with an error.': 'OpenCode respondió con un error.',
+      'The prompt could not be sent.': 'No se pudo enviar el prompt.',
+      'Message…': 'Mensaje…',
+      'Send': 'Enviar',
+      'Done': 'Hecho',
+      'Chat failed': 'Chat fallido',
+    },
+    it: {
+      'Nothing to send.': 'Niente da inviare.',
+      'That message is too long (about 16 KB at most).': 'Quel messaggio è troppo lungo (massimo circa 16 KB).',
+      'That session id is not valid.': 'Quell id sessione non è valido.',
+      'That OpenCode session is no longer listed.': 'Quella sessione OpenCode non è più elencata.',
+      'That OpenCode session was not found.': 'Quella sessione OpenCode non è stata trovata.',
+      'OpenCode answered with an error.': 'OpenCode ha risposto con un errore.',
+      'The prompt could not be sent.': 'Il prompt non ha potuto essere inviato.',
+      'Message…': 'Messaggio…',
+      'Send': 'Invia',
+      'Done': 'Fatto',
+      'Chat failed': 'Chat fallita',
+    },
+    pt: {
+      'Nothing to send.': 'Nada para enviar.',
+      'That message is too long (about 16 KB at most).': 'Essa mensagem é longa demais (no máximo cerca de 16 KB).',
+      'That session id is not valid.': 'Esse id de sessão não é válido.',
+      'That OpenCode session is no longer listed.': 'Essa sessão do OpenCode já não está listada.',
+      'That OpenCode session was not found.': 'Essa sessão do OpenCode não foi encontrada.',
+      'OpenCode answered with an error.': 'O OpenCode respondeu com um erro.',
+      'The prompt could not be sent.': 'O prompt não pôde ser enviado.',
+      'Message…': 'Mensagem…',
+      'Send': 'Enviar',
+      'Done': 'Feito',
+      'Chat failed': 'Bate-papo falhou',
+    },
+    nl: {
+      'Nothing to send.': 'Niets te verzenden.',
+      'That message is too long (about 16 KB at most).': 'Dat bericht is te lang (maximaal ongeveer 16 KB).',
+      'That session id is not valid.': 'Die sessie-id is niet geldig.',
+      'That OpenCode session is no longer listed.': 'Die OpenCode-sessie wordt niet meer vermeld.',
+      'That OpenCode session was not found.': 'Die OpenCode-sessie is niet gevonden.',
+      'OpenCode answered with an error.': 'OpenCode antwoordde met een fout.',
+      'The prompt could not be sent.': 'De prompt kon niet verzonden worden.',
+      'Message…': 'Bericht…',
+      'Send': 'Verzenden',
+      'Done': 'Klaar',
+      'Chat failed': 'Chat mislukt',
+    },
+    pl: {
+      'Nothing to send.': 'Nie ma co wysłać.',
+      'That message is too long (about 16 KB at most).': 'Ta wiadomość jest za długa (najwięcej około 16 KB).',
+      'That session id is not valid.': 'To id sesji jest nieprawidłowe.',
+      'That OpenCode session is no longer listed.': 'Ta sesja OpenCode nie jest już na liście.',
+      'That OpenCode session was not found.': 'Nie znaleziono tej sesji OpenCode.',
+      'OpenCode answered with an error.': 'OpenCode odpowiedział błędem.',
+      'The prompt could not be sent.': 'Nie udało się wysłać podpowiedź.',
+      'Message…': 'Wiadomość…',
+      'Send': 'Wyślij',
+      'Done': 'Gotowe',
+      'Chat failed': 'Czat nieudany',
+    },
+    ru: {
+      'Nothing to send.': 'Нечего отправлять.',
+      'That message is too long (about 16 KB at most).': 'Это сообщение слишком длинное (не более примерно 16 КБ).',
+      'That session id is not valid.': 'Этот id сессии недействителен.',
+      'That OpenCode session is no longer listed.': 'Эта сессия OpenCode больше не в списке.',
+      'That OpenCode session was not found.': 'Эта сессия OpenCode не найдена.',
+      'OpenCode answered with an error.': 'OpenCode ответил с ошибкой.',
+      'The prompt could not be sent.': 'Не удалось отправить запрос.',
+      'Message…': 'Сообщение…',
+      'Send': 'Отправить',
+      'Done': 'Готово',
+      'Chat failed': 'Чат не удался',
+    },
+    el: {
+      'Nothing to send.': 'Τίποτα προς αποστολή.',
+      'That message is too long (about 16 KB at most).': 'Αυτό το μήνυμα είναι πολύ μεγάλο (έως περίπου 16 KB).',
+      'That session id is not valid.': 'Αυτό το id συνεδρίας δεν είναι έγκυρο.',
+      'That OpenCode session is no longer listed.': 'Αυτή η συνεδρία OpenCode δεν listείται πια.',
+      'That OpenCode session was not found.': 'Αυτή η συνεδρία OpenCode δεν βρέθηκε.',
+      'OpenCode answered with an error.': 'Το OpenCode απάντησε με σφάλμα.',
+      'The prompt could not be sent.': 'Το prompt δεν μπόρεσε να σταλεί.',
+      'Message…': 'Μήνυμα…',
+      'Send': 'Αποστολή',
+      'Done': 'Έγινε',
+      'Chat failed': 'Το chat απέτυχε',
+    },
+    zh: {
+      'Nothing to send.': '没有可发送的内容。',
+      'That message is too long (about 16 KB at most).': '该消息太长（最多约 16 KB）。',
+      'That session id is not valid.': '该会话 id 无效。',
+      'That OpenCode session is no longer listed.': '该 OpenCode 会话已不在列表中。',
+      'That OpenCode session was not found.': '未找到该 OpenCode 会话。',
+      'OpenCode answered with an error.': 'OpenCode 以错误回应。',
+      'The prompt could not be sent.': '无法发送该提示。',
+      'Message…': '消息…',
+      'Send': '发送',
+      'Done': '完成',
+      'Chat failed': '聊天失败',
     },
   };
 
@@ -15572,7 +15838,7 @@
     }
   };
   for (const [lang, entries] of Object.entries(WATER_CATALOG)) {
-    CATALOG[lang] = { ...CATALOG[lang], ...entries };
+    CATALOG[lang] = Object.assign(CATALOG[lang] || {}, entries);
   }
 
   // Next alarm widget (widgets/time.js): the phone's next Clock alarm
@@ -15805,14 +16071,14 @@
     "ko": {
       "catalog": {
         "Next alarm": "다음 알람",
-        "The phone's next alarm (the one in the status bar), with a countdown; tap to open it in the app that set it, + to add an alarm. Phone app only.": "휴대전화의 다음 알람(상태 표시줄에 보이는 알람)과 남은 시간. 탭하면 알람을 설정한 앱에서 열리고 +로 알람을 추가합니다. 휴대전화 앱 전용.",
+        "The phone's next alarm (the one in the status bar), with a countdown; tap to open it in the app that set it, + to add an alarm. Phone app only.": "핸드폰의 다음 알람(상태 표시줄에 보이는 알람)과 남은 시간. 탭하면 알람을 설정한 앱에서 열리고 +로 알람을 추가합니다. 핸드폰 앱 전용.",
         "Title (empty = Next alarm)": "제목 (비워 두면 = 다음 알람)",
         "Show the time left": "남은 시간 표시"
       },
       "panel": {
         "Next alarm": "다음 알람",
         "New alarm": "새 알람",
-        "Only in the phone app": "휴대폰 앱 전용",
+        "Only in the phone app": "핸드폰 앱 전용",
         "No alarm set": "설정된 알람 없음",
         "Tap to open the Clock app": "탭하여 시계 앱 열기"
       }
@@ -15939,14 +16205,14 @@
     }
   };
   for (const [lang, data] of Object.entries(ALARM_STRINGS)) {
-    CATALOG[lang] = { ...CATALOG[lang], ...data.catalog };
-    PANEL[lang] = { ...PANEL[lang], ...data.panel };
+    CATALOG[lang] = Object.assign(CATALOG[lang] || {}, data.catalog);
+    PANEL[lang] = Object.assign(PANEL[lang] || {}, data.panel);
   }
 
   for (const [lang, data] of Object.entries(LOCALE_DATA)) {
-    if (data.strings) STRINGS[lang] = { ...STRINGS[lang], ...data.strings };
-    if (data.catalog) CATALOG[lang] = { ...CATALOG[lang], ...data.catalog };
-    if (data.panel) PANEL[lang] = { ...PANEL[lang], ...data.panel };
+    if (data.strings) STRINGS[lang] = Object.assign(STRINGS[lang] || {}, data.strings);
+    if (data.catalog) CATALOG[lang] = Object.assign(CATALOG[lang] || {}, data.catalog);
+    if (data.panel) PANEL[lang] = Object.assign(PANEL[lang] || {}, data.panel);
   }
 
   // Home Assistant voice, Tap to talk: only these new keys and catalog texts are added.
@@ -15978,7 +16244,7 @@
   };
   const HA_VOICE_KEYS = ['w.haVoice.tap', 'w.haVoice.noReply', 'w.haVoice.tooLong', 'w.haVoice.update', 'w.haVoice.widgetDisabled', 'w.haVoice.nothingRecognized', 'w.haVoice.setupRequired', 'w.haVoice.responseTooLarge', 'w.haVoice.timeout', 'w.haVoice.unreadable', 'w.haVoice.didNotAnswer', 'w.haVoice.controlOff'];
   for (const [lang, values] of Object.entries(HA_VOICE_STRINGS)) {
-    STRINGS[lang] = { ...(STRINGS[lang] || {}), ...Object.fromEntries(HA_VOICE_KEYS.map((key, index) => [key, values[index]])) };
+    STRINGS[lang] = Object.assign(STRINGS[lang] || {}, Object.fromEntries(HA_VOICE_KEYS.map((key, index) => [key, values[index]])));
   }
 
   const HA_VOICE_CONTROL_OFF = {
@@ -15998,7 +16264,7 @@
     vi: 'Hãy bật “Cho phép yêu cầu bằng giọng nói tới Home Assistant từ điện thoại” trong cài đặt widget này',
     zh: '请在此组件的设置中开启“允许通过手机向 Home Assistant 发起语音请求”',
     ja: 'このウィジェットの設定で「スマートフォンから Home Assistant に音声リクエストを送信する」を有効にしてください',
-    ko: '이 위젯의 설정에서 “휴대전화에서 Home Assistant로 음성 요청 허용”을 켜세요',
+    ko: '이 위젯의 설정에서 “핸드폰에서 Home Assistant로 음성 요청 허용”을 켜세요',
     id: 'Aktifkan “Izinkan permintaan suara ke Home Assistant dari ponsel” dalam pengaturan widget ini',
     th: 'เปิด “อนุญาตคำขอด้วยเสียงไปยัง Home Assistant จากโทรศัพท์” ในการตั้งค่าของวิดเจ็ตนี้',
     uk: 'Увімкніть «Дозволити голосові запити до Home Assistant із телефона» у налаштуваннях цього віджета',
@@ -16008,7 +16274,7 @@
     'zh-Hant': '請在此小工具的設定中開啟「允許透過手機向 Home Assistant 發送語音請求」',
   };
   for (const [lang, text] of Object.entries(HA_VOICE_CONTROL_OFF)) {
-    STRINGS[lang] = { ...(STRINGS[lang] || {}), 'w.haVoice.controlOff': text };
+    STRINGS[lang] = Object.assign(STRINGS[lang] || {}, { 'w.haVoice.controlOff': text });
   }
 
   const HA_SETTINGS_STRINGS = {
@@ -16028,7 +16294,7 @@
     vi: ['Để xử lý lệnh thoại, hãy cấu hình một <b>Assistant</b> trong Home Assistant. Nếu chưa cấu hình, widget vẫn có thể nhận lệnh nhưng không thể hiểu hoặc thực hiện các hành động được yêu cầu.', 'Thiết lập Home Assistant Assist', 'Đang kiểm tra…', 'Không thể kiểm tra', 'Dành cho widget <b>Home Assistant</b>. Tạo token trong Home Assistant › hồ sơ của bạn › Bảo mật › <i>Long-lived access tokens</i>. Token chỉ lưu trên máy tính này; điện thoại chỉ thấy các thực thể được widget liệt kê. (Home Assistant cũng có thể đẩy giá trị và thông báo tới bảng điều khiển, xem mục Webhooks.)'],
     zh: ['要处理语音命令，请在 Home Assistant 中配置一个 <b>Assistant</b>。未配置时，组件可以收到命令，但无法理解并执行所请求的操作。', '设置 Home Assistant Assist', '正在检查…', '无法检查', '用于 <b>Home Assistant</b> 组件。在 Home Assistant › 个人资料 › 安全 › <i>长期访问令牌</i> 中创建令牌。令牌仅保存在此电脑上；手机只能看到组件列出的实体。（Home Assistant 也可通过 Webhooks 向面板推送值和通知。）'],
     ja: ['音声コマンドを処理するには、Home Assistantで<b>Assistant</b>を設定してください。設定されていない場合、このウィジェットはコマンドを受け取りますが、内容を理解して要求された操作を実行できません。', 'Home Assistant Assist を設定', '確認中…', '確認できませんでした', '<b>Home Assistant</b> ウィジェット用です。Home Assistant › プロフィール › セキュリティ › <i>長期間有効なアクセストークン</i> でトークンを作成してください。トークンはこのコンピューターにのみ保存され、スマートフォンにはウィジェットが表示するエンティティだけが送られます。（Home AssistantはWebhookでパネルに値や通知を送ることもできます。）'],
-    ko: ['음성 명령을 처리하려면 Home Assistant에서 <b>Assistant</b>를 설정해야 합니다. 설정하지 않으면 위젯이 명령을 받을 수는 있지만 해석하거나 요청된 작업을 실행할 수 없습니다.', 'Home Assistant Assist 설정', '확인 중…', '확인하지 못했습니다', '<b>Home Assistant</b> 위젯용입니다. Home Assistant › 내 프로필 › 보안 › <i>장기 액세스 토큰</i>에서 토큰을 만드세요. 토큰은 이 컴퓨터에만 저장되며 휴대전화에는 위젯에 나열된 엔티티만 표시됩니다. (Home Assistant는 Webhook을 통해 패널에 값과 알림도 보낼 수 있습니다.)'],
+    ko: ['음성 명령을 처리하려면 Home Assistant에서 <b>Assistant</b>를 설정해야 합니다. 설정하지 않으면 위젯이 명령을 받을 수는 있지만 해석하거나 요청된 작업을 실행할 수 없습니다.', 'Home Assistant Assist 설정', '확인 중…', '확인하지 못했습니다', '<b>Home Assistant</b> 위젯용입니다. Home Assistant › 내 프로필 › 보안 › <i>장기 액세스 토큰</i>에서 토큰을 만드세요. 토큰은 이 컴퓨터에만 저장되며 핸드폰에는 위젯에 등록된 엔티티만 표시됩니다. Home Assistant에서 패널로 값과 알림을 보낼 수도 있습니다. 웹훅 항목을 참조하세요.'],
     id: ['Untuk memproses perintah suara, konfigurasikan <b>Assistant</b> di Home Assistant. Tanpa konfigurasi ini, widget dapat menerima perintah tetapi tidak dapat menafsirkannya atau menjalankan tindakan yang diminta.', 'Atur Home Assistant Assist', 'Memeriksa…', 'Tidak dapat memeriksa', 'Untuk widget <b>Home Assistant</b>. Buat token di Home Assistant › profil Anda › Keamanan › <i>Long-lived access tokens</i>. Token tetap disimpan di komputer ini; ponsel hanya melihat entitas yang dicantumkan widget. (Home Assistant juga dapat mengirim nilai dan notifikasi ke panel, lihat Webhooks.)'],
     th: ['ในการประมวลผลคำสั่งเสียง ให้ตั้งค่า <b>Assistant</b> ใน Home Assistant หากไม่มีการตั้งค่านี้ วิดเจ็ตจะรับคำสั่งได้แต่ไม่สามารถตีความหรือดำเนินการตามคำขอได้', 'ตั้งค่า Home Assistant Assist', 'กำลังตรวจสอบ…', 'ไม่สามารถตรวจสอบได้', 'สำหรับวิดเจ็ต <b>Home Assistant</b> สร้างโทเคนใน Home Assistant › โปรไฟล์ของคุณ › ความปลอดภัย › <i>โทเคนการเข้าถึงแบบอายุการใช้งานยาว</i> โทเคนจะเก็บไว้บนคอมพิวเตอร์นี้เท่านั้น โทรศัพท์จะเห็นเฉพาะเอนทิตีที่วิดเจ็ตแสดง (Home Assistant ยังสามารถส่งค่าหรือการแจ้งเตือนไปยังแผงควบคุมได้ ดู Webhooks)'],
     uk: ['Щоб обробляти голосові команди, налаштуйте <b>Assistant</b> у Home Assistant. Без цього налаштування віджет може отримувати команди, але не може їх розпізнати або виконати запитані дії.', 'Налаштувати Home Assistant Assist', 'Перевірка…', 'Не вдалося перевірити', 'Для віджета <b>Home Assistant</b>. Створіть токен у Home Assistant › ваш профіль › Безпека › <i>Довгоживучі токени доступу</i>. Токен зберігатиметься на цьому комп’ютері; телефон бачить лише сутності, які показують віджети. (Home Assistant також може надсилати значення й сповіщення на панель; див. Webhooks.)'],
@@ -16039,7 +16305,7 @@
   };
   const HA_SETTINGS_KEYS = ['s.ha.assistantHint', 's.ha.assistantGuide', 's.ha.checking', 's.ha.checkFailed', 's.ha.tokenHint'];
   for (const [lang, values] of Object.entries(HA_SETTINGS_STRINGS)) {
-    STRINGS[lang] = { ...(STRINGS[lang] || {}), ...Object.fromEntries(HA_SETTINGS_KEYS.map((key, index) => [key, values[index]])) };
+    STRINGS[lang] = Object.assign(STRINGS[lang] || {}, Object.fromEntries(HA_SETTINGS_KEYS.map((key, index) => [key, values[index]])));
   }
 
   const HA_VOICE_CATALOG = {
@@ -16059,7 +16325,7 @@
     vi: ['Giọng Home Assistant', 'Chạm để nói tự do với Home Assistant của người dùng này và hiển thị phản hồi bằng giọng nói.', 'Tiêu đề', 'Ngôn ngữ (vd. en-US; để trống = ngôn ngữ điện thoại)', 'Nhận dạng chỉ trên điện thoại (Android 12+, có ngôn ngữ ngoại tuyến)', 'Đọc phản hồi của Home Assistant trên điện thoại'],
     zh: ['Home Assistant 语音', '轻点以自由与此用户的 Home Assistant 对话并显示语音回复。', '标题', '语言（例如 en-US；留空表示手机语言）', '仅在手机上识别（Android 12+，需离线语言）', '在手机上朗读 Home Assistant 的回复'],
     ja: ['Home Assistant 音声', 'タップしてこのユーザーの Home Assistant と自由に会話し、応答を表示します。', 'タイトル', '言語（例: en-US。空欄はスマートフォンの言語）', '端末のみで認識（Android 12以降、オフライン言語が必要）', 'スマートフォンで Home Assistant の応答を読み上げる'],
-    ko: ['Home Assistant 음성', '탭하여 이 사용자의 Home Assistant와 자유롭게 대화하고 음성 응답을 표시합니다.', '제목', '언어(예: en-US; 비우면 휴대폰 언어)', '휴대폰에서만 인식(Android 12 이상, 오프라인 언어 필요)', '휴대폰에서 Home Assistant 응답 읽기'],
+    ko: ['Home Assistant 음성', '탭하여 이 사용자의 Home Assistant와 자유롭게 대화하고 음성 응답을 표시합니다.', '제목', '언어(예: en-US; 비우면 핸드폰 언어)', '핸드폰에서만 인식(Android 12 이상, 오프라인 언어 필요)', '핸드폰에서 Home Assistant 응답 읽기'],
     id: ['Suara Home Assistant', 'Ketuk untuk berbicara bebas dengan Home Assistant pengguna ini dan tampilkan jawabannya.', 'Judul', 'Bahasa (mis. en-US; kosong = bahasa ponsel)', 'Kenali hanya di ponsel (Android 12+, dengan bahasa luring)', 'Ucapkan jawaban Home Assistant di ponsel'],
     th: ['เสียง Home Assistant', 'แตะเพื่อพูดกับ Home Assistant ของผู้ใช้นี้อย่างอิสระและแสดงคำตอบด้วยเสียง', 'ชื่อเรื่อง', 'ภาษา (เช่น en-US; เว้นว่างใช้ภาษาของโทรศัพท์)', 'รู้จำเฉพาะในโทรศัพท์ (Android 12+ พร้อมภาษาที่ดาวน์โหลดไว้)', 'พูดคำตอบของ Home Assistant บนโทรศัพท์'],
     uk: ['Голос Home Assistant', 'Торкніться, щоб вільно говорити з Home Assistant цього користувача й показати голосову відповідь.', 'Назва', 'Мова (наприклад en-US; порожньо = мова телефону)', 'Розпізнавати лише на телефоні (Android 12+, з офлайн-мовою)', 'Озвучувати відповідь Home Assistant на телефоні'],
@@ -16070,7 +16336,7 @@
   };
   const HA_VOICE_CATALOG_KEYS = ['Home Assistant voice', 'Tap to speak freely to this user\'s Home Assistant and show its spoken reply.', 'Title', 'Language (e.g. en-US; blank = the phone\'s)', 'Recognize on the phone only (Android 12+, with its offline language)', 'Speak the Home Assistant response on the phone'];
   for (const [lang, values] of Object.entries(HA_VOICE_CATALOG)) {
-    CATALOG[lang] = { ...(CATALOG[lang] || {}), ...Object.fromEntries(HA_VOICE_CATALOG_KEYS.map((key, index) => [key, values[index]])) };
+    CATALOG[lang] = Object.assign(CATALOG[lang] || {}, Object.fromEntries(HA_VOICE_CATALOG_KEYS.map((key, index) => [key, values[index]])));
   }
 
   const HA_VOICE_CONTROL_CATALOG = {
@@ -16090,7 +16356,7 @@
     vi: 'Cho phép yêu cầu bằng giọng nói tới Home Assistant từ điện thoại',
     zh: '允许通过手机向 Home Assistant 发起语音请求',
     ja: 'スマートフォンから Home Assistant に音声リクエストを送信する',
-    ko: '휴대전화에서 Home Assistant로 음성 요청 허용',
+    ko: '핸드폰에서 Home Assistant로 음성 요청 허용',
     id: 'Izinkan permintaan suara ke Home Assistant dari ponsel',
     th: 'อนุญาตคำขอด้วยเสียงไปยัง Home Assistant จากโทรศัพท์',
     uk: 'Дозволити голосові запити до Home Assistant із телефона',
@@ -16100,7 +16366,7 @@
     'zh-Hant': '允許透過手機向 Home Assistant 發送語音請求',
   };
   for (const [lang, text] of Object.entries(HA_VOICE_CONTROL_CATALOG)) {
-    CATALOG[lang] = { ...(CATALOG[lang] || {}), 'Allow voice requests to Home Assistant from the phone': text };
+    CATALOG[lang] = Object.assign(CATALOG[lang] || {}, { 'Allow voice requests to Home Assistant from the phone': text });
   }
 
   const STOCK_CATALOG = {
@@ -16481,7 +16747,7 @@
     }
   };
   for (const [lang, entries] of Object.entries(STOCK_CATALOG)) {
-    CATALOG[lang] = { ...CATALOG[lang], ...entries };
+    CATALOG[lang] = Object.assign(CATALOG[lang] || {}, entries);
     if (STRINGS[lang]) {
       STRINGS[lang]['s.stocks.title'] = entries['Stock watchlist'];
       STRINGS[lang]['s.stocks.symbols'] = entries['Symbols (one per line, up to 20)'];
@@ -16528,6 +16794,39 @@
   for (const [lang, strings] of Object.entries(STRINGS)) {
     if (strings['s.workbuddy.sessions'] && !strings['s.workbuddy.showProgress'])
       strings['s.workbuddy.showProgress'] = WORKBUDDY_PROGRESS_LABEL[lang] || WORKBUDDY_PROGRESS_LABEL.en;
+  }
+  // The today-card switch: the whole-machine totals line above the session list. Written out per language
+  // because it names four figures at once, and no existing label splits that way.
+  const WORKBUDDY_TODAY_LABEL = {
+    en: "Show today's totals (tasks done, files changed, lines added and removed since midnight)",
+    tr: 'Bugünün toplamlarını göster (yapılan görevler, değiştirilen dosyalar, gece yarısından beri eklenen ve kaldırılan satırlar)',
+    de: 'Die Tageswerte zeigen (erledigte Aufgaben, geänderte Dateien, seit Mitternacht hinzugefügte und entfernte Zeilen)',
+    fr: "Afficher les totaux du jour (tâches terminées, fichiers modifiés, lignes ajoutées et supprimées depuis minuit)",
+    es: 'Mostrar los totales de hoy (tareas hechas, archivos cambiados, líneas añadidas y eliminadas desde medianoche)',
+    it: "Mostra i totali di oggi (attività svolte, file modificati, righe aggiunte e rimosse da mezzanotte)",
+    pt: 'Mostrar os totais de hoje (tarefas feitas, ficheiros alterados, linhas adicionadas e removidas desde a meia-noite)',
+    'pt-BR': 'Mostrar os totais de hoje (tarefas feitas, arquivos alterados, linhas adicionadas e removidas desde a meia-noite)',
+    ro: 'Arată totalurile de azi (sarcini finalizate, fișiere modificate, linii adăugate și eliminate de la miezul nopții)',
+    nl: 'De totalen van vandaag tonen (voltooide taken, gewijzigde bestanden, sinds middernacht toegevoegde en verwijderde regels)',
+    pl: 'Pokaż dzisiejsze sumy (ukończone zadania, zmienione pliki, linie dodane i usunięte od północy)',
+    ru: 'Показывать итоги дня (выполненные задачи, изменённые файлы, добавленные и удалённые строки с полуночи)',
+    el: 'Εμφάνιση των σημερινών συνόλων (ολοκληρωμένες εργασίες, αλλαγμένα αρχεία, γραμμές που προστέθηκαν και αφαιρέθηκαν από τα μεσάνυχτα)',
+    vi: 'Hiện tổng số hôm nay (nhiệm vụ đã xong, tệp đã đổi, dòng thêm và xóa kể từ nửa đêm)',
+    zh: '显示今日汇总（完成任务、改动文件、午夜以来的增删行数）',
+    ja: '今日の合計を表示（完了したタスク、変更したファイル、深夜からの追加・削除行）',
+    ko: '오늘의 합계 표시 (완료한 작업, 변경한 파일, 자정 이후 추가·제거된 줄)',
+    id: 'Tampilkan total hari ini (tugas selesai, berkas diubah, baris ditambah dan dihapus sejak tengah malam)',
+    th: 'แสดงยอดรวมวันนี้ (งานที่เสร็จ ไฟล์ที่เปลี่ยน บรรทัดที่เพิ่มและลบตั้งแต่เที่ยงคืน)',
+    uk: 'Показувати підсумки дня (виконані завдання, змінені файли, додані та видалені рядки з півночі)',
+    hi: 'आज का योग दिखाएँ (पूरे किए गए कार्य, बदली गई फ़ाइलें, आधी रात से जोड़ी और हटाई गई पंक्तियाँ)',
+    cs: 'Zobrazit dnešní součty (dokončené úkoly, změněné soubory, řádky přidané a odebrané od půlnoci)',
+    ar: 'إظهار إجماليات اليوم (المهام المنجزة، الملفات المعدلة، الأسطر المضافة والمحذوفة منذ منتصف الليل)',
+    fa: 'نمایش مجموع امروز (وظایف انجام‌شده، فایل‌های تغییرکرده، خطوط افزوده و حذف‌شده از نیمه‌شب)',
+    'zh-Hant': '顯示今日彙總（完成任務、改動檔案、午夜以來的增刪行數）',
+  };
+  for (const [lang, strings] of Object.entries(STRINGS)) {
+    if (strings['s.workbuddy.sessions'] && !strings['s.workbuddy.showToday'])
+      strings['s.workbuddy.showToday'] = WORKBUDDY_TODAY_LABEL[lang] || WORKBUDDY_TODAY_LABEL.en;
   }
   // The row-detail picker and its three words: where a chat's own step list shows up. Written out
   // per language beside the two switches above, since the picker names the same three states.
@@ -16732,7 +17031,7 @@
     "vi": "Cho phép phê duyệt WorkBuddy trên điện thoại",
     "zh": "允许在手机上审批 WorkBuddy 请求",
     "ja": "スマートフォンで WorkBuddy の承認を許可",
-    "ko": "휴대폰에서 WorkBuddy 승인 허용",
+    "ko": "핸드폰에서 WorkBuddy 승인 허용",
     "id": "Izinkan persetujuan WorkBuddy di ponsel",
     "th": "อนุญาตให้อนุมัติ WorkBuddy บนโทรศัพท์",
     "uk": "Дозволити підтвердження WorkBuddy на телефоні",
@@ -16744,7 +17043,7 @@
     "zh-Hant": "允許在手機上審批 WorkBuddy 請求"
   };
   for (const [lang, label] of Object.entries(WORKBUDDY_APPROVAL_LABEL)) {
-    CATALOG[lang] = { ...CATALOG[lang], 'Allow WorkBuddy approvals on the phone': label };
+    CATALOG[lang] = Object.assign(CATALOG[lang] || {}, { 'Allow WorkBuddy approvals on the phone': label });
   }
   const VIBE_APPROVAL_LABEL = {
     "tr": "Vibe onaylarına telefonda izin ver",
@@ -16761,7 +17060,7 @@
     "vi": "Cho phép phê duyệt Vibe trên điện thoại",
     "zh": "允许在手机上审批 Vibe 请求",
     "ja": "スマートフォンで Vibe の承認を許可",
-    "ko": "휴대폰에서 Vibe 승인 허용",
+    "ko": "핸드폰에서 Vibe 승인 허용",
     "id": "Izinkan persetujuan Vibe di ponsel",
     "th": "อนุญาตให้อนุมัติ Vibe บนโทรศัพท์",
     "uk": "Дозволити підтвердження Vibe на телефоні",
@@ -16773,7 +17072,7 @@
     "zh-Hant": "允許在手機上審批 Vibe 請求"
   };
   for (const [lang, label] of Object.entries(VIBE_APPROVAL_LABEL)) {
-    CATALOG[lang] = { ...CATALOG[lang], 'Allow Vibe approvals on the phone': label };
+    CATALOG[lang] = Object.assign(CATALOG[lang] || {}, { 'Allow Vibe approvals on the phone': label });
   }
   const WORKBUDDY_HISTORY_LABEL = {
     "tr": "WorkBuddy geçmişi",
@@ -16802,7 +17101,7 @@
     "zh-Hant": "WorkBuddy 記錄"
   };
   for (const [lang, label] of Object.entries(WORKBUDDY_HISTORY_LABEL)) {
-    CATALOG[lang] = { ...CATALOG[lang], 'WorkBuddy history': label };
+    CATALOG[lang] = Object.assign(CATALOG[lang] || {}, { 'WorkBuddy history': label });
   }
   // The edition filter and the badge it badges with (Step 3, #1979): the sessions
   // widget's three filter buttons and the Global edition's row badge. Labels follow
@@ -16826,7 +17125,7 @@
     vi: ['Tất cả', 'China Edition', 'Global Edition'],
     zh: ['全部', '中国版', '国际版'],
     ja: ['すべて', 'China Edition', 'Global Edition'],
-    ko: ['전체', 'China Edition', 'Global Edition'],
+    ko: ['전체', '중국판', '글로벌판'],
     id: ['Semua', 'China Edition', 'Global Edition'],
     th: ['ทั้งหมด', 'China Edition', 'Global Edition'],
     uk: ['Усі', 'China Edition', 'Global Edition'],
@@ -16843,6 +17142,72 @@
     if (lang === 'en') continue;
     if (!PANEL[lang]) PANEL[lang] = {};
     Object.assign(PANEL[lang], { 'All': all, 'China Edition': cn, 'Global Edition': global });
+  }
+  // The today card's five labels (Step 3, #852 / #2372): every language that has a PANEL table
+  // carries the words so the card reads naturally in the phone's UI language.
+  const WORKBUDDY_TODAY_PANEL = {
+    tr: ['Bugün', 'Görevler', 'Dosyalar', 'Eklendi', 'Kaldırıldı'],
+    de: ['Heute', 'Aufgaben', 'Dateien', 'Hinzugefügt', 'Entfernt'],
+    fr: ["Aujourd'hui", 'Tâches', 'Fichiers', 'Ajoutés', 'Supprimés'],
+    es: ['Hoy', 'Tareas', 'Archivos', 'Añadidos', 'Eliminados'],
+    it: ['Oggi', 'Attività', 'File', 'Aggiunte', 'Rimosse'],
+    pt: ['Hoje', 'Tarefas', 'Arquivos', 'Adicionadas', 'Removidas'],
+    'pt-BR': ['Hoje', 'Tarefas', 'Arquivos', 'Adicionadas', 'Removidas'],
+    ro: ['Astăzi', 'Sarcini', 'Fișiere', 'Adăugate', 'Eliminate'],
+    nl: ['Vandaag', 'Taken', 'Bestanden', 'Toegevoegd', 'Verwijderd'],
+    pl: ['Dzisiaj', 'Zadania', 'Pliki', 'Dodane', 'Usunięte'],
+    ru: ['Сегодня', 'Задачи', 'Файлы', 'Добавлено', 'Удалено'],
+    el: ['Σήμερα', 'Εργασίες', 'Αρχεία', 'Προστέθηκαν', 'Αφαιρέθηκαν'],
+    vi: ['Hôm nay', 'Nhiệm vụ', 'Tệp', 'Đã thêm', 'Đã xóa'],
+    zh: ['今天', '任务', '文件', '新增', '删除'],
+    ja: ['今日', 'タスク', 'ファイル', '追加', '削除'],
+    ko: ['오늘', '작업', '파일', '추가됨', '제거됨'],
+    id: ['Hari ini', 'Tugas', 'Berkas', 'Ditambahkan', 'Dihapus'],
+    th: ['วันนี้', 'งาน', 'ไฟล์', 'เพิ่ม', 'ลบ'],
+    uk: ['Сьогодні', 'Завдання', 'Файли', 'Додано', 'Видалено'],
+    hi: ['आज', 'कार्य', 'फ़ाइलें', 'जोड़े गए', 'हटाए गए'],
+    cs: ['Dnes', 'Úkoly', 'Soubory', 'Přidáno', 'Odebráno'],
+    ar: ['اليوم', 'المهام', 'الملفات', 'تمت الإضافة', 'تمت الإزالة'],
+    fa: ['امروز', 'وظایف', 'فایل‌ها', 'افزوده شده', 'حذف شده'],
+    'zh-Hant': ['今天', '任務', '檔案', '新增', '刪除'],
+  };
+  for (const [lang, [today, tasks, files, added, removed]] of Object.entries(WORKBUDDY_TODAY_PANEL)) {
+    if (lang === 'en') continue;
+    if (!PANEL[lang]) PANEL[lang] = {};
+    Object.assign(PANEL[lang], { 'Today': today, 'Tasks': tasks, 'Files': files, 'Added': added, 'Removed': removed });
+  }
+  // The today card's aria-label (Step 3, #2372): every language gets its own so screen readers announce it
+  // in the phone's UI language. The English text is the literal the card uses as the tp() key.
+  const WORKBUDDY_TODAY_ARIA = {
+    tr: 'Bugünkü WorkBuddy etkinliği',
+    de: 'WorkBuddy-Aktivität heute',
+    fr: "Activité WorkBuddy aujourd'hui",
+    es: 'Actividad de WorkBuddy hoy',
+    it: 'Attività WorkBuddy di oggi',
+    pt: 'Atividade do WorkBuddy hoje',
+    'pt-BR': 'Atividade do WorkBuddy hoje',
+    ro: 'Activitatea WorkBuddy de azi',
+    nl: 'WorkBuddy-activiteit vandaag',
+    pl: 'Dzisiejsza aktywność WorkBuddy',
+    ru: 'Активность WorkBuddy сегодня',
+    el: 'Σημερινή δραστηριότητα WorkBuddy',
+    vi: 'Hoạt động WorkBuddy hôm nay',
+    zh: 'WorkBuddy 今日活动',
+    ja: '今日のWorkBuddyアクティビティ',
+    ko: '오늘의 WorkBuddy 활동',
+    id: 'Aktivitas WorkBuddy hari ini',
+    th: 'กิจกรรม WorkBuddy วันนี้',
+    uk: 'Активність WorkBuddy сьогодні',
+    hi: 'आज की WorkBuddy गतिविधि',
+    cs: 'Dnešní aktivita WorkBuddy',
+    ar: 'نشاط WorkBuddy اليوم',
+    fa: 'فعالیت امروز WorkBuddy',
+    'zh-Hant': 'WorkBuddy 今日活動',
+  };
+  for (const [lang, label] of Object.entries(WORKBUDDY_TODAY_ARIA)) {
+    if (lang === 'en') continue;
+    if (!PANEL[lang]) PANEL[lang] = {};
+    PANEL[lang]['WorkBuddy activity today'] = label;
   }
   const GUBA_CATALOG = {
     "en": {
@@ -17047,7 +17412,7 @@
     }
   };
   for (const [lang, entries] of Object.entries(GUBA_CATALOG)) {
-    CATALOG[lang] = { ...CATALOG[lang], ...entries };
+    CATALOG[lang] = Object.assign(CATALOG[lang] || {}, entries);
   }
   // The Slack widget and its settings (docs/SLACK.md), in every language. "Slack" is a name and stays as it is; "desc" and
   // "text" and "toast" are the widget's description and options in the catalog.
@@ -17294,7 +17659,7 @@
     },
     "ko": {
       "s.slack.enable": "Slack 연결 (Slack 위젯용)",
-      "s.slack.hint": "docs/SLACK.md의 매니페스트로 나만의 Slack 앱을 만들고 워크스페이스에 설치한 다음, 해당 앱의 User OAuth Token(xoxp-로 시작)을 여기에 붙여 넣으세요. 토큰은 쓰기 전용이라 이 페이지에 다시 표시되지 않습니다. 토큰은 이 컴퓨터에 남고 slack.com으로만 전송되며, 휴대폰이나 로그로는 절대 전송되지 않습니다. 단계별 안내: docs/SLACK.md.",
+      "s.slack.hint": "docs/SLACK.md의 매니페스트로 나만의 Slack 앱을 만들고 워크스페이스에 설치한 다음, 해당 앱의 User OAuth Token(xoxp-로 시작)을 여기에 붙여 넣으세요. 토큰은 쓰기 전용이라 이 페이지에 다시 표시되지 않습니다. 토큰은 이 컴퓨터에 남고 slack.com으로만 전송되며, 핸드폰이나 로그로는 절대 전송되지 않습니다. 단계별 안내: docs/SLACK.md.",
       "s.slack.token": "사용자 토큰 (User OAuth Token)",
       "s.slack.removeToken": "저장된 토큰 삭제",
       "s.slack.extraScopes": "이 토큰에는 위젯에 필요 없는 범위가 있습니다: {scopes}. docs/SLACK.md의 매니페스트로 앱을 만드세요.",
@@ -17430,7 +17795,7 @@
   };
   for (const [lang, { desc, text, toast, ...strings }] of Object.entries(SLACK_I18N)) {
     STRINGS[lang] = Object.assign(STRINGS[lang] || {}, strings, { 's.slack.title': 'Slack', 'w.slack.title': 'Slack' });
-    if (desc) CATALOG[lang] = { ...CATALOG[lang], Slack: 'Slack', [SLACK_DESC]: desc, [SLACK_TEXT]: text, [SLACK_TOAST]: toast };
+    if (desc) CATALOG[lang] = Object.assign(CATALOG[lang] || {}, { Slack: 'Slack', [SLACK_DESC]: desc, [SLACK_TEXT]: text, [SLACK_TOAST]: toast });
   }
   const reminderKeys = ['s.battery.reminders', 's.battery.reminderAutoDismiss',
     'battery.reminder.plug', 'battery.reminder.unplug', 'battery.reminder.snooze', 'battery.reminder.mute'];
@@ -17518,7 +17883,7 @@
     vi: ['Ollama (tắt theo mặc định) cần một khóa API: tạo khóa tại ollama.com/settings/keys rồi dán vào bên dưới, hoặc đặt biến môi trường OLLAMA_API_KEY. Khóa chỉ ghi được: trang này sẽ không bao giờ hiển thị lại. PhoneBox chỉ hỏi ollama.com khi một trang đang bật hiển thị hạn mức Ollama, và không bao giờ gửi khóa sang điện thoại hay ghi vào nhật ký.', 'Khóa API Ollama', 'Xóa khóa đã lưu'],
     zh: ['Ollama（默认关闭）需要 API 密钥：在 ollama.com/settings/keys 创建后粘贴到下方，或设置环境变量 OLLAMA_API_KEY。密钥只能写入：此页面不会再显示它。PhoneBox 只在已启用的页面显示 Ollama 配额时才查询 ollama.com，且从不把密钥发送到手机或写入日志。', 'Ollama API 密钥', '删除已保存的密钥'],
     ja: ['Ollama（既定ではオフ）には API キーが必要です。ollama.com/settings/keys で作成して下に貼り付けるか、環境変数 OLLAMA_API_KEY を設定してください。キーは書き込み専用で、このページに再表示されることはありません。PhoneBox は有効なページが Ollama のクォータを表示している間だけ ollama.com に問い合わせ、キーをスマートフォンやログに送ることはありません。', 'Ollama API キー', '保存したキーを削除'],
-    ko: ['Ollama(기본값은 꺼짐)에는 API 키가 필요합니다. ollama.com/settings/keys에서 만든 뒤 아래에 붙여 넣거나 환경 변수 OLLAMA_API_KEY를 설정하세요. 키는 쓰기 전용이라 이 페이지에 다시 표시되지 않습니다. PhoneBox는 활성화된 페이지에 Ollama 할당량이 표시될 때만 ollama.com에 요청하며, 키를 휴대폰이나 로그로 보내지 않습니다.', 'Ollama API 키', '저장된 키 삭제'],
+    ko: ['Ollama(기본값은 꺼짐)에는 API 키가 필요합니다. ollama.com/settings/keys에서 만든 뒤 아래에 붙여 넣거나 환경 변수 OLLAMA_API_KEY를 설정하세요. 키는 쓰기 전용이라 이 페이지에 다시 표시되지 않습니다. PhoneBox는 활성화된 페이지에 Ollama 할당량이 표시될 때만 ollama.com에 요청하며, 키를 핸드폰이나 로그로 보내지 않습니다.', 'Ollama API 키', '저장된 키 삭제'],
     id: ['Ollama (nonaktif secara bawaan) memerlukan kunci API: buat di ollama.com/settings/keys lalu tempel di bawah, atau atur variabel lingkungan OLLAMA_API_KEY. Kunci hanya bisa ditulis: halaman ini tidak akan menampilkannya lagi. PhoneBox hanya menghubungi ollama.com selama halaman aktif menampilkan kuota Ollama, dan tidak pernah mengirim kunci ke ponsel atau log.', 'Kunci API Ollama', 'Hapus kunci tersimpan'],
     th: ['Ollama (ปิดอยู่โดยค่าเริ่มต้น) ต้องใช้คีย์ API: สร้างได้ที่ ollama.com/settings/keys แล้ววางด้านล่าง หรือตั้งค่าตัวแปรสภาพแวดล้อม OLLAMA_API_KEY คีย์นี้เขียนได้อย่างเดียว: หน้านี้จะไม่แสดงอีก PhoneBox จะสอบถาม ollama.com เฉพาะเมื่อหน้าที่เปิดใช้งานแสดงโควตา Ollama เท่านั้น และไม่ส่งคีย์ไปยังโทรศัพท์หรือบันทึก', 'คีย์ API ของ Ollama', 'ลบคีย์ที่บันทึกไว้'],
     uk: ['Ollama (типово вимкнено) потребує API-ключа: створіть його на ollama.com/settings/keys і вставте нижче або задайте змінну середовища OLLAMA_API_KEY. Ключ лише для запису: ця сторінка більше його не покаже. PhoneBox звертається до ollama.com, лише поки активна сторінка показує ліміти Ollama, і ніколи не надсилає ключ на телефон чи в журнал.', 'API-ключ Ollama', 'Видалити збережений ключ'],
@@ -17530,7 +17895,7 @@
   };
   for (const [lang, [hint, key, removeKey]] of Object.entries(ollamaHint)) {
     STRINGS[lang] = Object.assign(STRINGS[lang] || {}, { 's.quotas.ollamaHint': hint, 's.quotas.ollamaKey': key, 's.quotas.ollamaRemoveKey': removeKey });
-    CATALOG[lang] = { ...CATALOG[lang], Ollama: 'Ollama' };
+    CATALOG[lang] = Object.assign(CATALOG[lang] || {}, { Ollama: 'Ollama' });
   }
   // Z.ai quotas: the hint under Settings > AI quotas & CodexBar, and the provider name in the widget catalog
   // (a product name, the same in every language).
@@ -17551,7 +17916,7 @@
     vi: ['Z.ai (tắt theo mặc định) cần một khóa API: tạo khóa tại z.ai rồi dán vào bên dưới, hoặc đặt biến môi trường ZAI_API_KEY. Khóa chỉ ghi được: trang này sẽ không bao giờ hiển thị lại. PhoneBox chỉ hỏi api.z.ai khi một trang đang bật hiển thị hạn mức Z.ai, và không bao giờ gửi khóa sang điện thoại hay ghi vào nhật ký.', 'Khóa API Z.ai', 'Xóa khóa đã lưu'],
     zh: ['Z.ai（默认关闭）需要 API 密钥：在 z.ai 创建后粘贴到下方，或设置环境变量 ZAI_API_KEY。密钥只能写入：此页面不会再显示它。PhoneBox 只在已启用的页面显示 Z.ai 配额时才查询 api.z.ai，且从不把密钥发送到手机或写入日志。', 'Z.ai API 密钥', '删除已保存的密钥'],
     ja: ['Z.ai（既定ではオフ）には API キーが必要です。z.ai で作成して下に貼り付けるか、環境変数 ZAI_API_KEY を設定してください。キーは書き込み専用で、このページに再表示されることはありません。PhoneBox は有効なページが Z.ai のクォータを表示している間だけ api.z.ai に問い合わせ、キーをスマートフォンやログに送ることはありません。', 'Z.ai API キー', '保存したキーを削除'],
-    ko: ['Z.ai(기본값은 꺼짐)에는 API 키가 필요합니다. z.ai에서 만든 뒤 아래에 붙여 넣거나 환경 변수 ZAI_API_KEY를 설정하세요. 키는 쓰기 전용이라 이 페이지에 다시 표시되지 않습니다. PhoneBox는 활성화된 페이지에 Z.ai 할당량이 표시될 때만 api.z.ai에 요청하며, 키를 휴대폰이나 로그로 보내지 않습니다.', 'Z.ai API 키', '저장된 키 삭제'],
+    ko: ['Z.ai(기본값은 꺼짐)에는 API 키가 필요합니다. z.ai에서 만든 뒤 아래에 붙여 넣거나 환경 변수 ZAI_API_KEY를 설정하세요. 키는 쓰기 전용이라 이 페이지에 다시 표시되지 않습니다. PhoneBox는 활성화된 페이지에 Z.ai 할당량이 표시될 때만 api.z.ai에 요청하며, 키를 핸드폰이나 로그로 보내지 않습니다.', 'Z.ai API 키', '저장된 키 삭제'],
     id: ['Z.ai (nonaktif secara bawaan) memerlukan kunci API: buat di z.ai lalu tempel di bawah, atau atur variabel lingkungan ZAI_API_KEY. Kunci hanya bisa ditulis: halaman ini tidak akan menampilkannya lagi. PhoneBox hanya menghubungi api.z.ai selama halaman aktif menampilkan kuota Z.ai, dan tidak pernah mengirim kunci ke ponsel atau log.', 'Kunci API Z.ai', 'Hapus kunci tersimpan'],
     th: ['Z.ai (ปิดอยู่โดยค่าเริ่มต้น) ต้องใช้คีย์ API: สร้างได้ที่ z.ai แล้ววางด้านล่าง หรือตั้งค่าตัวแปรสภาพแวดล้อม ZAI_API_KEY คีย์นี้เขียนได้อย่างเดียว: หน้านี้จะไม่แสดงอีก PhoneBox จะสอบถาม api.z.ai เฉพาะเมื่อหน้าที่เปิดใช้งานแสดงโควตา Z.ai เท่านั้น และไม่ส่งคีย์ไปยังโทรศัพท์หรือบันทึก', 'คีย์ API ของ Z.ai', 'ลบคีย์ที่บันทึกไว้'],
     uk: ['Z.ai (типово вимкнено) потребує API-ключа: створіть його на z.ai і вставте нижче або задайте змінну середовища ZAI_API_KEY. Ключ лише для запису: ця сторінка більше його не покаже. PhoneBox звертається до api.z.ai, лише поки активна сторінка показує ліміти Z.ai, і ніколи не надсилає ключ на телефон чи в журнал.', 'API-ключ Z.ai', 'Видалити збережений ключ'],
@@ -17563,12 +17928,12 @@
 
   for (const [lang, [hint, key, removeKey]] of Object.entries(zaiHint)) {
     STRINGS[lang] = Object.assign(STRINGS[lang] || {}, { 's.quotas.zaiHint': hint, 's.quotas.zaiKey': key, 's.quotas.zaiRemoveKey': removeKey });
-    CATALOG[lang] = { ...CATALOG[lang], 'Z.ai': 'Z.ai' };
+    CATALOG[lang] = Object.assign(CATALOG[lang] || {}, { 'Z.ai': 'Z.ai' });
   }
   // OpenCode in the widgets' Providers lists (#1613): a product name, the same in every language.
-  for (const lang of Object.keys(STRINGS)) CATALOG[lang] = { ...CATALOG[lang], OpenCode: 'OpenCode' };
+  for (const lang of Object.keys(STRINGS)) CATALOG[lang] = Object.assign(CATALOG[lang] || {}, { OpenCode: 'OpenCode' });
   // Kilo in the widgets' Providers lists (#1964): a product name, the same in every language.
-  for (const lang of Object.keys(STRINGS)) CATALOG[lang] = { ...CATALOG[lang], Kilo: 'Kilo' };
+  for (const lang of Object.keys(STRINGS)) CATALOG[lang] = Object.assign(CATALOG[lang] || {}, { Kilo: 'Kilo' });
 
   // MiniMax quotas: the hint under Settings > AI quotas & CodexBar, and the provider name in the widget catalog
   // (a product name, the same in every language).
@@ -17589,7 +17954,7 @@
     vi: ['MiniMax (tắt theo mặc định) cần một khóa API: tạo khóa tại platform.minimax.io (Token Plan) rồi dán vào bên dưới, hoặc đặt biến môi trường MINIMAX_API_KEY. Khóa chỉ ghi được: trang này sẽ không bao giờ hiển thị lại. PhoneBox chỉ hỏi minimax.io (MINIMAX_CN_API_KEY: minimaxi.com) khi một trang đang bật hiển thị hạn mức MiniMax, và không bao giờ gửi khóa sang điện thoại hay ghi vào nhật ký.', 'Khóa API MiniMax', 'Xóa khóa đã lưu'],
     zh: ['MiniMax（默认关闭）需要 API 密钥：在 platform.minimax.io (Token Plan) 创建后粘贴到下方，或设置环境变量 MINIMAX_API_KEY。密钥只能写入：此页面不会再显示它。PhoneBox 只在已启用的页面显示 MiniMax 配额时才查询 minimax.io (MINIMAX_CN_API_KEY: minimaxi.com)，且从不把密钥发送到手机或写入日志。', 'MiniMax API 密钥', '删除已保存的密钥'],
     ja: ['MiniMax（既定ではオフ）には API キーが必要です。platform.minimax.io (Token Plan) で作成して下に貼り付けるか、環境変数 MINIMAX_API_KEY を設定してください。キーは書き込み専用で、このページに再表示されることはありません。PhoneBox は有効なページが MiniMax のクォータを表示している間だけ minimax.io (MINIMAX_CN_API_KEY: minimaxi.com) に問い合わせ、キーをスマートフォンやログに送ることはありません。', 'MiniMax API キー', '保存したキーを削除'],
-    ko: ['MiniMax(기본값은 꺼짐)에는 API 키가 필요합니다. platform.minimax.io (Token Plan)에서 만든 뒤 아래에 붙여 넣거나 환경 변수 MINIMAX_API_KEY를 설정하세요. 키는 쓰기 전용이라 이 페이지에 다시 표시되지 않습니다. PhoneBox는 활성화된 페이지에 MiniMax 할당량이 표시될 때만 minimax.io (MINIMAX_CN_API_KEY: minimaxi.com)에 요청하며, 키를 휴대폰이나 로그로 보내지 않습니다.', 'MiniMax API 키', '저장된 키 삭제'],
+    ko: ['MiniMax(기본값은 꺼짐)에는 API 키가 필요합니다. platform.minimax.io (Token Plan)에서 만든 뒤 아래에 붙여 넣거나 환경 변수 MINIMAX_API_KEY를 설정하세요. 키는 쓰기 전용이라 이 페이지에 다시 표시되지 않습니다. PhoneBox는 활성화된 페이지에 MiniMax 할당량이 표시될 때만 minimax.io (MINIMAX_CN_API_KEY: minimaxi.com)에 요청하며, 키를 핸드폰이나 로그로 보내지 않습니다.', 'MiniMax API 키', '저장된 키 삭제'],
     id: ['MiniMax (nonaktif secara bawaan) memerlukan kunci API: buat di platform.minimax.io (Token Plan) lalu tempel di bawah, atau atur variabel lingkungan MINIMAX_API_KEY. Kunci hanya bisa ditulis: halaman ini tidak akan menampilkannya lagi. PhoneBox hanya menghubungi minimax.io (MINIMAX_CN_API_KEY: minimaxi.com) selama halaman aktif menampilkan kuota MiniMax, dan tidak pernah mengirim kunci ke ponsel atau log.', 'Kunci API MiniMax', 'Hapus kunci tersimpan'],
     th: ['MiniMax (ปิดอยู่โดยค่าเริ่มต้น) ต้องใช้คีย์ API: สร้างได้ที่ platform.minimax.io (Token Plan) แล้ววางด้านล่าง หรือตั้งค่าตัวแปรสภาพแวดล้อม MINIMAX_API_KEY คีย์นี้เขียนได้อย่างเดียว: หน้านี้จะไม่แสดงอีก PhoneBox จะสอบถาม minimax.io (MINIMAX_CN_API_KEY: minimaxi.com) เฉพาะเมื่อหน้าที่เปิดใช้งานแสดงโควตา MiniMax เท่านั้น และไม่ส่งคีย์ไปยังโทรศัพท์หรือบันทึก', 'คีย์ API ของ MiniMax', 'ลบคีย์ที่บันทึกไว้'],
     uk: ['MiniMax (типово вимкнено) потребує API-ключа: створіть його на platform.minimax.io (Token Plan) і вставте нижче або задайте змінну середовища MINIMAX_API_KEY. Ключ лише для запису: ця сторінка більше його не покаже. PhoneBox звертається до minimax.io (MINIMAX_CN_API_KEY: minimaxi.com), лише поки активна сторінка показує ліміти MiniMax, і ніколи не надсилає ключ на телефон чи в журнал.', 'API-ключ MiniMax', 'Видалити збережений ключ'],
@@ -17602,12 +17967,12 @@
 
   for (const [lang, [hint, key, removeKey]] of Object.entries(minimaxHint)) {
     STRINGS[lang] = Object.assign(STRINGS[lang] || {}, { 's.quotas.minimaxHint': hint, 's.quotas.minimaxKey': key, 's.quotas.minimaxRemoveKey': removeKey });
-    CATALOG[lang] = { ...CATALOG[lang], MiniMax: 'MiniMax' };
+    CATALOG[lang] = Object.assign(CATALOG[lang] || {}, { MiniMax: 'MiniMax' });
   }
 
   // Command Code quotas: the provider's name in the widget catalog (a product name, the same in every language).
   for (const lang of Object.keys(STRINGS)) {
-    CATALOG[lang] = { ...CATALOG[lang], 'Command Code': 'Command Code' };
+    CATALOG[lang] = Object.assign(CATALOG[lang] || {}, { 'Command Code': 'Command Code' });
   }
   // The quota card's labels for Ollama's limits: a legacy plan's Session, and a current plan's Monthly credits
   // (Monthly is the label Grok's monthly credit window uses too), and a current plan's subtitle, the dollars left.
@@ -17622,7 +17987,7 @@
     ar: ['الجلسة', 'شهري', 'متبقٍ ${n}', 'تم الشراء ${n}'], fa: ['نشست', 'ماهانه', '${n} باقی‌مانده', '${n} خریداری‌شده'], 'zh-Hant': ['工作階段', '每月', '剩餘 ${n}', '已購買 ${n}'],
   };
   for (const [lang, [session, monthly, left, purchased]] of Object.entries(quotaLabels)) {
-    PANEL[lang] = { ...PANEL[lang], Session: session, Monthly: monthly, '${n} left': left, 'Purchased ${n}': purchased };
+    PANEL[lang] = Object.assign(PANEL[lang] || {}, { Session: session, Monthly: monthly, '${n} left': left, 'Purchased ${n}': purchased });
   }
 
   // Open on phone: the arrow that lists the connected phones, and the line under the list while none is ticked (#1320)
@@ -17643,7 +18008,7 @@
     vi: ['Chọn điện thoại', 'Nếu không chọn máy nào, trang sẽ mở trên mọi điện thoại đang kết nối.'],
     zh: ['选择手机', '未勾选任何手机时，将在所有已连接的手机上打开。'],
     ja: ['スマートフォンを選択', '何も選択しない場合は、接続中のすべてのスマートフォンで開きます。'],
-    ko: ['휴대폰 선택', '아무것도 선택하지 않으면 연결된 모든 휴대폰에서 열립니다.'],
+    ko: ['핸드폰 선택', '아무것도 선택하지 않으면 연결된 모든 핸드폰에서 열립니다.'],
     id: ['Pilih ponsel', 'Jika tidak ada yang dicentang, halaman dibuka di semua ponsel yang terhubung.'],
     th: ['เลือกโทรศัพท์', 'หากไม่ได้เลือกเครื่องใด จะเปิดบนโทรศัพท์ทุกเครื่องที่เชื่อมต่ออยู่'],
     uk: ['Вибрати телефони', 'Якщо нічого не позначено, сторінка відкриється на всіх під’єднаних телефонах.'],
@@ -17721,6 +18086,36 @@
     Object.assign(STRINGS[lang], { 's.sensor.unit': unit, 's.sensor.follow': follow });
   }
 
+  // Offline config cache failures need to stay visible until the cache is repaired.
+  const configCacheMessages = {
+    "en": "Could not cache settings. Offline layout may be outdated.",
+    "tr": "Ayarlar önbelleğe alınamadı. Çevrimdışı düzen güncel olmayabilir.",
+    "de": "Einstellungen konnten nicht zwischengespeichert werden. Das Offline-Layout ist möglicherweise veraltet.",
+    "fr": "Impossible de mettre les réglages en cache. La disposition hors connexion peut être obsolète.",
+    "es": "No se pudieron guardar los ajustes en caché. El diseño sin conexión puede estar desactualizado.",
+    "it": "Impossibile memorizzare le impostazioni nella cache. Il layout offline potrebbe non essere aggiornato.",
+    "pt": "Não foi possível guardar as definições em cache. O esquema offline pode estar desatualizado.",
+    "pt-BR": "Não foi possível salvar as configurações no cache. O layout offline pode estar desatualizado.",
+    "ro": "Setările nu au putut fi salvate în cache. Aspectul offline poate fi învechit.",
+    "nl": "Instellingen konden niet in de cache worden opgeslagen. De offline-indeling kan verouderd zijn.",
+    "pl": "Nie udało się zapisać ustawień w pamięci podręcznej. Układ offline może być nieaktualny.",
+    "ru": "Не удалось сохранить настройки в кэше. Автономная раскладка может быть устаревшей.",
+    "el": "Δεν ήταν δυνατή η αποθήκευση των ρυθμίσεων στην κρυφή μνήμη. Η διάταξη εκτός σύνδεσης μπορεί να είναι παλιά.",
+    "vi": "Không thể lưu cài đặt vào bộ nhớ đệm. Bố cục ngoại tuyến có thể đã lỗi thời.",
+    "zh": "无法缓存设置。离线布局可能已过时。",
+    "ja": "設定をキャッシュできませんでした。オフラインのレイアウトが古い可能性があります。",
+    "ko": "설정을 캐시에 저장하지 못했습니다. 오프라인 레이아웃이 최신 상태가 아닐 수 있습니다.",
+    "id": "Pengaturan tidak dapat disimpan dalam cache. Tata letak offline mungkin sudah usang.",
+    "th": "ไม่สามารถบันทึกการตั้งค่าในแคชได้ เค้าโครงออฟไลน์อาจไม่เป็นปัจจุบัน",
+    "uk": "Не вдалося зберегти налаштування в кеші. Автономний макет може бути застарілим.",
+    "hi": "सेटिंग कैश नहीं हो सकीं। ऑफ़लाइन लेआउट पुराना हो सकता है।",
+    "cs": "Nastavení se nepodařilo uložit do mezipaměti. Rozložení offline může být zastaralé.",
+    "ar": "تعذر تخزين الإعدادات مؤقتًا. قد يكون التخطيط دون اتصال قديمًا.",
+    "fa": "ذخیره تنظیمات در حافظه پنهان ممکن نبود. چیدمان آفلاین ممکن است قدیمی باشد.",
+    "zh-Hant": "無法快取設定。離線版面配置可能已過時。",
+  };
+  for (const [lang, message] of Object.entries(configCacheMessages)) STRINGS[lang]["panel.configCacheFailed"] = message;
+
   // The panel's network rates in bits per second (fmtRate in main.js), in each language's usual spelling
   // (English has no PANEL table: its literals are the text)
   const networkBitUnits = {
@@ -17750,7 +18145,7 @@
     'zh-Hant': ['Kbps', 'Mbps', 'Gbps', 'bps'],
   };
   for (const [lang, [kilo, mega, giga, bit]] of Object.entries(networkBitUnits)) {
-    PANEL[lang] = { ...PANEL[lang], Kbps: kilo, Mbps: mega, Gbps: giga, bps: bit };
+    PANEL[lang] = Object.assign(PANEL[lang] || {}, { Kbps: kilo, Mbps: mega, Gbps: giga, bps: bit });
   }
 
   delete window.PhoneBoxLocaleData;
@@ -17802,7 +18197,36 @@
     active = resolveLang(pref);
     try { localStorage.setItem('pb-lang', pref); } catch (_) {}
     applyLanguageAttributes();
+    // its texts were given back (keepActiveOnly): the page starts again, in the language saved just above
+    if (active !== prev && trimmed && !STRINGS[active]) {
+      try { localStorage.removeItem('pb-texts'); } catch (_) {} // that start needs the packs
+      location.reload();
+    }
     return active !== prev;
+  }
+
+  // The panel runs for days in one language, and the other 23 take two thirds of its memory. It gives them back once it
+  // has settled; Settings keeps them all, for its list of translations.
+  let trimmed = false;
+  let startTexts = null; // the packs' own texts for the language of this start and English
+  function keepActiveOnly() {
+    trimmed = true;
+    keepForNextStart();
+    for (const dict of [STRINGS, CATALOG, PANEL]) {
+      for (const lang of Object.keys(dict)) if (lang !== active && lang !== 'en') delete dict[lang];
+    }
+  }
+
+  // The phone app's next start takes these instead of the packs (index.html), for as long as the key is the same
+  function keepForNextStart() {
+    const texts = startTexts;
+    startTexts = null;
+    if (!texts || texts.lang !== active || window.__pbTextsKept || window.__pbTextsFailed || typeof window.__pbTextsKey !== 'function') return;
+    const key = window.__pbTextsKey();
+    if (!key) return;
+    try { localStorage.setItem('pb-texts', key + '\n' + JSON.stringify(texts.packs)); } catch (_) {
+      try { localStorage.removeItem('pb-texts'); } catch (_) {} // full: the layout and the settings need the room more
+    }
   }
 
   function getLang() { return active; }
@@ -17870,6 +18294,89 @@
     if (!PANEL[lang]) PANEL[lang] = {};
     PANEL[lang]['Provider disabled or pair unavailable'] = unavailable;
     PANEL[lang]['No rate data'] = noData;
+  }
+
+  // Basalt engine: the settings card (STRINGS), the widget catalog entry (CATALOG — the name is the
+  // product name, the description a full sentence) and the widget's on-screen literals (panel — keyed by the
+  // English text, for PANEL). The address, refresh and remove-key labels carry the same text as llama-swap's
+  // server address and refresh and Ollama's remove-key. Their translations are materialized in BASALT_LABELS
+  // below instead of being read from STRINGS at runtime: the packs for a dozen languages merge into the
+  // dictionaries only after i18n.js has run (the kicker in index.html), so a live lookup would be
+  // empty for them on the panel page. English has no PANEL table
+  // (its literals are the text itself), so the panel entries skip it.
+  const BASALT_DESC = 'The local Basalt engine\'s status: the live decode speed and its recent window, the expert map (where each expert lives and where the last request\'s lookups went), the slot and cache pressure, the request totals and the models. The address is set in Settings › General › Basalt.';
+  const basaltI18n = {
+    en: { title: 'Basalt engine', hint: 'Show the local Basalt engine\'s status on a Basalt widget: the live decode speed, the expert map, the slot and cache pressure, the request totals and the models (off by default). The agent asks the engine over your usual PhoneBox link, USB and Wi-Fi alike, and only while a widget shows it. The API key stays on this computer.', key: 'API key (the engine\'s, for its /v1 and /metrics endpoints)', desc: 'The local Basalt engine\'s status: the live decode speed and its recent window, the expert map (where each expert lives and where the last request\'s lookups went), the slot and cache pressure, the request totals and the models. The address is set in Settings › General › Basalt.' },
+    tr: { title: 'Basalt motoru', hint: 'Yerel Basalt motorunun durumunu bir Basalt widget’ında gösterin: canlı decode hızı, uzman haritası, yuva ve önbellek yoğunluğu, istek toplamları ve modeller (varsayılan olarak kapalı). Aracı yazılım motoru her zaman kullandığınız PhoneBox bağlantısıyla, USB ve Wi-Fi fark etmez, ve yalnızca bir widget bunu gösterirken sorar. API anahtarı bu bilgisayarda kalır.', key: 'API anahtarı (motorun kendi, /v1 ve /metrics uç noktaları için)', desc: 'Yerel Basalt motorunun durumu: canlı decode hızı ve son penceresi, uzman haritası (her uzman nerede yaşıyor ve son isteğin başvuruları nereye yöneldi), yuva ve önbellek yoğunluğu, istek toplamları ve modeller. Adres Ayarlar › Genel › Basalt bölümünden ayarlanır.', setAddress: 'Sunucu adresini Ayarlar › Genel › Basalt bölümünde ayarlayın.', offline: 'Basalt çevrimdışı.', panel: { 'Decode': 'Kod çözme', 'Experts': 'Uzmanlar', 'In flight': 'İşlemde', 'KV cache': 'KV önbelleği', 'Cache hit': 'Önbellek isabeti', 'Requests': 'İstekler', 'Prompt tokens': 'İstem tokenları', 'VRAM': 'VRAM', 'Peer card': 'Eş kart', 'CPU': 'CPU', 'SSD': 'SSD', 'queue': 'kuyruk', 'in VRAM': 'VRAM’de', 'Loading…': 'Yükleniyor…', 'Active': 'Etkin', 'Loaded': 'Yüklü', 'No model loaded': 'Model yüklü değil', 'loaded': 'yüklü', 'asleep': 'uykuda', 'unloaded': 'yüklenmedi' } },
+    de: { title: 'Basalt-Engine', hint: 'Zeigt den Status der lokalen Basalt-Engine auf einem Basalt-Widget an: die aktuelle Decode-Geschwindigkeit, die Experten-Karte, Slot- und Cache-Last, die Anfrage-Gesamtwerte und die Modelle (standardmäßig deaktiviert). Der Agent fragt die Engine über die gewohnte PhoneBox-Verbindung ab, per USB und Wi-Fi gleichermaßen, und nur solange ein Widget sie anzeigt. Der API-Schlüssel bleibt auf diesem Computer.', key: 'API-Schlüssel (der Engine, für ihre /v1- und /metrics-Endpunkte)', desc: 'Der Status der lokalen Basalt-Engine: die aktuelle Decode-Geschwindigkeit und ihr letztes Fenster, die Experten-Karte (wo jeder Experte lebt und wohin die Abrufe der letzten Anfrage gingen), Slot- und Cache-Last, die Anfrage-Gesamtwerte und die Modelle. Die Adresse wird in Einstellungen › Allgemein › Basalt festgelegt.', setAddress: 'Die Serveradresse in Einstellungen › Allgemein › Basalt festlegen.', offline: 'Basalt ist offline.', panel: { 'Decode': 'Decode', 'Experts': 'Experten', 'In flight': 'In Arbeit', 'KV cache': 'KV-Cache', 'Cache hit': 'Cache-Treffer', 'Requests': 'Anfragen', 'Prompt tokens': 'Prompt-Tokens', 'VRAM': 'VRAM', 'Peer card': 'Peer-Karte', 'CPU': 'CPU', 'SSD': 'SSD', 'queue': 'Warteschlange', 'in VRAM': 'in VRAM', 'Loading…': 'Wird geladen…', 'Active': 'Aktiv', 'Loaded': 'Geladen', 'No model loaded': 'Kein Modell geladen', 'loaded': 'geladen', 'asleep': 'schläft', 'unloaded': 'entladen' } },
+    fr: { title: 'Moteur Basalt', hint: 'Affiche l’état du moteur Basalt local sur un widget Basalt : la vitesse de décodage en direct, la carte des experts, la charge des slots et du cache, les totaux des requêtes et les modèles (désactivé par défaut). L’agent interroge le moteur via votre connexion PhoneBox habituelle, par USB comme par Wi-Fi, et seulement qu’un widget l’affiche. La clé API reste sur cet ordinateur.', key: 'Clé API (celle du moteur, pour ses points de terminaison /v1 et /metrics)', desc: 'L’état du moteur Basalt local : la vitesse de décodage en direct et sa fenêtre récente, la carte des experts (où chaque expert se trouve et vers où ont été dirigées les recherches de la dernière requête), la charge des slots et du cache, les totaux des requêtes et les modèles. L’adresse se définit dans Paramètres › Général › Basalt.', setAddress: 'Définissez l’adresse du serveur dans Paramètres › Général › Basalt.', offline: 'Basalt est hors ligne.', panel: { 'Decode': 'Décodage', 'Experts': 'Experts', 'In flight': 'En cours', 'KV cache': 'Cache KV', 'Cache hit': 'Hits de cache', 'Requests': 'Requêtes', 'Prompt tokens': 'Tokens de prompt', 'VRAM': 'VRAM', 'Peer card': 'Carte associée', 'CPU': 'CPU', 'SSD': 'SSD', 'queue': 'file', 'in VRAM': 'en VRAM', 'Loading…': 'Chargement…', 'Active': 'Actif', 'Loaded': 'Chargé', 'No model loaded': 'Aucun modèle chargé', 'loaded': 'chargé', 'asleep': 'endormi', 'unloaded': 'déchargé' } },
+    es: { title: 'Motor Basalt', hint: 'Muestra el estado del motor Basalt local en un widget de Basalt: la velocidad de decodificación en vivo, el mapa de expertos, la presión de slots y caché, los totales de peticiones y los modelos (desactivado de forma predeterminada). El agente consulta al motor a través de la conexión habitual de PhoneBox, tanto por USB como por Wi-Fi, y solo mientras un widget lo muestra. La clave API permanece en este equipo.', key: 'Clave API (la del motor, para sus endpoints /v1 y /metrics)', desc: 'El estado del motor Basalt local: la velocidad de decodificación en vivo y su ventana reciente, el mapa de expertos (dónde vive cada experto y adónde fueron las búsquedas de la última petición), la presión de slots y caché, los totales de peticiones y los modelos. La dirección se configura en Configuración › General › Basalt.', setAddress: 'Establece la dirección del servidor en Configuración › General › Basalt.', offline: 'Basalt está desconectado.', panel: { 'Decode': 'Decodificación', 'Experts': 'Expertos', 'In flight': 'En curso', 'KV cache': 'Caché KV', 'Cache hit': 'Aciertos de caché', 'Requests': 'Peticiones', 'Prompt tokens': 'Tokens de prompt', 'VRAM': 'VRAM', 'Peer card': 'Tarjeta par', 'CPU': 'CPU', 'SSD': 'SSD', 'queue': 'cola', 'in VRAM': 'en VRAM', 'Loading…': 'Cargando…', 'Active': 'Activo', 'Loaded': 'Cargado', 'No model loaded': 'Ningún modelo cargado', 'loaded': 'cargado', 'asleep': 'dormido', 'unloaded': 'descargado' } },
+    it: { title: 'Motore Basalt', hint: 'Mostra lo stato del motore Basalt locale su un widget Basalt: la velocità di decodifica in tempo reale, la mappa degli esperti, la pressione di slot e cache, i totali delle richieste e i modelli (disattivato per impostazione predefinita). L’agente interroga il motore tramite il consueto collegamento PhoneBox, sia via USB sia via Wi-Fi, e solo finché un widget lo mostra. La chiave API resta su questo computer.', key: 'Chiave API (del motore, per i suoi endpoint /v1 e /metrics)', desc: 'Lo stato del motore Basalt locale: la velocità di decodifica in tempo reale e la sua finestra recente, la mappa degli esperti (dove vive ogni esperto e dove sono andate le ricerche dell’ultima richiesta), la pressione di slot e cache, i totali delle richieste e i modelli. L’indirizzo si imposta in Impostazioni › Generali › Basalt.', setAddress: 'Imposta l’indirizzo del server in Impostazioni › Generali › Basalt.', offline: 'Basalt è offline.', panel: { 'Decode': 'Decodifica', 'Experts': 'Esperti', 'In flight': 'In corso', 'KV cache': 'Cache KV', 'Cache hit': 'Hit della cache', 'Requests': 'Richieste', 'Prompt tokens': 'Token di prompt', 'VRAM': 'VRAM', 'Peer card': 'Scheda peer', 'CPU': 'CPU', 'SSD': 'SSD', 'queue': 'coda', 'in VRAM': 'in VRAM', 'Loading…': 'Caricamento…', 'Active': 'Attivo', 'Loaded': 'Caricato', 'No model loaded': 'Nessun modello caricato', 'loaded': 'caricato', 'asleep': 'in sonno', 'unloaded': 'scaricato' } },
+    pt: { title: 'Motor Basalt', hint: 'Mostra o estado do motor Basalt local num widget do Basalt: a velocidade de descodificação em direto, o mapa de peritos, a pressão de slots e cache, os totais de pedidos e os modelos (desativado por predefinição). O agente interroga o motor através da ligação PhoneBox habitual, tanto por USB como por Wi-Fi, e apenas enquanto um widget o mostra. A chave API permanece neste computador.', key: 'Chave API (a do motor, para os seus endpoints /v1 e /metrics)', desc: 'O estado do motor Basalt local: a velocidade de descodificação em direto e a sua janela recente, o mapa de peritos (onde cada perito vive e para onde foram as pesquisas do último pedido), a pressão de slots e cache, os totais de pedidos e os modelos. O endereço é definido em Definições › Geral › Basalt.', setAddress: 'Defina o endereço do servidor em Definições › Geral › Basalt.', offline: 'O Basalt está offline.', panel: { 'Decode': 'Descodificação', 'Experts': 'Peritos', 'In flight': 'Em curso', 'KV cache': 'Cache KV', 'Cache hit': 'Acertos de cache', 'Requests': 'Pedidos', 'Prompt tokens': 'Tokens de prompt', 'VRAM': 'VRAM', 'Peer card': 'Placa par', 'CPU': 'CPU', 'SSD': 'SSD', 'queue': 'fila', 'in VRAM': 'em VRAM', 'Loading…': 'A carregar…', 'Active': 'Ativo', 'Loaded': 'Carregado', 'No model loaded': 'Nenhum modelo carregado', 'loaded': 'carregado', 'asleep': 'adormecido', 'unloaded': 'descarregado' } },
+    'pt-BR': { title: 'Motor Basalt', hint: 'Mostra o status do motor Basalt local em um widget do Basalt: a velocidade de decodificação em tempo real, o mapa de especialistas, a pressão de slots e cache, os totais de requisições e os modelos (desativado por padrão). O agente consulta o motor pela conexão PhoneBox usual, tanto por USB quanto por Wi-Fi, e apenas enquanto um widget o mostra. A chave API permanece neste computador.', key: 'Chave API (a do motor, para os seus endpoints /v1 e /metrics)', desc: 'O status do motor Basalt local: a velocidade de decodificação em tempo real e sua janela recente, o mapa de especialistas (onde cada especialista vive e para onde foram as buscas da última requisição), a pressão de slots e cache, os totais de requisições e os modelos. O endereço é definido em Configurações › Geral › Basalt.', setAddress: 'Defina o endereço do servidor em Configurações › Geral › Basalt.', offline: 'O Basalt está offline.', panel: { 'Decode': 'Decodificação', 'Experts': 'Especialistas', 'In flight': 'Em andamento', 'KV cache': 'Cache KV', 'Cache hit': 'Acertos de cache', 'Requests': 'Requisições', 'Prompt tokens': 'Tokens de prompt', 'VRAM': 'VRAM', 'Peer card': 'Placa par', 'CPU': 'CPU', 'SSD': 'SSD', 'queue': 'fila', 'in VRAM': 'em VRAM', 'Loading…': 'Carregando…', 'Active': 'Ativo', 'Loaded': 'Carregado', 'No model loaded': 'Nenhum modelo carregado', 'loaded': 'carregado', 'asleep': 'adormecido', 'unloaded': 'descarregado' } },
+    ro: { title: 'Motor Basalt', hint: 'Afișează starea motorului Basalt local pe widgetul Basalt: viteza de decodificare în direct, harta experților, presiunea de sloturi și cache, totalurile cererilor și modelele (implicit dezactivat). Agentul interoghează motorul prin conexiunea PhoneBox obișnuită, fie prin USB, fie prin Wi-Fi, și doar cât timp un widget îl afișează. Cheia API rămâne pe acest computer.', key: 'Cheia API (motorului, pentru endpoint-urile /v1 și /metrics)', desc: 'Starea motorului Basalt local: viteza de decodificare în direct și fereastra sa recentă, harta experților (unde trăiește fiecare expert și unde au fost indreptate căutările ultimei cereri), presiunea de sloturi și cache, totalurile cererilor și modelele. Adresa se setează în Setări › General › Basalt.', setAddress: 'Setați adresa serverului în Setări › General › Basalt.', offline: 'Basalt este offline.', panel: { 'Decode': 'Decodificare', 'Experts': 'Experți', 'In flight': 'În lucru', 'KV cache': 'Cache KV', 'Cache hit': 'Hituri de cache', 'Requests': 'Cereri', 'Prompt tokens': 'Tokenuri de prompt', 'VRAM': 'VRAM', 'Peer card': 'Card pereche', 'CPU': 'CPU', 'SSD': 'SSD', 'queue': 'coadă', 'in VRAM': 'în VRAM', 'Loading…': 'Se încarcă…', 'Active': 'Activ', 'Loaded': 'Încărcat', 'No model loaded': 'Niciun model încărcat', 'loaded': 'încărcat', 'asleep': 'în somn', 'unloaded': 'descărcat' } },
+    nl: { title: 'Basalt-engine', hint: 'Toont de status van de lokale Basalt-engine op een Basalt-widget: de live decode-snelheid, de expertenkaart, de slot- en cache-belasting, de totalen van verzoeken en de modellen (standaard uit). De agent vraagt de engine via je normale PhoneBox-verbinding, zowel via USB als via Wi-Fi, en alleen zolang een widget hem toont. De API-sleutel blijft op deze computer.', key: 'API-sleutel (van de engine, voor de /v1- en /metrics-endpoints)', desc: 'De status van de lokale Basalt-engine: de live decode-snelheid en het recente venster, de expertenkaart (waar elke expert woont en waar de lookups van het laatste verzoek naartoe gingen), de slot- en cache-belasting, de totalen van verzoeken en de modellen. Het adres stel je in bij Instellingen › Algemeen › Basalt.', setAddress: 'Stel het serveradres in bij Instellingen › Algemeen › Basalt.', offline: 'Basalt is niet online.', panel: { 'Decode': 'Decode', 'Experts': 'Experten', 'In flight': 'Bezig', 'KV cache': 'KV-cache', 'Cache hit': 'Cache-hits', 'Requests': 'Verzoeken', 'Prompt tokens': 'Prompt-tokens', 'VRAM': 'VRAM', 'Peer card': 'Peer-kaart', 'CPU': 'CPU', 'SSD': 'SSD', 'queue': 'wachtrij', 'in VRAM': 'in VRAM', 'Loading…': 'Laden…', 'Active': 'Actief', 'Loaded': 'Geladen', 'No model loaded': 'Geen model geladen', 'loaded': 'geladen', 'asleep': 'slaapt', 'unloaded': 'ontladen' } },
+    pl: { title: 'Silnik Basalt', hint: 'Pokaż status lokalnego silnika Basalt w widżecie Basalt: żywą prędkość dekodowania, mapę ekspertów, obciążenie gniazd i pamięci podręcznej, sumy zapytań i modele (domyślnie wyłączone). Agent odpytuje silnik przez zwykłe połączenie PhoneBox — zarówno przez USB, jak i przez Wi-Fi — i tylko tak długo, jak widżet go pokazuje. Klucz API pozostaje na tym komputerze.', key: 'Klucz API (silnika, do jego endpointów /v1 i /metrics)', desc: 'Status lokalnego silnika Basalt: żywa prędkość dekodowania i jej ostatnie okno, mapa ekspertów (gdzie mieszka każdy ekspert i dokąd skierowano odwołania ostatniego zapytania), obciążenie gniazd i pamięci podręcznej, sumy zapytań i modele. Adres ustawisz w Ustawieniach › Ogólnych › Basalt.', setAddress: 'Ustaw adres serwera w Ustawieniach › Ogólnych › Basalt.', offline: 'Basalt jest offline.', panel: { 'Decode': 'Dekodowanie', 'Experts': 'Eksperti', 'In flight': 'W toku', 'KV cache': 'Cache KV', 'Cache hit': 'Trafienia cache', 'Requests': 'Zapytania', 'Prompt tokens': 'Tokeny promptu', 'VRAM': 'VRAM', 'Peer card': 'Karta peer', 'CPU': 'CPU', 'SSD': 'SSD', 'queue': 'kolejka', 'in VRAM': 'w VRAM', 'Loading…': 'Ładowanie…', 'Active': 'Aktywny', 'Loaded': 'Załadowany', 'No model loaded': 'Nie załadowano modelu', 'loaded': 'załadowany', 'asleep': 'uśpiony', 'unloaded': 'wyładowany' } },
+    ru: { title: 'Движок Basalt', hint: 'Показывать состояние локального движка Basalt на виджете Basalt: живую скорость декода, карту экспертов, загрузку слотов и кеша, итоги запросов и модели (по умолчанию выключено). Агент спрашивает движок через обычное соединение PhoneBox — как по USB, так и по Wi-Fi, — и только пока виджет его показывает. Ключ API остаётся на этом компьютере.', key: 'Ключ API (движка, для его эндпоинтов /v1 и /metrics)', desc: 'Состояние локального движка Basalt: живая скорость декода и её последнее окно, карта экспертов (где живёт каждый эксперт и куда уходили обращения последнего запроса), загрузка слотов и кеша, итоги запросов и модели. Адрес задаётся в разделе Настройки › Основные › Basalt.', setAddress: 'Задайте адрес сервера в разделе Настройки › Основные › Basalt.', offline: 'Basalt не в сети.', panel: { 'Decode': 'Декод', 'Experts': 'Эксперты', 'In flight': 'В работе', 'KV cache': 'KV-кеш', 'Cache hit': 'Кеш-хит', 'Requests': 'Запросы', 'Prompt tokens': 'Промпт-токены', 'VRAM': 'VRAM', 'Peer card': 'Доп. карта', 'CPU': 'CPU', 'SSD': 'SSD', 'queue': 'очередь', 'in VRAM': 'в VRAM', 'Loading…': 'Загрузка…', 'Active': 'Активна', 'Loaded': 'Загружена', 'No model loaded': 'Модель не загружена', 'loaded': 'загружена', 'asleep': 'спит', 'unloaded': 'выгружена' } },
+    el: { title: 'Μηχανή Basalt', hint: 'Εμφανίστε την κατάσταση της τοπικής μηχανής Basalt σε ένα widget Basalt: τη ζωντανή ταχύτητα αποκωδικοποίησης, τον χάρτη ειδικών, την πίεση θέσεων και κρυφής μνήμης, τα συνολικά αιτήματα και τα μοντέλα (απενεργοποιημένη από προεπιλογή). Ο πράκτορας ρωτά τη μηχανή μέσω της συνηθισμένης σύνδεσης PhoneBox, με USB ή Wi-Fi, και μόνο ενώ ένα widget την εμφανίζει. Το κλειδί API παραμένει σε αυτόν τον υπολογιστή.', key: 'Κλειδί API (της μηχανής, για τα /v1 και /metrics endpoints)', desc: 'Η κατάσταση της τοπικής μηχανής Basalt: η ζωντανή ταχύτητα αποκωδικοποίησης και το πρόσφατο παράθυρό της, ο χάρτης ειδικών (πού βρίσκεται κάθε ειδικός και πού κατευθύνθηκαν τα αναζητήματα της τελευταίας αίτησης), η πίεση θέσεων και κρυφής μνήμης, τα συνολικά αιτήματα και τα μοντέλα. Η διεύθυνση ορίζεται στις Ρυθμίσεις › Γενικά › Basalt.', setAddress: 'Ορίστε τη διεύθυνση του διακομιστή στις Ρυθμίσεις › Γενικά › Basalt.', offline: 'Το Basalt είναι εκτός σύνδεσης.', panel: { 'Decode': 'Αποκωδικοποίηση', 'Experts': 'Ειδικοί', 'In flight': 'Σε εκτέλεση', 'KV cache': 'KV cache', 'Cache hit': 'Επιτυχή cache', 'Requests': 'Αιτήματα', 'Prompt tokens': 'Tokens προτροπής', 'VRAM': 'VRAM', 'Peer card': 'Δευτερεύουσα κάρτα', 'CPU': 'CPU', 'SSD': 'SSD', 'queue': 'ουρά', 'in VRAM': 'σε VRAM', 'Loading…': 'Φόρτωση…', 'Active': 'Ενεργό', 'Loaded': 'Φορτωμένο', 'No model loaded': 'Δεν φορτώθηκε μοντέλο', 'loaded': 'φορτωμένο', 'asleep': 'σε ύπνο', 'unloaded': 'εκφορτωμένο' } },
+    vi: { title: 'động cơ Basalt', hint: 'Hiển thị trạng thái của engine Basalt cục bộ trên một widget Basalt: tốc độ giải mã trực tiếp, bản đồ chuyên gia, mức tải slot và bộ nhớ đệm, tổng số yêu cầu và các mô hình (mặc định tắt). Agent hỏi engine qua liên kết PhoneBox bạn vẫn dùng, dù qua USB hay Wi-Fi, và chỉ khi một widget đang hiển thị nó. Khóa API được giữ trên máy tính này.', key: 'Khóa API (của engine, dùng cho các endpoint /v1 và /metrics)', desc: 'Trạng thái của engine Basalt cục bộ: tốc độ giải mã trực tiếp và cửa sổ gần đây, bản đồ chuyên gia (mỗi chuyên gia nằm ở đâu và các lượt tra cứu của yêu cầu cuối cùng đi đâu), mức tải slot và bộ nhớ đệm, tổng số yêu cầu và các mô hình. Địa chỉ được đặt trong Cài đặt › Chung › Basalt.', setAddress: 'Đặt địa chỉ máy chủ trong Cài đặt › Chung › Basalt.', offline: 'Basalt đang ngoại tuyến.', panel: { 'Decode': 'Giải mã', 'Experts': 'Chuyên gia', 'In flight': 'Đang chạy', 'KV cache': 'Bộ đệm KV', 'Cache hit': 'Trúng cache', 'Requests': 'Yêu cầu', 'Prompt tokens': 'Token prompt', 'VRAM': 'VRAM', 'Peer card': 'Card peer', 'CPU': 'CPU', 'SSD': 'SSD', 'queue': 'hàng đợi', 'in VRAM': 'trong VRAM', 'Loading…': 'Đang tải…', 'Active': 'Hoạt động', 'Loaded': 'Đã tải', 'No model loaded': 'Chưa tải mô hình nào', 'loaded': 'đã tải', 'asleep': 'đang ngủ', 'unloaded': 'đã gỡ' } },
+    zh: { title: 'Basalt 引擎', hint: '在 Basalt 小组件上显示本地 Basalt 引擎的状态：实时解码速度、专家地图、插槽和缓存压力、请求总量以及模型列表（默认关闭）。代理程序通过你常用的 PhoneBox 连接询问引擎（USB 和 Wi-Fi 均可），并且只在小组件显示时询问。API 密钥保留在这台电脑上。', key: 'API 密钥（引擎的，供其 /v1 和 /metrics 端点使用）', desc: '本地 Basalt 引擎的状态：实时解码速度及其最近窗口、专家地图（每个专家住在哪里、最后一次请求的查找去了哪里）、插槽和缓存压力、请求总量以及模型列表。地址在 设置 › 通用 › Basalt 中设置。', setAddress: '在 设置 › 通用 › Basalt 中设置服务器地址。', offline: 'Basalt 处于离线状态。', panel: { 'Decode': '解码', 'Experts': '专家', 'In flight': '进行中', 'KV cache': 'KV 缓存', 'Cache hit': '缓存命中', 'Requests': '请求数', 'Prompt tokens': '提示词 Token', 'VRAM': 'VRAM', 'Peer card': '副显卡', 'CPU': 'CPU', 'SSD': 'SSD', 'queue': '队列', 'in VRAM': '在 VRAM 中', 'Loading…': '加载中…', 'Active': '活跃', 'Loaded': '已加载', 'No model loaded': '未加载模型', 'loaded': '已加载', 'asleep': '休眠', 'unloaded': '已卸载' } },
+    ja: { title: 'Basalt エンジン', hint: 'Basalt ウィジェットにローカル Basalt エンジンの状態を表示します：リアルタイムのデコード速度、エクスペクトマップ、スロットとキャッシュの負荷、リクエスト合計、モデル一覧（初期設定はオフ）。エージェントは USB でも Wi-Fi でも、いつもの PhoneBox 接続経由でエンジンに問い合わせます。しかもウィジェットが表示している間だけです。API キーはこのパソコンに残ります。', key: 'API キー（エンジン用、/v1 と /metrics エンドポイント用）', desc: 'ローカル Basalt エンジンの状態：リアルタイムのデコード速度とその直近の窓、エクスペクトマップ（各エクスペクトの居場所と、最後のリクエストのルックアップの行き先）、スロットとキャッシュの負荷、リクエスト合計、モデル一覧。アドレスは 設定 › 一般 › Basalt で設定します。', setAddress: 'サーバーのアドレスは 設定 › 一般 › Basalt で設定してください。', offline: 'Basalt はオフラインです。', panel: { 'Decode': 'デコード', 'Experts': 'エクスペクト', 'In flight': '処理中', 'KV cache': 'KV キャッシュ', 'Cache hit': 'キャッシュヒット', 'Requests': 'リクエスト数', 'Prompt tokens': 'プロンプトトークン', 'VRAM': 'VRAM', 'Peer card': 'ピアカード', 'CPU': 'CPU', 'SSD': 'SSD', 'queue': 'キュー', 'in VRAM': 'VRAM 内', 'Loading…': '読み込み中…', 'Active': 'アクティブ', 'Loaded': '読み込み済み', 'No model loaded': 'モデル未読み込み', 'loaded': '読み込み済み', 'asleep': 'スリープ中', 'unloaded': 'アンロード済み' } },
+    ko: { title: 'Basalt 엔진', hint: 'Basalt 위젯에서 로컬 Basalt 엔진의 상태를 표시합니다: 실시간 디코드 속도, 전문가 맵, 슬롯 및 캐시 부하, 요청 합계, 모델 목록(기본값은 꺼짐). 에이전트가 USB든 Wi-Fi든 평소의 PhoneBox 연결을 통해 엔진을 폴링합니다(위젯이 표시되는 동안에만). API 키는 이 컴퓨터에 그대로 유지됩니다.', key: 'API 키 (엔진의 것, /v1 및 /metrics 엔드포인트용)', desc: '로컬 Basalt 엔진의 상태: 실시간 디코드 속도와 최근 창, 전문가 맵(각 전문가의 위치와 마지막 요청의 룩업이 간 곳), 슬롯 및 캐시 부하, 요청 합계, 모델 목록. 주소는 설정 › 일반 › Basalt에서 설정합니다.', setAddress: '설정 › 일반 › Basalt에서 서버 주소를 설정하세요.', offline: 'Basalt가 오프라인 상태입니다.', panel: { 'Decode': '디코드', 'Experts': '전문가', 'In flight': '진행 중', 'KV cache': 'KV 캐시', 'Cache hit': '캐시 적중', 'Requests': '요청 수', 'Prompt tokens': '프롬프트 토큰', 'VRAM': 'VRAM', 'Peer card': '피어 카드', 'CPU': 'CPU', 'SSD': 'SSD', 'queue': '대기열', 'in VRAM': 'VRAM 내', 'Loading…': '불러오는 중…', 'Active': '활성', 'Loaded': '불러옴', 'No model loaded': '불러온 모델 없음', 'loaded': '불러옴', 'asleep': '절전', 'unloaded': '언로드됨' } },
+    id: { title: 'Engine Basalt', hint: 'Menampilkan status engine Basalt lokal pada widget Basalt: kecepatan decode langsung, peta pakar, tekanan slot dan cache, total permintaan, dan model-model (secara default nonaktif). Agen menanyakan engine melalui tautan PhoneBox biasa Anda, baik lewat USB maupun Wi-Fi, dan hanya saat widget menampilkannya. Kunci API tetap berada di komputer ini.', key: 'Kunci API (milik engine, untuk endpoint /v1 dan /metrics)', desc: 'Status engine Basalt lokal: kecepatan decode langsung dan jendela barunya, peta pakar (tempat setiap pakar berada dan ke mana pencarian permintaan terakhir pergi), tekanan slot dan cache, total permintaan, dan model-model. Alamat diatur di Setelan › Umum › Basalt.', setAddress: 'Atur alamat server di Setelan › Umum › Basalt.', offline: 'Basalt sedang luring.', panel: { 'Decode': 'Decode', 'Experts': 'Pakar', 'In flight': 'Berjalan', 'KV cache': 'Cache KV', 'Cache hit': 'Hit cache', 'Requests': 'Permintaan', 'Prompt tokens': 'Token prompt', 'VRAM': 'VRAM', 'Peer card': 'Kartu peer', 'CPU': 'CPU', 'SSD': 'SSD', 'queue': 'antrean', 'in VRAM': 'di VRAM', 'Loading…': 'Memuat…', 'Active': 'Aktif', 'Loaded': 'Dimuat', 'No model loaded': 'Tidak ada model dimuat', 'loaded': 'dimuat', 'asleep': 'tidur', 'unloaded': 'tidak dimuat' } },
+    th: { title: 'เอนจิน Basalt', hint: 'แสดงสถานะของเอนจิน Basalt ในเครื่องบนวิดเจ็ต Basalt: ความเร็วดีโค้ดแบบสด แผนที่ผู้เชี่ยวชาญ แรงกดดันของสล็อตและแคช ผลรวมคำขอ และโมเดล (ปิดไว้เป็นค่าเริ่มต้น) เอเจนต์จะสอบถามเอนจินผ่านลิงก์ PhoneBox ที่คุณใช้ปกติ ทั้งผ่าน USB และ Wi-Fi และเฉพาะเมื่อวิดเจ็ตกำลังแสดงอยู่เท่านั้น คีย์ API จะยังอยู่บนคอมพิวเตอร์เครื่องนี้', key: 'คีย์ API (ของเอนจิน สำหรับ endpoint /v1 และ /metrics)', desc: 'สถานะของเอนจิน Basalt ในเครื่อง: ความเร็วดีโค้ดแบบสดและหน้าต่างล่าสุด แผนที่ผู้เชี่ยวชาญ (ผู้เชี่ยวชาญแต่ละคนอยู่ที่ไหน และคำค้นหาของคำขอสุดท้ายไปยังที่ใด) แรงกดดันของสล็อตและแคช ผลรวมคำขอ และโมเดล ที่อยู่กำหนดไว้ที่ การตั้งค่า › ทั่วไป › Basalt', setAddress: 'ตั้งที่อยู่เซิร์ฟเวอร์ในการตั้งค่า › ทั่วไป › Basalt', offline: 'Basalt ออฟไลน์อยู่', panel: { 'Decode': 'ดีโค้ด', 'Experts': 'ผู้เชี่ยวชาญ', 'In flight': 'กำลังทำงาน', 'KV cache': 'แคช KV', 'Cache hit': 'hit จากแคช', 'Requests': 'คำขอ', 'Prompt tokens': 'โทเคน prompt', 'VRAM': 'VRAM', 'Peer card': 'การ์ด peer', 'CPU': 'CPU', 'SSD': 'SSD', 'queue': 'คิว', 'in VRAM': 'ใน VRAM', 'Loading…': 'กำลังโหลด…', 'Active': 'ใช้งานอยู่', 'Loaded': 'โหลดแล้ว', 'No model loaded': 'ยังไม่ได้โหลดโมเดล', 'loaded': 'โหลดแล้ว', 'asleep': 'หลับ', 'unloaded': 'ถอดโหลดแล้ว' } },
+    uk: { title: 'Рушій Basalt', hint: 'Показувати стан локального рушія Basalt на віджеті Basalt: живу швидкість декодування, карту експертів, завантаження слотів і кешу, підсумки запитів і моделі (за замовчуванням вимкнено). Агент запитує рушій через звичне з’єднання PhoneBox — як через USB, так і через Wi-Fi, — і лише доки віджет його показує. Ключ API залишається на цьому комп’ютері.', key: 'Ключ API (рушія, для його ендпоінтів /v1 і /metrics)', desc: 'Стан локального рушія Basalt: жива швидкість декодування та її останнє вікно, карта експертів (де живе кожен експерт і куди йшли звернення останнього запиту), завантаження слотів і кешу, підсумки запитів і моделі. Адреса задається в Налаштування › Загальні › Basalt.', setAddress: 'Задайте адресу сервера в Налаштування › Загальні › Basalt.', offline: 'Basalt офлайн.', panel: { 'Decode': 'Декод', 'Experts': 'Експерти', 'In flight': 'У роботі', 'KV cache': 'KV-кеш', 'Cache hit': 'Кеш-хіт', 'Requests': 'Запити', 'Prompt tokens': 'Промпт-токени', 'VRAM': 'VRAM', 'Peer card': 'Доп. карта', 'CPU': 'CPU', 'SSD': 'SSD', 'queue': 'черга', 'in VRAM': 'у VRAM', 'Loading…': 'Завантаження…', 'Active': 'Активна', 'Loaded': 'Завантажена', 'No model loaded': 'Модель не завантажена', 'loaded': 'завантажена', 'asleep': 'спить', 'unloaded': 'вивантажена' } },
+    hi: { title: 'Basalt इंजन', hint: 'Basalt विजेट पर लोकल Basalt इंजन की स्थिति दिखाएँ: लाइव डिकोड गति, विशेषज्ञ मानचित्र, स्लॉट और कैश दबाव, अनुरोध योगफल और मॉडल (डिफ़ॉल्ट रूप से बंद). एजेंट इंजन से आपके सामान्य PhoneBox लिंक के ज़रिए पूछता है, चाहे USB हो या Wi-Fi, और केवल तभी जब कोई विजेट इसे दिखा रहा हो. API कुंजी इसी कंप्यूटर पर रहती है.', key: 'API कुंजी (इंजन की, इसके /v1 और /metrics एंडपॉइंट्स के लिए)', desc: 'लोकल Basalt इंजन की स्थिति: लाइव डिकोड गति और इसकी हाल की विंडो, विशेषज्ञ मानचित्र (हर विशेषज्ञ कहाँ रहता है और पिछले अनुरोध की खोजें कहाँ गईं), स्लॉट और कैश दबाव, अनुरोध योगफल और मॉडल. पता सेटिंग्स › सामान्य › Basalt में सेट किया जाता है.', setAddress: 'सर्वर का पता सेटिंग्स › सामान्य › Basalt में सेट करें.', offline: 'Basalt ऑफ़लाइन है.', panel: { 'Decode': 'डिकोड', 'Experts': 'विशेषज्ञ', 'In flight': 'प्रगति पर', 'KV cache': 'KV कैश', 'Cache hit': 'कैश हिट', 'Requests': 'अनुरोध', 'Prompt tokens': 'प्रॉम्प्ट टोकन', 'VRAM': 'VRAM', 'Peer card': 'Peer कार्ड', 'CPU': 'CPU', 'SSD': 'SSD', 'queue': 'कतार', 'in VRAM': 'VRAM में', 'Loading…': 'लोड हो रहा है…', 'Active': 'सक्रिय', 'Loaded': 'लोड हुआ', 'No model loaded': 'कोई मॉडल लोड नहीं', 'loaded': 'लोड हुआ', 'asleep': 'सुप्त', 'unloaded': 'अनलोड' } },
+    cs: { title: 'Motor Basalt', hint: 'Zobrazit stav lokálního motoru Basalt na widgetu Basalt: živou rychlost dekódování, mapu expertů, zatížení slotů a cache, celkové počty požadavků a modely (ve výchozím stavu vypnuto). Agent se motoru ptá přes běžné připojení PhoneBox — a to přes USB i Wi-Fi — a jen dokud ho widget zobrazuje. Klíč API zůstává v tomto počítači.', key: 'Klíč API (motoru, pro jeho koncové body /v1 a /metrics)', desc: 'Stav lokálního motoru Basalt: živá rychlost dekódování a její poslední okno, mapa expertů (kde každý expert žije a kam šly vyhledávání posledního požadavku), zatížení slotů a cache, celkové počty požadavků a modely. Adresa se nastavuje v Nastavení › Obecné › Basalt.', setAddress: 'Nastavte adresu serveru v Nastavení › Obecné › Basalt.', offline: 'Basalt je offline.', panel: { 'Decode': 'Dekódování', 'Experts': 'Experti', 'In flight': 'Probíhá', 'KV cache': 'KV cache', 'Cache hit': 'Trafení cache', 'Requests': 'Požadavky', 'Prompt tokens': 'Tokeny promptu', 'VRAM': 'VRAM', 'Peer card': 'Peer karta', 'CPU': 'CPU', 'SSD': 'SSD', 'queue': 'fronta', 'in VRAM': 'v VRAM', 'Loading…': 'Načítání…', 'Active': 'Aktivní', 'Loaded': 'Načteno', 'No model loaded': 'Není načten žádný model', 'loaded': 'načteno', 'asleep': 'spí', 'unloaded': 'vyřazen' } },
+    ar: { title: 'محرك Basalt', hint: 'اعرض حالة محرك Basalt المحلي على أداة Basalt: سرعة فك الترميز الحية، وخريطة الخبراء، وضغط الفتحات والكاش، ومجموعات الطلبات، والنماذج (معطلة افتراضيًا). يستعلم الوكيل المحرك عبر اتصال PhoneBox المعتاد، سواء عبر USB أو Wi-Fi، وفقط طالما تعرضه أداة. يبقى مفتاح API على هذا الحاسوب.', key: 'مفتاح API (المخصص للمحرك، لنقاط النهاية /v1 و /metrics)', desc: 'حالة محرك Basalt المحلي: سرعة فك الترميز الحية ونافذتها الأخيرة، وخريطة الخبراء (أين يعيش كل خبير وإلى أين ذهبت عمليات البحث في الطلب الأخير)، وضغط الفتحات والكاش، ومجموعات الطلبات، والنماذج. يُضبط العنوان في الإعدادات › عام › Basalt.', setAddress: 'اضبط عنوان الخادم في الإعدادات › عام › Basalt.', offline: 'Basalt غير متصل.', panel: { 'Decode': 'فك الترميز', 'Experts': 'خبراء', 'In flight': 'قيد التنفيذ', 'KV cache': 'كاش KV', 'Cache hit': 'إصابات الكاش', 'Requests': 'الطلبات', 'Prompt tokens': 'رموز المطالبة', 'VRAM': 'VRAM', 'Peer card': 'بطاقة مرافقة', 'CPU': 'CPU', 'SSD': 'SSD', 'queue': 'طابور', 'in VRAM': 'في VRAM', 'Loading…': 'جارٍ التحميل…', 'Active': 'نشط', 'Loaded': 'محمّل', 'No model loaded': 'لا يوجد نموذج محمّل', 'loaded': 'محمّل', 'asleep': 'نائم', 'unloaded': 'مُزال' } },
+    fa: { title: 'موتور Basalt', hint: 'نمایش وضعیت موتور محلی Basalt روی ویجت Basalt: سرعت رمزگشایی زنده، نقشه متخصصان، فشار اسلات‌ها و کاش، مجموع درخواست‌ها و مدل‌ها (به‌طور پیش‌فرض خاموش است). عامل از موتور از طریق اتصال معمول PhoneBox، چه با USB و چه با Wi-Fi، سؤال می‌پرسد و تنها هنگامی که ویجت آن را نشان می‌دهد. کلید API روی همین رایانه باقی می‌ماند.', key: 'کلید API (کلید موتور، برای اندپوینت‌های /v1 و /metrics)', desc: 'وضعیت موتور محلی Basalt: سرعت رمزگشایی زنده و پنجره اخیر آن، نقشه متخصصان (هر متخصص کجا زندگی می‌کند و جست‌وجوهای آخرین درخواست به کجا رفت)، فشار اسلات‌ها و کاش، مجموع درخواست‌ها و مدل‌ها. نشانی در تنظیمات › کلی › Basalt تعیین می‌شود.', setAddress: 'نشانی سرور را در تنظیمات › کلی › Basalt تنظیم کنید.', offline: 'Basalt آفلاین است.', panel: { 'Decode': 'رمزگشایی', 'Experts': 'متخصصان', 'In flight': 'در جریان', 'KV cache': 'کاش KV', 'Cache hit': 'هیت کاش', 'Requests': 'درخواست‌ها', 'Prompt tokens': 'توکن‌های پرامپت', 'VRAM': 'VRAM', 'Peer card': 'کارت همتا', 'CPU': 'CPU', 'SSD': 'SSD', 'queue': 'صف', 'in VRAM': 'در VRAM', 'Loading…': 'بارگذاری…', 'Active': 'فعال', 'Loaded': 'بارگذاری‌شده', 'No model loaded': 'مدلی بارگذاری نشده', 'loaded': 'بارگذاری‌شده', 'asleep': 'خواب', 'unloaded': 'بارگیری‌نشده' } },
+    'zh-Hant': { title: 'Basalt 引擎', hint: '在 Basalt 小工具上顯示本地 Basalt 引擎的狀態：即時解碼速度、專家地圖、插槽與快取壓力、請求總量以及模型清單（預設關閉）。代理程式會透過常用的 PhoneBox 連線詢問引擎（USB 和 Wi-Fi 均可），並且只在小工具顯示時詢問。API 金鑰保留在這台電腦上。', key: 'API 金鑰（引擎的，供其 /v1 和 /metrics 端點使用）', desc: '本地 Basalt 引擎的狀態：即時解碼速度及其最近視窗、專家地圖（每個專家住在哪裡、最後一次請求的查找去了哪裡）、插槽與快取壓力、請求總量以及模型清單。地址在 設定 › 一般 › Basalt 中設定。', setAddress: '在 設定 › 一般 › Basalt 中設定伺服器位址。', offline: 'Basalt 處於離線狀態。', panel: { 'Decode': '解碼', 'Experts': '專家', 'In flight': '進行中', 'KV cache': 'KV 快取', 'Cache hit': '快取命中', 'Requests': '請求數', 'Prompt tokens': '提示詞 Token', 'VRAM': 'VRAM', 'Peer card': '副顯卡', 'CPU': 'CPU', 'SSD': 'SSD', 'queue': '佇列', 'in VRAM': '在 VRAM 中', 'Loading…': '載入中…', 'Active': '活躍', 'Loaded': '已載入', 'No model loaded': '未載入模型', 'loaded': '已載入', 'asleep': '休眠', 'unloaded': '已卸載' } },
+  };
+  // The llama-swap and Ollama translations of the three shared labels, materialized (see above).
+  const BASALT_LABELS = {
+    en: ['Server address (empty = off)', 'Refresh every (seconds)', 'Remove the saved key'],
+    tr: ['Sunucu adresi (boş = kapalı)', 'Yenileme aralığı (saniye)', 'Kayıtlı anahtarı kaldır'],
+    de: ['Serveradresse (leer = aus)', 'Aktualisieren alle (Sekunden)', 'Gespeicherten Schlüssel entfernen'],
+    fr: ['Adresse du serveur (vide = désactivé)', 'Actualiser toutes les (secondes)', 'Supprimer la clé enregistrée'],
+    es: ['Dirección del servidor (vacío = desactivado)', 'Actualizar cada (segundos)', 'Quitar la clave guardada'],
+    it: ['Indirizzo del server (vuoto = disattivato)', 'Aggiorna ogni (secondi)', 'Rimuovi la chiave salvata'],
+    pt: ['Endereço do servidor (vazio = desativado)', 'Atualizar a cada (segundos)', 'Remover a chave guardada'],
+    'pt-BR': ['Endereço do servidor (vazio = desativado)', 'Atualizar a cada (segundos)', 'Remover a chave salva'],
+    ro: ['Adresa serverului (gol = oprit)', 'Reîmprospătează la fiecare (secunde)', 'Elimină cheia salvată'],
+    nl: ['Serveradres (leeg = uit)', 'Verversen om de (seconden)', 'Opgeslagen sleutel verwijderen'],
+    pl: ['Adres serwera (puste = wyłączone)', 'Odświeżaj co (sekundy)', 'Usuń zapisany klucz'],
+    ru: ['Адрес сервера (пусто = выкл.)', 'Обновлять каждые (секунд)', 'Удалить сохранённый ключ'],
+    el: ['Διεύθυνση διακομιστή (κενή = απενεργοποίηση)', 'Ανανέωση κάθε (δευτερόλεπτα)', 'Αφαίρεση αποθηκευμένου κλειδιού'],
+    vi: ['Địa chỉ máy chủ (trống = tắt)', 'Làm mới mỗi (giây)', 'Xóa khóa đã lưu'],
+    zh: ['服务器地址（留空 = 关闭）', '刷新间隔（秒）', '删除已保存的密钥'],
+    ja: ['サーバーアドレス（空欄で無効）', '更新間隔（秒）', '保存したキーを削除'],
+    ko: ['서버 주소 (비어 있음 = 꺼짐)', '새로고침 주기(초)', '저장된 키 삭제'],
+    id: ['Alamat server (kosong = nonaktif)', 'Muat ulang setiap (detik)', 'Hapus kunci tersimpan'],
+    th: ['ที่อยู่เซิร์ฟเวอร์ (ว่าง = ปิด)', 'รีเฟรชทุก (วินาที)', 'ลบคีย์ที่บันทึกไว้'],
+    uk: ['Адреса сервера (порожньо = вимкнено)', 'Оновлювати кожні (секунд)', 'Видалити збережений ключ'],
+    hi: ['सर्वर पता (खाली = बंद)', 'हर (सेकंड) में रीफ़्रेश करें', 'सहेजी गई कुंजी हटाएँ'],
+    cs: ['Adresa serveru (prázdné = vypnuto)', 'Obnovovat každé (sekundy)', 'Odebrat uložený klíč'],
+    ar: ['عنوان الخادم (فارغ = إيقاف)', 'تحديث كل (ثوانٍ)', 'إزالة المفتاح المحفوظ'],
+    fa: ['نشانی سرور (خالی = خاموش)', 'تازه‌سازی هر (ثانیه)', 'حذف کلید ذخیره‌شده'],
+    'zh-Hant': ['伺服器位址（留空 = 關閉）', '重新整理間隔（秒）', '移除已儲存的金鑰'],
+  };
+  for (const [lang, s] of Object.entries(basaltI18n)) {
+    const [url, refresh, keyRemove] = BASALT_LABELS[lang];
+    STRINGS[lang] = Object.assign(STRINGS[lang] || {}, {
+      's.basalt.title': s.title, 's.basalt.hint': s.hint, 's.basalt.key': s.key,
+      's.basalt.url': url, 's.basalt.refresh': refresh, 's.basalt.keyRemove': keyRemove,
+    });
+    CATALOG[lang] = Object.assign(CATALOG[lang] || {}, { Basalt: 'Basalt', [BASALT_DESC]: s.desc });
+    // Four of this card's literals are shared with other widgets (In flight, CPU, Loading…, Active) and keep
+    // the translation their first widget established; this card's own literals fill the gaps in place.
+    if (lang !== 'en') {
+      const panel = PANEL[lang] || (PANEL[lang] = {});
+      for (const [k, v] of Object.entries(s.panel))
+        if (!Object.prototype.hasOwnProperty.call(panel, k)) panel[k] = v;
+      panel.Basalt = 'Basalt';
+      panel['Set the server address in Settings › General › Basalt.'] = s.setAddress;
+      panel['Basalt is offline.'] = s.offline;
+    }
   }
 
   /** Translate a panel literal by its English text (see PANEL); anything missing stays English. */
@@ -17992,6 +18499,7 @@
 
   active = resolveLang(pref);
   applyLanguageAttributes();
+  startTexts = { lang: active, packs: { en: LOCALE_DATA.en, [active]: LOCALE_DATA[active] } };
 
   // Cline quotas: the hint under Settings > AI quotas & CodexBar, and the provider name in the widget catalog
   // (a product name, the same in every language).
@@ -18025,7 +18533,7 @@
 
   for (const [lang, hint] of Object.entries(clineHint)) {
     STRINGS[lang] = Object.assign(STRINGS[lang] || {}, { 's.quotas.clineHint': hint });
-    CATALOG[lang] = { ...CATALOG[lang], Cline: 'Cline' };
+    CATALOG[lang] = Object.assign(CATALOG[lang] || {}, { Cline: 'Cline' });
   }
 
   window.PhoneBoxI18n = Object.freeze({
@@ -18047,5 +18555,6 @@
     overrideProblem,
     englishOf,
     deriveStrings,
+    keepActiveOnly,
   });
 })();

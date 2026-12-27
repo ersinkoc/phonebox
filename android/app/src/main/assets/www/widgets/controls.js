@@ -1,6 +1,7 @@
-import { API, PREVIEW, PANEL_HEADERS, api, applyState, bridge, buzz, curPage, D, dimmed, eInk, emojiIcon, evSeq, fmtTime, h, en, haptic, icon, idle, invalidatePhoneAudio, loadPanelPicture, nightOn, pages, toast, store, scrollBehavior, t, tp, tpv } from '../main.js';
+import { API, PREVIEW, PANEL_HEADERS, api, applyState, bridge, buzz, curPage, D, dimmed, eInk, emojiIcon, evSeq, fmtTime, h, en, haptic, icon, idle, invalidatePhoneAudio, online, phoneAudio, phoneVolume, loadPanelPicture, nightOn, pages, toast, store, scrollBehavior, t, tp, tpv, clockNow } from '../main.js';
 import { W } from '../registry.js';
 import { spotifyPanel } from './spotify-panel.js';
+import { wholeTitle } from './helpers.js';
 import { trackpadLink } from './trackpad-link.js';
 
 let cached = null, at = 0, epoch = 0, pending = null, cachedLevels = false, pendingLevels = false;
@@ -44,16 +45,24 @@ export async function deckCommand(kind, values = {}) {
   return result;
 }
 // the Plex page-gate messages are translated on every path, also when a deck control (a playlist) is refused
-const fail = error => toast(plexText(error?.message) || tp('The computer did not answer'), 'err');
+const fail = error => toast(streamerBotText(plexText(error?.message)) || tp('The computer did not answer'), 'err');
 // `locked` says whether the button must stay disabled once its request has settled (read then, not when it was pressed)
 const button = (label, click, name = label, locked = () => false) => {
   const b = h('button', 'deck-button', label); b.type = 'button'; b.setAttribute('aria-label', name);
   b.onclick = async () => { haptic(); b.disabled = true; try { await click(); } catch (e) { fail(e); } finally { b.disabled = locked(); } };
   return b;
 };
+let followed = ''; // the player shown last without a choice: it stays while it plays, and after it is paused here
 const selectedPlayer = (data, options) => {
   const chosen = options.player || store.get('control-player', '');
-  return data.media?.find(p => p.id === chosen) || (!options.player ? data.media?.[0] : null);
+  const selected = chosen && data.media?.find(p => p.id === chosen);
+  if (options.player || selected) return selected || null;
+  // without a choice, only the apps that count for Now playing (Settings › Now playing): one picked by name is used anyway
+  const counted = (data.media || []).filter(p => p.counts !== false);
+  const last = counted.find(p => p.id === followed);
+  const next = last?.playing ? last : counted.find(p => p.playing) || last || counted[0];
+  if (next) followed = next.id;
+  return next;
 };
 function reconcile(root, nodes) {
   nodes.forEach((node, index) => { if (root.children[index] !== node) root.insertBefore(node, root.children[index] || null); });
@@ -84,7 +93,7 @@ async function micsOn() {
     : tp('A microphone could not be unmuted');
   toast(text, r.ok ? 'ok' : 'err', '', 4);
 }
-function slider(label, send, max = 100) {
+function slider(label, send, max = 100, followFocused = false) {
   const input = h('input', 'deck-slider'); input.type = 'range'; input.min = 0; input.max = max; input.step = 1;
   input.setAttribute('aria-label', label);
   const number = h('output', 'deck-value');
@@ -96,7 +105,7 @@ function slider(label, send, max = 100) {
   input.onchange = async () => { editing = false; try { await send(+input.value); } catch (e) { fail(e); } };
   // a touch that does not move the fader sends no "change": the fader must follow the computer again afterwards
   input.onpointerup = input.onpointercancel = input.onlostpointercapture = input.onblur = () => { editing = false; };
-  return { input, number, set(value) { if (!editing && document.activeElement !== input) input.value = String(value); number.textContent = String(editing ? input.value : value); fill(); } };
+  return { input, number, set(value) { if (!editing && (followFocused || document.activeElement !== input)) input.value = String(value); number.textContent = String(editing ? input.value : value); fill(); } };
 }
 // A meter reads in dB, as mixers and the computer's own meters do: -60 dBFS is empty, 0 dBFS full. Ordinary music
 // around -20 dBFS (a linear peak of 0.1) then fills two thirds of the bar instead of a tenth.
@@ -280,7 +289,9 @@ function audioView(box, options, mode, widget) {
     if (mode === 'output') items = items.filter(d => d.direction === 'output');
     if (mode !== 'mic' && options.device) items = items.filter(d => pickedDevice(d, options.device, data.audio.devices || []));
     else if (mode !== 'balance') items = items.filter(listed);
-    if (options.application) { const want = options.application.toLowerCase(); items = items.filter(d => [d.name, d.processName].some(n => n?.toLowerCase().includes(want))); }
+    // one app (text, as saved before) or several ticked in Settings (a list); none = all
+    const wanted = [options.application].flat().filter(a => typeof a === 'string' && a).map(a => a.toLowerCase());
+    if (wanted.length) items = items.filter(d => [d.name, d.processName].some(n => wanted.some(want => n?.toLowerCase().includes(want))));
     if (mode === 'balance') items = items.filter(d => d.direction === 'output' && d.channels >= 2 && (options.device || d.default));
     outputs = routeEnabled && data.canRouteApplications ? data.audio.devices.filter(d => d.direction === 'output') : [];
     if (!items.length) {
@@ -361,6 +372,7 @@ function outputIcon(button, value) {
   const show = picture => {
     button.classList.add('deck-output-icon');
     button.replaceChildren(picture, h('span', '', button.textContent));
+    button.closest('.deck-chooser')?.classList.add('deck-has-icons'); // a class, as :has() would check every button at each change of the page
   };
   if (/^[a-f0-9]{64}$/.test(value)) {
     loadPanelPicture(button, API + '/shortcuts/icon?output=true&id=' + value, img => {
@@ -432,6 +444,7 @@ function chooser(box, options, which) {
       mark(b, item.id === chosen);
       return b;
     }));
+    list.classList.toggle('deck-has-icons', !!list.querySelector('.deck-output-icon'));
   };
 }
 
@@ -538,35 +551,45 @@ function mediaView(box, options, mode, heading) {
       render(latest);
     }) : null;
   const title = h('div', 'deck-track'), source = h('div', 'deck-caption'); box.append(title, source);
+  const showTitle = wholeTitle(title, box);
   let current = null;
   const call = (op, value) => current ? deckCommand('media', { id: current.id, op, value }) : Promise.reject(new Error(t('w.noMediaSelected')));
   const controls = h('div', 'deck-toolbar'); box.append(controls);
-  let seek = null, shuffle = null, repeat = null;
+  let seek = null, shuffle = null, repeat = null, playPause = null;
   if (mode === 'seek') { seek = slider(tp('Playback position'), value => call('seek', value)); box.append(seek.input, seek.number); }
   else if (mode === 'modes') {
     shuffle = button(tp('Shuffle'), () => call('shuffle', current.shuffle ? 0 : 1));
     repeat = button(tp('Repeat'), () => call('repeat', current.repeat === 'None' ? 1 : current.repeat === 'Track' ? 2 : 0));
     controls.append(shuffle, repeat);
-  } else controls.append(button(icon('skip-back'), () => call('prev'), tp('Previous track')), button(icon('play'), () => call('playpause'), tp('Play or pause')), button(icon('skip-forward'), () => call('next'), tp('Next track')));
+  } else {
+    playPause = button(icon('play'), () => call('playpause'), tp('Play or pause'));
+    controls.append(button(icon('skip-back'), () => call('prev'), tp('Previous track')), playPause,
+      button(icon('skip-forward'), () => call('next'), tp('Next track')));
+  }
   const render = data => {
     latest = data;
     current = selectedPlayer(data, options);
     renderSources?.(data.media || [], current);
-    title.textContent = current?.title || t('w.noMediaSelected'); source.textContent = current?.name || tp('Choose a source in Media sources');
+    if (playPause && playPause.dataset.playing !== String(!!current?.playing)) {
+      playPause.dataset.playing = String(!!current?.playing);
+      playPause.replaceChildren(icon(current?.playing ? 'pause' : 'play'));
+    }
+    showTitle(current?.title || t('w.noMediaSelected')); source.textContent = current?.name || tp('Choose a source in Media sources');
     controls.querySelectorAll('button').forEach(b => b.disabled = !current);
     if (seek) { seek.input.max = Math.max(1, current?.duration || 1); seek.set(current?.position || 0); seek.number.textContent = `${Math.floor((current?.position || 0) / 1000)} / ${Math.floor((current?.duration || 0) / 1000)} s`; seek.input.disabled = !current?.canSeek; }
     if (shuffle) { shuffle.disabled = !current?.canShuffle; shuffle.setAttribute('aria-pressed', String(!!current?.shuffle)); }
     if (repeat) { repeat.disabled = !current?.canRepeat; repeat.textContent = tp('Repeat: ') + tp(current?.repeat || 'None'); }
   };
+  render.stop = showTitle.stop;
   return render;
 }
 
 const groups = {
-  'app-dock': ['app', 'shortcut'], hotkeys: ['keys'], 'macro-pad': ['macro'], 'window-layouts': ['window-layout'],
+  'app-dock': ['app', 'shortcut'], hotkeys: ['keys'], 'macro-pad': ['macro', 'streamerbot'], 'window-layouts': ['window-layout'],
   'project-launcher': ['project', 'app'], snippets: ['snippet', 'text'], presentation: ['presentation'],
   'display-profiles': ['display-profile'], 'focus-profile': ['focus', 'macro'],
   'meeting-controls': ['meeting'], 'discord-controls': ['discord'], 'meeting-profile': ['meeting', 'macro'],
-  'task-runner': ['task'], 'dev-servers': ['server'], services: ['service'], 'workflow-runner': ['workflow'], 'script-pad': ['task', 'shortcut'],
+  'task-runner': ['task'], 'dev-servers': ['server'], services: ['service'], 'workflow-runner': ['workflow'], 'script-pad': ['task', 'shortcut', 'streamerbot'],
   soundboard: ['sound'], radio: ['radio'], playlists: ['playlist'], 'plex-playlists': ['plex-playlist'], 'audio-routing': ['audio-route'],
   'external-mixer': ['mixer', 'mixer-mute'], 'midi-pad': ['midi'], 'osc-pad': ['osc'],
 };
@@ -980,7 +1003,20 @@ const markListening = (owner, on) => {
 // the computer's sound never plays unnoticed. A widget with "Keep playing on other pages" (#1364) instead keeps
 // playing across page switches — the agent only checks that the widget named at start is on an enabled page this
 // phone shows, not which page is showing now — and a visible sign stays on the panel while it plays, also a stop.
-const listenPlayer = { ctl: null, context: null, next: 0, views: new Set(), keep: false, check: 0, sign: null, ready: false, silence: false };
+// With "Start again by itself" (#2520) a stream that was playing and ended by itself (the network, the computer
+// restarting, another default output) is asked for again: `again` holds what played until then. Only the user's stop, the
+// guard above, a refusal by the computer or the option turned off ends that; a fresh panel never starts by itself.
+const listenPlayer = { ctl: null, context: null, next: 0, views: new Set(), keep: false, check: 0, sign: null, ready: false, silence: false, again: null, retry: 0 };
+// The Listen widgets on the pages now, by key: a rebuilt page brings the same widget back in a new box
+const listenWidgets = new Map();
+const listenShown = (key) => {
+  const box = listenWidgets.get(key)?.box;
+  if (!box) return false;
+  const r = box.getBoundingClientRect();
+  const stackItem = box.closest('.stack-item');   // a stack card rotated away is hidden in place, still in bounds
+  return !(r.right <= 0 || r.left >= innerWidth || (stackItem && !stackItem.classList.contains('active')));
+};
+const listenWaits = () => !!listenPlayer.again && !listenPlayer.ready;
 const paintListenViews = () => {
   for (const paint of listenPlayer.views) paint();
   if (!listenPlayer.sign) {
@@ -990,11 +1026,11 @@ const paintListenViews = () => {
     document.body.appendChild(listenPlayer.sign);
   }
   const sign = listenPlayer.sign;
-  sign.textContent = '🎧 ' + t('w.listeningOn');
+  sign.textContent = '🎧 ' + t(listenWaits() ? 'w.listeningWaits' : 'w.listeningOn');
   sign.setAttribute('aria-label', sign.textContent);
-  sign.hidden = !(listenPlayer.ctl && listenPlayer.keep);
+  sign.hidden = !(listenPlayer.again ? listenPlayer.again.keep : listenPlayer.ctl && listenPlayer.keep);
 };
-const stopListenPlayer = () => {
+const endListenStream = () => {
   listenPlayer.ctl?.abort(); listenPlayer.ctl = null;
   listenPlayer.context?.close(); listenPlayer.context = null; listenPlayer.next = 0;
   clearInterval(listenPlayer.check); listenPlayer.check = 0; listenPlayer.keep = false;
@@ -1002,7 +1038,31 @@ const stopListenPlayer = () => {
   invalidatePhoneAudio();
   markListening(listenPlayer, false); paintListenViews();
 };
-async function startListenPlayer(key, box, keep, silence = false) {
+const stopListenPlayer = () => {
+  listenPlayer.again = null; clearInterval(listenPlayer.retry); listenPlayer.retry = 0;
+  endListenStream();
+};
+// The stream ended without the user: wait for the next try, longer after each one that brought nothing
+const RETRY_SEC = [1, 2, 5, 10, 30];
+function listenAgainLater() {
+  const again = listenPlayer.again;
+  if (again.since && Date.now() - again.since > 10_000) again.tries = 0;
+  again.since = 0;
+  again.at = Date.now() + RETRY_SEC[Math.min(again.tries++, RETRY_SEC.length - 1)] * 1000;
+  if (!listenPlayer.retry) listenPlayer.retry = setInterval(listenAgain, 500);
+  paintListenViews();
+}
+function listenAgain() {
+  const again = listenPlayer.again;
+  if (listenPlayer.ctl || document.hidden) return;   // a hidden panel plays nothing; it goes on when it shows again
+  const o = listenWidgets.get(again.key)?.o;   // the options as they are now: they may have changed while it waited
+  if (again.keep !== (o?.keepPlaying === true)) { again.keep = !again.keep; paintListenViews(); }
+  if (o?.autoResume !== true || (!again.keep && !listenShown(again.key))) { stopListenPlayer(); return; }
+  if (!online) { again.at = 0; again.tries = 0; return; }   // the computer is away: try as soon as it is back
+  again.silence = listenWidgets.get(again.key).silence();
+  if (Date.now() >= again.at) startListenPlayer(again.key, again.keep, again.silence);
+}
+async function startListenPlayer(key, keep, silence = false) {
   if (PREVIEW || listenPlayer.ctl) return;   // the settings preview is another document: starting there would play a second, out-of-sync stream on the same device
   const Audio = window.AudioContext || window.webkitAudioContext;
   if (!Audio || !window.ReadableStream) { fail(new Error(tp('This WebView does not support live audio'))); return; }
@@ -1015,31 +1075,35 @@ async function startListenPlayer(key, box, keep, silence = false) {
   } catch (e) {
     if (listenPlayer.ctl === own) { listenPlayer.ctl = null; listenPlayer.context = null; }
     mine.close();
-    if (!own.signal.aborted) fail(e);
+    if (own.signal.aborted) return;
+    if (listenPlayer.again) listenAgainLater(); else fail(e);
     return;
   }
   if (listenPlayer.ctl !== own || listenPlayer.context !== mine) { mine.close(); return; }   // stopped while starting
   listenPlayer.keep = !!keep;
-  markListening(listenPlayer, true); paintListenViews();
+  if (!listenPlayer.again) markListening(listenPlayer, true);   // a new try after an interruption: once it plays, below
+  paintListenViews();
   // reopenListenOutput waits for check (startup finished): a reopen during resume() would close this output under the
   // code above, which would then take the swap for a stop. If the link moved meanwhile, reopen now instead (after the
   // same settling time as a route change: Android may still be moving its routes).
   if (callLink !== linkAt) { clearTimeout(routeTimer); routeTimer = setTimeout(reopenListenOutput, 500); }
   listenPlayer.check = setInterval(() => {
-    if (document.hidden) stopListenPlayer();
-    else if (!keep) {
-      const r = box.getBoundingClientRect();
-      const stackItem = box.closest('.stack-item');   // a stack card rotated away is hidden in place, still in bounds
-      if (r.right <= 0 || r.left >= innerWidth || (stackItem && !stackItem.classList.contains('active'))) stopListenPlayer();
-    }
+    if (document.hidden) { if (listenPlayer.again) { endListenStream(); listenAgainLater(); } else stopListenPlayer(); }
+    else if (!keep && !listenShown(key)) stopListenPlayer();
   }, 250);
   try {
     // the agent listens only for a Listen widget this phone shows, named as pageId/widgetId
     const response = await fetch(API + '/controls/listen?widget=' + encodeURIComponent(key), { headers: PANEL_HEADERS, signal: own.signal });
+    if (response.status === 403) listenPlayer.again = null;   // listening was turned off, or the widget is gone: not an interruption
     if (!response.ok || !response.body) throw new Error(tp('Listening is unavailable'));
+    // a try of its own, and the option was turned off while it was asking
+    if (listenPlayer.ctl === own && listenPlayer.again && listenWidgets.get(key)?.o?.autoResume !== true) { stopListenPlayer(); return; }
     if (listenPlayer.ctl === own) {
       listenPlayer.ready = true;
+      if (listenWidgets.get(key)?.o?.autoResume === true)
+        listenPlayer.again = { key, keep: !!keep, silence, tries: listenPlayer.again?.tries || 0, at: 0, since: Date.now() };
       listenPlayer.silence = !!silence;
+      markListening(listenPlayer, true);
       invalidatePhoneAudio();
       paintListenViews();
     }
@@ -1052,10 +1116,13 @@ async function startListenPlayer(key, box, keep, silence = false) {
       while ((newline = text.indexOf('\n')) >= 0) {
         const packet = JSON.parse(text.slice(0, newline)); text = text.slice(newline + 1);
         if (!packet.data) continue;
+        const out = listenPlayer.context;   // swapped by reopenListenOutput when the way to the earphones changes
+        // half a second already waits to be played (the network held the packets back and then sent them all at once):
+        // leave this one out. Starting over from now would play it on top of what is waiting.
+        if (listenPlayer.next > out.currentTime + 0.5) continue;
         const raw = Uint8Array.from(atob(packet.data), c => c.charCodeAt(0)); const view = new DataView(raw.buffer);
         const bytes = packet.bits / 8, frames = raw.length / bytes / packet.channels;
         if (!Number.isInteger(frames) || ![16, 32].includes(packet.bits)) throw new Error(tp('Unsupported audio format'));
-        const out = listenPlayer.context;   // swapped by reopenListenOutput when the way to the earphones changes
         const buffer = out.createBuffer(packet.channels, frames, packet.rate);
         for (let channel = 0; channel < packet.channels; channel++) {
           const samples = buffer.getChannelData(channel);
@@ -1067,12 +1134,16 @@ async function startListenPlayer(key, box, keep, silence = false) {
         }
         const source = out.createBufferSource(); source.buffer = buffer; source.connect(out.destination);
         let next = listenPlayer.next;
-        if (next < out.currentTime || next > out.currentTime + 0.5) next = out.currentTime + 0.06;
+        if (next < out.currentTime) next = out.currentTime + 0.06;
         source.start(next); listenPlayer.next = next + buffer.duration;
       }
     }
-  } catch (e) { if (!own.signal.aborted) fail(e); }
-  finally { if (listenPlayer.ctl === own) stopListenPlayer(); }
+  } catch (e) { if (!own.signal.aborted && !listenPlayer.again) fail(e); }
+  finally {
+    if (listenPlayer.ctl === own) {
+      if (listenPlayer.again) { endListenStream(); listenAgainLater(); } else stopListenPlayer();
+    }
+  }
 }
 
 export const isListening = () => !!listenPlayer.ctl && listenPlayer.ready;
@@ -1108,16 +1179,17 @@ addEventListener('pb-audio-route', (e) => {
 // both drive the one shared player above. compact keeps only the headphone glyph (the words stay in the aria-label).
 export function listenToggleButton(key, o, guardBox, compact = false, onState = null, { canSilence = false } = {}) {
   let allowed = false, lastState = '';   // the desktop permission from render(); toggle.disabled also flaps while a tap is handled
+  const widget = { box: guardBox, o, silence: () => canSilence && o?.listen === true && o?.silenceSpeakers === true && D.state?.os === 'linux' };
+  listenWidgets.set(key, widget);
   // not awaited: the stream loop runs until stopped, and button() keeps the button disabled while its handler runs
   const toggle = button(t('w.listen'), async () => {
-    if (listenPlayer.ctl) stopListenPlayer();
+    if (listenPlayer.ctl || listenPlayer.again) stopListenPlayer();
     else {
-      const silence = canSilence && o?.listen === true && o?.silenceSpeakers === true && D.state?.os === 'linux';
-      startListenPlayer(key, guardBox, o?.keepPlaying === true, silence);
+      startListenPlayer(key, o?.keepPlaying === true, widget.silence());
     }
   });
   const paint = () => {
-    const on = !!listenPlayer.ctl;
+    const on = !!(listenPlayer.ctl || listenPlayer.again);
     toggle.textContent = compact ? '🎧' : t(on ? 'w.stopListening' : 'w.listen');
     toggle.setAttribute('aria-label', t(on ? 'w.stopListening' : 'w.listen'));
     toggle.setAttribute('aria-pressed', String(on));
@@ -1136,25 +1208,40 @@ export function listenToggleButton(key, o, guardBox, compact = false, onState = 
       toggle.disabled = PREVIEW || !allowed;   // inert in the layout/appearance preview, like stepPage
       paint();
     },
-    destroy() { listenPlayer.views.delete(paint); },
+    destroy() { listenPlayer.views.delete(paint); if (listenWidgets.get(key) === widget) listenWidgets.delete(key); },
     get allowed() { return allowed; },
   };
 }
 
-function listening(box, key, o) {
+function listening(box, key, o, heading) {
+  const body = h('div', 'listen-body', heading);
+  box.append(body);
   const state = h('div', 'deck-caption', t('w.listeningOff'));
   const parts = listenToggleButton(key, o, box);
+  const readVolume = () => !PREVIEW && parts.allowed && isListening() ? phoneAudio() : null;
+  const volume = slider(tp('Volume'), value => {
+    if (!readVolume()?.canControl || !phoneVolume(value)) return;
+    paintCaption();
+  }, 100, true);
+  const row = h('label', 'listen-volume', icon('volume-2'), volume.input, volume.number);
+  row.hidden = true;
   const paintCaption = () => {
-    if (listenPlayer.ctl) state.textContent = t('w.listeningOn');
+    if (listenWaits()) state.textContent = t('w.listeningWaits');
+    else if (listenPlayer.ctl) state.textContent = t('w.listeningOn');
     else if (parts.allowed) state.textContent = t('w.listeningOff');
+    const audio = readVolume();
+    row.hidden = !(audio?.canControl && Number.isFinite(audio.volume));
+    if (!row.hidden) volume.set(audio.volume);
+    // Use the volume row in place of the status text so a two-row widget still fits.
+    state.hidden = !row.hidden;
   };
   listenPlayer.views.add(paintCaption);
-  box.append(parts.toggle, state);
+  body.append(parts.toggle, state, row);
   return {
     render(data) {
       parts.render(data);
+      paintCaption();
       if (!parts.allowed) state.textContent = tp('Enable listening in desktop settings');
-      else paintCaption();
     },
     destroy() { parts.destroy(); listenPlayer.views.delete(paintCaption); },
   };
@@ -1240,7 +1327,7 @@ export function registerDeckWidget(type, title, mode = type) {
       else if (mode === 'devices') render = audioDevicesView(box, o);
       else if (mode === 'sources' || mode === 'plans') render = chooser(box, o, mode === 'sources' ? 'media' : 'plans');
       else if (mode === 'ptt') component = hold(box, o);
-      else if (mode === 'listen') component = listening(box, `${page.id}/${w.id}`, o);
+      else if (mode === 'listen') component = listening(box, `${page.id}/${w.id}`, o, heading);
       else if (['remote', 'seek', 'modes'].includes(mode)) render = mediaView(box, o, mode, heading);
       else if (mode === 'panic' || mode === 'mics-camera-off') {
         box.append(mode === 'panic' ? button(tp('Mute audio + microphones'), () => deckCommand('panic'))
@@ -1271,7 +1358,7 @@ export function registerDeckWidget(type, title, mode = type) {
         box.append(button(tpv('Sleep in {n} min', { n: o.minutes || 30 }), () => deckCommand('sleep', { id: player?.id || '', value: o.minutes || 30 })),
           button(tp('Cancel timer'), () => deckCommand('sleep', { id: player?.id || '', value: 0 })), caption);
         render = data => { player = selectedPlayer(data, o); const timer = data.sleep?.find(t => t.id === player?.id);
-          caption.textContent = timer ? tpv('Pausing {player} in {n} min', { player: player?.name || tp('player'), n: Math.max(0, Math.ceil((timer.at - Date.now()) / 60000)) }) : t('w.noSleepTimer'); };
+          caption.textContent = timer ? tpv('Pausing {player} in {n} min', { player: player?.name || tp('player'), n: Math.max(0, Math.ceil((timer.at - clockNow()) / 60000)) }) : t('w.noSleepTimer'); };
       } else if (mode === 'brightness') {
         const list = h('div', 'deck-list'); box.append(list); const rows = new Map();
         render = data => {
@@ -1293,7 +1380,7 @@ export function registerDeckWidget(type, title, mode = type) {
           catch (_) { if (alive && (!muteOnly || stamp === epoch)) { if (muteOnly) render({}); else box.classList.add('deck-offline'); } }
           finally { loading = false; }
         },
-        destroy() { alive = false; component?.destroy(); if (meterView) meterViews.delete(meterView); },
+        destroy() { alive = false; component?.destroy(); render?.stop?.(); if (meterView) meterViews.delete(meterView); },
       };
     },
   };
@@ -1319,23 +1406,71 @@ async function integrationCommand(path, values = {}) {
   if (!result.ok) throw new Error((path.startsWith('plex/') ? plexText(result.error) : result.error) || tp('Integration refused this control'));
   return result;
 }
-function integrationWidget(type, title, endpoint, create) {
+// drawn: what of the answer the widget shows; it is drawn again only when that changes (OBS's answer carries the
+// stream and recording times, which change every second, and a mixer redrawn each second would drop a fader in use)
+function integrationWidget(type, title, endpoint, create, drawn = (data) => data) {
   W[type] = { needs: ['tick'], create(box, {o}) {
     box.classList.add('control-deck'); box.append(h('div', 'w-title', o.title || en(title)));
     const root = h('div', 'deck-list'); box.append(root);
     let alive = true, busy = false, signature = '', data = null;
+    // A redraw waits only while a control is in use: held down, a fader moved by the keyboard a moment ago, a list
+    // open, or text being typed. A control that merely keeps the focus after it was let go does not hold it (a tap
+    // focuses a fader on a phone, and the list would stay as it was until the next tap elsewhere).
+    let held = false, keyedAt = 0, listOpen = false;
+    const release = () => { held = false; };
+    root.addEventListener('pointerdown', () => { held = true; }, true);
+    window.addEventListener('pointerup', release, true);
+    window.addEventListener('pointercancel', release, true);
+    root.addEventListener('keydown', (e) => {
+      if (e.target.matches?.('input[type=range]')) keyedAt = Date.now();
+      if (e.target.matches?.('select') && (e.key === ' ' || e.key === 'Enter' || e.key === 'F4' || (e.altKey && e.key === 'ArrowDown'))) listOpen = true;
+    }, true);
+    root.addEventListener('mousedown', (e) => { if (e.target.matches?.('select')) listOpen = true; }, true);
+    const closeList = (e) => { if (e.target.matches?.('select')) listOpen = false; };
+    root.addEventListener('change', closeList, true);
+    root.addEventListener('focusout', closeList, true);
+    const typing = (el) => el?.matches?.('textarea, input:not([type=range]):not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit])');
+    const inUse = () => held || listOpen || Date.now() - keyedAt < 1200 || (root.contains(document.activeElement) && typing(document.activeElement))
+      || root.matches(':active') || !!root.querySelector(':active');
+    // the control that has the focus, to give it back after a redraw: by its name, else by its place among the controls
+    const CONTROLS = 'input, button, select, textarea, a[href]';
+    const nameOf = (el) => el.getAttribute('aria-label') || el.textContent.trim();
+    const focusedPlace = () => {
+      const el = document.activeElement;
+      if (!el || !root.contains(el) || !el.matches(CONTROLS)) return null;
+      const all = [...root.querySelectorAll(CONTROLS)];
+      const same = all.filter((x) => x.tagName === el.tagName && nameOf(x) === nameOf(el));
+      return { tag: el.tagName, name: nameOf(el), nth: same.indexOf(el), at: all.indexOf(el) };
+    };
+    const refocus = (place) => {
+      if (!place) return;
+      const all = [...root.querySelectorAll(CONTROLS)];
+      const same = all.filter((x) => x.tagName === place.tag && nameOf(x) === place.name);
+      const el = same[place.nth] || same[0] || all[Math.min(place.at, all.length - 1)];
+      el?.focus({ preventScroll: true });
+    };
     return { async update() {
       if (!alive || busy) return; busy = true;
       try {
         data = await api('/controls/' + endpoint, 'GET', 20000); if (!alive) return;
-        if (root.contains(document.activeElement) && document.activeElement.matches('input,textarea,select') || root.matches(':active') || root.querySelector(':active')) return;
-        const key = JSON.stringify(data); if (key === signature) return; signature = key;
+        if (inUse()) return;
+        const key = JSON.stringify(drawn(data)); if (key === signature) return; signature = key;
+        const place = focusedPlace();
         if (!data.connected) { empty(root, (endpoint.startsWith('plex/') ? plexText(data.error) : data.error) || tp('Connect this integration in desktop settings')); return; }
         root.replaceChildren();
         create(root, data, (action, args) => integrationCommand(endpoint === 'obs' ? 'obs/' + action : endpoint.startsWith('plex/') ? 'plex/action/' + action : 'spotify/action/' + action, args).finally(()=>{signature='';}), o);
-      } catch (error) { if (alive) empty(root, error.message || tp('Integration is unavailable')); }
+        refocus(place);
+      } catch (error) {
+        // the error replaces the list: the next answer is drawn again, even one the same as before the failure
+        signature = '';
+        if (alive) empty(root, error.message || tp('Integration is unavailable'));
+      }
       finally { busy = false; }
-    }, destroy() { alive = false; } };
+    }, destroy() {
+      alive = false;
+      window.removeEventListener('pointerup', release, true);
+      window.removeEventListener('pointercancel', release, true);
+    } };
   } };
 }
 integrationWidget('obs-mixer', 'OBS mixer', 'obs', (root, data, send, o) => {
@@ -1349,14 +1484,14 @@ integrationWidget('obs-mixer', 'OBS mixer', 'obs', (root, data, send, o) => {
     mute.disabled = input.muted == null;
     root.append(h('div','deck-channel',h('div','deck-channel-name',input.name),s.input,h('div','deck-channel-foot',s.number,mute)));
   }
-});
+}, (d) => [d.connected, d.error, d.inputs]);
 integrationWidget('obs-scenes', 'OBS scenes', 'obs', (root, data, send) => {
   for (const name of data.scenes || []) { const b=button(name,()=>send('scene',{id:name}));b.classList.toggle('selected',name===data.scene);root.append(b); }
-});
+}, (d) => [d.connected, d.error, d.scenes, d.scene]);
 integrationWidget('obs-sources', 'OBS sources', 'obs', (root, data, send) => {
   if (!data.sources?.length) empty(root,'No sources in the current scene');
   for(const source of data.sources || []) { const b=button((source.enabled?'● ':'○ ')+source.name,()=>send('source',{id:source.id,enabled:!source.enabled}));b.setAttribute('aria-pressed',String(source.enabled));root.append(b); }
-});
+}, (d) => [d.connected, d.error, d.sources]);
 integrationWidget('obs-recording', 'OBS recording and stream', 'obs', (root,data,send)=>{
   root.append(h('div','deck-track',tp('Recording ')+fmtTime(data.recordMs)),h('div','deck-caption',tp('Stream ')+fmtTime(data.streamMs)),
     button(data.recording?tp('Stop recording'):tp('Start recording'),()=>send('record')),
@@ -1366,14 +1501,14 @@ integrationWidget('obs-recording', 'OBS recording and stream', 'obs', (root,data
 integrationWidget('obs-replay', 'OBS replay buffer', 'obs', (root,data,send)=>{
   const toggle=button(data.replayActive?tp('Stop replay buffer'):tp('Start replay buffer'),()=>send('replay'));toggle.disabled=!data.replayAvailable;
   const save=button(tp('Save replay'),()=>send('save-replay'));save.disabled=!data.replayActive;root.append(toggle,save);
-});
+}, (d) => [d.connected, d.error, d.replayAvailable, d.replayActive]);
 integrationWidget('obs-transition', 'OBS transition', 'obs', (root,data,send)=>{
   for(const t of data.transitions || []) {const b=button(t.transitionName,()=>send('transition',{id:t.transitionName}));b.classList.toggle('selected',data.transition===t.transitionName);root.append(b);}
   const s=slider(tp('Transition duration'),value=>send('duration',{value}),10000);s.input.min=50;s.input.step=50;s.set(data.duration || 300);s.input.disabled=data.duration==null;root.append(s.input,s.number);
-});
+}, (d) => [d.connected, d.error, d.transitions, d.transition, d.duration]);
 integrationWidget('obs-camera', 'OBS virtual camera', 'obs', (root,data,send)=>{
   const b=button(data.cameraActive?tp('Stop virtual camera'):tp('Start virtual camera'),()=>send('camera'));b.disabled=!data.cameraAvailable;root.append(b);
-});
+}, (d) => [d.connected, d.error, d.cameraAvailable, d.cameraActive]);
 // Spotify's image servers only (the agent passes nothing else); the phone loads covers itself while the option is on.
 const SPOTIFY_COVER = /^https:\/\/(?:i\.scdn\.co|mosaic\.scdn\.co|[a-z0-9-]+\.spotifycdn\.com)\/[A-Za-z0-9/_-]+$/;
 function spotifyCover(url, o) {
@@ -1385,9 +1520,10 @@ function spotifyCover(url, o) {
   }
   return c;
 }
-// Player buttons in the Now playing card; each tap goes to Spotify, and the next read shows the new state.
-// A button Spotify won't take right now (shuffle while a radio plays, for one) is disabled.
-function spotifyButtons(root, data, send) {
+// Player buttons in the Now playing card; each tap goes to the player, and the next read shows the new state.
+// A button the player won't take right now (shuffle while a radio plays, for one) is disabled. transport: previous, play
+// and next only, for a player with nothing else to press (Plex, #1840).
+function playerButtons(root, data, send, transport = false) {
   const no = new Set(Array.isArray(data.disallows) ? data.disallows : []);
   const btn = (name, label, action, args, pressed, off = false) => {
     const b = h('button','sq-btn', icon(name)); b.type = 'button'; b.setAttribute('aria-label', label);
@@ -1415,7 +1551,7 @@ function spotifyButtons(root, data, send) {
       haptic();
       const action = st.playing ? 'pause' : 'play', tap = ++st.taps;
       st.playing = !st.playing; st.pending++; st.show();
-      // sent one after another, so Spotify gets them in tap order
+      // sent one after another, so the player gets them in tap order
       const run = (st.chain || Promise.resolve()).then(() => send(action));
       st.chain = run.catch(() => {});
       // only the latest tap flips back; an older one failing must not undo it
@@ -1424,11 +1560,12 @@ function spotifyButtons(root, data, send) {
     };
     return b;
   };
+  const back = btn('skip-back', tp('Previous track'), 'prev', undefined, null, no.has('skipping_prev'));
+  const forward = btn('skip-forward', tp('Next track'), 'next', undefined, null, no.has('skipping_next'));
+  if (transport) return h('div','sq-ctl', back, playButton(), forward);
   return h('div','sq-ctl',
     btn('shuffle', tp('Shuffle'), 'shuffle', {id: String(data.shuffle !== true)}, data.shuffle === true, no.has('toggling_shuffle')),
-    btn('skip-back', tp('Previous track'), 'prev', undefined, null, no.has('skipping_prev')),
-    playButton(),
-    btn('skip-forward', tp('Next track'), 'next', undefined, null, no.has('skipping_next')),
+    back, playButton(), forward,
     btn(repeat === 'track' ? 'repeat-1' : 'repeat', tp('Repeat'), 'repeat', {id: nextRepeat}, repeat !== 'off', !nextRepeat),
     btn('heart', t(liked ? 'w.sq.unlike' : 'w.sq.like'), liked ? 'unfavorite' : 'favorite', {id: data.current?.id}, liked));
 }
@@ -1440,7 +1577,7 @@ integrationWidget('media-queue', 'Spotify queue', 'spotify/state', (root,data,se
   root.append(h('div','sq-now' + (data.playing ? ' playing' : ''), cover(cur?.image),
     h('div','sq-txt', h('div','sq-label', t(cur ? 'w.nowPlaying' : 'w.nothingPlaying')),
       cur ? h('div','sq-name',cur.name || '') : null, cur?.artist ? h('div','sq-artist',cur.artist) : null),
-    cur && o.controls !== false ? spotifyButtons(root, data, send) : null));
+    cur && o.controls !== false ? playerButtons(root, data, send) : null));
   if (!data.queue?.length) { root.append(h('div','deck-empty',t('w.queueEmpty'))); return; }
   root.append(h('div','sq-head',t('w.upNext')));
   for (const item of data.queue) {
@@ -1453,14 +1590,22 @@ integrationWidget('media-queue', 'Spotify queue', 'spotify/state', (root,data,se
 });
 // Agent error text for the Plex widgets: the two page-gate messages are translated; any other text is shown as the agent sent it.
 const plexText = text => text === 'Add a Plex widget to an enabled page' ? tp('Add a Plex widget to an enabled page') : text === 'Add a Plex playlists widget to an enabled page' ? tp('Add a Plex playlists widget to an enabled page') : text;
+const streamerBotText = text => {
+  if (text === 'Streamer.bot does not answer. Is its HTTP server on?') return tp('Streamer.bot does not answer. Is its HTTP server on?');
+  if (text === 'Choose a Streamer.bot action in the computer’s Control Deck settings') return tp('Choose a Streamer.bot action in the computer’s Control Deck settings');
+  if (text === "Turn on “Allow Streamer.bot actions from the phone” in this widget's options in Settings") return tp("Turn on “Allow Streamer.bot actions from the phone” in this widget's options in Settings");
+  return text;
+};
 // Plex music (Caldera Amp): the same queue as above without covers. The agent passes on only an id, a name and an artist.
-integrationWidget('plex-queue', 'Plex queue', 'plex/state', (root,data,send)=>{
+integrationWidget('plex-queue', 'Plex queue', 'plex/state', (root,data,send,o)=>{
   const text = (name, artist) => h('div','sq-txt', h('div','sq-name',name || ''), artist ? h('div','sq-artist',artist) : null);
   const cur = data.current;
   root.classList.add('sq');
   root.append(h('div','sq-now' + (data.playing ? ' playing' : ''),
     h('div','sq-txt', h('div','sq-label', t(cur ? 'w.nowPlaying' : 'w.nothingPlaying')),
-      cur ? h('div','sq-name',cur.name || '') : null, cur?.artist ? h('div','sq-artist',cur.artist) : null)));
+      cur ? h('div','sq-name',cur.name || '') : null, cur?.artist ? h('div','sq-artist',cur.artist) : null),
+    // an agent from before the buttons sends no "disallows": it would refuse every tap
+    cur && o.controls !== false && Array.isArray(data.disallows) ? playerButtons(root, data, send, true) : null));
   // a connected answer can still carry a reason for an empty queue (the player is playing from another server)
   if (!data.queue?.length) { root.append(h('div','deck-empty',(data.error ? plexText(data.error) : '') || t('w.queueEmpty'))); return; }
   root.append(h('div','sq-head',t('w.upNext')));
@@ -1583,13 +1728,14 @@ W.trackpad = {
     // drag starts, a longer one when a gesture fires, and a light tick for every notch of a scroll. "Haptic feedback"
     // sets how strong they are (or turns them off) and "Tick while scrolling" turns the scroll ticks on (off by default).
     // They go through the panel's buzz(), so night mode and the display's vibration switch silence them too. The gestures
-    // vibrate only for a Mac: the agent ignores them on any other computer, where a vibration would suggest something happened.
+    // vibrate only where the agent says they do something (a Mac, or Linux with /dev/uinput); elsewhere it ignores them, and a
+    // vibration would suggest something happened. An agent from before it said so sends no `gestures`: then only a Mac.
     const strength = o.haptics === 'off' ? 0 : ({ light: 0.6, strong: 1.8 }[o.haptics] ?? 1);
     const scrollTicks = o.scrollHaptics === true;
     const patterns = { click: '0,14', rightClick: '0,14,70,14', drag: '0,30', swipe: '0,20,45,20', spread: '0,45', pinch: '0,45', scroll: '0,8' };
     const feel = (kind) => {
       if (!strength || (kind === 'scroll' && !scrollTicks) || !patterns[kind]) return;
-      if ((kind === 'swipe' || kind === 'spread' || kind === 'pinch') && D.state?.os !== 'macos') return;
+      if ((kind === 'swipe' || kind === 'spread' || kind === 'pinch') && !(D.state?.gestures ?? D.state?.os === 'macos')) return;
       // only the vibrations get weaker or stronger, not the pauses between them
       const pattern = patterns[kind].split(',').map((ms, i) => (i % 2 ? Math.max(4, Math.round(Number(ms) * strength)) : Number(ms))).join(',');
       buzz(pattern);
@@ -1738,6 +1884,10 @@ W.trackpad = {
       };
       inertiaRaf = requestAnimationFrame(tick);
     }
+    // two-finger scrolling that the computer plays on a touchpad (Linux, #2313): sent in the fingers' own direction, with no
+    // coasting here, since the desktop's natural-scrolling setting and its own coasting apply there
+    let scrollByFingers = false;
+    const fingerScroll = () => Boolean(D.state?.touchpadScroll);
     function queueScroll(dx, dy) {
       accScrollX += dx;
       accScrollY += dy;
@@ -1756,7 +1906,7 @@ W.trackpad = {
       const sy = Math.round(accScrollY);
       accScrollX -= sx;
       accScrollY -= sy;
-      if (sx !== 0 || sy !== 0) { send({ type: 'scroll', dx: sx, dy: sy, delta: sy }); scrollFeel(sx, sy); }
+      if (sx !== 0 || sy !== 0) { send(scrollByFingers ? { type: 'fingerscroll', dx: sx, dy: sy, delta: sy } : { type: 'scroll', dx: sx, dy: sy, delta: sy }); scrollFeel(sx, sy); }
     }
     // a light tick for each notch of a wheel (120), at most one every 45 ms so a fast scroll hums instead of buzzing
     let scrollSince = 0, lastScrollTick = 0;
@@ -1859,6 +2009,12 @@ W.trackpad = {
         isBar,
       });
       maxActivePointers = Math.max(maxActivePointers, activePointers.size);
+      // two fingers land: the computer's touchpad gets them at once, which stops the desktop's coasting as a real touch does
+      if (activePointers.size === 2 && !isBar && fingerScroll() && ![...activePointers.values()].some(p => p.isBar)) {
+        flushScroll();
+        scrollByFingers = true;
+        send({ type: 'fingerscroll', dx: 0, dy: 0, delta: 0 });
+      }
       if (activePointers.size > 1) {
         clearPendingInitMove();
         accDx = 0; accDy = 0; moveScheduled = false;
@@ -1919,6 +2075,8 @@ W.trackpad = {
 
       if (pt.isBar) {
         const factor = natural ? 1 : -1;
+        if (scrollByFingers) flushScroll();
+        scrollByFingers = false;
         queueScroll(0, rawDy * scrollSpeed * 10 * factor);
         return;
       }
@@ -2000,8 +2158,10 @@ W.trackpad = {
           isDragging = false;
           send({ type: 'mouseup' });
         }
-        const factorY = natural ? 1 : -1;
-        const factorX = natural ? -1 : 1;
+        const byFingers = fingerScroll() && ![...activePointers.values()].some(p => p.isBar);
+        if (byFingers !== scrollByFingers) { flushScroll(); scrollByFingers = byFingers; }
+        const factorY = natural && !byFingers ? 1 : -1;
+        const factorX = natural && !byFingers ? -1 : 1;
         // Two pointers concurrently fire pointermove; scale by 5 so total 2-finger sensitivity matches 1-finger scrollbar
         const scale = scrollSpeed * 5;
         const dxDelta = rawDx * scale * factorX;
@@ -2104,7 +2264,7 @@ W.trackpad = {
         cumScrollY = 0;
       }
       if (activePointers.size === 0) {
-        const shouldCoast = !sequenceCancelled && e.type !== 'pointercancel' && !gestureFired && maxActivePointers === 2 && moved;
+        const shouldCoast = !sequenceCancelled && e.type !== 'pointercancel' && !gestureFired && maxActivePointers === 2 && moved && !scrollByFingers;
         maxActivePointers = 0; moved = false; tapFired = false; sequenceCancelled = false;
         gestureFired = false; gestureBase = null; scrollSince = 0;
         if (scrollBarEl) scrollBarEl.classList.remove('is-scrolling');
