@@ -19,8 +19,10 @@ public sealed class OpenRgbMonitor : BackgroundService
     /// <summary>Why a device can't be switched: it was dark before PhoneBox could keep its colours, or it has no way to be dark.</summary>
     internal const string NoOn = "noOn", NoOff = "noOff";
 
-    private sealed record Reading(string State, string? ErrorKind, IReadOnlyList<(string Id, OpenRgbDevice Device)> Devices, IReadOnlyList<LightProfile> Profiles);
-    private static readonly Reading Waiting = new(LightsMonitor.Connecting, null, [], []);
+    private sealed record Reading(string State, string? ErrorKind, IReadOnlyList<(string Id, OpenRgbDevice Device)> Devices, IReadOnlyList<LightProfile> Profiles,
+        IReadOnlyDictionary<string, Before> Kept); // a copy of _before at this reading
+    private static readonly IReadOnlyDictionary<string, Before> Nothing = new Dictionary<string, Before>();
+    private static readonly Reading Waiting = new(LightsMonitor.Connecting, null, [], [], Nothing);
     /// <summary>What a device showed before it was switched off. <paramref name="Halfway"/> is the mode it is made dark in, until
     /// it was seen dark: a failure can come between the mode and the colours.</summary>
     private sealed record Before(int Mode, string ModeName, byte[] Raw, uint[] Colors, int? Halfway);
@@ -36,7 +38,6 @@ public sealed class OpenRgbMonitor : BackgroundService
     private DateTime _due;
     private TimeSpan _wait;
     private volatile Reading _last = Waiting;
-    private volatile IReadOnlyDictionary<string, Before> _kept = new Dictionary<string, Before>(); // a copy of _before, for the phone's answer
 
     internal TimeSpan PollEvery { get; init; } = TimeSpan.FromSeconds(3);
     /// <summary>For one reading or one change with its reading; with <see cref="TurnLimit"/> less than the 10 seconds after
@@ -65,13 +66,13 @@ public sealed class OpenRgbMonitor : BackgroundService
         if (!Enabled(c)) return [];
         var widgets = PanelWidgets.OnPagesOf(c, deviceId, LightsMonitor.WidgetType).ToList();
         if (widgets.Count == 0) return [];
-        var (last, kept) = (_last, _kept);
+        var last = _last; // once: the devices and what was kept for them are of the same reading
         if (last.State != LightsMonitor.Connected) return [new(IdPrefix, "OpenRGB", last.State, last.ErrorKind, null, null, null, "")];
         return last.Devices.Where(d => widgets.Any(w => ShowsLight(w, d.Device))).Select(d =>
         {
             var on = IsOn(d.Device);
             // the id is of this run and this port already, so there is no other target to tell apart
-            return new LightStatus(d.Id, d.Device.Name, last.State, null, on, null, null, "") { Locked = on ? Dark(d.Device) is null ? NoOff : null : Fits(d.Device, kept.GetValueOrDefault(d.Id)) ? null : NoOn };
+            return new LightStatus(d.Id, d.Device.Name, last.State, null, on, null, null, "") { Locked = on ? Dark(d.Device) is null ? NoOff : null : Fits(d.Device, last.Kept.GetValueOrDefault(d.Id)) ? null : NoOn };
         }).ToList();
     }
 
@@ -176,7 +177,7 @@ public sealed class OpenRgbMonitor : BackgroundService
         Close();
         var kind = e is InvalidDataException ? NotOpenRgb : Unreachable;
         if (_last.ErrorKind != kind) _log.LogInformation("openrgb: {Kind}", kind);
-        _last = new(LightsMonitor.Error, kind, [], []);
+        _last = new(LightsMonitor.Error, kind, [], [], Nothing);
         _wait = TimeSpan.FromSeconds(Math.Clamp(_wait.TotalSeconds * 2, 5, 60));
         _due = DateTime.UtcNow + _wait;
     }
@@ -199,8 +200,8 @@ public sealed class OpenRgbMonitor : BackgroundService
             // mode, where an "off" was cut short
             else if (b.Halfway != d.ActiveMode || !d.Colors.SequenceEqual(b.Colors)) _before.Remove(id);
         }
-        _kept = new Dictionary<string, Before>(_before, StringComparer.Ordinal);
-        _last = new(LightsMonitor.Connected, null, listed, profiles.Select(p => new LightProfile(IdOf("profile", p), p)).ToList());
+        _last = new(LightsMonitor.Connected, null, listed, profiles.Select(p => new LightProfile(IdOf("profile", p), p)).ToList(),
+            new Dictionary<string, Before>(_before, StringComparer.Ordinal));
         _wait = TimeSpan.Zero;
         _due = DateTime.UtcNow + PollEvery;
     }
