@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -70,7 +71,7 @@ public sealed class OpenRgbMonitor : BackgroundService
         {
             var on = IsOn(d.Device);
             // the id is of this run and this port already, so there is no other target to tell apart
-            return new LightStatus(d.Id, d.Device.Name, last.State, null, on, null, null, "") { Locked = on ? Dark(d.Device) is null ? NoOff : null : kept.Contains(d.Id) ? null : NoOn };
+            return new LightStatus(d.Id, d.Device.Name, last.State, null, on, null, null, "") { Locked = on ? Dark(d.Device) is null ? NoOff : null : kept.Contains(d.Id) ? null : NoOn, Colors = Plain(d.Device, 0) is not null, Color = ColorOf(d.Device) };
         }).ToList();
     }
 
@@ -87,31 +88,45 @@ public sealed class OpenRgbMonitor : BackgroundService
     internal static bool IsOn(OpenRgbDevice d)
     {
         if (d.ActiveMode < 0 || d.ActiveMode >= d.Modes.Length) return true;
-        var mode = d.Modes[d.ActiveMode];
-        if (IsOffMode(mode)) return false;
-        var colors = mode.ColorMode switch { OpenRgbMode.PerLed => d.Colors, OpenRgbMode.OwnColors => mode.Colors, _ => [] };
+        if (IsOffMode(d.Modes[d.ActiveMode])) return false;
+        var colors = Shows(d);
         return colors.Length == 0 || colors.Any(c => (c & Rgb) != 0);
     }
 
+    /// <summary>The colours the active mode shows, none for one that makes its own.</summary>
+    private static uint[] Shows(OpenRgbDevice d) => d.Modes.ElementAtOrDefault(d.ActiveMode) switch
+    {
+        { ColorMode: OpenRgbMode.PerLed } => d.Colors,
+        { ColorMode: OpenRgbMode.OwnColors } mode => mode.Colors,
+        _ => [],
+    };
+
+    /// <summary>The preset that all of the device shows, null for anything else.</summary>
+    internal static string? ColorOf(OpenRgbDevice d) =>
+        Shows(d) is { Length: > 0 } colors && colors.All(c => (c & Rgb) == (colors[0] & Rgb)) ? LightColors.All.FirstOrDefault(c => c.Rgb == (colors[0] & Rgb))?.Id : null;
+
     private static bool IsOffMode(OpenRgbMode m) => string.Equals(m.Name, "Off", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>How to make a device dark: black in the mode OpenRGB itself takes for a plain colour (Direct, Custom, Static, in
-    /// that order), else its own Off mode. Null when it has none of them.</summary>
-    internal static (int Mode, byte[] Raw, uint[]? Leds)? Dark(OpenRgbDevice d)
+    /// <summary>How to make a device dark: all black, else its own Off mode. Null when it has neither.</summary>
+    internal static (int Mode, byte[] Raw, uint[]? Leds)? Dark(OpenRgbDevice d) =>
+        Plain(d, 0) ?? (Array.FindIndex(d.Modes, IsOffMode) is >= 0 and var off ? (off, d.Modes[off].Raw, null) : null);
+
+    /// <summary>How to give all of a device one colour, in the mode OpenRGB itself takes for that: Direct, Custom or Static, in
+    /// that order. Null when it has none of them.</summary>
+    internal static (int Mode, byte[] Raw, uint[]? Leds)? Plain(OpenRgbDevice d, uint color)
     {
         foreach (var name in new[] { "Direct", "Custom", "Static" })
             for (var i = 0; i < d.Modes.Length; i++)
             {
                 var m = d.Modes[i];
                 if (m.Name != name) continue;
-                if (m.ColorMode == OpenRgbMode.PerLed && d.Colors.Length > 0) return (i, m.Raw, new uint[d.Colors.Length]);
+                if (m.ColorMode == OpenRgbMode.PerLed && d.Colors.Length > 0) return (i, m.Raw, Enumerable.Repeat(color, d.Colors.Length).ToArray());
                 if (m.ColorMode != OpenRgbMode.OwnColors || m.Colors.Length == 0) continue;
                 var raw = (byte[])m.Raw.Clone();
-                raw.AsSpan(raw.Length - 4 * m.Colors.Length).Clear();
+                for (var at = raw.Length - 4 * m.Colors.Length; at < raw.Length; at += 4) BinaryPrimitives.WriteUInt32LittleEndian(raw.AsSpan(at), color);
                 return (i, raw, null);
             }
-        var off = Array.FindIndex(d.Modes, IsOffMode);
-        return off < 0 ? null : (off, d.Modes[off].Raw, null);
+        return null;
     }
 
     private static async Task Apply(OpenRgbClient client, OpenRgbDevice d, int mode, byte[] raw, uint[]? leds, CancellationToken ct)
@@ -209,16 +224,24 @@ public sealed class OpenRgbMonitor : BackgroundService
     private LightProfile? Offered(AgentConfig c, string? deviceId, string? widget, string id) =>
         Controlling(c, deviceId, widget) is { } w && ShowsProfiles(w) ? _last.Profiles.FirstOrDefault(p => p.Id == id) : null;
 
-    /// <summary>Switches one device on or off, after the same checks as for the other lights (<see cref="LightsMonitor.Set"/>).</summary>
+    /// <summary>Switches one device on or off or gives it one of the colours, after the same checks as for the other lights (<see cref="LightsMonitor.Set"/>).</summary>
     /// <returns>Null when it is now as asked, or why not.</returns>
-    public Task<LightsMonitor.Refusal?> Set(string? deviceId, string? widget, string id, bool? on, int? brightness, int? temperature, ValueRateGate gate, CancellationToken ct, Func<bool>? stillAllowed = null)
+    public Task<LightsMonitor.Refusal?> Set(string? deviceId, string? widget, string id, bool? on, int? brightness, int? temperature, ValueRateGate gate, CancellationToken ct, Func<bool>? stillAllowed = null, string? color = null)
     {
         if (Controlled(_config.Get(), deviceId, widget, id) is null) return Task.FromResult<LightsMonitor.Refusal?>(LightsMonitor.NotAllowed);
-        if (on is not { } want || brightness is not null || temperature is not null) return Task.FromResult<LightsMonitor.Refusal?>(LightsMonitor.BadValue);
+        if (LightChange.From(on, brightness, temperature, color: color) is not { Brightness: null, Temperature: null } asked) return Task.FromResult<LightsMonitor.Refusal?>(LightsMonitor.BadValue);
         return Change(id, c => Controlled(c, deviceId, widget, id) is not null, gate, stillAllowed, async (client, limit) =>
         {
             var device = _last.Devices.FirstOrDefault(d => d.Id == id).Device;
             if (device is null) return false;
+            if (asked.Color is { } preset)
+            {
+                if (Plain(device, preset.Rgb) is not { } plain) return false;
+                await Apply(client, device, plain.Mode, plain.Raw, plain.Leds, limit);
+                await Read(limit);
+                return _last.Devices.Any(d => d.Id == id && ColorOf(d.Device) == preset.Id);
+            }
+            var want = asked.On == true;
             if (IsOn(device) == want) return true;
             if (want)
             {

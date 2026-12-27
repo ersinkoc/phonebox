@@ -1246,13 +1246,14 @@ Func<bool> LightsStillAllowed(HttpRequest req)
 }
 IResult LightsAnswer(LightsMonitor.Refusal? refused) =>
     refused is null ? Results.Json(new { ok = true }) : Results.Json(new { error = refused.Error, code = refused.Code }, statusCode: refused.Status);
-app.MapPost("/api/lights/set/{id}", async (string id, string? widget, bool? on, int? brightness, int? temperature, string? target, HttpRequest req, LightsMonitor lights, HueMonitor hue, OpenRgbMonitor rgb, CancellationToken ct) =>
+app.MapPost("/api/lights/set/{id}", async (string id, string? widget, bool? on, int? brightness, int? temperature, string? color, string? target, HttpRequest req, LightsMonitor lights, HueMonitor hue, OpenRgbMonitor rgb, CancellationToken ct) =>
 {
     var device = req.Headers["X-PhoneBox-Device"].ToString();
     return LightsAnswer(id.StartsWith(HueMonitor.IdPrefix, StringComparison.Ordinal)
-        ? await hue.Set(device, widget, id, on, brightness, temperature, target, ValueRateGate.Shared, ct, LightsStillAllowed(req))
+        ? await hue.Set(device, widget, id, on, brightness, temperature, target, ValueRateGate.Shared, ct, LightsStillAllowed(req), color)
         : id.StartsWith(OpenRgbMonitor.IdPrefix, StringComparison.Ordinal)
-        ? await rgb.Set(device, widget, id, on, brightness, temperature, ValueRateGate.Shared, ct, LightsStillAllowed(req))
+        ? await rgb.Set(device, widget, id, on, brightness, temperature, ValueRateGate.Shared, ct, LightsStillAllowed(req), color)
+        : color is not null ? LightsMonitor.BadValue // an Elgato light has none
         : await lights.Set(device, widget, id, on, brightness, temperature, target, ValueRateGate.Shared, ct));
 });
 // one of the profiles saved in OpenRGB, by the id the agent gave it
