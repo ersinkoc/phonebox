@@ -838,11 +838,11 @@ rates, the connection in detail, the connected devices and what each uses, the E
 history. For now it reads a Freebox (Free, France). Turn it on and connect it in **Settings › Connections › Internet box**;
 the box asks once, on its own front, to accept PhoneBox. More in [FREEBOX.md](FREEBOX.md).
 
-### Lights (Elgato, Philips Hue)
+### Lights (Elgato, Philips Hue, OpenRGB)
 
 The **Lights** widget shows Elgato lights on your network, such as a Key Light: whether each one is on, its brightness and
 its color temperature. In **Settings › Connections › Lights**, press **Add a light**, enter its IP address (your router lists
-it; the port is 9123), press **Test**, turn on **Read Elgato & Hue lights** and save, then add the widget. With **Light name** empty
+it; the port is 9123), press **Test**, turn on **Read Elgato, Hue & OpenRGB lights** and save, then add the widget. With **Light name** empty
 it shows every light, otherwise the ones with that name. The agent asks a light only while a widget shows it.
 
 The widget only shows the lights until you turn on its **Allow controlling the lights from the phone** option. Then it has a
@@ -859,6 +859,19 @@ certificate changes, for example after a reset of the bridge, the widget says so
 next to your settings, readable by your user only; it is never shown and never sent to the phone. **Forget this bridge**
 deletes it here; the bridge itself keeps PhoneBox in its own list of apps. A **Connect** that fails after the press of the
 button, or connecting another bridge, can leave an entry there too; you can remove them in the Hue app.
+
+For the **RGB devices of this computer** (keyboard, memory, fans...), PhoneBox uses [OpenRGB](https://openrgb.org) 0.9 or newer:
+start its SDK server (**SDK Server** tab), then turn on **Read OpenRGB on this computer** in the same card. The port is 6742
+unless you changed it in OpenRGB. PhoneBox connects to this computer only, and only while an enabled page shows a Lights
+widget. Each device is a light with the name it has in OpenRGB.
+
+- **Off** makes the device dark: black in its Direct, Custom or Static mode, or its own Off mode when it has none of them.
+  **On** brings back the mode and the colors it had. They are kept in memory, so after a restart of PhoneBox, or for a device
+  that was dark already, the row says that it can't be switched on; load a profile or set it in OpenRGB.
+- **Profiles**: a widget with the control option on and **Light name** empty also has a button for each profile you saved in
+  OpenRGB. A profile sets every device it was saved with.
+- What the widget shows is what OpenRGB has set. Most devices can't be asked, so one that was set by another program can
+  look different. Some devices keep a mode in their own memory; for them a switch from the phone lasts after a restart too.
 
 ### Jellyfin
 
