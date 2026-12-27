@@ -83,10 +83,17 @@ public static class Shortcuts
 
     private static string? RunCore(AgentConfig? cfg, Shortcut sc, ILogger log, PushStore? push, AudioControl? audio, int depth, CheckedValue? number = null)
     {
+        if (MacroFlow.IsRunning(sc))
+        {
+            // a second press does nothing, not even to an on / off key; a macro that calls this one can't go on as if it had run
+            if (depth > 0) return $"'{sc.Label}' is still running";
+            log.LogInformation("shortcut: {Label} is still running, so it is not started again", sc.Label);
+            return null;
+        }
         if (!sc.Toggle) return Execute(sc, log, cfg, depth, push, audio, number);
         if (number is not null) return "an on / off key takes no value";
         var on = State(sc, push, audio) ?? false;
-        var target = on && (sc.OffCmd ?? sc.OffArgs) is not null ? new Shortcut { Label = sc.Label, Cmd = sc.OffCmd ?? sc.Cmd, Args = sc.OffArgs, Cwd = sc.Cwd, Steps = sc.OffCmd is null ? sc.Steps : null, SubPage = sc.SubPage } : sc;
+        var target = on && (sc.OffCmd ?? sc.OffArgs) is not null ? new Shortcut { Id = sc.Id, Label = sc.Label, Cmd = sc.OffCmd ?? sc.Cmd, Args = sc.OffArgs, Cwd = sc.Cwd, Steps = sc.OffCmd is null ? sc.Steps : null, SubPage = sc.SubPage } : sc;
         var err = Execute(target, log, cfg, depth, push, audio);
         if (err is null && sc.StateKey is null && !HasOwnState(sc.Cmd)) Remembered[sc.Id] = !on;
         return err;
@@ -349,56 +356,10 @@ public static class Shortcuts
                 case "builtin:macro":
                     if (depth > MaxDepth) throw new InvalidOperationException("macros call each other too deeply");
                     MacroFlow.Check(sc.Steps ?? [], cfg);
-                    // one entry per open if:, with the state outside it; "active" is whether the steps here run
-                    var open = new Stack<(bool Outer, bool Holds)>();
-                    var active = true;
-                    foreach (var step in sc.Steps ?? [])
-                    {
-                        switch (MacroFlow.Classify(step, out var condition))
-                        {
-                            case MacroFlow.Word.If:
-                                // a condition inside a block that is skipped is not even looked at
-                                var holds = active && MacroFlow.Evaluate(condition, cfg, push, audio, Computer);
-                                open.Push((active, holds));
-                                active = holds;
-                                continue;
-                            case MacroFlow.Word.Else:
-                                var (outerOfElse, heldIf) = open.Peek();
-                                active = outerOfElse && !heldIf;
-                                continue;
-                            case MacroFlow.Word.EndIf:
-                                active = open.Pop().Outer;
-                                continue;
-                        }
-                        if (!active) continue;
-                        var i = step.IndexOf(':');
-                        var (kind, value) = i > 0 ? (step[..i].Trim().ToLowerInvariant(), step[(i + 1)..].Trim()) : ("keys", step.Trim());
-                        switch (kind)
-                        {
-                            case "keys": PressKeys(value); break;
-                            case "text": TypeOut(WithClipboard(value)); break;
-                            case "clipboard": Clipboard.SetText(WithClipboard(value)); break;
-                            case "paste": PasteThroughClipboard(WithClipboard(value)); break;
-                            case "wait": Thread.Sleep(Math.Clamp(int.TryParse(value, out var ms) ? ms : 0, 0, 10_000)); break;
-                            case "page":
-                                // switches the phone to a page (an id, a 1-based number, next or prev), like POST /api/goto/{page}.
-                                // "now" skips the touch grace and the gap since the last switch (a tap on the phone may have run
-                                // this macro), never a paused panel, an open sheet or a permission prompt (#1248)
-                                if (value.Length == 0) throw new InvalidOperationException("page: needs a page id, a number, next or prev");
-                                if (push is null) break;
-                                var dir = value.ToLowerInvariant();
-                                push.Emit("goto", dir is "next" or "prev"
-                                    ? JsonSerializer.SerializeToElement(new { step = dir })
-                                    : JsonSerializer.SerializeToElement(new { page = value, countdown = 0, now = true }));
-                                break;
-                            case "shortcut":
-                                var other = cfg?.Shortcuts.FirstOrDefault(s => s.Id == value) ?? throw new InvalidOperationException($"no such shortcut: {value}");
-                                if (RunCore(cfg, other, log, push, audio, depth + 1) is { } err) throw new InvalidOperationException(err);
-                                break;
-                            default: throw new InvalidOperationException($"unknown macro step \"{step}\" (use keys:, text:, clipboard:, paste:, wait:, page:, shortcut: or if: … else … endif)");
-                        }
-                        Thread.Sleep(40);
-                    }
+                    if (!MacroFlow.Repeats(sc, cfg)) { RunSteps(sc, log, cfg, depth, push, audio); break; }
+                    // a macro that repeats runs once at a time and for a limited time
+                    using (MacroFlow.Enter(sc) ?? throw new InvalidOperationException($"'{sc.Label}' is still running"))
+                        RunSteps(sc, log, cfg, depth, push, audio);
                     break;
                 case "builtin:wake":
                     // "packets sent", never "the machine is up"
@@ -449,6 +410,72 @@ public static class Shortcuts
         {
             log.LogWarning("shortcut {Label} failed: {Msg}", sc.Label, ex.Message);
             return ex.Message;
+        }
+    }
+
+    /// <summary>The steps of a macro that <see cref="MacroFlow.Check"/> has passed; throws at the first one that fails.</summary>
+    private static void RunSteps(Shortcut sc, ILogger log, AgentConfig? cfg, int depth, PushStore? push, AudioControl? audio)
+    {
+        // one entry per open if:, with the state outside it; "active" is whether the steps here run
+        var open = new Stack<(bool Outer, bool Holds)>();
+        var active = true;
+        var steps = sc.Steps ?? [];
+        int first = 0, left = 0; // of the repeat: under way: its step, and how many more times
+        for (var at = 0; at < steps.Count; at++)
+        {
+            var step = steps[at];
+            if (active) MacroFlow.InTime();
+            switch (MacroFlow.Classify(step, out var condition))
+            {
+                case MacroFlow.Word.Repeat:
+                    (first, left) = (at, active ? MacroFlow.RepeatCount(condition)!.Value - 1 : 0);
+                    continue;
+                case MacroFlow.Word.EndRepeat:
+                    // its blocks are closed again here (Check), so "active" is what it was at the repeat:
+                    if (left-- > 0) at = first;
+                    continue;
+                case MacroFlow.Word.If:
+                    // a condition inside a block that is skipped is not even looked at
+                    var holds = active && MacroFlow.Evaluate(condition, cfg, push, audio, Computer);
+                    open.Push((active, holds));
+                    active = holds;
+                    continue;
+                case MacroFlow.Word.Else:
+                    var (outerOfElse, heldIf) = open.Peek();
+                    active = outerOfElse && !heldIf;
+                    continue;
+                case MacroFlow.Word.EndIf:
+                    active = open.Pop().Outer;
+                    continue;
+            }
+            if (!active) continue;
+            var i = step.IndexOf(':');
+            var (kind, value) = i > 0 ? (step[..i].Trim().ToLowerInvariant(), step[(i + 1)..].Trim()) : ("keys", step.Trim());
+            switch (kind)
+            {
+                case "keys": PressKeys(value); break;
+                case "text": TypeOut(WithClipboard(value)); break;
+                case "clipboard": Clipboard.SetText(WithClipboard(value)); break;
+                case "paste": PasteThroughClipboard(WithClipboard(value)); break;
+                case "wait": Thread.Sleep(MacroFlow.InTime(Math.Clamp(int.TryParse(value, out var ms) ? ms : 0, 0, 10_000))); break;
+                case "page":
+                    // switches the phone to a page (an id, a 1-based number, next or prev), like POST /api/goto/{page}.
+                    // "now" skips the touch grace and the gap since the last switch (a tap on the phone may have run
+                    // this macro), never a paused panel, an open sheet or a permission prompt (#1248)
+                    if (value.Length == 0) throw new InvalidOperationException("page: needs a page id, a number, next or prev");
+                    if (push is null) break;
+                    var dir = value.ToLowerInvariant();
+                    push.Emit("goto", dir is "next" or "prev"
+                        ? JsonSerializer.SerializeToElement(new { step = dir })
+                        : JsonSerializer.SerializeToElement(new { page = value, countdown = 0, now = true }));
+                    break;
+                case "shortcut":
+                    var other = cfg?.Shortcuts.FirstOrDefault(s => s.Id == value) ?? throw new InvalidOperationException($"no such shortcut: {value}");
+                    if (RunCore(cfg, other, log, push, audio, depth + 1) is { } err) throw new InvalidOperationException(err);
+                    break;
+                default: throw new InvalidOperationException($"unknown macro step \"{step}\" (use keys:, text:, clipboard:, paste:, wait:, page:, shortcut:, if: … else … endif or repeat: … endrepeat)");
+            }
+            Thread.Sleep(40);
         }
     }
 
