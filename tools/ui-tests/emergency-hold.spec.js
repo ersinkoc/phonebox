@@ -84,6 +84,17 @@ test('a second finger that lifts does not end the hold, and a lost focus does', 
   await expect.poll(() => muted(page)).toBe(true);
 });
 
+test('from the keyboard, another key that is let go does not end the hold', async ({ page }) => {
+  await show(page, { longPress: true });
+  await countCommands(page);
+  await page.getByRole('button', { name: 'Mute microphones + stop OBS camera' }).focus();
+  await page.keyboard.down('Shift');
+  await page.keyboard.down(' ');
+  await page.keyboard.up('Shift');
+  await expect.poll(() => sent(page)).toBeGreaterThan(0);
+  await page.keyboard.up(' ');
+});
+
 test('the caption follows the panel language', async ({ page }) => {
   await page.goto('/panel/style.css');
   await page.evaluate(() => {

@@ -2,7 +2,6 @@
 // PhoneBox interface translations for "Hold to activate" on Emergency mute and Mics off, camera off (#2686).
 // Loads after locale-zz-night.js and uses its deep merge (check-release.py parses the literal below).
 window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData || {}, {
-  "en": {"catalog":{"Hold to activate":"Hold to activate"},"panel":{"Hold to activate":"Hold to activate"}},
   "tr": {"catalog":{"Hold to activate":"Etkinleştirmek için basılı tutun"},"panel":{"Hold to activate":"Etkinleştirmek için basılı tutun"}},
   "de": {"catalog":{"Hold to activate":"Zum Auslösen gedrückt halten"},"panel":{"Hold to activate":"Zum Auslösen gedrückt halten"}},
   "fr": {"catalog":{"Hold to activate":"Maintenir pour activer"},"panel":{"Hold to activate":"Maintenir pour activer"}},
