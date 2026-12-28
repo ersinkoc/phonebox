@@ -811,6 +811,18 @@ body.toast-bg .tchg-a.delete, body.toast-bg .tchg-c .del { color: var(--toast-er
 input[type=range] { -webkit-appearance: none; appearance: none; flex: 1; min-width: 0; height: 28px; background: transparent; }
 input[type=range]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--text) var(--p, 50%), rgba(255, 255, 255, .14) var(--p, 50%)); }
 input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; background: var(--text); margin-top: -6px; box-shadow: 0 1px 4px rgba(0, 0, 0, .5); }
+/* Settings > Display > Thick sliders: a bar with a handle as high as itself. The terminal theme draws thick ones of its own. */
+html:not([data-theme="terminal"]) body.thick-sliders input[type=range]::-webkit-slider-runnable-track { height: 20px; border-radius: 6px; }
+html:not([data-theme="terminal"]) body.thick-sliders input[type=range]::-webkit-slider-thumb { width: 8px; height: 20px; margin: 0; border-radius: 4px; }
+html:not([data-theme="terminal"]) body.thick-sliders .deck-vertical input.deck-slider::-webkit-slider-runnable-track,
+html:not([data-theme="terminal"]) body.thick-sliders .deck-eq-band input.deck-slider::-webkit-slider-runnable-track,
+html:not([data-theme="terminal"]) body.thick-sliders input.deck-mic-big-slider::-webkit-slider-runnable-track { width: 20px; height: 100%; }
+html:not([data-theme="terminal"]) body.thick-sliders .w .deck-vertical input.deck-slider::-webkit-slider-thumb,
+html:not([data-theme="terminal"]) body.thick-sliders .w .deck-eq-band input.deck-slider::-webkit-slider-thumb,
+html:not([data-theme="terminal"]) body.thick-sliders input.deck-mic-big-slider::-webkit-slider-thumb { width: 20px; height: 8px; margin: 0; }
+html:not([data-theme="terminal"]) body.thick-sliders .bar::before,
+html:not([data-theme="terminal"]) body.thick-sliders .bar .fill { height: 14px; border-radius: 5px; }
+html:not([data-theme="terminal"]) body.thick-sliders .bar .fill::after { top: 0; right: 0; width: 6px; height: 14px; border-radius: 3px; transform: none; }
 .w-media.idle .m-progress, .w-media.idle .m-controls .ic:not(.play) { opacity: .35; }
 .offline-msg {
   position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
@@ -4368,6 +4380,7 @@ body[data-theme="white"] .radio-card {
 body[data-theme="white"] .track,
 body[data-theme="white"] .deck-meter,
 body[data-theme="white"] .w-media .bar::before { background: #d3d3d3; }
+body[data-theme="white"] .w-media .volr::-webkit-slider-runnable-track { background: linear-gradient(to right, var(--text) var(--p, 50%), #d3d3d3 var(--p, 50%)); }
 body[data-theme="white"] .track i,
 body[data-theme="white"] .deck-meter i { background: var(--text); }
 body[data-theme="white"] .deck-button:active,
