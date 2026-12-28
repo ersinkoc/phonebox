@@ -9,7 +9,38 @@ namespace PhoneBox.Agent.Tests;
 
 public sealed class AppCatalogWindowsTests
 {
+    [Fact]
+    public void MediaIconIndexKeepsIdentitiesDistinctAndSkipsAmbiguousNames()
+    {
+        var icons = AppCatalog.MediaIconIndex([new("a", "Browser", "Edge"), new("b", "browser", "Chrome"),
+            new("c", "Player", "Player!App"), new("d", "VLC media player", @"C:\VideoLAN\vlc.exe"),
+            new("e", "Player A", @"C:\A\play.exe"), new("f", "Player B", @"C:\B\play.exe")]);
+        Assert.Equal("a", icons["id:EDGE"]);
+        Assert.Equal("b", icons["id:Chrome"]);
+        Assert.Null(icons["name:Browser"]);
+        Assert.Equal("c", icons["name:player"]);
+        Assert.Equal("d", icons["exe:VLC.exe"]);
+        Assert.Null(icons["exe:play.exe"]);
+    }
+
 #if WINDOWS
+    [Fact]
+    public async Task MediaPollsShareOneDiscoveryAndDoNotWarmTheWholeCatalog()
+    {
+        var shell = new FakeWindowsAppsShell([new("Player", "Player!App"), new("Other", "Other!App")]);
+        var catalog = new AppCatalog(null!, Microsoft.Extensions.Logging.Abstractions.NullLogger<AppCatalog>.Instance)
+        { WindowsShell = shell, Roots = [] };
+        DeckMedia[] players = [new("Player!App", "Music", "Track", true, 0, 1000, true, false, false, false, "None"),
+            new("unknown", "Unknown", "", false, 0, 0, false, false, false, false, "None")];
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        while (catalog.WithMediaIcons(players)[0].IconId is null) await Task.Delay(10, timeout.Token);
+        var icons = catalog.WithMediaIcons(players);
+        Assert.Equal(AppCatalog.IdOf("windows:Player!App"), icons[0].IconId);
+        Assert.Null(icons[1].IconId);
+        Assert.Equal(1, shell.Scans);
+        Assert.Equal(0, shell.IconCalls);
+    }
+
     [Fact]
     public void ProductionNativeBitmapToPngPreservesTransparentCorner()
     {

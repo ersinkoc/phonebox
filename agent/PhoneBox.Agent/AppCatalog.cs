@@ -24,6 +24,7 @@ public sealed partial class AppCatalog(ConfigStore config, ILogger<AppCatalog> l
     private Dictionary<string, AppEntry> _byId = [];
     private long _scannedAt = long.MinValue / 2;
     private int _scanning;
+    private Dictionary<string, string?> _mediaIcons = [];
     private sealed record IconEntry(byte[]? Png, long At);
     private readonly ConcurrentDictionary<string, IconEntry> _icons = new();
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _iconGates = new(); // one conversion per app at a time
@@ -60,9 +61,14 @@ public sealed partial class AppCatalog(ConfigStore config, ILogger<AppCatalog> l
         bool first;
         lock (_lock) first = _byId.Count == 0 && _scannedAt < 0;
         if (first) { Rescan(); return _apps; }
-        if (Environment.TickCount64 - Volatile.Read(ref _scannedAt) > RescanMs && Interlocked.CompareExchange(ref _scanning, 1, 0) == 0)
-            _ = Task.Run(() => { try { Rescan(); } finally { Volatile.Write(ref _scanning, 0); } });
+        RefreshIfStale(warm: true);
         return _apps;
+    }
+
+    private void RefreshIfStale(bool warm)
+    {
+        if (Environment.TickCount64 - Volatile.Read(ref _scannedAt) > RescanMs && Interlocked.CompareExchange(ref _scanning, 1, 0) == 0)
+            _ = Task.Run(() => { try { Rescan(warm); } finally { Volatile.Write(ref _scanning, 0); } });
     }
 
     public AppEntry? Find(string id)
@@ -75,7 +81,38 @@ public sealed partial class AppCatalog(ConfigStore config, ILogger<AppCatalog> l
     /// <summary>For tests: the Linux launcher folders instead of the system's.</summary>
     internal IEnumerable<string>? LinuxDirs { get; init; }
 
-    internal void Rescan()
+    // Never walk AppsFolder on a controls poll. The first poll can show initials while the
+    // shared catalog loads. Only the visible buttons will request images from /api/apps/icon.
+    internal IReadOnlyList<DeckMedia> WithMediaIcons(IReadOnlyList<DeckMedia> media)
+    {
+        RefreshIfStale(warm: false);
+        Dictionary<string, string?> icons;
+        lock (_lock) icons = _mediaIcons;
+        if (icons.Count == 0) return media;
+        return media.Select(player => player with { IconId = icons.GetValueOrDefault("id:" + player.Id)
+            ?? icons.GetValueOrDefault("exe:" + player.Id)
+            ?? icons.GetValueOrDefault("name:" + player.Name) }).ToArray();
+    }
+
+    internal static Dictionary<string, string?> MediaIconIndex(IEnumerable<AppEntry> apps)
+    {
+        var icons = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+        void AddUnique(string key, string id)
+        {
+            if (!icons.TryAdd(key, id)) icons[key] = null;
+        }
+        foreach (var app in apps)
+        {
+            icons["id:" + app.Path] = app.Id; // Windows catalog paths are AppUserModelIds
+            // Some players report just vlc.exe while AppsFolder uses a known-folder path.
+            if (app.Path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+                AddUnique("exe:" + app.Path[(app.Path.LastIndexOf('\\') + 1)..], app.Id);
+            AddUnique("name:" + app.Name, app.Id);
+        }
+        return icons;
+    }
+
+    internal void Rescan(bool warm = true)
     {
         var found = new Dictionary<string, AppEntry>(StringComparer.Ordinal);
         var icons = new Dictionary<string, string?>(StringComparer.Ordinal);
@@ -115,6 +152,7 @@ public sealed partial class AppCatalog(ConfigStore config, ILogger<AppCatalog> l
                 found.TryAdd(entry.Id, entry);
             }
         var list = found.Values.OrderBy(a => a.Name, StringComparer.OrdinalIgnoreCase).ToList();
+        var mediaIcons = OperatingSystem.IsWindows() ? MediaIconIndex(list) : [];
         lock (_lock)
         {
             if (WindowsCatalogAfterDiscovery(_apps, list, windowsDiscoveryFailed) is { } kept && !ReferenceEquals(kept, list))
@@ -123,11 +161,12 @@ public sealed partial class AppCatalog(ConfigStore config, ILogger<AppCatalog> l
                 return;
             }
             _apps = list;
+            _mediaIcons = mediaIcons;
             _byId = found;
             _linuxIcons = icons;
             _scannedAt = Environment.TickCount64;
         }
-        if (Supported && WarmIcons && Interlocked.CompareExchange(ref _warming, 1, 0) == 0)
+        if (warm && Supported && WarmIcons && Interlocked.CompareExchange(ref _warming, 1, 0) == 0)
             _ = Task.Run(async () => { try { await WarmIconsAsync(list); } finally { Volatile.Write(ref _warming, 0); } });
     }
 
