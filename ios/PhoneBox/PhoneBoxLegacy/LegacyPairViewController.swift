@@ -30,7 +30,6 @@ final class LegacyPairViewController: UIViewController {
         field.font = .systemFont(ofSize: 14)
         field.returnKeyType = .go
         field.delegate = self
-        if let link { field.text = link.absoluteString }
 
         connect.setTitle("Connect", for: .normal)
         connect.titleLabel?.font = .systemFont(ofSize: 17, weight: .semibold)
@@ -51,6 +50,9 @@ final class LegacyPairViewController: UIViewController {
             stack.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -24),
             stack.centerYAnchor.constraint(equalTo: view.centerYAnchor),
         ])
+
+        // Opened from a phonebox://pair link (the pairing page's button): claim it right away
+        if let link { connectWith(link) }
     }
 
     @objc private func connectTap() {
@@ -58,6 +60,10 @@ final class LegacyPairViewController: UIViewController {
             status.text = "That is not a PhoneBox pairing link."
             return
         }
+        connectWith(link)
+    }
+
+    private func connectWith(_ link: PairLink) {
         connect.isEnabled = false
         status.text = "Claiming a token from \(link.computerName)…"
         agent.claim(link) { [weak self] result in

@@ -54,7 +54,7 @@ final class LegacyPanelViewController: UIViewController, WKNavigationDelegate {
 
         let proxyHandler = LegacyPanelProxyHandler(client: client, bridgeKey: bridgeKey)
         // The iOS 12 API: the plain handler, because the content-world and WithReply ones need iOS 14.
-        controller.addScriptMessageHandler(proxyHandler, name: LegacyPanelProxyHandler.messageName)
+        controller.add(proxyHandler, name: LegacyPanelProxyHandler.messageName)
 
         let webView = WKWebView(frame: view.bounds, configuration: configuration)
         webView.navigationDelegate = self
@@ -77,7 +77,8 @@ final class LegacyPanelViewController: UIViewController, WKNavigationDelegate {
     }
 
     private static var is24HourClock: Bool {
-        // the deployment target is iOS 12, so hourCycle (iOS 10+) always exists
-        Locale.current.hourCycle == .h24
+        // the same template check the modern build uses; the API is iOS 8+, and Locale.HourCycle is newer
+        let format = DateFormatter.dateFormat(fromTemplate: "j", options: 0, locale: .current) ?? ""
+        return !format.contains("a")
     }
 }

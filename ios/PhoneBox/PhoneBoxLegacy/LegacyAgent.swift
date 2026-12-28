@@ -52,8 +52,7 @@ final class LegacyAgent: NSObject {
                   let answer = try? JSONDecoder().decode(ClaimAnswer.self, from: data),
                   let token = answer.token, !token.isEmpty,
                   let fingerprint = answer.fingerprint?.lowercased(),
-                  fingerprint == link.fingerprint.lowercased(),
-                  let port = answer.port ?? Int(link.port), (1...65535).contains(port) else {
+                  fingerprint == link.fingerprint.lowercased() else {
                 // a connection that was never made may be retried on the next address; a certificate the
                 // pin refused may not be retried at all — that answer is not from this computer
                 switch (error as? URLError)?.code {
@@ -63,6 +62,11 @@ final class LegacyAgent: NSObject {
                     failure = LegacyClaimError.unreachable(link.computerName)
                     self.claimNext(link, index: index + 1, failure: &failure, completion: completion)
                 }
+                return
+            }
+            let port = answer.port ?? link.port
+            guard (1...65535).contains(port) else {
+                completion(.failure(LegacyClaimError.malformed(link.computerName)))
                 return
             }
             let reportedHosts = (answer.hosts ?? []).filter(PairLink.isLocalAddress)

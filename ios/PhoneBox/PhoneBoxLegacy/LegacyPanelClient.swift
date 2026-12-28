@@ -66,7 +66,8 @@ final class LegacyPanelClient {
                                            body: Data("{\"error\":\"unexpected response\"}".utf8)))
                     return
                 }
-                completion(LegacyReply(status: status, contentType: http.value(forHTTPHeaderField: "Content-Type"),
+                // value(forHTTPHeaderField:) needs iOS 13; allHeaderFields carries the same fields on iOS 12
+                completion(LegacyReply(status: status, contentType: http.allHeaderFields["Content-Type"] as? String,
                                        body: data ?? Data()))
                 return
             }
