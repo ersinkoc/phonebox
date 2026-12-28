@@ -39,11 +39,26 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, PhoneFailure> _phoneFailures = new();
     internal Func<DateTime> Clock { get; init; } = () => DateTime.UtcNow;
 
-    /// <summary>Android app version reported by the Android client.</summary>
+    /// <summary>Android app version reported by the Android client; an app from Google Play reports to <see cref="PlayAppVersion"/>.</summary>
     public static volatile string? AppVersion;
 
-    /// <summary>The app that reported <see cref="AppVersion"/> is the one from Google Play, which updates it: never offered here.</summary>
-    public static volatile bool AppFromPlay;
+    /// <summary>Version of an app from Google Play, which updates it: never offered here. Kept apart, so that such a phone
+    /// can't hide the update of another one that has the APK from GitHub.</summary>
+    public static volatile string? PlayAppVersion;
+    private static volatile string? _appVersionPhone; // the phone AppVersion came from
+
+    internal static void AppReported(string version, string? phone, bool fromPlay)
+    {
+        if (!fromPlay)
+        {
+            _appVersionPhone = phone;
+            AppVersion = version;
+            return;
+        }
+        PlayAppVersion = version;
+        // this phone had the APK from GitHub before: that version is gone with it
+        if (phone is not null && phone == _appVersionPhone) AppVersion = _appVersionPhone = null;
+    }
 
     public static bool RunningInstalled => SameFolder(AppContext.BaseDirectory, InstallDir);
 
@@ -100,11 +115,12 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
     {
         var latest = _latest?.Version;
         var appVersion = includeAndroid ? AppVersion : null;
-        return new UpdateStatus(AppPaths.Version, appVersion, latest, _latest?.Url,
+        var playVersion = includeAndroid && appVersion is null ? PlayAppVersion : null;
+        return new UpdateStatus(AppPaths.Version, appVersion ?? playVersion, latest, _latest?.Url,
             latest is not null && Newer(latest, AppPaths.Version) && (RunningInBundle ? _latest!.AgentDmg : _latest!.AgentZip) is not null,
             includeAndroid && latest is not null && _latest!.Apk is not null
-                && (appVersion is not null && !AppFromPlay && Newer(latest, appVersion) || PhoneRetryPending),
-            _lastCheck, _state, _error, includeAndroid && AppFromPlay);
+                && (appVersion is not null && Newer(latest, appVersion) || PhoneRetryPending),
+            _lastCheck, _state, _error, playVersion is not null);
     }
 
     protected override async Task ExecuteAsync(CancellationToken ct)

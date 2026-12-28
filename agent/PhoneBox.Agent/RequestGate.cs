@@ -260,10 +260,7 @@ internal sealed class RequestGate(int localPort, string[] sameOrigins, UsbLink u
         // Only Android app versions are compared against the APK release in UpdateService.Status(): the iOS app has its
         // own version (e.g. 0.1.0), and storing it here would show false update prompts and reinstall the Android APK (#604).
         if (fromPhone && !IsIosApp(ctx.Request.Headers) && ctx.Request.Headers.TryGetValue("X-PhoneBox-App", out var appVersion) && appVersion.ToString().Length is > 0 and < 32)
-        {
-            UpdateService.AppFromPlay = ctx.Request.Headers["X-PhoneBox-Store"].ToString() == "play"; // with the version: both are of the phone that spoke last
-            UpdateService.AppVersion = appVersion.ToString();
-        }
+            UpdateService.AppReported(appVersion.ToString(), deviceId, fromPlay: ctx.Request.Headers["X-PhoneBox-Store"].ToString() == "play");
         ctx.Response.Headers.CacheControl = "no-store";
         // only the panel may be framed, and only by the settings page itself (the live preview)
         ctx.Response.Headers["X-Frame-Options"] = ctx.Request.Path.StartsWithSegments("/panel") ? "SAMEORIGIN" : "DENY";

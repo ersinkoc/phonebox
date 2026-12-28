@@ -276,6 +276,7 @@ b47da3d09583268d7bacef2d4375555313bf455af8a3ab16fd4d7ee95082826e  PhoneBoxAgent-
         var dir = Path.Combine(Path.GetTempPath(), "pb-upd-retry-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
         var prevAppVer = UpdateService.AppVersion;
+        UpdateService.PlayAppVersion = null;
         var prevLastSeen = Interlocked.Read(ref ApprovalStore.PhoneLastSeen);
         try
         {
@@ -352,6 +353,16 @@ b47da3d09583268d7bacef2d4375555313bf455af8a3ab16fd4d7ee95082826e  PhoneBoxAgent-
             ios.Request.Headers["X-PhoneBox-Platform"] = "ios";
             await gate.InvokeAsync(ios, () => Task.CompletedTask);
             Assert.Equal("0.0.1", UpdateService.AppVersion);
+
+            // a phone with the app from Google Play is never offered the update, and doesn't hide it from the other one
+            UpdateService.AppReported("0.0.1", "github-phone", fromPlay: false);
+            UpdateService.AppReported("0.0.2", "play-phone", fromPlay: true);
+            Assert.True(svc.Status() is { AppUpdate: true, AppVersion: "0.0.1", AppFromPlay: false });
+            UpdateService.AppReported("0.0.3", "github-phone", fromPlay: true); // the same phone, now with the app from Google Play
+            Assert.True(svc.Status() is { AppUpdate: false, AppVersion: "0.0.3", AppFromPlay: true });
+            Assert.True(svc.Status(includeAndroid: false) is { AppVersion: null, AppFromPlay: false });
+            UpdateService.PlayAppVersion = null;
+            UpdateService.AppVersion = "0.0.1";
 
             await svc.ApplyAsync();
             Assert.NotNull(svc.Status().Error);
