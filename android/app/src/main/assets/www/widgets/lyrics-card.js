@@ -1,5 +1,5 @@
 /* Full-featured PWA Lyrics Pic / Card Studio: pick song lines, style with studio backgrounds, and export in Vertical, Horizontal, or Square sizes. */
-import { API, api, h, haptic, media, mediaPosMs } from '../main.js';
+import { API, api, h, haptic, icon, media, mediaPosMs } from '../main.js';
 
 import { parseLrc, lyricAt, addWordTimes, parsePlayerOffsets, offsetFor } from './lyric-timing.js';
 import { hasWords, instrumentalGap, breakContext } from './lyric-breaks.js';
@@ -964,6 +964,74 @@ function renderLyricsCard(canvas, st, assets, size) {
   ctx.restore();
 }
 
+// Both Studio modes use the same gestures and button geometry.
+export function bindToolSwipe(root, move) {
+  // Give sliders, text selections and vertical scrolling their native gestures.
+  let start;
+  root.addEventListener('touchstart', e => {
+    start = e.touches.length === 1 && !e.target.closest('input,textarea,select,.lyp-export-row,.lyc-cat-bar,.lyc-pills,.lyc-fs-hud')
+      ? e.touches[0] : null;
+  }, { passive: true });
+  root.addEventListener('touchcancel', () => { start = null; });
+  root.addEventListener('touchend', e => {
+    if (!start) return;
+    const dx = e.changedTouches[0].clientX - start.clientX;
+    const dy = e.changedTouches[0].clientY - start.clientY;
+    start = null;
+    if (Math.abs(dx) < 44 || Math.abs(dx) < Math.abs(dy) * 1.6) return;
+    if (e.cancelable) e.preventDefault();
+    move(dx < 0 ? 1 : -1);
+  }, { passive: false });
+}
+
+// The editor owns the available height, which changes when a mobile keyboard opens.
+export function dockHandle(panel) {
+  const handle = h('button', 'ly-dock-handle');
+  handle.type = 'button';
+  handle.setAttribute('aria-label', 'Resize tools. Tap to toggle or drag vertically.');
+  let start, dragged = false;
+  function resize(percent) {
+    const value = Math.min(65, Math.max(35, percent));
+    panel.style.setProperty('--tool-space', value + '%');
+    handle.setAttribute('aria-expanded', String(value > 52));
+  }
+  handle.onpointerdown = e => {
+    if (!e.isPrimary) return;
+    handle.setPointerCapture(e.pointerId);
+    dragged = false;
+    start = { y: e.clientY, height: handle.parentElement.offsetHeight };
+  };
+  handle.onpointermove = e => {
+    if (!start || !handle.hasPointerCapture(e.pointerId)) return;
+    const dy = start.y - e.clientY;
+    if (!dragged && Math.abs(dy) < 5) return;
+    dragged = true;
+    resize(100 * (start.height + dy) / panel.clientHeight);
+  };
+  handle.onlostpointercapture = () => { start = null; };
+  handle.onclick = e => {
+    if (!dragged || !e.detail) resize(handle.parentElement.offsetHeight > panel.clientHeight * .52 ? 43 : 62);
+  };
+  return handle;
+}
+
+export function toolButton(name, glyph) {
+  const button = h('button', '', icon(glyph), h('span', '', name));
+  button.type = 'button';
+  return button;
+}
+
+export function themeSample(style) {
+  const sample = h('span', 'ly-sample', 'Aa');
+  sample.setAttribute('aria-hidden', 'true');
+  sample.dataset.style = style.textStyle;
+  sample.dataset.effect = style.fx;
+  sample.style.setProperty('--ink', style.accent || '#f7f7f8');
+  sample.style.setProperty('--start', style.bg === 'black' ? '#101114' : style.bgColor1);
+  sample.style.setProperty('--end', style.bg === 'black' ? '#25262b' : style.bgColor2);
+  return sample;
+}
+
 export function createLyricsCardStudio(ctx, getStudioDraft, { engines, waves, effects, textEffects, presets, findCanvas }) {
   const root = h('div', 'lyp-root');
 
@@ -1026,7 +1094,9 @@ export function createLyricsCardStudio(ctx, getStudioDraft, { engines, waves, ef
   const previewCanvas = document.createElement('canvas');
   previewCanvas.className = 'lyp-canvas';
   const dimBadge = h('span', 'lyp-dim-badge', '1080 × 1920 · 9:16');
-  const stageFrame = h('div', 'lyp-stage-frame', previewCanvas, dimBadge);
+  const emptyPreview = h('span', 'lyp-empty-preview', icon('pen'), h('strong', '', 'Add lyrics'), h('span', '', 'Choose a line or type your own'));
+  emptyPreview.hidden = true;
+  const stageFrame = h('div', 'lyp-stage-frame', previewCanvas, dimBadge, emptyPreview, icon('external-link', 'lyp-expand-mark'));
   stageFrame.title = 'Tap to expand · Swipe to switch tools';
   const statusLine = h('div', 'lyp-status', '');
 
@@ -1049,6 +1119,7 @@ export function createLyricsCardStudio(ctx, getStudioDraft, { engines, waves, ef
   fmtToggle.type = 'button';
   fmtToggle.className = 'lyp-btn fmt';
   fmtToggle.textContent = 'PNG';
+  fmtToggle.setAttribute('aria-label', 'Switch image format between PNG and JPEG');
   fmtToggle.onclick = () => {
     haptic();
     state.format = state.format === 'png' ? 'jpeg' : 'png';
@@ -1065,7 +1136,7 @@ export function createLyricsCardStudio(ctx, getStudioDraft, { engines, waves, ef
 
 
   // --- 2. Line Picker Card ---
-  const pickCount = h('small', '', 'Tap lines to select');
+  const pickCount = h('small', '', 'Tap a line to select');
   const followBtn = h('button', 'lyp-mini-btn', 'Following');
   followBtn.type = 'button';
   followBtn.setAttribute('aria-pressed', 'true');
@@ -1082,13 +1153,15 @@ export function createLyricsCardStudio(ctx, getStudioDraft, { engines, waves, ef
       followPlayback(true);
     }
   };
-  const pickCurrentBtn = h('button', 'lyp-mini-btn', 'Pick Current');
+  const pickCurrentBtn = h('button', 'lyp-mini-btn', 'Current');
   pickCurrentBtn.type = 'button';
   const clearLinesBtn = h('button', 'lyp-mini-btn', 'Clear');
   clearLinesBtn.type = 'button';
   const editToggleBtn = h('button', 'lyp-mini-btn', 'Edit Text');
   editToggleBtn.type = 'button';
-  const refreshLyricsBtn = h('button', 'lyp-mini-btn', 'Reload');
+  const refreshLyricsBtn = h('button', 'lyp-mini-btn', icon('rotate-ccw'));
+  refreshLyricsBtn.setAttribute('aria-label', 'Reload lyrics');
+  refreshLyricsBtn.title = 'Reload lyrics';
   refreshLyricsBtn.type = 'button';
 
   const linesList = h('div', 'lyp-lines-list');
@@ -1211,7 +1284,7 @@ export function createLyricsCardStudio(ctx, getStudioDraft, { engines, waves, ef
 
   const pickerCard = h('div', 'lyc-card',
     h('div', 'lyc-sec-head', h('span', '', 'Song lyrics'), pickCount),
-    h('div', 'lyp-mini-row', followBtn, pickCurrentBtn, clearLinesBtn, editToggleBtn, refreshLyricsBtn),
+    h('div', 'lyp-mini-row', editToggleBtn, followBtn, pickCurrentBtn, clearLinesBtn, refreshLyricsBtn),
     customTextarea,
     linesList,
   );
@@ -1376,18 +1449,18 @@ export function createLyricsCardStudio(ctx, getStudioDraft, { engines, waves, ef
   }
   syncStudioBtn.onclick = () => { presetGrid.querySelector('[aria-pressed]')?.removeAttribute('aria-pressed'); linked = !linked; syncStyle(getStudioDraft()); };
   function renderLooks() {
+    const selected = presetGrid.querySelector('[aria-pressed=true]')?.textContent;
     presetGrid.replaceChildren();
     for (const { name, style } of presets()) {
-      const button = h('button', 'lyp-look', name);
+      const button = h('button', 'lyp-look', themeSample(style), h('span', '', name));
       button.type = 'button';
-      button.style.setProperty('--tone', style.accent || '#fff');
-      button.style.setProperty('--base', style.bg === 'black' ? '#000' : style.bgColor1);
       button.onclick = () => {
         haptic();
         unlink();
         applyStyle(style);
         button.setAttribute('aria-pressed', 'true');
       };
+      if (!linked && button.textContent === selected) button.setAttribute('aria-pressed', 'true');
       presetGrid.append(button);
     }
   }
@@ -1549,8 +1622,8 @@ export function createLyricsCardStudio(ctx, getStudioDraft, { engines, waves, ef
   const wordsCard = h('div', 'lyc-card', wordEditorSec,
     h('div', 'lyp-empty lyp-words-hint', 'Choose lines or enter text in Lyrics first.'));
   const tools = [
-    ['Lyrics', pickerCard], ['Themes', themesCard], ['Words', wordsCard],
-    ['Type', typoCard], ['Scene', bgCard], ['Size', sizeCard],
+    ['Lyrics', pickerCard, 'scroll-text'], ['Themes', themesCard, 'palette'], ['Words', wordsCard, 'pen'],
+    ['Type', typoCard, 'type'], ['Scene', bgCard, 'image'], ['Size', sizeCard, 'app-window'],
   ];
   const controlsCol = h('div', 'lyp-controls-col', ...tools.map(([, panel]) => panel));
   const toolbar = h('div', 'lyp-toolbar');
@@ -1572,37 +1645,22 @@ export function createLyricsCardStudio(ctx, getStudioDraft, { engines, waves, ef
     });
     controlsCol.scrollTop = 0;
   }
-  tools.forEach(([name], i) => {
-    const b = h('button', '', name);
-    b.type = 'button';
+  tools.forEach(([name, , glyph], i) => {
+    const b = toolButton(name, glyph);
     b.onclick = () => { haptic(); showTool(i, tool === i && !controlsCol.hidden); };
     toolbar.append(b);
   });
   stageFrame.onclick = () => {
+    if (!emptyPreview.hidden && needsLyrics()) return;
     haptic();
     showTool(tool, !controlsCol.hidden);
   };
   stageFrame.onkeydown = e => {
-    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); showTool(tool, !controlsCol.hidden); }
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); stageFrame.click(); }
     if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') showTool(tool + (e.key === 'ArrowRight' ? 1 : -1));
   };
-  // Give sliders, text selections and vertical scrolling their native gestures.
-  let start;
-  root.addEventListener('touchstart', e => {
-    start = e.touches.length === 1 && !e.target.closest('input,textarea,select,.lyp-export-row')
-      ? e.touches[0] : null;
-  }, { passive: true });
-  root.addEventListener('touchcancel', () => { start = null; });
-  root.addEventListener('touchend', e => {
-    if (!start) return;
-    const dx = e.changedTouches[0].clientX - start.clientX;
-    const dy = e.changedTouches[0].clientY - start.clientY;
-    start = null;
-    if (Math.abs(dx) < 44 || Math.abs(dx) < Math.abs(dy) * 1.6) return;
-    if (e.cancelable) e.preventDefault();
-    showTool(tool + (dx < 0 ? 1 : -1));
-  }, { passive: false });
-  root.append(previewCard, h('div', 'lyp-dock', controlsCol, toolbar));
+  bindToolSwipe(root, delta => showTool(tool + delta));
+  root.append(previewCard, h('div', 'lyp-dock', dockHandle(root), controlsCol, toolbar));
   showTool(0);
 
   // --- Helpers ---
@@ -1826,7 +1884,7 @@ export function createLyricsCardStudio(ctx, getStudioDraft, { engines, waves, ef
     customTextarea.value = state.linesText;
     state.wordStyles = nextStyles;
     activeWord = null;
-    pickCount.textContent = ordered.length ? `${ordered.length} line${ordered.length === 1 ? '' : 's'} selected` : 'Tap lines to select';
+    pickCount.textContent = ordered.length ? `${ordered.length} line${ordered.length === 1 ? '' : 's'} selected` : 'Tap a line to select';
     paintWordEditor();
   }
 
@@ -1841,7 +1899,7 @@ export function createLyricsCardStudio(ctx, getStudioDraft, { engines, waves, ef
       return;
     }
     if (!songLines.length) {
-      linesList.append(h('div', 'lyp-empty', track?.title ? 'No synced/plain lyrics found for this track. Tap "Edit Text" to write your own!' : 'Play a song on your PC or tap "Edit Text" to create a custom lyrics pic.'));
+      linesList.append(h('div', 'lyp-empty', track?.title ? 'No synced/plain lyrics found for this track. Tap "Edit Text" to write your own!' : 'Play a song on your PC or choose Edit Text to write your own.'));
       return;
     }
     const ordered = [...selectedIdx].sort((a, b) => a - b);
@@ -1920,7 +1978,7 @@ export function createLyricsCardStudio(ctx, getStudioDraft, { engines, waves, ef
     state.wordStyles = {};
     activeWord = null;
     customTextarea.value = '';
-    pickCount.textContent = 'Tap lines to select';
+    pickCount.textContent = 'Tap a line to select';
     paintLinesList();
     paintWordEditor();
     scheduleRender();
@@ -2048,6 +2106,14 @@ export function createLyricsCardStudio(ctx, getStudioDraft, { engines, waves, ef
         previewCanvas.width = pw;
         previewCanvas.height = ph;
       }
+      const empty = !state.rest && !state.linesText.trim();
+      emptyPreview.hidden = !empty;
+      previewCanvas.hidden = empty;
+      stageFrame.setAttribute('aria-label', empty ? 'Add lyrics' : 'Toggle full preview');
+      for (const button of [shareBtn, copyBtn, saveBtn]) {
+        button.classList.toggle('needs-lyrics', empty);
+        button.title = empty ? 'Choose lyrics or enter text first' : '';
+      }
       renderLyricsCard(previewCanvas, state, assets, sz);
     });
   }
@@ -2079,7 +2145,15 @@ export function createLyricsCardStudio(ctx, getStudioDraft, { engines, waves, ef
   const isMobileTouch = () => /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || '')
     || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
+  function needsLyrics() {
+    if (state.rest || state.linesText.trim()) return false;
+    showTool(0);
+    if (customTextarea.hidden) editToggleBtn.click();
+    else customTextarea.focus();
+    return true;
+  }
   saveBtn.onclick = async () => {
+    if (needsLyrics()) return;
     haptic();
     saveBtn.disabled = true;
     setStatus('Rendering full resolution…');
@@ -2115,6 +2189,7 @@ export function createLyricsCardStudio(ctx, getStudioDraft, { engines, waves, ef
   };
 
   shareBtn.onclick = async () => {
+    if (needsLyrics()) return;
     haptic();
     shareBtn.disabled = true;
     setStatus('Preparing share…');
@@ -2147,6 +2222,7 @@ export function createLyricsCardStudio(ctx, getStudioDraft, { engines, waves, ef
   };
 
   copyBtn.onclick = async () => {
+    if (needsLyrics()) return;
     haptic();
     copyBtn.disabled = true;
     setStatus('Copying image…');

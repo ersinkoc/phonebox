@@ -4399,6 +4399,24 @@ export function reflowPage(pi) {
   }
 }
 
+// The browser panel has room for a persistent page switcher beside its device controls.
+function updatePanelTitle() {
+  if (!BROWSER || location.protocol !== 'https:' || window.top !== window || !pages[curPage]) return;
+  let button = $('pbPages');
+  if (!button) {
+    button = h('button', '', icon('app-window'), h('span'), icon('chevron-down'));
+    button.id = 'pbPages';
+    button.type = 'button';
+    button.setAttribute('aria-controls', 'overview');
+    button.onclick = openOverview;
+    document.body.append(button);
+  }
+  const title = pages[curPage].title || 'PhoneBox';
+  if (button.querySelector('span').textContent === title) return;
+  button.querySelector('span').textContent = title;
+  button.setAttribute('aria-label', title + ' · All pages');
+}
+
 export function updateDots() {
   $('dots').querySelectorAll('i').forEach((d, i) => d.classList.toggle('on', i === curPage));
   $('dots').querySelectorAll('.dot').forEach((d, i) => d.classList.toggle('on', i === curPage));
@@ -5015,6 +5033,14 @@ function renderAppVersion() {
 export function openOverview() {
   haptic();
   const ov = $('overview');
+  if (BROWSER && !$('pbOverviewClose')) {
+    const close = h('button', '', icon('circle-x'));
+    close.id = 'pbOverviewClose';
+    close.type = 'button';
+    close.setAttribute('aria-label', 'Close page overview');
+    // The overview already dismisses on click, including keyboard button activation.
+    ov.querySelector('.ov-head').append(close);
+  }
   const tile = (p, i) => {
     const g = designGrid(window.innerWidth, window.innerHeight, gridOptions());
     const map = h('div', 'ov-map', p.widgets.flatMap((w) => {
@@ -5028,6 +5054,7 @@ export function openOverview() {
     map.style.gridTemplateColumns = `repeat(${g.cols}, 1fr)`;
     map.style.gridTemplateRows = `repeat(${g.rows}, 1fr)`;
     const t = h('button', 'ov-tile' + (i === curPage ? ' on' : ''), map, h('div', 'ov-name', h('b', null, `${i + 1}`), rich(` ${p.icon || ''} ${p.title}`)));
+    if (i === curPage) t.setAttribute('aria-current', 'page');
     t.addEventListener('click', (e) => { e.stopPropagation(); haptic(); closeOverview(); goPage(i, true); });
     return t;
   };
@@ -5055,6 +5082,7 @@ export function openOverview() {
   renderOverviewPcs();
   $('ovGrid').style.setProperty('--n', Math.min(4, Math.ceil(Math.sqrt(mainCount * 1.6))));
   ov.hidden = false;
+  if (BROWSER) $('ovGrid').querySelector('.on')?.scrollIntoView({ block: 'nearest' });
 }
 window.openOverview = openOverview;
 
@@ -5189,6 +5217,7 @@ function showPageBar() {
   pageBarTimer = setTimeout(close, 5000);
 }
 export function applyPageBar() {
+  updatePanelTitle();
   document.body.classList.toggle("lyrics-only", !!pages[curPage]?.widgets?.some(w => w.type === "lyrics" && w.options?.wallpaperOnly));
   const mode = pageBarMode();
   let side = pageBarSide(), edge = controlsSide();

@@ -1,7 +1,7 @@
 /* Hybrid Lyrics Studio: true edge-to-edge fullscreen Android stage + scrollable PWA Studio Controller with Live Preview, Lyrics Pic Studio & Apply. */
-import { API, api, h, haptic, media, mediaPosMs } from '../main.js';
+import { API, api, h, haptic, icon, media, mediaPosMs } from '../main.js';
 import { instrumentalGap, breakContext } from './lyric-breaks.js';
-import { createLyricsCardStudio } from './lyrics-card.js';
+import { createLyricsCardStudio, bindToolSwipe, toolButton, themeSample, dockHandle } from './lyrics-card.js';
 
 const TEXT_ENGINES = ['classic', 'focus', 'brat', 'karaoke', 'cinema', 'typewriter', 'sing', 'neon', 'poster', 'flash', 'vinyl', 'thread'];
 const KINETIC_STYLES = ['karaoke', 'cinema', 'typewriter', 'sing', 'neon', 'poster', 'flash', 'vinyl', 'thread'];
@@ -620,6 +620,7 @@ export function createPwaLyricsController(box, ctx, createStandard, createBrat) 
   const artImg = document.createElement('img');
   artImg.className = 'lyc-art';
   artImg.alt = '';
+  artImg.hidden = true;
   artImg.onerror = () => { artImg.hidden = true; };
   const trackTitle = h('div', 'lyc-title', 'Nothing playing');
   const trackArtist = h('div', 'lyc-artist', 'Play a song on your PC');
@@ -637,7 +638,7 @@ export function createPwaLyricsController(box, ctx, createStandard, createBrat) 
   };
   const playBtn = mkMediaBtn('Play / Pause', 'playpause', '<polygon points="6 4 20 12 6 20 6 4"/>');
   const mediaBar = h('div', 'lyc-now',
-    h('div', 'lyc-art-wrap', artImg),
+    h('div', 'lyc-art-wrap', icon('music-2'), artImg),
     h('div', 'lyc-meta', trackTitle, trackArtist),
     h('div', 'lyc-mbtns',
       mkMediaBtn('Previous', 'prev', '<polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="19" x2="5" y2="5"/>'),
@@ -826,6 +827,7 @@ export function createPwaLyricsController(box, ctx, createStandard, createBrat) 
   lockBtn.className = 'lyc-act';
   const paintLockBtn = () => {
     lockBtn.classList.toggle('on', locked);
+    lockBtn.setAttribute('aria-pressed', String(locked));
     lockBtn.innerHTML = locked
       ? '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Nav Locked</span>'
       : '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-1.9"/></svg><span>Lock & Hide Nav</span>';
@@ -842,7 +844,9 @@ export function createPwaLyricsController(box, ctx, createStandard, createBrat) 
   };
 
   const applyRow = h('div', 'lyc-apply-row', applyBtn, resetBtn);
-  const actionsBar = h('div', 'lyc-acts', openAndroidBtn, lockBtn);
+  openAndroidBtn.title = 'Open on Android';
+  lockBtn.title = 'Toggle Android navigation lock';
+  applyRow.append(openAndroidBtn, lockBtn);
   const previewCard = h('div', 'lyc-pv-wrap', pvScreen, applyRow, statusEl);
 
   const setDraft = (patch) => {
@@ -897,32 +901,36 @@ export function createPwaLyricsController(box, ctx, createStandard, createBrat) 
 
   // 3. Creative Mode Presets (categorized + My Saved Custom Presets + Share Code)
   const COMBOS = [
-    { name: '🎤 Karaoke Stage', cat: 'stage', patch: { textStyle: 'karaoke', bg: 'spotlight', bgColor1: '#2b0f3f', bgColor2: '#ff2fb3', font: 'display', textCase: 'upper', textFx: 'solid', accent: '#ff4fd8', glow: 80, fx: 'sparkle', dim: 30, fontScale: 110, align: 'center', showProgress: true, waveStyle: 'equalizer', waveColor: '#ff4fd8' } },
-    { name: '🎬 Cinema Scope', cat: 'stage', patch: { textStyle: 'cinema', bg: 'black', font: 'serif', textCase: 'normal', textFx: 'solid', accent: '#ffe9b0', glow: 25, fx: 'vignette', dim: 0, showHeader: false, showSideArt: false, align: 'center', showProgress: false } },
-    { name: '📼 Lo-Fi VHS', cat: 'retro', patch: { textStyle: 'typewriter', bg: 'ambient', font: 'mono', textCase: 'upper', textFx: 'solid', accent: '#7df9ff', glow: 55, fx: 'vhs', dim: 55, align: 'left', speed: 'slow', showProgress: true } },
-    { name: '⚡ Neon Club', cat: 'kinetic', patch: { textStyle: 'neon', bg: 'mesh', bgColor1: '#1a093b', bgColor2: '#e11d98', font: 'sans', textCase: 'normal', textFx: 'solid', accent: '#ff4fd8', glow: 85, fx: 'grid', dim: 30, speed: 'medium', waveStyle: 'equalizer', waveColor: '#7df9ff' } },
-    { name: '💿 Vinyl Lounge', cat: 'retro', patch: { textStyle: 'vinyl', bg: 'ambient', font: 'serif', textCase: 'normal', textFx: 'solid', accent: '#ffd6a5', glow: 20, fx: 'grain', dim: 50, speed: 'slow', showSideArt: false, showProgress: true } },
-    { name: '💬 Text Thread', cat: 'kinetic', patch: { textStyle: 'thread', bg: 'mesh', bgColor1: '#0f2933', bgColor2: '#1d4d59', font: 'rounded', textCase: 'normal', textFx: 'solid', accent: '#a5ead7', glow: 15, fx: 'none', dim: 25, showHeader: false } },
-    { name: '🗞️ Swiss Poster', cat: 'kinetic', patch: { textStyle: 'poster', bg: 'black', font: 'condensed', textCase: 'upper', textFx: 'solid', accent: '#fde047', glow: 20, fx: 'prism', dim: 0, showHeader: false } },
-    { name: '💥 Flash Hype', cat: 'kinetic', patch: { textStyle: 'flash', bg: 'spotlight', bgColor1: '#3b0a2a', bgColor2: '#f97316', font: 'display', textCase: 'upper', textFx: 'shadow3d', accent: '#ff8a5c', glow: 65, fx: 'none', speed: 'fast', dim: 25 } },
-    { name: '🍏 Brat × Canvas', cat: 'stage', patch: { textStyle: 'brat', bg: 'canvas', canvasLayout: 'drift', font: 'condensed', textCase: 'lower', textFx: 'solid', accent: '#8ace00', glow: 35, fx: 'grain', showSideArt: false, dim: 40, speed: 'medium', showHeader: false } },
-    { name: '🌧️ Rainy Window', cat: 'stage', patch: { textStyle: 'sing', bg: 'ambient', font: 'serif', textCase: 'normal', textFx: 'solid', accent: '#93c5fd', glow: 30, fx: 'rain', dim: 48, speed: 'slow', showSideArt: true, showProgress: true } },
-    { name: '🌌 Aurora Dream', cat: 'minimal', patch: { textStyle: 'focus', bg: 'gradient', bgColor1: '#091e2c', bgColor2: '#2d1654', font: 'rounded', textCase: 'normal', textFx: 'pill', accent: '#a5ead7', glow: 50, fx: 'aurora', dim: 25, speed: 'slow', showProgress: true, waveStyle: 'orbit', waveColor: '#a5ead7' } },
-    { name: '✍️ Handwritten', cat: 'retro', patch: { textStyle: 'classic', bg: 'wallpaper', font: 'hand', textCase: 'normal', textFx: 'solid', accent: '#ffd6a5', glow: 20, fx: 'grain', dim: 35, align: 'left' } },
-    { name: '🎞️ 3-Photo Triptych', cat: 'stage', patch: { textStyle: 'classic', bg: 'canvas', canvasLayout: 'triptych', font: 'sans', textCase: 'normal', textFx: 'pill', accent: '#ffffff', glow: 15, fx: 'prism', showSideArt: false, dim: 35, speed: 'slow', showHeader: true, showProgress: true } },
-    { name: '🎥 Video × 3 Side', cat: 'stage', patch: { textStyle: 'classic', bg: 'video', canvasLayout: 'triptych', font: 'sans', textCase: 'normal', textFx: 'solid', accent: '', glow: 0, fx: 'none', showSideArt: false, dim: 35, speed: 'medium', showHeader: true } },
-    { name: '🖤 Pure OLED', cat: 'minimal', patch: { textStyle: 'classic', bg: 'black', font: 'sans', textCase: 'normal', textFx: 'solid', accent: '', glow: 0, fx: 'none', showSideArt: false, dim: 0, showHeader: true } },
+    { name: 'Karaoke Stage', cat: 'stage', patch: { textStyle: 'karaoke', bg: 'spotlight', bgColor1: '#2b0f3f', bgColor2: '#ff2fb3', font: 'display', textCase: 'upper', textFx: 'solid', accent: '#ff4fd8', glow: 80, fx: 'sparkle', dim: 30, fontScale: 110, align: 'center', showProgress: true, waveStyle: 'equalizer', waveColor: '#ff4fd8' } },
+    { name: 'Cinema Scope', cat: 'stage', patch: { textStyle: 'cinema', bg: 'black', font: 'serif', textCase: 'normal', textFx: 'solid', accent: '#ffe9b0', glow: 25, fx: 'vignette', dim: 0, showHeader: false, showSideArt: false, align: 'center', showProgress: false } },
+    { name: 'Lo-Fi VHS', cat: 'retro', patch: { textStyle: 'typewriter', bg: 'ambient', font: 'mono', textCase: 'upper', textFx: 'solid', accent: '#7df9ff', glow: 55, fx: 'vhs', dim: 55, align: 'left', speed: 'slow', showProgress: true } },
+    { name: 'Neon Club', cat: 'kinetic', patch: { textStyle: 'neon', bg: 'mesh', bgColor1: '#1a093b', bgColor2: '#e11d98', font: 'sans', textCase: 'normal', textFx: 'solid', accent: '#ff4fd8', glow: 85, fx: 'grid', dim: 30, speed: 'medium', waveStyle: 'equalizer', waveColor: '#7df9ff' } },
+    { name: 'Vinyl Lounge', cat: 'retro', patch: { textStyle: 'vinyl', bg: 'ambient', font: 'serif', textCase: 'normal', textFx: 'solid', accent: '#ffd6a5', glow: 20, fx: 'grain', dim: 50, speed: 'slow', showSideArt: false, showProgress: true } },
+    { name: 'Text Thread', cat: 'kinetic', patch: { textStyle: 'thread', bg: 'mesh', bgColor1: '#0f2933', bgColor2: '#1d4d59', font: 'rounded', textCase: 'normal', textFx: 'solid', accent: '#a5ead7', glow: 15, fx: 'none', dim: 25, showHeader: false } },
+    { name: 'Swiss Poster', cat: 'kinetic', patch: { textStyle: 'poster', bg: 'black', font: 'condensed', textCase: 'upper', textFx: 'solid', accent: '#fde047', glow: 20, fx: 'prism', dim: 0, showHeader: false } },
+    { name: 'Flash Hype', cat: 'kinetic', patch: { textStyle: 'flash', bg: 'spotlight', bgColor1: '#3b0a2a', bgColor2: '#f97316', font: 'display', textCase: 'upper', textFx: 'shadow3d', accent: '#ff8a5c', glow: 65, fx: 'none', speed: 'fast', dim: 25 } },
+    { name: 'Brat × Canvas', cat: 'stage', patch: { textStyle: 'brat', bg: 'canvas', canvasLayout: 'drift', font: 'condensed', textCase: 'lower', textFx: 'solid', accent: '#8ace00', glow: 35, fx: 'grain', showSideArt: false, dim: 40, speed: 'medium', showHeader: false } },
+    { name: 'Rainy Window', cat: 'stage', patch: { textStyle: 'sing', bg: 'ambient', font: 'serif', textCase: 'normal', textFx: 'solid', accent: '#93c5fd', glow: 30, fx: 'rain', dim: 48, speed: 'slow', showSideArt: true, showProgress: true } },
+    { name: 'Aurora Dream', cat: 'minimal', patch: { textStyle: 'focus', bg: 'gradient', bgColor1: '#091e2c', bgColor2: '#2d1654', font: 'rounded', textCase: 'normal', textFx: 'pill', accent: '#a5ead7', glow: 50, fx: 'aurora', dim: 25, speed: 'slow', showProgress: true, waveStyle: 'orbit', waveColor: '#a5ead7' } },
+    { name: 'Handwritten', cat: 'retro', patch: { textStyle: 'classic', bg: 'wallpaper', font: 'hand', textCase: 'normal', textFx: 'solid', accent: '#ffd6a5', glow: 20, fx: 'grain', dim: 35, align: 'left' } },
+    { name: '3-Photo Triptych', cat: 'stage', patch: { textStyle: 'classic', bg: 'canvas', canvasLayout: 'triptych', font: 'sans', textCase: 'normal', textFx: 'pill', accent: '#ffffff', glow: 15, fx: 'prism', showSideArt: false, dim: 35, speed: 'slow', showHeader: true, showProgress: true } },
+    { name: 'Video × 3 Side', cat: 'stage', patch: { textStyle: 'classic', bg: 'video', canvasLayout: 'triptych', font: 'sans', textCase: 'normal', textFx: 'solid', accent: '', glow: 0, fx: 'none', showSideArt: false, dim: 35, speed: 'medium', showHeader: true } },
+    { name: 'Pure OLED', cat: 'minimal', patch: { textStyle: 'classic', bg: 'black', font: 'sans', textCase: 'normal', textFx: 'solid', accent: '', glow: 0, fx: 'none', showSideArt: false, dim: 0, showHeader: true } },
   ];
   let presetCat = 'all';
   let customPresets = loadCustomPresets();
   const catBtns = [];
-  const catBar = h('div', 'lyc-cat-bar', ...[['all', 'All'], ['stage', 'Stage'], ['kinetic', 'Kinetic'], ['retro', 'Retro'], ['minimal', 'Minimal'], ['mine', 'My Saved']].map(([id, lbl]) => {
+  const catBar = h('div', 'lyc-cat-bar', ...[['all', 'All'], ['stage', 'Stage'], ['kinetic', 'Kinetic'], ['retro', 'Retro'], ['minimal', 'Minimal'], ['mine', 'Saved']].map(([id, lbl]) => {
     const b = h('button', 'lyc-cat' + (id === 'all' ? ' on' : ''), lbl);
     b.type = 'button';
+    b.setAttribute('aria-pressed', String(id === presetCat));
     b.onclick = () => {
       haptic();
       presetCat = id;
-      for (const x of catBtns) x.b.classList.toggle('on', x.id === id);
+      for (const x of catBtns) {
+        x.b.classList.toggle('on', x.id === id);
+        x.b.setAttribute('aria-pressed', String(x.id === id));
+      }
       renderPresetsGrid();
     };
     catBtns.push({ id, b });
@@ -933,13 +941,7 @@ export function createPwaLyricsController(box, ctx, createStandard, createBrat) 
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'lyc-combo';
-    const mini = h('span', 'lyc-mini pv-bg-' + c.patch.bg + ' viz-' + c.patch.textStyle,
-      c.patch.textStyle === 'brat' ? 'POP' : c.patch.textStyle === 'neon' ? 'NEON' : c.patch.textStyle === 'flash' ? 'BAM' : [h('i'), h('b'), h('i')]);
-    if (c.patch.bgColor1) mini.style.setProperty('--ly-bg1', c.patch.bgColor1);
-    if (c.patch.bgColor2) mini.style.setProperty('--ly-bg2', c.patch.bgColor2);
-    if (c.patch.accent) mini.style.setProperty('--ly-accent', c.patch.accent);
-    mini.setAttribute('aria-hidden', 'true');
-    b.append(mini, c.name);
+    b.append(themeSample(normalizeStudio(c.patch)), h('span', '', c.name));
     b.onclick = () => { haptic(); setDraft(c.patch); };
     return { b, match: c.patch, cat: c.cat };
   });
@@ -969,10 +971,7 @@ export function createPwaLyricsController(box, ctx, createStandard, createBrat) 
         b.type = 'button';
         b.className = 'lyc-combo lyc-combo-custom';
         const p = normalizeStudio(cp.patch);
-        const mini = h('span', 'lyc-mini pv-bg-' + p.bg + ' viz-' + p.textStyle, [h('i'), h('b'), h('i')]);
-        mini.style.setProperty('--ly-bg1', p.bgColor1);
-        mini.style.setProperty('--ly-bg2', p.bgColor2);
-        if (p.accent) mini.style.setProperty('--ly-accent', p.accent);
+        const mini = themeSample(p);
         const del = h('span', 'lyc-combo-del', '×');
         del.title = 'Delete custom preset';
         del.onclick = (e) => {
@@ -987,7 +986,7 @@ export function createPwaLyricsController(box, ctx, createStandard, createBrat) 
         combosGrid.append(b);
       });
       if (presetCat === 'mine' && !customPresets.length) {
-        combosGrid.append(h('div', 'lyc-empty-presets', 'No saved custom modes yet. Style your stage below and tap ★ Save!'));
+        combosGrid.append(h('div', 'lyc-empty-presets', 'Name your current theme below, then tap Save.'));
       }
     }
     if (presetCat !== 'mine') {
@@ -1037,7 +1036,7 @@ export function createPwaLyricsController(box, ctx, createStandard, createBrat) 
   renderPresetsGrid();
 
   const comboCard = h('div', 'lyc-card',
-    h('div', 'lyc-sec-head', h('span', '', 'Modes & Presets'), h('small', '', '15 curated · save your own')),
+    h('div', 'lyc-sec-head', h('span', '', 'Themes'), h('small', '', 'Live preview')),
     catBar,
     combosGrid,
     savePresetRow,
@@ -1139,10 +1138,11 @@ export function createPwaLyricsController(box, ctx, createStandard, createBrat) 
     bgPaletteRow,
     h('div', 'lyc-color-pair', bgColor1Inp, bgColor2Inp));
 
-  const mixCard = h('div', 'lyc-card',
-    h('div', 'lyc-sec-head', h('span', '', 'Text Engine'), h('small', '', '12 live kinetic engines')),
-    textGrid,
-    h('div', 'lyc-sec-head', h('span', '', 'Background Layer'), h('small', '', 'Fullscreen edge-to-edge')),
+  const textCard = h('div', 'lyc-card',
+    h('div', 'lyc-sec-head', h('span', '', 'Lyric style'), h('small', '', 'How lines appear')),
+    textGrid);
+  const sceneCard = h('div', 'lyc-card',
+    h('div', 'lyc-sec-head', h('span', '', 'Background')),
     bgGrid,
     bgColorsRow,
     h('small', 'lyc-video-info', 'Auto Video shares the current Spotify track ID with spotify-canva.vercel.app to find its Canvas. If unavailable, you see the cover.'),
@@ -1424,9 +1424,36 @@ export function createPwaLyricsController(box, ctx, createStandard, createBrat) 
   picTabBtn.className = 'lyc-tab';
   picTabBtn.innerHTML = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg><span>Lyrics Pic</span>';
   const tabBar = h('div', 'lyc-tabs', stageTabBtn, picTabBtn);
+  stageTabBtn.setAttribute('aria-pressed', 'true');
+  picTabBtn.setAttribute('aria-pressed', 'false');
 
-  const stageControls = h('div', 'lyc-controls-col', actionsBar, comboCard, mixCard, labCard, waveCard, canvasBox, tuneCard, fileInput);
-  const stagePane = h('div', 'lyc-pane', previewCard, stageControls);
+  const stageTools = [
+    ['Themes', 'palette', comboCard], ['Lyrics', 'scroll-text', textCard],
+    ['Scene', 'image', h('div', 'lyc-scenes', sceneCard, canvasBox, fileInput)],
+    ['Style', 'brush', labCard], ['Breaks', 'music-2', waveCard], ['Adjust', 'sliders-horizontal', tuneCard],
+  ];
+  const stageControls = h('div', 'lyc-controls-col', ...stageTools.map(([, , card]) => card));
+  const stageBar = h('div', 'lyp-toolbar lyc-tools');
+  stageBar.setAttribute('role', 'group');
+  stageBar.setAttribute('aria-label', 'Live stage tools');
+  const stagePane = h('div', 'lyc-pane', previewCard);
+  stagePane.append(h('div', 'lyc-dock', dockHandle(stagePane), stageControls, stageBar));
+  let stageTool = 0;
+  function selectStageTool(index) {
+    stageTool = (index + stageTools.length) % stageTools.length;
+    stageTools.forEach(([, , card], i) => {
+      card.hidden = i !== stageTool;
+      stageBar.children[i].setAttribute('aria-pressed', String(i === stageTool));
+    });
+    stageControls.scrollTop = 0;
+  }
+  stageTools.forEach(([name, glyph], i) => {
+    const button = toolButton(name, glyph);
+    button.onclick = () => { haptic(); selectStageTool(i); };
+    stageBar.append(button);
+  });
+  selectStageTool(0);
+  bindToolSwipe(stagePane, delta => { if (!viewer) selectStageTool(stageTool + delta); });
   const picStudio = createLyricsCardStudio(ctx, () => draft, {
     engines: TEXT_ENGINES, waves: WAVE_STYLES, effects: SCREEN_FXS, textEffects: TEXT_FXS,
     presets: () => [...customPresets, ...COMBOS].map(({ name, patch }) => ({
@@ -1581,7 +1608,7 @@ export function createPwaLyricsController(box, ctx, createStandard, createBrat) 
       }
     });
 
-    pvHeader.hidden = !st.showHeader || !!st.showSideArt || st.textStyle === 'cinema';
+    pvHeader.hidden = !media?.title || !st.showHeader || !!st.showSideArt || st.textStyle === 'cinema';
     pvHeadTxt.textContent = `${media?.title || 'Song Title'} · ${media?.artist || 'Artist'}`;
     if (coverUrl) {
       if (pvHeadArt.dataset.src !== coverUrl) { pvHeadArt.dataset.src = coverUrl; pvHeadArt.src = coverUrl; }
@@ -1590,16 +1617,16 @@ export function createPwaLyricsController(box, ctx, createStandard, createBrat) 
       pvHeadArt.hidden = true;
     }
 
-    const lineTitle = escHtml(media?.title || 'Every word lights in sync');
-    const lineSub = escHtml(media?.artist ? `Sung by ${media.artist}` : 'Next line');
-    const wordsArr = (media?.title || 'Every word lights in sync').split(/\s+/).filter(Boolean);
+    const lineTitle = escHtml(media?.title || 'Your lyrics in sync');
+    const lineSub = escHtml(media?.artist || 'Play a song to begin');
+    const wordsArr = (media?.title || 'Your lyrics in sync').split(/\s+/).filter(Boolean);
     const firstWord = escHtml(wordsArr[0] || 'SYNC');
     const halfA = escHtml(wordsArr.slice(0, Math.max(1, Math.ceil(wordsArr.length / 2))).join(' '));
     const halfB = escHtml(wordsArr.slice(Math.max(1, Math.ceil(wordsArr.length / 2))).join(' ') || 'in sync');
     if (st.textStyle === 'brat') {
       pvLines.innerHTML = `<div class="pv-brat pv-now">${escHtml(wordsArr.slice(0, 4).join(' '))}</div>`;
     } else if (st.textStyle === 'karaoke') {
-      pvLines.innerHTML = `<div class="pv-dim">Previous verse</div><div class="pv-now pv-ka"><span class="pv-ka-lit">${halfA}</span> <span class="pv-ka-rest">${halfB}</span></div><div class="pv-ka-next"><em>NEXT</em> ${lineSub}</div>`;
+      pvLines.innerHTML = `<div class="pv-dim">Live preview</div><div class="pv-now pv-ka"><span class="pv-ka-lit">${halfA}</span> <span class="pv-ka-rest">${halfB}</span></div><div class="pv-ka-next"><em>NEXT</em> ${lineSub}</div>`;
     } else if (st.textStyle === 'cinema') {
       pvLines.innerHTML = `<div class="pv-ci-bar top"></div><div class="pv-ci-mid"><div class="pv-now">${lineTitle}</div></div><div class="pv-ci-bar bot"><span>SCENE 04</span><span>01:24</span></div>`;
     } else if (st.textStyle === 'typewriter') {
@@ -1613,13 +1640,13 @@ export function createPwaLyricsController(box, ctx, createStandard, createBrat) 
     } else if (st.textStyle === 'vinyl') {
       pvLines.innerHTML = `<div class="pv-vinyl"><span class="pv-disc"></span><div class="pv-vtxt"><div class="pv-now">${lineTitle}</div><div class="pv-dim">${lineSub}</div></div></div>`;
     } else if (st.textStyle === 'thread') {
-      pvLines.innerHTML = `<div class="pv-th"><span class="pv-bub l">Previous line</span><span class="pv-bub r pv-now">${lineTitle}</span></div>`;
+      pvLines.innerHTML = `<div class="pv-th"><span class="pv-bub l">Live preview</span><span class="pv-bub r pv-now">${lineTitle}</span></div>`;
     } else if (st.textStyle === 'sing') {
-      pvLines.innerHTML = `<div class="pv-dim">Previous line</div><div class="pv-now pv-sing">${halfA} <span>${halfB}</span></div><div class="pv-dim">${lineSub}</div>`;
+      pvLines.innerHTML = `<div class="pv-dim">Live preview</div><div class="pv-now pv-sing">${halfA} <span>${halfB}</span></div><div class="pv-dim">${lineSub}</div>`;
     } else if (st.textStyle === 'focus') {
       pvLines.innerHTML = `<div class="pv-now">${lineTitle}</div><div class="pv-dim">${lineSub}</div>`;
     } else {
-      pvLines.innerHTML = `<div class="pv-dim">Previous line</div><div class="pv-now">${lineTitle}</div><div class="pv-dim">${lineSub}</div>`;
+      pvLines.innerHTML = `<div class="pv-dim">Live preview</div><div class="pv-now">${lineTitle}</div><div class="pv-dim">${lineSub}</div>`;
     }
 
     // Update Background button mini thumbnails & 3-Photo Slots
