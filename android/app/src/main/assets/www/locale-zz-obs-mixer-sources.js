@@ -2,7 +2,6 @@
 // PhoneBox interface translations for choosing which OBS mixer sources to show (#2685).
 // Loads after locale-zz-night.js and uses its deep merge (check-release.py parses the literal below).
 window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData || {}, {
-  "en": {"catalog":{"Sources to show (one name per line; empty = all)":"Sources to show (one name per line; empty = all)"},"panel":{"None of the chosen OBS inputs are available":"None of the chosen OBS inputs are available"}},
   "tr": {"catalog":{"Sources to show (one name per line; empty = all)":"Gösterilecek kaynaklar (her satıra bir ad; boş = tümü)"},"panel":{"None of the chosen OBS inputs are available":"Seçilen OBS girişlerinin hiçbiri yok"}},
   "de": {"catalog":{"Sources to show (one name per line; empty = all)":"Anzuzeigende Quellen (ein Name pro Zeile; leer = alle)"},"panel":{"None of the chosen OBS inputs are available":"Keine der gewählten OBS-Eingänge ist verfügbar"}},
   "fr": {"catalog":{"Sources to show (one name per line; empty = all)":"Sources à afficher (un nom par ligne ; vide = toutes)"},"panel":{"None of the chosen OBS inputs are available":"Aucune des entrées OBS choisies n'est disponible"}},
