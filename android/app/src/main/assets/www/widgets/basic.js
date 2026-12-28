@@ -3478,6 +3478,7 @@ function linkYouTubeVideo(row, id) {
   row.setAttribute('role', 'button');
   row.tabIndex = 0;
   row.classList.add('push-video');
+  row.dataset.videoId = id;
   const open = (event) => {
     if (!event.isTrusted) return;
     haptic();
@@ -3525,12 +3526,14 @@ W.push = {
         body = h('div', 'push-list', items.slice(0, 30).map((x) => {
           if (x && typeof x === 'object') {
             const li = h('div', 'pl-i', h('span', 'pl-l', x.label ?? x.title ?? x.name ?? ''), h('span', 'pl-v', fmtValue(x.value ?? x.status ?? '')));
-            linkYouTubeVideo(li, x.youtubeVideoId);
+            linkYouTubeVideo(li, v.items ? x.youtubeVideoId : item?.data?.youtubeVideoId);
             const lc = LEVEL_COLOR[x.level || levelOf({ value: x.value ?? x.status })];
             if (lc) li.style.setProperty('--lc', lc);
             return li;
           }
-          return h('div', 'pl-i', h('span', 'pl-l', fmtValue(x)));
+          const li = h('div', 'pl-i', h('span', 'pl-l', fmtValue(x)));
+          if (!v.items) linkYouTubeVideo(li, item?.data?.youtubeVideoId);
+          return li;
         }));
       } else if (style === 'gauge') {
         const min = v.min ?? (typeof o.min === 'number' ? o.min : 0), max = v.max ?? (typeof o.max === 'number' ? o.max : 100);
@@ -3550,7 +3553,15 @@ W.push = {
       }
       if (style !== 'list') linkYouTubeVideo(body, item?.data?.youtubeVideoId);
       box.className = box.className.replace(/\bps-\w+/g, '') + ' ps-' + style;
+      // Follow the focused video across refreshes and reordering, never a different video in its slot.
+      const active = document.activeElement;
+      const videoId = box.contains(active) && active?.dataset?.videoId;
       box.replaceChildren(title, body);
+      if (videoId) {
+        const target = body.dataset.videoId === videoId ? body
+          : Array.from(body.querySelectorAll('.push-video')).find((row) => row.dataset.videoId === videoId);
+        target?.focus({ preventScroll: true });
+      }
     };
     return { update: render };
   },
