@@ -112,6 +112,17 @@ input.deck-mic-big-slider::-moz-range-track{width:8px}input.deck-mic-big-slider:
 .deck-inline-sources{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px;flex:none;max-width:100%;margin-inline-start:auto}
 .deck-inline-sources>.deck-button{flex:none;min-width:36px;min-height:32px;padding:0 4px;font-size:12px;font-weight:700}
 .w-media-remote:has(>.deck-media-header){gap:3px}
+.w-media-remote.with-progress{gap:3px}
+.deck-progress:not([hidden]){display:flex;align-items:center;gap:10px;flex:none;direction:ltr}
+.deck-progress>.deck-slider{flex:1;width:0;margin:0;touch-action:none}
+.deck-progress>.deck-value{font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--muted)}
+@container (max-height:135px){
+  .with-progress>.deck-caption{display:none}
+  .with-progress>.deck-toolbar>.deck-button{min-height:26px;padding-block-start:0;padding-block-end:0}
+  .with-progress>.deck-track{font-size:13px}
+}
+@container (max-width:180px){.deck-progress>.deck-value{display:none}}
+@container (max-height:95px){.with-progress>.deck-progress{display:none}}
 @container (max-width:150px){
   .deck-media-header>.w-title{display:none}
   .deck-inline-sources>.deck-button{min-width:30px;min-height:24px}

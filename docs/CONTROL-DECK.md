@@ -57,6 +57,11 @@ preview data and catalog entries do not replace those checks.
 In the Media remote widget options, turn on **Hide widget title** to make more room for the track and playback controls.
 With no source selected, the remote follows the session that is playing, and stays on it when it is paused. A manually selected source takes precedence while available. A pinned remote stays on its player.
 
+Turn on **Playback position** in Media remote to see progress for tracks with a known duration.
+Drag the slider or use the arrow keys to seek in five-second steps when the player allows it.
+Narrow widgets omit the times and very short widgets
+keep the playback buttons in place of the bar.
+
 Turn on **Show media sources** in the Media remote widget options to put a source picker in its header.
 It shares the standalone **Media sources** selection. Tapping a badge selects a player. Playback continues in its current state. The picker hides for a pinned player or when fewer than two players are available.
 The Control Deck lists only one current player on Linux and macOS, so the picker currently appears only on Windows.
