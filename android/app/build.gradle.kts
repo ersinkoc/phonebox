@@ -55,7 +55,7 @@ android {
 
     // The same app twice, with the same package name and signing key, so one installs over the other and the pairing stays.
     // "github" is the APK of the releases and the default. "play" is for Google Play, which doesn't allow an app to update
-    // itself: it has no AppUpdate and no REQUEST_INSTALL_PACKAGES (both live in src/github).
+    // itself: it has no AppUpdate and no REQUEST_INSTALL_PACKAGES, and it does without READ_CONTACTS (all three live in src/github).
     flavorDimensions += "store"
     productFlavors {
         create("github") {

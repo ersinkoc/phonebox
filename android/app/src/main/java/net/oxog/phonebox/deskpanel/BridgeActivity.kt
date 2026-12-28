@@ -280,9 +280,10 @@ class BridgeActivity : Activity() {
     /**
      * With notifications on, Android's own question about Contacts, once: a ringing call then shows the contact's name on the Mac.
      * Only on phones whose calls need the lookup; the others never read Contacts, so they are not asked for them.
+     * The app from Google Play has no Contacts permission: there the Mac shows the number.
      */
     private fun askForContactsOnce() {
-        if (!NotificationFilter.looksUpCallers(Build.MANUFACTURER)) return
+        if (BuildConfig.FROM_PLAY || !NotificationFilter.looksUpCallers(Build.MANUFACTURER)) return
         if (Build.VERSION.SDK_INT < 23 || !BridgePrefs.notificationsEnabled(this) || ContactNames.allowed(this) || BridgePrefs.askedContacts(this)) return
         BridgePrefs.setAskedContacts(this)
         requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), 2)

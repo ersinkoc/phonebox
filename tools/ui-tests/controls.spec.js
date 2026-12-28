@@ -494,13 +494,15 @@ test('Playback position follows the player after a seek while the slider still h
 });
 
 test('Media remote artwork follows the chosen source and clears when it has no cover', async ({ page }) => {
-  await show(page, 'media-remote', { showSources: true, showArtwork: true }, { w: 6, h: 4 });
+  await show(page, 'media-remote', { showSources: true, showArtwork: true, showProgress: true }, { w: 6, h: 4 });
   const remote = page.locator('.w-media-remote');
   const cover = remote.locator('.deck-cover-row img');
   await expect(cover).toBeVisible();
+  await expect(remote.getByRole('slider')).toBeInViewport({ ratio: 1 });
   await remote.getByRole('button', { name: 'Browser' }).click();
   await expect(remote.locator('.deck-track')).toHaveText('Engineering session');
   await expect(cover).toHaveCount(0);
+  await expect(remote.getByRole('slider')).toBeEnabled();
   await remote.getByRole('button', { name: 'Spotify' }).click();
   await expect(cover).toBeVisible();
   await expect(remote.locator('.deck-toolbar button')).toHaveCount(3);
@@ -1623,4 +1625,106 @@ test.describe('power buttons under a finger', () => {
     await expect.poll(fired, { timeout: 5000 }).toEqual(['power shutdown']);
     await finger('touchEnd');
   });
+});
+
+test('Media remote playback position is opt-in and seeks the selected player', async ({ page }) => {
+  await show(page, 'media-remote', { player: 'browser' }, { w: 6, h: 3 });
+  const remote = page.locator('.w-media-remote');
+  await expect(remote.locator('.deck-track')).toHaveText('Engineering session');
+  await expect(remote.getByRole('slider')).toHaveCount(0);
+  await page.goto('/settings/#pages');
+  await page.waitForFunction(() => cfg?.pages?.[0]?.id === 'controls');
+  await page.evaluate(() => { selWidget = 0; renderInspector(); });
+  const option = page.locator('#inspector label', { hasText: 'Playback position' }).locator('input');
+  await expect(option).not.toBeChecked();
+  await option.check();
+  await page.locator('#save').click();
+  await expect(page.locator('#toast')).toHaveText(/^Saved/);
+  await page.goto('/panel/');
+  const slider = remote.getByRole('slider', { name: 'Playback position' });
+  await expect(slider).toHaveAttribute('aria-valuetext', '0:10 / 10:00');
+  await slider.press('ArrowRight');
+  await expect.poll(() => page.evaluate(async () =>
+    (await (await fetch('/agent/api/controls/state')).json()).media.find(p => p.id === 'browser').position
+  )).toBe(15000);
+  await slider.click();
+  await expect.poll(() => page.evaluate(async () =>
+    (await (await fetch('/agent/api/controls/state')).json()).media.find(p => p.id === 'browser').position
+  )).toBeGreaterThan(15000);
+});
+
+test('Media remote discards a stale drag and respects read-only and unknown timelines', async ({ page }) => {
+  await show(page, 'media-remote', { showSources: true, showProgress: true }, { w: 6, h: 3 });
+  const remote = page.locator('.w-media-remote');
+  const slider = remote.getByRole('slider');
+  await expect(slider).toBeEnabled();
+  await slider.evaluate(input => {
+    window.oldRange = input;
+    const original = window.fetch;
+    window.seeks = [];
+    window.fetch = async (url, init) => {
+      if (String(url).includes('op=seek')) window.seeks.push(url);
+      const response = await original(url, init);
+      if (!String(url).includes('/controls/state')) return response;
+      const data = await response.json();
+      const player = data.media.find(p => p.id === 'browser');
+      player.canSeek = false;
+      if (window.live) player.duration = 0;
+      return Response.json(data);
+    };
+  });
+  await remote.getByRole('button', { name: 'Browser', exact: true }).click();
+  await expect(slider).toBeDisabled({ timeout: 10000 });
+  await page.evaluate(() => {
+    window.oldRange.dispatchEvent(new Event('change'));
+    window.live = true;
+  });
+  await expect(slider).toHaveCount(0, { timeout: 10000 });
+  expect(await page.evaluate(() => window.seeks)).toEqual([]);
+  await expect(remote.getByRole('button', { name: 'Play or pause' })).toBeEnabled();
+});
+
+test('Media remote drops a pending seek when only the portable player name changes', async ({ page }) => {
+  await show(page, 'media-remote', { showProgress: true });
+  const remote = page.locator('.w-media-remote');
+  await page.evaluate(() => {
+    const original = window.fetch;
+    window.appName = 'First player';
+    window.seeks = [];
+    window.fetch = async (url, init) => {
+      if (String(url).includes('op=seek')) window.seeks.push(url);
+      const response = await original(url, init);
+      if (!String(url).includes('/controls/state')) return response;
+      const data = await response.json();
+      data.media = [{ ...data.media[0], id: 'current', name: window.appName }];
+      return Response.json(data);
+    };
+  });
+  const caption = remote.locator('.deck-caption');
+  await expect(caption).toHaveText('First player', { timeout: 10000 });
+  await remote.getByRole('slider').evaluate(input => {
+    window.drag = input;
+    input.dispatchEvent(new PointerEvent('pointerdown'));
+    input.value = '120000';
+    input.dispatchEvent(new Event('input'));
+    window.appName = 'Second player';
+  });
+  await expect(caption).toHaveText('Second player', { timeout: 10000 });
+  expect(await page.evaluate(() => {
+    window.drag.dispatchEvent(new Event('change'));
+    return window.drag.isConnected;
+  })).toBe(false);
+  expect(await page.evaluate(() => window.seeks)).toEqual([]);
+  await remote.getByRole('slider').press('ArrowRight');
+  await expect.poll(() => page.evaluate(() => window.seeks.length)).toBe(1);
+});
+
+test('Media remote progress leaves room for playback buttons on compact tiles', async ({ page }) => {
+  for (const [w, h] of [[2, 2], [5, 2], [6, 3]]) {
+    await show(page, 'media-remote', { showSources: true, showProgress: true }, { w, h });
+    const box = page.locator('.w-media-remote');
+    await expect(box.locator('.deck-track')).toHaveText('Midnight Circuit');
+    await expect(box.locator('.deck-toolbar button').first()).toBeInViewport({ ratio: 1 });
+    expect(await box.evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+  }
 });

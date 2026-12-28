@@ -692,7 +692,7 @@ function pOverview(s) {
   const { used, size: total, mem, memTotal } = totals;
   const space = pct(used, total), full = space != null && space >= FULL;
   // a cluster's CPU is its busiest node's: an average would hide the one that is full
-  const busiest = totals.cpu != null ? { cpu: totals.cpu, name: totals.cpuNode } : null, memPct = pct(mem, memTotal);
+  const busiest = totals.cpu != null ? { cpu: totals.cpu, name: totals.cpuNode, cpus: totals.cpus ?? null } : null, memPct = pct(mem, memTotal);
   // how many of a cluster's nodes are up; an older agent doesn't count them, and then only a whole list can say it
   const nodesUp = totals.nodesUp ?? (totals.nodes === nodes.length ? nodes.filter((n) => n.up).length : null);
   const line = (text) => opt(h('span', 'tn-s', text || '\u00a0'), 6);
@@ -710,7 +710,8 @@ function pOverview(s) {
     s.guestCount ? blk('tn-meter guests', 1, top('monitor', t('w.truenas.pve.guests')), h('b', 'tn-v', String(s.guestsRunning), h('small', null, ' / ' + s.guestCount)),
       opt(pips(s.guests.map((g) => (g.state === 'STOPPED' ? 'unk' : guestTone(g)))), 7)) : null,
     blk('tn-meter cpu' + (busiest?.cpu >= FULL ? ' warn' : ''), 1, top('cpu', t('w.truenas.cpu')), big(busiest ? busiest.cpu + '%' : '—'),
-      busiest ? opt(gauge(busiest.cpu, busyTone(busiest.cpu)), 6) : null, line(nodes.length > 1 && busiest?.name)),
+      busiest ? opt(gauge(busiest.cpu, busyTone(busiest.cpu)), 6) : null, line(busiest && [totals.nodes > 1 && t('w.truenas.pve.busiest', { name: busiest.name }),
+        busiest.cpus && t('w.truenas.pve.cpus', { n: busiest.cpus })].filter(Boolean).join(' · '))),
     blk('tn-meter ram' + (memPct >= FULL ? ' warn' : ''), 1, top('memory-stick', t('w.truenas.memory')), big(memPct != null ? memPct + '%' : '—'),
       memPct != null ? opt(gauge(memPct, busyTone(memPct)), 6) : null, line(memTotal && t('w.truenas.usedOf', { used: size(mem), total: size(memTotal) }))),
     storages.length ? blk('tn-meter space' + (full ? ' warn' : ''), 1, top('hard-drive', t('w.truenas.unraid.space')), big(space != null ? space + '%' : '—'),

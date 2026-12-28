@@ -37,13 +37,21 @@ test('the overview: the machines, the busiest node, the memory and space of the 
   await expect(card.locator('.tn-meter.guests .tn-v')).toHaveText('5 / 7');
   await expect(card.locator('.tn-meter.guests .tn-pips > i')).toHaveCount(7);
   await expect(card.locator('.tn-meter.cpu .tn-v')).toHaveText('24%');
-  await expect(card.locator('.tn-meter.cpu .tn-s')).toHaveText('pve1');
+  await expect(card.locator('.tn-meter.cpu .tn-s')).toHaveText('pve1 (busiest) · 16 CPUs');
   await expect(card.locator('.tn-meter.ram .tn-v')).toHaveText('52%');
   await expect(card.locator('.tn-meter.ram .tn-s')).toHaveText('49.6 GB of 96.0 GB');
   await expect(card.locator('.tn-meter.space .tn-v')).toHaveText('57%'); // the shared storage once, and each node's own
   await expect(card.locator('.tn-store .tn-name')).toHaveText(['pve1', 'pve2']);
   await expect(card.locator('.tn-store').first().locator('.tn-meta')).toHaveText(['Memory 60%', 'Up 25 d 0 h']);
   await expect(page.locator('.w-truenas')).not.toContainText('192.168');
+});
+
+test('the CPU of a server alone names no node, and an agent that counts no CPUs says only the node', async ({ page }) => {
+  const cpu = page.locator('.w-truenas .tn-meter.cpu .tn-s');
+  await open(page, config({}), answer({ totals: { ...answer().totals, cpus: 4 } }));
+  await expect(cpu).toHaveText('4 CPUs');
+  await open(page, config({}), answer({ nodes: [node('pve1', true), node('pve2', true)], totals: { ...answer().totals, nodes: 2 } }));
+  await expect(cpu).toHaveText('pve1 (busiest)');
 });
 
 test('a node that is down is named and shown as offline, without figures', async ({ page }) => {
@@ -84,7 +92,7 @@ test('the figures of the overview are the whole cluster\'s, also when the lists 
     totals: { cpu: 97, cpuNode: 'pve40', mem: 30 * GB, memTotal: 40 * GB, used: 600e9, size: 1000e9, nodes: 40, storages: 41 } }));
   const card = page.locator('.w-truenas .tn-card');
   await expect(card.locator('.tn-meter.cpu .tn-v')).toHaveText('97%');
-  await expect(card.locator('.tn-meter.cpu .tn-s')).toHaveText('pve40');
+  await expect(card.locator('.tn-meter.cpu .tn-s')).toHaveText('pve40 (busiest)');
   await expect(card.locator('.tn-meter.ram .tn-v')).toHaveText('75%');
   await expect(card.locator('.tn-meter.space .tn-v')).toHaveText('60%');
   await expect(card.locator('.tn-note')).toHaveText(['+38 more', 'Space: +40 more']);
