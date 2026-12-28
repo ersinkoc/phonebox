@@ -355,11 +355,12 @@ public static class Ics
                 // a local start (floating, or a TZID nobody knows) keeps its wall-clock time in the
                 // computer's zone, like ToUtc reads it; only a UTC start ("...Z") repeats in UTC
                 var zone = dtStart.Value.Trim().EndsWith('Z') ? null : dtStart.Zone ?? local;
+                var clock = zone ?? TimeZoneInfo.Utc; // of an added or left-out time that names no zone
                 var exdates = new HashSet<long>(e.Where(p => p.Name == "EXDATE")
-                    .SelectMany(p => p.Value.Split(',').Select(v => ToUtc(new Prop("EXDATE", p.Params, v) { Zone = p.Params.ContainsKey("TZID") ? p.Zone : zone }, out _, local)))
+                    .SelectMany(p => p.Value.Split(',').Select(v => ToUtc(new Prop("EXDATE", p.Params, v) { Zone = p.Params.ContainsKey("TZID") ? p.Zone : clock }, out _, local)))
                     .Where(x => x is not null).Select(x => x!.Value.Ticks));
                 bool Takes(DateTime s) => !exdates.Contains(s.Ticks) && !overrides.Contains((uid, s.Ticks));
-                extra = added.SelectMany(p => p.Value.Split(',').Select(v => AddedDate(v, p, zone, allDay, length, local)))
+                extra = added.SelectMany(p => p.Value.Split(',').Select(v => AddedDate(v, p, clock, allDay, length, local)))
                     .Where(x => x is not null).Select(x => x!.Value).Where(x => Takes(x.Start));
                 // Older occurrences may still overlap the window; fast-forward from their earliest possible start.
                 var earliestStart = fromUtc.AddTicks(-Math.Min(fromUtc.Ticks, Math.Max(0, length.Ticks)));
@@ -371,13 +372,14 @@ public static class Ics
             void Add(DateTime s, TimeSpan lasts)
             {
                 var f = s + lasts;
-                if (f <= fromUtc && !(lasts == TimeSpan.Zero && s >= fromUtc)) return;
-                if (listed.Add(s.Ticks)) result.Add(new CalendarEvent(title, Ms(s), Ms(f), allDay, location, "", ""));
+                // noted even when it is over: the rule's own, longer occurrence must not take its place
+                if (!listed.Add(s.Ticks) || (f <= fromUtc && !(lasts == TimeSpan.Zero && s >= fromUtc))) return;
+                result.Add(new CalendarEvent(title, Ms(s), Ms(f), allDay, location, "", ""));
             }
             foreach (var (s, lasts) in extra)
             {
                 ct.ThrowIfCancellationRequested();
-                if (s < toUtc && lasts.Ticks <= DateTime.MaxValue.Ticks - s.Ticks) Add(s, lasts);
+                if (s < toUtc && lasts.Ticks >= -s.Ticks && lasts.Ticks <= DateTime.MaxValue.Ticks - s.Ticks) Add(s, lasts);
             }
             try
             {
@@ -400,7 +402,7 @@ public static class Ics
     /// One value of an RDATE: a date or a time like the series' own start, or a period ("start/end" or "start/duration")
     /// that lasts as long as it says. Null for one that can't be read, or a date in a series with a time of day.
     /// </summary>
-    private static (DateTime Start, TimeSpan Length)? AddedDate(string value, Prop p, TimeZoneInfo? seriesZone, bool allDay, TimeSpan length, TimeZoneInfo local)
+    private static (DateTime Start, TimeSpan Length)? AddedDate(string value, Prop p, TimeZoneInfo seriesZone, bool allDay, TimeSpan length, TimeZoneInfo local)
     {
         var zone = p.Params.ContainsKey("TZID") ? p.Zone : seriesZone;
         DateTime? Read(string v, out bool day) => ToUtc(new Prop(p.Name, p.Params, v) { Zone = zone }, out day, local);
@@ -408,7 +410,7 @@ public static class Ics
         if (Read(parts[0], out var isDay) is not { } start || isDay != allDay) return null;
         if (parts.Length == 1) return (start, length);
         if (TryDuration(parts[1].Trim(), out var d)) return d < TimeSpan.Zero ? null : (start, d);
-        return Read(parts[1], out _) is { } end && end >= start ? (start, end - start) : null;
+        return Read(parts[1], out var endsOnDay) is { } end && endsOnDay == allDay && end >= start ? (start, end - start) : null;
     }
 
     private static long Ms(DateTime utc) => new DateTimeOffset(DateTime.SpecifyKind(utc, DateTimeKind.Utc)).ToUnixTimeMilliseconds();

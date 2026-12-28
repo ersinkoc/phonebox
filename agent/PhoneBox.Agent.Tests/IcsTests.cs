@@ -140,6 +140,9 @@ public class IcsTests
     {
         Assert.Equal(["09 14:00 0 Call", "10 14:00 0 Call", "11 08:00 0 Call", "12 09:00 0 Call"], Listed(
             ["UID:z\nDTSTART;TZID=America/New_York:20261109T090000\nRDATE:20261110T090000\nRDATE;TZID=Europe/Berlin:20261111T090000\nRDATE:20261112T090000Z\nSUMMARY:Call"], "Asia/Tokyo"));
+        // a series in UTC: added and left-out times are too
+        Assert.Equal(["09 09:00 0 Call", "11 09:00 0 Call"], Listed(
+            ["UID:u\nDTSTART:20261109T090000Z\nRDATE:20261110T090000,20261111T090000\nEXDATE:20261110T090000\nSUMMARY:Call"], "Asia/Tokyo"));
     }
 
     [Fact]
@@ -147,6 +150,24 @@ public class IcsTests
     {
         Assert.Equal(["09 09:00 60 Shift", "10 09:00 180 Shift", "11 09:00 30 Shift"], Listed(
             ["UID:p\nDTSTART:20261109T090000Z\nDTEND:20261109T100000Z\nRDATE;VALUE=PERIOD:20261110T090000Z/20261110T120000Z,20261111T090000Z/PT30M\nSUMMARY:Shift"]));
+    }
+
+    [Fact]
+    public void AnAddedDateInYearOneDoesNotStopTheFeed()
+    {
+        // an hour before it there is no date at all
+        Assert.Contains("10 09:00 0 Two", Listed(
+            ["UID:x\nDTSTART:20261109T090000Z\nDURATION:-PT1H\nRDATE:00010101T000000Z\nSUMMARY:One", "UID:y\nDTSTART:20261110T090000Z\nSUMMARY:Two"]));
+    }
+
+    [Fact]
+    public void AnAddedPeriodThatIsOverDoesNotComeBackAsTheRulesOwn()
+    {
+        // the rule has the 10th too, for an hour; at 09:45 the half hour of the added period is over
+        string[] feed = ["UID:p\nDTSTART:20261109T090000Z\nDURATION:PT1H\nRRULE:FREQ=DAILY;COUNT=2\nRDATE;VALUE=PERIOD:20261110T090000Z/PT30M\nSUMMARY:Shift"];
+        var at = new DateTime(2026, 11, 10, 9, 15, 0, DateTimeKind.Utc);
+        Assert.Equal(30 * 60_000, Assert.Single(Ics.Parse(Cal(feed), at, To, TimeZoneInfo.Utc)) is var e ? e.End - e.Start : 0);
+        Assert.Empty(Ics.Parse(Cal(feed), at.AddMinutes(30), To, TimeZoneInfo.Utc));
     }
 
     [Fact]
@@ -162,6 +183,7 @@ public class IcsTests
     [InlineData("RDATE:soon,20261110")]
     [InlineData("RDATE;VALUE=PERIOD:20261110T090000Z/20261109T090000Z,20261110T090000Z/-PT1H")]
     [InlineData("RDATE;VALUE=PERIOD:99991231T235959Z/P20000000D")]
+    [InlineData("RDATE;VALUE=PERIOD:20261110T090000Z/20261111")]
     public void AnAddedDateThatCannotBeReadIsLeftOut(string line)
     {
         Assert.Equal(["09 09:00 0 One", "10 09:00 0 Two"], Listed(
