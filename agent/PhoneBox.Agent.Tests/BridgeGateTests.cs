@@ -134,6 +134,7 @@ public sealed class BridgeGateTests : IAsyncLifetime
 
     [Theory]
     [InlineData("/api/bridge/clipboard")]
+    [InlineData("/api/bridge/battery")]
     [InlineData("/api/bridge/stream")]
     [InlineData("/api/bridge/stream/")]
     [InlineData("/API/BRIDGE/STREAM")]
@@ -159,6 +160,70 @@ public sealed class BridgeGateTests : IAsyncLifetime
     }
 
     // ---- the phone's ports ----
+
+    [Theory]
+    [InlineData("usb", UsbKey)]
+    [InlineData("wifi", WifiKey)]
+    public async Task BatteryReportsBelongToTheSendingPhone(string via, string key)
+    {
+        var id = Guid.NewGuid().ToString("N");
+        async Task<HttpStatusCode> Send(string body, string? token)
+        {
+            using var request = Message(HttpMethod.Post, Url(via, "/api/bridge/battery"), token, device: id);
+            request.Headers.Add("X-PhoneBox-Model", "Test phone");
+            request.Content = new StringContent(body, Encoding.UTF8, "application/json");
+            using var response = await _http!.SendAsync(request);
+            return response.StatusCode;
+        }
+        DeviceBattery? Read(string? viewer = null) => PhoneRegistry.Batteries.Snapshot(viewer, Environment.TickCount64)
+            .SingleOrDefault(d => d.SourceKey == "bridge:" + id);
+        const string valid = """{"level":67,"charging":true}""";
+        try
+        {
+            Assert.NotEqual(HttpStatusCode.OK, await Send(valid, null));
+            Assert.Null(Read());
+            Assert.Equal(HttpStatusCode.OK, await Send(valid, key));
+            Assert.Null(Read(id));
+            Assert.Equal("Test phone", Read()!.Name);
+            Assert.True(Read()!.Charging);
+            foreach (var body in new[] { "{}", "null", """{"level":101,"charging":true}""",
+                """{"level":-1,"charging":true}""", """{"level":50,"charging":"false"}""" })
+                Assert.Equal(HttpStatusCode.BadRequest, await Send(body, key));
+            Assert.Equal(HttpStatusCode.RequestEntityTooLarge, await Send(new string('a', 257), key));
+            Assert.Equal(67, Read()!.Level);
+            Assert.Equal(HttpStatusCode.OK, await Send("""{"clear":true}""", key));
+            Assert.Null(Read());
+            Assert.Equal(HttpStatusCode.OK, await Send(valid, key));
+            PhoneRegistry.Remove(id);
+            Assert.Null(Read());
+        }
+        finally { PhoneRegistry.Remove(id); }
+    }
+
+    [Fact]
+    public void BatteryReportsAreBoundedEvenIfAClientRotatesDeviceIds()
+    {
+        var phones = new BridgeBatteries();
+        for (var i = 0; i < 65; i++)
+            phones.Report("phone" + i, new DeviceBattery("Phone", i, "phone", false), i);
+        var readings = phones.Snapshot(null, 65);
+        Assert.Equal(64, readings.Length);
+        Assert.DoesNotContain(readings, d => d.Level == 0);
+    }
+
+    [Fact]
+    public void BatteryUpdatesReplaceOnlyTheirOwnReadingAndExpireIndependently()
+    {
+        var phones = new BridgeBatteries();
+        var first = new DeviceBattery("Same model", 0, "phone", false);
+        phones.Report("one", first, 0);
+        phones.Report("two", first, 0);
+        phones.Report("one", first with { Level = 100, Charging = true }, 10);
+        Assert.Equal(2, phones.Snapshot(null, 10).Length);
+        Assert.Equal(0, Assert.Single(phones.Snapshot("one", 10)).Level);
+        Assert.Equal(100, Assert.Single(phones.Snapshot(null, BridgeBatteries.LifetimeMs)).Level);
+        Assert.Empty(phones.Snapshot(null, BridgeBatteries.LifetimeMs + 10));
+    }
 
     [Fact]
     public async Task TheUsbPortWithThePhonesKeyIsAccepted()

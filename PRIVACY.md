@@ -631,6 +631,12 @@ Last updated: 2026-12-27 (PhoneBox 0.13.5).
   often draws from your first prompt. The agent reads only the title records at the end of the chat's file in
   `~/.claude/projects`, never the prompts, replies or tool arguments, and sends the title only to your phone, like the
   rest of this list. With the switch off the file is not opened and no title is sent.
+- **Android battery sharing** (off by default, **Phone bridge › Share this phone’s battery**).
+  The phone sends its battery percentage and charging status to the selected computer over the existing
+  authenticated USB or Wi-Fi connection, including in the background. The agent keeps the latest reading
+  in memory for up to 45 minutes and shows it with the phone model to other connected panels.
+  Turn the switch off on the sending phone to stop updates and request removal of the reading.
+  No battery history, temperature or charging controls are shared by this feature.
 - **Clipboard sharing, the phone bridge** (macOS only, off by default; **Settings › Phone bridge**): while it is on,
   the agent looks at the clipboard's change counter about every 400 ms and, when you copy plain text (up to 64 KiB),
   sends it over the same USB / paired Wi-Fi link as other panel data. This assumes that users and software with access
