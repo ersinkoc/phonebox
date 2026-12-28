@@ -315,7 +315,7 @@ public sealed class AgentConfig
         },
         pages = PagesFor(deviceId).Select(p => new
         {
-            p.Id, p.Title, p.TitleTyped, p.Icon, p.Enabled, p.SubPage, p.IdleSec, p.Appearance, p.PhotoBg, p.Upright,
+            p.Id, p.Title, p.TitleFromTemplate, p.Icon, p.Enabled, p.SubPage, p.IdleSec, p.Appearance, p.PhotoBg, p.Upright,
             // the page's own picture (photo background "A picture for this page"): its revision goes in the address
             pictureRev = p.PhotoBg is { Enabled: true, Source: PhotoBgConfig.ImageSource } && pagePicture?.Invoke(p.Id) is { } pictureRev
                 ? pictureRev.ToString(System.Globalization.CultureInfo.InvariantCulture) : null,
@@ -1567,11 +1567,11 @@ public sealed class PageConfig
     public AppearanceConfig? Appearance { get; set; }
     public string Id { get; set; } = "";
     public string Title { get; set; } = "";
-    /// <summary>True when the user typed this page's title in Settings › Pages: it stays exactly as typed, also
-    /// when it happens to be a word of the catalog. False (the default, and every template page): the title is
-    /// the panel's own, and the panel shows it in the interface language.</summary>
+    /// <summary>True when this page's title comes from a template: the panel translates it into the interface
+    /// language, the way a template's title has always behaved. False (the default, and every page whose title
+    /// the user typed): the title stays exactly as it is, also when it happens to be a word of the catalog.</summary>
     [JsonConverter(typeof(OptInBoolJsonConverter))]
-    public bool TitleTyped { get; set; }
+    public bool TitleFromTemplate { get; set; }
     [JsonConverter(typeof(IconJsonConverter))]
     public string Icon { get; set; } = "";
     public bool Enabled { get; set; } = true;
@@ -3576,10 +3576,14 @@ public sealed partial class ConfigStore(string path)
                 p.Widgets = tpl.Widgets.Select(w => w.Clone()).ToList();
                 if (p.Type is not null) MigrateLegacy(p);
             }
-            if (string.IsNullOrWhiteSpace(p.Title)) p.Title = tpl?.Title ?? "Page";
+            var titleFromTemplate = false;
+            if (string.IsNullOrWhiteSpace(p.Title)) { p.Title = tpl?.Title ?? "Page"; titleFromTemplate = tpl is not null; }
             if (string.IsNullOrWhiteSpace(p.Icon)) p.Icon = tpl?.Icon ?? "▫️";
             p.Icon = IconText.Repair(p.Icon);
             p.Title = p.Title.Trim();
+            // a page whose title came from a template keeps the marker, so the panel translates it like the
+            // template's own; a title the user types in Settings clears it (the editor sets it to false)
+            if (titleFromTemplate) p.TitleFromTemplate = true;
             if (p.IdleSec is { } idleSec) p.IdleSec = Math.Clamp(idleSec, 0, 86400);
             // a photo background is off unless enabled; its dim and blur are bounded like the wallpaper's, its crop
             // stays inside the picture, and an unknown source reads as the Photo frame's pictures

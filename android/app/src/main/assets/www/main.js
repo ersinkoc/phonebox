@@ -4526,9 +4526,9 @@ let navTimer = 0;
 let lastAutoSwitch = 0;
 let lastNav = 0;              // last automatic switch (for the idle timer)
 const dsp = () => cfg.display || {};
-// A page title the user typed in Settings › Pages stays exactly as typed (p.titleTyped), also when it
-// happens to be a word of the catalog; a template page's title is the panel's own, so tp() translates it.
-const shownPageTitle = (p) => (p && p.titleTyped ? p.title || '' : tp(p && p.title || ''));
+// A template page's title is the panel's own, so tp() translates it into the interface language (p.titleFromTemplate);
+// a title the user typed stays exactly as typed, also when it happens to be a word of the catalog.
+const shownPageTitle = (p) => (p && p.titleFromTemplate ? tp(p.title || '') : p.title || '');
 const pageLabel = (i) => { const p = pages[i]; return p ? `${p.icon || ''} ${shownPageTitle(p)}`.trim() : ''; };
 
 export function requestPage(d) {

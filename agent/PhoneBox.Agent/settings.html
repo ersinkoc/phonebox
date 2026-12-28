@@ -3321,7 +3321,7 @@ function renderPageEditor() {
     h('div', { class: 'card pe-card' },
       h('div', { class: 'row pe-bar', style: { gap: '10px' } },
         h('input', { type: 'text', class: 'icon-input', value: p.icon || '', maxlength: 8, title: 'Icon', 'aria-label': 'Icon', oninput: (e) => { p.icon = e.target.value; changed(); renderTabsOnly(); } }),
-        h('input', { type: 'text', value: p.title || '', placeholder: t('s.js.pageName'), 'aria-label': t('s.js.pageName'), style: { flex: '1', fontSize: '16px', fontWeight: '600' }, oninput: (e) => { p.title = e.target.value; p.titleTyped = true; changed(); renderTabsOnly(); } }),
+        h('input', { type: 'text', value: p.title || '', placeholder: t('s.js.pageName'), 'aria-label': t('s.js.pageName'), style: { flex: '1', fontSize: '16px', fontWeight: '600' }, oninput: (e) => { p.title = e.target.value; p.titleFromTemplate = false; changed(); renderTabsOnly(); } }),
         h('label', { class: 'check', title: t('s.js.showOnPhone') }, h('label', { class: 'switch' },
           h('input', { type: 'checkbox', checked: p.enabled !== false, onchange: (e) => {
             if (!e.target.checked && lastMainPage(p)) { e.target.checked = true; toast(t('s.js.keepOnePage'), true); return; }
@@ -5236,7 +5236,9 @@ function openTemplates(index) {
     // a template lists only what differs from the defaults; the rest is written out like for a widget added by hand
     for (const w of widgets) w.options = { ...defaultOptions(w.type), ...(w.options || {}) };
     if (index == null) {
-      cfg.pages.push({ id: '', title: t ? t.title : 'New page', icon: t ? t.icon : '◻', enabled: true, widgets });
+      // a page made from a template carries the template's title, marked so the panel translates it like the
+      // template's own; a blank page's "New page" is the user's to keep or rename
+      cfg.pages.push({ id: '', title: t ? t.title : 'New page', titleFromTemplate: t ? true : undefined, icon: t ? t.icon : '◻', enabled: true, widgets });
       selPage = cfg.pages.length - 1;
     } else {
       // the new widgets have no upright places: the page goes back to the automatic upright layout

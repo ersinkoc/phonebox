@@ -1179,20 +1179,20 @@ public class ConfigTests
     }
 
     [Theory]
-    [InlineData(null, false)] // not written: a template page's title follows the interface language
+    [InlineData(null, false)] // not written: the title stays as it is, also when it is a catalog word
     [InlineData("true", true)]
     [InlineData("false", false)]
-    [InlineData("\"false\"", false)] // a hand-written string that is not the JSON true counts as untyped, and the page survives
+    [InlineData("\"false\"", false)] // a hand-written string that is not the JSON true counts as unmarked, and the page survives
     [InlineData("\"yes\"", false)]
     [InlineData("0", false)]
     [InlineData("null", false)]
-    public void ATypedTitleMarkerIsLenientAndNeverDropsThePage(string? value, bool typed)
+    public void ATemplateTitleMarkerIsLenientAndNeverDropsThePage(string? value, bool marked)
     {
-        var marker = value is null ? "" : ", \"titleTyped\": " + value;
+        var marker = value is null ? "" : ", \"titleFromTemplate\": " + value;
         var c = Load("{\"pages\":[{\"id\":\"p\",\"title\":\"Clock\"" + marker + ",\"widgets\":[{\"type\":\"clock\",\"x\":0,\"y\":0,\"w\":4,\"h\":4}]}]}");
         var p = c.Pages.Single(); // the page loads with its widgets, whatever the marker holds
         Assert.Equal("Clock", p.Title);
-        Assert.Equal(typed, p.TitleTyped);
+        Assert.Equal(marked, p.TitleFromTemplate);
     }
 
     [Fact]
