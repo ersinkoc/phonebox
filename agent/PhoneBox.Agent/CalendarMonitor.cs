@@ -314,7 +314,8 @@ public static class Ics
         // without a TZID of its own, the original start is on the clock its series starts on
         var seriesZones = new Dictionary<string, TimeZoneInfo?>();
         foreach (var e in events.Where(e => e.All(p => p.Name != "RECURRENCE-ID")))
-            if (e.FirstOrDefault(p => p.Name == "UID")?.Value is { } id) seriesZones.TryAdd(id, e.FirstOrDefault(p => p.Name == "DTSTART")?.Zone);
+            if (e.FirstOrDefault(p => p.Name == "UID")?.Value is { } id && e.FirstOrDefault(p => p.Name == "DTSTART") is var first)
+                seriesZones.TryAdd(id, first?.Value.Trim().EndsWith('Z') == true ? TimeZoneInfo.Utc : first?.Zone);
         foreach (var e in events)
         {
             ct.ThrowIfCancellationRequested();

@@ -176,6 +176,10 @@ public class IcsTests
         Assert.Equal(["09 09:00 0 Club", "13 18:00 0 Club (moved)"], Listed(
             ["UID:m\nDTSTART:20261109T090000Z\nRDATE:20261110T090000Z,20261111T090000Z\nEXDATE:20261110T090000Z\nSUMMARY:Club",
              "UID:m\nRECURRENCE-ID:20261111T090000Z\nDTSTART:20261113T180000Z\nRDATE:20261110T090000Z\nSUMMARY:Club (moved)"]));
+        // in a series in UTC, an original start without a zone is in UTC too
+        Assert.Equal(["09 09:00 0 Club", "10 11:00 0 Club (moved)"], Listed(
+            ["UID:n\nDTSTART:20261109T090000Z\nRDATE:20261110T090000\nSUMMARY:Club",
+             "UID:n\nRECURRENCE-ID:20261110T090000\nDTSTART:20261110T110000Z\nSUMMARY:Club (moved)"], "Asia/Tokyo"));
     }
 
     [Theory]
