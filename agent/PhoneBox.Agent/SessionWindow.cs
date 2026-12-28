@@ -11,7 +11,8 @@ namespace PhoneBox.Agent;
 /// the session only. From the session's own process the parents are followed up to the first one with a window: the
 /// terminal, or the editor of an extension session. An editor has one process for all its windows, so the one whose title
 /// names the session's project is taken. On macOS the windows are found and raised through System Events, which needs the
-/// Accessibility permission for PhoneBoxAgent (the same one Press keys needs).
+/// Accessibility permission for PhoneBoxAgent (the same one Press keys needs). On Linux they are found and raised through
+/// xdotool, under X11 only.
 /// </summary>
 internal static class SessionWindow
 {
@@ -151,6 +152,48 @@ internal static class SessionWindow
         ["-e", RaiseScript, "--",
             w.Pid.ToString(CultureInfo.InvariantCulture), w.Handle.ToString(CultureInfo.InvariantCulture), w.Title];
 
+    // Linux under X11: xdotool, which Press keys already needs there. Only a window the window manager handles has a
+    // desktop (_NET_WM_DESKTOP), so a toolkit's hidden helper windows are left out, while a minimized window or one on
+    // another desktop is kept: windowactivate switches to its desktop and restores it.
+    private const string X11ListScript = """
+        x=$1; shift
+        for p in "$@"; do
+          for w in $("$x" search --pid "$p" 2>/dev/null); do
+            "$x" get_desktop_for_window "$w" >/dev/null 2>&1 || continue
+            printf '%s\037%s\037%s\036' "$p" "$w" "$("$x" getwindowname "$w" 2>/dev/null)"
+          done
+        done
+        """;
+
+    // xdotool's path and the numbers are the script's arguments, never script text
+    internal static string[] X11ListArgs(string xdotool, IEnumerable<int> pids) =>
+        ["-c", X11ListScript, "phonebox", xdotool, .. pids.Select(p => p.ToString(CultureInfo.InvariantCulture))];
+
+    /// <summary>The records of the X11 list script: pid, window id, title. A handle is the X window id, which stays the
+    /// window's own until it closes. xdotool lists back to front (the stacking order), so the list is turned around for
+    /// <see cref="Find"/>.</summary>
+    internal static List<Window> ParseX11Windows(string output)
+    {
+        var all = new List<Window>();
+        foreach (var record in output.Split('\u001e'))
+        {
+            var f = record.Split('\u001f', 3);
+            if (f.Length == 3 && int.TryParse(f[0], NumberStyles.None, CultureInfo.InvariantCulture, out var pid)
+                && uint.TryParse(f[1], NumberStyles.None, CultureInfo.InvariantCulture, out var id))
+                all.Add(new Window((nint)id, pid, f[2]));
+        }
+        all.Reverse();
+        return all;
+    }
+
+    internal static string[] X11RaiseArgs(Window w) => ["windowactivate", w.Handle.ToString(CultureInfo.InvariantCulture)];
+
+    /// <summary>Whether windows are reached through X11: a display and no sign of a Wayland session (as the monitor-off
+    /// shortcut decides), so a window of Xwayland is never activated from outside, where it may not come up.</summary>
+    internal static bool OnX11(Func<string, string?> env) =>
+        env("DISPLAY") is { Length: > 0 } && env("WAYLAND_DISPLAY") is not { Length: > 0 }
+        && !string.Equals(env("XDG_SESSION_TYPE"), "wayland", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>An error for the phone, or null when the window came to the front.</summary>
     internal static string? Show(AgentConfig cfg, IReadOnlyList<AgentSession> sessions, string? id, Func<int, string, bool>? bring = null,
         CancellationToken cancel = default)
@@ -179,7 +222,7 @@ internal static class SessionWindow
 
     private static readonly long MaxUnixMs = DateTimeOffset.MaxValue.ToUnixTimeMilliseconds();
 
-    /// <summary>The time a step on the Mac may take: at most <paramref name="most"/> ms, from one budget of 4.5 s; none once
+    /// <summary>The time a step on a Mac or under X11 may take: at most <paramref name="most"/> ms, from one budget of 4.5 s; none once
     /// the phone gave up.</summary>
     internal static int Budget(int most, long elapsedMs, bool cancelled) =>
         cancelled ? 0 : (int)Math.Clamp(4500 - elapsedMs, 0, most);
@@ -249,19 +292,27 @@ internal static class SessionWindow
 #else
     private static bool Bring(int pid, string project, long startedAt, CancellationToken cancel)
     {
-        if (!OperatingSystem.IsMacOS()) return false;
+        var mac = OperatingSystem.IsMacOS();
+        // Linux only under X11 so far: KWin, wlroots and GNOME each have their own way under Wayland, or none
+        var xdotool = !mac && OperatingSystem.IsLinux() && OnX11(Environment.GetEnvironmentVariable) ? Sh.Which("xdotool") : null;
+        if (!mac && xdotool is null) return false;
         // One budget of 4.5 s for the three calls: the phone gives up after 5 s and says "not found", so a window raised
         // later would contradict it. A call with less than half a second left is not started. Once the phone gave up, none
         // starts and a running one is stopped.
         var clock = Stopwatch.StartNew();
         int Left(int most) => Budget(most, clock.ElapsedMilliseconds, cancel.IsCancellationRequested);
         var now = DateTime.UtcNow; // read before ps: the time ps takes then makes a process look older, never younger
-        var procs = ParsePs(Sh.RunWithTimeout(Left(1000), cancel, "ps", "-axo", "pid=,ppid=,etime=,comm=") ?? "", now);
+        // -e is Linux's (procps) word for every process, -ax the Mac's
+        var procs = ParsePs(Sh.RunWithTimeout(Left(1000), cancel, "ps", mac ? "-axo" : "-eo", "pid=,ppid=,etime=,comm=") ?? "", now);
         var parents = Parents(pid, procs);
         return parents.Count > 0 && CanBeSession(procs[pid].Started, startedAt)
-            && Left(2000) is >= 500 and var listing && Sh.RunWithTimeout(listing, cancel, "osascript", ListArgs(parents)) is { } listed
-            && Find(pid, project, procs, ParseWindows(listed)) is { } window
-            && Left(1500) is >= 500 and var raising && Sh.RunWithTimeout(raising, cancel, "osascript", RaiseArgs(window)) is not null;
+            && Left(2000) is >= 500 and var listing
+            && (xdotool is null ? Sh.RunWithTimeout(listing, cancel, "osascript", ListArgs(parents))
+                : Sh.RunWithTimeout(listing, cancel, "/bin/sh", X11ListArgs(xdotool, parents))) is { } listed
+            && Find(pid, project, procs, xdotool is null ? ParseWindows(listed) : ParseX11Windows(listed)) is { } window
+            && Left(1500) is >= 500 and var raising
+            && (xdotool is null ? Sh.RunWithTimeout(raising, cancel, "osascript", RaiseArgs(window))
+                : Sh.RunWithTimeout(raising, cancel, xdotool, X11RaiseArgs(window))) is not null;
     }
 #endif
 }

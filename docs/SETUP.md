@@ -122,6 +122,8 @@ curl -fsSL https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.sh | b
   OPTIONS+="static_node=uinput"` in `/etc/udev/rules.d/60-uinput.rules`, `sudo usermod -aG uinput $USER`, then
   restart. Any program you run can then send key presses and mouse input, as PhoneBox does. ydotool presses the keys
   of a US layout, so on other layouts some characters come out different, and it types only ASCII.
+- **A tap on a session's message on Linux** (Settings › Display) brings its window to the front with `xdotool` on
+  X11, through a window manager that follows the EWMH standard, as most desktops do. Under Wayland it doesn't work yet.
 - **The Trackpad widget on Linux** moves the pointer with `xdotool` on X11. On Wayland (KDE Plasma, GNOME, wlroots)
   xdotool reaches only XWayland windows, so it uses `ydotool` **1.x** (Ubuntu 26.04, Debian 13, Fedora and Arch
   package it), whose `ydotoold` service must be running: 0.1.x can't hold a button or turn the wheel, so drag and
