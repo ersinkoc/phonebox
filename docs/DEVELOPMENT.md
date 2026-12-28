@@ -80,8 +80,8 @@ cd android
 ```
 
 The app is built in two flavours with the same package name and signing key. `github` is the APK of the releases
-(`assembleGithubDebug`); `play` is for Google Play and can't update itself: `AppUpdate` and `REQUEST_INSTALL_PACKAGES` are only in
-`android/app/src/github`. Code that only one of them needs goes into its folder under `android/app/src`, or asks
+(`assembleGithubDebug`); `play` is for Google Play, can't update itself and can't read the contacts: `AppUpdate`,
+`REQUEST_INSTALL_PACKAGES` and `READ_CONTACTS` are only in `android/app/src/github`. Code that only one of them needs goes into its folder under `android/app/src`, or asks
 `BuildConfig.FROM_PLAY`. `assembleDebug`, `lintDebug` and `testDebugUnitTest` cover both.
 
 Run the Windows agent from the repository root:

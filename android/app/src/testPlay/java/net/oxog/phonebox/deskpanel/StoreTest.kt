@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -13,7 +14,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
-/** The build for Google Play: the same app under the same name, without a way to install apps. */
+/** The build for Google Play: the same app under the same name, without a way to install apps or read the contacts. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class StoreTest {
@@ -34,5 +35,12 @@ class StoreTest {
         assertTrue(Manifest.permission.INTERNET in permissions())
         assertFalse(Manifest.permission.REQUEST_INSTALL_PACKAGES in permissions())
         assertFalse(hasUpdateReceiver())
+    }
+
+    @Test
+    fun cannotReadContacts() {
+        assertFalse(Manifest.permission.READ_CONTACTS in permissions())
+        assertFalse(ContactNames.allowed(context))
+        assertNull(ContactNames.lookup(context, "6940931040"))
     }
 }

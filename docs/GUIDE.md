@@ -1562,7 +1562,7 @@ Share what you copy between the Mac and the phone. It starts with the clipboard.
   Samsung phone, opening the Phone bridge screen while notifications are enabled can prompt once for **Contacts**. If Android shows only the
   number and you allow access, the caller's name is shown on the Mac instead of the
   number (one lookup of that number, nothing is read in bulk or kept), and a name that arrives a moment later replaces
-  the first notification.
+  the first notification. The app from Google Play does not ask for Contacts and shows the number.
 - The text goes only to your own paired phones over the PhoneBox link (USB or paired Wi-Fi / Tailscale), with the
   phone's key. Enable the bridge only on a computer where users and software with access to the local agent API are
   trusted. The text is kept in memory and never stored or logged by PhoneBox (macOS itself keeps a notification in
