@@ -145,6 +145,21 @@ public class IcsTests
     }
 
     [Theory]
+    // on the computer's clock instead, 09:00 on the 11th is over before the New York event starts, and before midnight UTC of an all-day one
+    [InlineData("DTSTART;TZID=America/New_York:20261109T090000", "20261111T090000", "Europe/Berlin", "11-09 14,11-10 14,11-11 14")]
+    // and here the end of the 11th comes after the start of the Tokyo event on the 12th
+    [InlineData("DTSTART;TZID=Asia/Tokyo:20261109T080000", "20261111T235900", "America/New_York", "11-08 23,11-09 23,11-10 23")]
+    [InlineData("DTSTART;VALUE=DATE:20261109", "20261111T000000", "Europe/Berlin", "11-09 00,11-10 00,11-11 00")]
+    // a time with a Z is in UTC, and one of an event without a zone is on the computer's clock
+    [InlineData("DTSTART;TZID=America/New_York:20261109T090000", "20261111T090000Z", "Europe/Berlin", "11-09 14,11-10 14")]
+    [InlineData("DTSTART:20261109T090000", "20261111T090000", "Europe/Berlin", "11-09 08,11-10 08,11-11 08")]
+    public void UntilWithoutAZIsOnTheClockOfTheEvent(string start, string until, string computer, string expected)
+    {
+        var events = Ics.Parse(Cal($"UID:u\n{start}\nRRULE:FREQ=DAILY;UNTIL={until}\nSUMMARY:Until"), From.AddDays(-1), To, TimeZoneInfo.FindSystemTimeZoneById(computer));
+        Assert.Equal(expected, string.Join(",", events.Select(e => Utc(e.Start).ToString("MM-dd HH", System.Globalization.CultureInfo.InvariantCulture))));
+    }
+
+    [Theory]
     [InlineData("FREQ=WEEKLY;BYDAY=MO,WE;COUNT=3", false)]
     [InlineData("freq=weekly;byday=mo,we;count=3", false)]
     [InlineData("FrEq=Weekly;ByDaY=Mo,wE;COUNT=3", true)]

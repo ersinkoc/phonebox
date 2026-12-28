@@ -402,7 +402,13 @@ public static class Ics
         var count = int.TryParse(r.GetValueOrDefault("COUNT"), out var c) ? c : int.MaxValue;
         // UNTIL can be a plain date on an event with a time of day (Google Calendar writes some): that day is the last one, on the event's own clock
         var untilIsDate = false;
-        var until = r.TryGetValue("UNTIL", out var u) ? ToUtc(new Prop("UNTIL", [], u), out untilIsDate, localZone) : null;
+        DateTime? until = null;
+        if (r.TryGetValue("UNTIL", out var u))
+        {
+            // without a Z it is a time on the event's own clock, not on this computer's; of an all-day event only its date counts
+            var dateOnly = allDay && !u.TrimEnd().EndsWith('Z');
+            until = ToUtc(new Prop("UNTIL", dateOnly ? new() { ["VALUE"] = "DATE" } : [], u) { Zone = zone }, out untilIsDate, localZone);
+        }
         // each list holds a value once, and every value no period has becomes one that matches nothing (the 0th, the 54th
         // weekday): a rule listing them by the million would otherwise keep one period busy for hours, between two looks at
         // the cancellation token. They are not dropped, as an empty list means no filter and would repeat every day.
