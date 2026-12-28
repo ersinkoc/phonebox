@@ -331,6 +331,46 @@ public sealed class LyricsServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task ASimplifiedTitleIsSearchedInTraditionalWhenLrclibHasOnlyThat()
+    {
+        // LRCLIB holds the song in Traditional script: the Simplified searches miss, then the Traditional form is tried
+        var lrclib = new Lrclib(req =>
+        {
+            var q = Uri.UnescapeDataString(req.RequestUri!.Query);
+            return q.Contains("track_name=頭髮", StringComparison.Ordinal) && q.Contains("artist_name=周杰倫", StringComparison.Ordinal)
+                ? Json(SearchHit)
+                : Json("[]");
+        });
+        using var lyrics = new LyricsService(Config("lyrics"), NullLogger<LyricsService>.Instance, lrclib);
+        var result = await Ask(lyrics, Track("头发", "周杰伦"));
+        Assert.Equal("ok", result.Status);
+        Assert.Equal("头发", result.Title);
+        Assert.Equal("周杰伦", result.Artist);
+        Assert.Contains(lrclib.Asked, a => Uri.UnescapeDataString(a).Contains("track_name=頭髮"));
+        Assert.Contains(lrclib.Asked, a => Uri.UnescapeDataString(a).Contains("artist_name=周杰倫"));
+    }
+
+    [Fact]
+    public void ChineseFormsCoverAmbiguousAndTaiwanCharacters()
+    {
+        Assert.Contains("頭髮", Chinese.Traditional("头发"));
+        Assert.Contains("後來", Chinese.Traditional("后来"));
+        Assert.Contains("裡面", Chinese.Traditional("里面"));
+        Assert.Contains("看著", Chinese.Traditional("看着"));
+        Assert.Equal(["Song"], Chinese.Traditional("Song"));
+    }
+
+    [Fact]
+    public async Task TraditionalFormsAreNotAskedForOtherLanguages()
+    {
+        // nothing in "Song" or "Artist" changes, so no extra request is made on a miss
+        var lrclib = new Lrclib(_ => Json("[]"));
+        using var lyrics = new LyricsService(Config("lyrics"), NullLogger<LyricsService>.Instance, lrclib);
+        Assert.Equal("notfound", (await Ask(lyrics, Track("Song", "Artist"))).Status);
+        Assert.Single(lrclib.Asked);
+    }
+
+    [Fact]
     public async Task ATitleWithBracketedExtrasIsSearchedWithoutThem()
     {
         var lrclib = new Lrclib(req =>

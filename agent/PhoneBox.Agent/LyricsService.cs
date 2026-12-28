@@ -36,6 +36,8 @@ public sealed partial class LyricsService : IDisposable
     public const string Host = "https://lrclib.net";
     internal const int CacheSize = 100;
     internal const int ServerMax = 300; // characters of the user's own server address
+    /// <summary>How many Traditional Chinese forms of the searches are tried at most for one track.</summary>
+    private const int TraditionalQueryLimit = 12;
     internal const long FirstBackoffMs = 60_000, MaxBackoffMs = 30 * 60_000;
     /// <summary>
     /// The pause after LRCLIB could not be reached at all (a timeout, a lost connection): shorter than after a refusal,
@@ -294,8 +296,11 @@ public sealed partial class LyricsService : IDisposable
         // Each search first looks for a length within five seconds. A match only within twenty (a video's cut) is kept
         // while the later searches look for a closer one, so an earlier search's 15 s match no longer ends the lookup
         // before a later one's 3 s match.
+        // After the searches as the player named the track, their Traditional Chinese forms are tried, for LRCLIB
+        // entries whose titles or artists are in Traditional script while the player names them in Simplified.
         LyricsResult? wide = null;
-        foreach (var (queryTitle, queryArtist) in combined is null ? Queries(title, artist) : Queries(title, combined).Concat(Queries(title, artist)).Distinct())
+        var queries = (combined is null ? Queries(title, artist) : Queries(title, combined).Concat(Queries(title, artist)).Distinct()).ToList();
+        foreach (var (queryTitle, queryArtist) in queries.Concat(TraditionalQueries(queries)))
         {
             // the title alone is for when the artist's searches found nothing: it must not trade the artist's match for
             // another artist's song of the same name and length (with a split artist field it comes before the split
@@ -333,6 +338,26 @@ public sealed partial class LyricsService : IDisposable
             }
         }
         return wide ?? new LyricsResult("notfound");
+    }
+
+    /// <summary>
+    /// The same searches in Traditional Chinese, for LRCLIB entries whose titles or artists are in Traditional script
+    /// while the player names them in Simplified; at most <see cref="TraditionalQueryLimit"/> of them, after all the
+    /// original searches.
+    /// </summary>
+    private static IEnumerable<(string Title, string Artist)> TraditionalQueries(IReadOnlyList<(string Title, string Artist)> queries)
+    {
+        var seen = queries.ToHashSet();
+        var added = 0;
+        foreach (var (title, artist) in queries)
+        {
+            foreach (var pair in Chinese.Traditional(title, artist))
+            {
+                if (!seen.Add(pair)) continue;
+                yield return pair;
+                if (++added >= TraditionalQueryLimit) yield break;
+            }
+        }
     }
 
     /// <summary>
