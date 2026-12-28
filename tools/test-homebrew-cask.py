@@ -122,12 +122,19 @@ assert regenerated == cask_text, 'Casks/phonebox.rb must match make-cask.py outp
 release_yml = (ROOT / '.github/workflows/release.yml').read_text(encoding='utf-8')
 # the commands themselves, not a comment or another line that names the files: the generator
 # call (continued with backslashes) writes the cask, and the commit adds it
-assert re.search(
+# its standard output, overwriting the file: `> ` or `1> ` after a blank, not `2> ` or `>> `
+cask_step = re.compile(
     r'^[ \t]*python3 packaging/homebrew/make-cask\.py "\$v"(?:[^\n#]*\\\n)*[^\n#]*'
-    r'> Casks/phonebox\.rb[ \t]*$',
-    release_yml,
+    r'[ \t]1?> Casks/phonebox\.rb[ \t]*$',
     re.M,
-), 'Release workflow must invoke packaging/homebrew/make-cask.py'
+)
+step = cask_step.search(release_yml)
+assert step, 'Release workflow must invoke packaging/homebrew/make-cask.py'
+for wrong in ('2>', '>>'):
+    misdirected = re.sub(r'1?> Casks/phonebox\.rb', f'{wrong} Casks/phonebox.rb', step.group(0))
+    assert not cask_step.search(misdirected), (
+        f'the cask step check must refuse {wrong} Casks/phonebox.rb'
+    )
 assert re.search(r'^[ \t]*git add [^\n#]*\bCasks/phonebox\.rb\b', release_yml, re.M), (
     'Release workflow must update Casks/phonebox.rb'
 )
