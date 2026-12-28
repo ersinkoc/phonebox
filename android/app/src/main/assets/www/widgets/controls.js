@@ -1,6 +1,6 @@
 import { API, PREVIEW, PANEL_HEADERS, api, applyState, bridge, buzz, curPage, D, dimmed, eInk, emojiIcon, evSeq, fmtTime, h, en, haptic, icon, idle, invalidatePhoneAudio, online, phoneAudio, phoneVolume, loadPanelPicture, nightOn, pages, toast, store, scrollBehavior, t, tp, tpv, clockNow } from '../main.js';
 import { W } from '../registry.js';
-import { wholeTitle } from './helpers.js';
+import { every, wholeTitle } from './helpers.js';
 import { trackpadLink } from './trackpad-link.js';
 
 let cached = null, at = 0, epoch = 0, pending = null, cachedLevels = false, pendingLevels = false;
@@ -2294,4 +2294,40 @@ W.trackpad = {
       }
     };
   }
+};
+
+// The do-not-disturb switch: one button that flips the computer's own do-not-disturb mode — GNOME's
+// notification-banner setting, KDE's "toggle do not disturb" — and shows what the platform answered.
+// Where a platform has no command-line switch (XFCE, Windows, macOS) the status says so instead of the
+// button failing silently; the state is polled so a change made on the computer itself shows up here.
+W.dnd = {
+  needs: [],
+  create(box, { o }) {
+    box.classList.add('control-deck');
+    const status = h('div', 'dnd-status', ' ');
+    const btn = h('button', 'dnd-btn', tp('Toggle'));
+    box.append(h('div', 'w-head', h('span', 's-label', o.title || tp('Do not disturb'))), status, btn);
+    let alive = true;
+    let last = '';
+    const say = (text) => { if (text !== last) { last = text; status.textContent = text; } };
+    const refresh = async () => {
+      try {
+        const d = await api('/dnd');
+        if (!alive) return;
+        say(!d.toggleable
+          ? tp('This platform has no command-line do-not-disturb switch')
+          : d.state == null ? tp('Tap to toggle')
+            : d.state ? tp('Do not disturb: on') : tp('Do not disturb: off'));
+        btn.disabled = !d.toggleable;
+      } catch (_) {
+        if (!alive) return;
+        say(tp('The agent did not answer'));
+        btn.disabled = true;
+      }
+    };
+    btn.onclick = () => { haptic(); api('/dnd', 'POST', 5000).then(refresh, () => {}); };
+    const tick = every(5000, refresh);
+    refresh();
+    return { update() { tick(); }, destroy() { alive = false; } };
+  },
 };

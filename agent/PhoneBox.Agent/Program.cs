@@ -510,6 +510,15 @@ app.Map("/api/trackpad", (HttpContext ctx, IHostApplicationLifetime life) =>
     return TrackpadHandler.HandleEndpoint(ctx, StillAuthorized, life.ApplicationStopping, RouteOf(ctx.Request));
 });
 
+// Do-not-disturb: GET reads the platform's state (null when the platform does not answer a query),
+// POST flips it. Only a phone that shows the widget may ask: the agent's own authorization is the gate.
+app.Map("/api/dnd", (HttpContext ctx, ConfigStore cfg) =>
+{
+    if (!cfg.Get().Widgets(enabledPagesOnly: true).Any(w => w.Type == "dnd")) return Results.StatusCode(StatusCodes.Status403Forbidden);
+    if (HttpMethods.IsPost(ctx.Request.Method)) DndHandler.Toggle();
+    return Results.Json(new { platform = DndHandler.Platform(), state = DndHandler.State(), toggleable = DndHandler.HasSwitch() });
+});
+
 app.MapGet("/api/controls/listen", async (HttpRequest req, HttpResponse response, string? widget, ControlDeck deck, CancellationToken ct) =>
 {
     // a long stream: the gate only saw the request start, so a key revoked or Wi-Fi access turned off meanwhile ends it

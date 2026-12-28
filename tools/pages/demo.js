@@ -285,6 +285,7 @@
   let phoneBattery = { level: 72, plugged: true, temp: 29, at: now() - 20e3, source: 'usb', usb: 'configured' };
   let approvals = [];
   let demoClipboard = null; // the Clipboard history mock: filled on first use, emptied by Clear
+  let demoDnd = false; // the do-not-disturb widget's mock state: /api/dnd reads it, POST flips it
   const SAMPLE_PROMPTS = [
     { tool: 'Run a command', detail: 'git push origin main --force-with-lease', description: 'Push the rebased branch', project: 'api-gateway', cwd: '/Users/me/work/api-gateway' },
     { tool: 'Edit a file', detail: 'src/routes/billing.ts\n\n  export const limit = rateLimit({ windowMs: 60_000, max: 120 })', description: '', project: 'docs-site' },
@@ -1012,6 +1013,13 @@
 
   async function handle(method, path, q, body, headers) {
     if (path === '/api/controls/obs') return json(deckObsState());
+    // the do-not-disturb widget: the demo pretends to be GNOME — the state reads back, POST flips it.
+    // A test sets __demoDndNoSwitch to see what the widget says on a platform without a switch.
+    if (path === '/api/dnd') {
+      if (window.__demoDndNoSwitch === true) return json({ platform: 'xfce', state: null, toggleable: false });
+      if (method === 'POST') demoDnd = !demoDnd;
+      return json({ platform: 'gnome', state: demoDnd, toggleable: true });
+    }
     // Settings › Calendars › Add a calendar of this Mac: two made-up calendars on the macOS demo
     if (path === '/api/calendars/mac' && method === 'POST') return json((window.__demoOs || 'windows') === 'macos'
       ? { state: 'allowed', why: null, calendars: [{ id: 'demo-work', title: 'Work', account: 'iCloud', color: '#60a5fa' }, { id: 'demo-family', title: 'Family', account: 'iCloud', color: '#f472b6' }] }

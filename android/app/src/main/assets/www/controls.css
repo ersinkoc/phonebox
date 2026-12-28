@@ -163,3 +163,9 @@ html[data-theme="neumorphism"] .dev-servers .dev-card,html[data-theme="neumorphi
   .listen-body>.w-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .listen-volume>.ico{display:none}
 }
+
+/* Do-not-disturb switch: one status line the platform answers, and the button that flips it. */
+.dnd-status{font-size:12px;line-height:1.4;color:var(--muted,#94a3b8);overflow-wrap:anywhere}
+.dnd-btn{color:inherit;background:#ffffff0d;border:1px solid #ffffff20;border-radius:9px;padding:9px 10px;min-height:38px;font:inherit;font-weight:650;cursor:pointer;touch-action:manipulation}
+.dnd-btn:active{background:var(--accent,#60a5fa);color:#111827}
+.dnd-btn:disabled{opacity:.4;cursor:default}
