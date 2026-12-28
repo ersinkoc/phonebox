@@ -263,9 +263,10 @@ public sealed partial class ControlDeck : BackgroundService
         IReadOnlyList<DeckMedia> media = [];
         string? mediaError = null;
         var artwork = c.Widgets(enabledPagesOnly: true).Any(w => w.Type == "media-remote" && w.Bool("showArtwork") == true);
-        try { media = artwork ? await _native.MediaWithArtwork(ct) : await _native.Media(ct); }
+        var sequence = _covers.BeginRead();
+        try { media = await _native.PanelMedia(ct, artwork); }
         catch { mediaError = "Media sessions are unavailable"; }
-        media = _covers.Publish(media, _config.Get());
+        media = _covers.Publish(sequence, media, _config.Get());
         if (OperatingSystem.IsWindows() && _apps is not null && media.Count > 1 &&
             _config.Get().Widgets(enabledPagesOnly: true).Any(w => w.Type == "media-remote" &&
                 w.Bool("showSources") == true && string.IsNullOrEmpty(w.Str("player"))))

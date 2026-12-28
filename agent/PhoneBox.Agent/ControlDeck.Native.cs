@@ -215,16 +215,57 @@ internal sealed partial class WindowsDeckNative(MediaMonitor? mediaMonitor = nul
         finally { Marshal.ReleaseComObject(policy); }
     }
 
-    public Task<IReadOnlyList<DeckMedia>> Media(CancellationToken ct) => ReadMedia(ct, false);
-    public Task<IReadOnlyList<DeckMedia>> MediaWithArtwork(CancellationToken ct) => ReadMedia(ct, true);
-    private async Task<IReadOnlyList<DeckMedia>> ReadMedia(CancellationToken ct, bool artwork)
+    // The thumbnail can arrive after the title. Keep one metadata listener per live session
+    // rather than comparing thumbnail wrappers or opening their streams on every poll.
+    private readonly Lock _coverGate = new();
+    private readonly Dictionary<GlobalSystemMediaTransportControlsSession, int> _revisions = new();
+    private int _nextRevision;
+    private bool _coversDisposed;
+
+    private void CoverChanged(GlobalSystemMediaTransportControlsSession sender, MediaPropertiesChangedEventArgs args)
+    {
+        lock (_coverGate)
+            if (_revisions.ContainsKey(sender)) _revisions[sender] = ++_nextRevision;
+    }
+
+    private void WatchCovers(IReadOnlyList<GlobalSystemMediaTransportControlsSession> sessions)
+    {
+        lock (_coverGate)
+        {
+            foreach (var old in _revisions.Keys.Where(s => !sessions.Contains(s)).ToArray())
+            {
+                _revisions.Remove(old);
+                try { old.MediaPropertiesChanged -= CoverChanged; } catch { } // disconnected player
+            }
+            if (_coversDisposed) return;
+            foreach (var session in sessions)
+            {
+                if (_revisions.ContainsKey(session)) continue;
+                try
+                {
+                    session.MediaPropertiesChanged += CoverChanged;
+                    _revisions.Add(session, ++_nextRevision);
+                }
+                catch { } // Metadata events are optional; playback must still work.
+            }
+        }
+    }
+
+    public Task<IReadOnlyList<DeckMedia>> Media(CancellationToken ct) => ReadMedia(ct, null);
+    public Task<IReadOnlyList<DeckMedia>> PanelMedia(CancellationToken ct, bool artwork) => ReadMedia(ct, artwork);
+    private async Task<IReadOnlyList<DeckMedia>> ReadMedia(CancellationToken ct, bool? artwork)
     {
         _media ??= await GlobalSystemMediaTransportControlsSessionManager.RequestAsync();
         var currentSession = _media.GetCurrentSession();
         var result = new List<(DeckMedia Item, bool IsCurrent)>();
-        foreach (var session in _media.GetSessions())
+        var sessions = _media.GetSessions();
+        if (artwork.HasValue) WatchCovers(artwork.Value ? sessions : []);
+        foreach (var session in sessions)
         {
             ct.ThrowIfCancellationRequested();
+            // A change during the await must invalidate this read on the next poll.
+            int revision;
+            lock (_coverGate) revision = _revisions.GetValueOrDefault(session);
             var properties = await session.TryGetMediaPropertiesAsync();
             var info = session.GetPlaybackInfo();
             var timeline = session.GetTimelineProperties();
@@ -246,7 +287,7 @@ internal sealed partial class WindowsDeckNative(MediaMonitor? mediaMonitor = nul
                 info.IsShuffleActive ?? false, info.AutoRepeatMode?.ToString() ?? "None")
                 {
                     Counts = mediaMonitor?.Counts(session.SourceAppUserModelId) ?? true,
-                    Cover = artwork ? CoverFor(properties) : null
+                    Cover = artwork == true ? CoverFor(properties, revision) : null
                 },
                 ReferenceEquals(session, currentSession)));
         }
@@ -254,12 +295,12 @@ internal sealed partial class WindowsDeckNative(MediaMonitor? mediaMonitor = nul
         return result.OrderByDescending(x => x.Item.Counts).ThenByDescending(x => x.IsCurrent).Select(x => x.Item).ToArray();
     }
 
-    private static DeckCover? CoverFor(GlobalSystemMediaTransportControlsSessionMediaProperties properties)
+    private static DeckCover? CoverFor(GlobalSystemMediaTransportControlsSessionMediaProperties properties, int revision)
     {
         try
         {
             if (properties.Thumbnail is not { } thumb) return null;
-            return new(properties.Artist, properties.AlbumTitle, token => ReadThumbnail(thumb, token));
+            return new(properties.Artist, properties.AlbumTitle, token => ReadThumbnail(thumb, token), revision);
         }
         catch { return null; } // A broken thumbnail must not hide the playback controls.
     }
@@ -509,7 +550,12 @@ internal sealed partial class WindowsDeckNative(MediaMonitor? mediaMonitor = nul
         catch { return null; } // none for a moment (a device being switched): looked at again a second later
     }
 
-    public void Dispose() => StopSound(null);
+    public void Dispose()
+    {
+        lock (_coverGate) _coversDisposed = true;
+        WatchCovers([]);
+        StopSound(null);
+    }
 
     [ComImport, Guid("870af99c-171d-4f9e-af0d-e63df40c2bc9")] private class PolicyConfig;
     [ComImport, Guid("f8679f50-850a-41cf-9c72-430f290290c8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]

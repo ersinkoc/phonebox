@@ -148,7 +148,7 @@ internal interface IDeckNative : IDisposable
     Task<bool> PlatformAction(string kind, string target, string? argument, int value, CancellationToken ct);
     string? ActionState(DeckAction action) => null;
     Task<IReadOnlyList<DeckMedia>> Media(CancellationToken ct);
-    Task<IReadOnlyList<DeckMedia>> MediaWithArtwork(CancellationToken ct) => Media(ct);
+    Task<IReadOnlyList<DeckMedia>> PanelMedia(CancellationToken ct, bool artwork) => Media(ct);
     Task<bool> MediaAction(string id, string action, long value, CancellationToken ct);
     async Task<(bool Ok, bool WasPlaying)> MediaActionWithState(string id, string action, long value, CancellationToken ct)
     {

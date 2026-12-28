@@ -7,6 +7,8 @@ internal sealed class RemoteCovers
 {
     internal const int MaxBytes = 8 * 1024 * 1024;
     private readonly Lock _gate = new();
+    private long _started, _published;
+    internal long BeginRead() => Interlocked.Increment(ref _started);
     private readonly SemaphoreSlim _slots = new(2);
     private sealed record Track(string Player, string Name, string Title, string? Artist, string? Album, int Revision);
     private Dictionary<Track, (Guid Id, DeckCover Cover)> _current = [];
@@ -15,10 +17,13 @@ internal sealed class RemoteCovers
         config.Widgets(enabledPagesOnly: true).Any(w => w.Type == "media-remote" && w.Bool("showArtwork") == true
             && (string.IsNullOrEmpty(w.Str("player")) || w.Str("player") == player));
 
-    internal IReadOnlyList<DeckMedia> Publish(IReadOnlyList<DeckMedia> players, AgentConfig config)
+    internal IReadOnlyList<DeckMedia> Publish(long sequence, IReadOnlyList<DeckMedia> players, AgentConfig config)
     {
         lock (_gate)
         {
+            // The phone and Settings can poll concurrently. A slower poll must not revoke newer ids.
+            if (sequence <= _published) return players;
+            _published = sequence;
             if (!players.Any(p => p.Cover is not null))
             {
                 _current.Clear();
