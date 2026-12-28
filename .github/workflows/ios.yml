@@ -110,3 +110,91 @@ jobs:
         with:
           name: phonebox-ios-device-unsigned
           path: ios/PhoneBox/PhoneBox-device-unsigned.ipa
+
+  simulator-legacy:
+    name: iOS 12 legacy target build
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Xcode 16.1 raised the minimum deployment target to iOS 13, so the iOS 12 target needs Xcode 16.0
+      # or older. The runner images keep several Xcodes; pick the newest one that still builds for iOS 12.
+      - name: Pick an Xcode that still builds for iOS 12
+        run: |
+          set -eu
+          best=""
+          for app in $(ls -d /Applications/Xcode_*.app 2>/dev/null | sort -V -r); do
+            ver="$(basename "$app" .app)"; ver="${ver#Xcode_}"
+            major="${ver%%.*}"; rest="${ver#*.}"; minor="${rest%%.*}"
+            if [ "$major" -lt 16 ] || { [ "$major" -eq 16 ] && [ "$minor" -le 0 ]; }; then best="$app"; break; fi
+          done
+          if [ -z "$best" ]; then
+            echo "::error::no Xcode <= 16.0 on this runner:"; ls -d /Applications/Xcode_*.app; exit 1
+          fi
+          echo "Using $best"
+          sudo xcode-select -s "$best/Contents/Developer"
+          xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate the Xcode project
+        working-directory: ios/PhoneBox
+        run: xcodegen generate
+
+      - name: Build the legacy Simulator app
+        working-directory: ios/PhoneBox
+        run: |
+          xcodebuild \
+            -project PhoneBox.xcodeproj \
+            -scheme PhoneBoxLegacy \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build-legacy \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Check the legacy bundle (panel assets and shim copied in, iOS 12 floor)
+        working-directory: ios/PhoneBox
+        run: |
+          set -eu
+          app="build-legacy/Build/Products/Debug-iphonesimulator/PhoneBoxLegacy.app"
+          test -f "$app/Info.plist"
+          test -f "$app/PanelShim.js"
+          test -f "$app/www/index.html"
+          test -f "$app/www/main.js"
+          floor="$(/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$app/Info.plist" 2>/dev/null || true)"
+          echo "MinimumOSVersion: ${floor:-<unset>}"
+          if [ -n "$floor" ] && [ "$floor" != "12.0" ]; then
+            echo "::error::legacy bundle's minimum OS is $floor, expected 12.0"
+            exit 1
+          fi
+
+      - name: Build the legacy Device app (release, unsigned — for sideloading onto iOS 12 devices)
+        working-directory: ios/PhoneBox
+        run: |
+          xcodebuild \
+            -project PhoneBox.xcodeproj \
+            -scheme PhoneBoxLegacy \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build-legacy \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Package the unsigned legacy device IPA
+        working-directory: ios/PhoneBox
+        run: |
+          set -eu
+          mkdir -p Payload-legacy
+          cp -R build-legacy/Build/Products/Release-iphoneos/PhoneBoxLegacy.app Payload-legacy/
+          zip -qry PhoneBox-legacy-device-unsigned.ipa Payload-legacy
+          ls -l PhoneBox-legacy-device-unsigned.ipa
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: phonebox-ios-legacy-device-unsigned
+          path: ios/PhoneBox/PhoneBox-legacy-device-unsigned.ipa

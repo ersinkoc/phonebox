@@ -79,11 +79,95 @@ targets:
           mkdir -p "${resources_dir}/www"
           /usr/bin/rsync -a --delete --exclude '.DS_Store' "${panel_src}/" "${resources_dir}/www/"
 
+  # The build for devices that cannot update past iOS 12 (iPhone 5s/6, iPad Air 1, iPad mini 2/3): the same
+  # app in UIKit instead of SwiftUI (which needs iOS 13), with the panel copied in exactly as the main build's.
+  # Xcode 16.1 raised the minimum deployment target to iOS 13, so CI builds this target with Xcode 16.0 or older.
+  PhoneBoxLegacy:
+    type: application
+    platform: iOS
+    deploymentTarget:
+      iOS: "12.0"
+    sources:
+      - path: PhoneBoxLegacy
+        excludes:
+          - "Resources/PanelShim.js"
+      - path: PhoneBox/Resources/PanelShim.js
+        buildPhase: resources
+      - path: PhoneBox/Assets.xcassets
+      # The storage and identity pieces need no iOS 15 API, so the legacy build compiles the same files
+      - path: PhoneBox/Storage/KeychainStore.swift
+      - path: PhoneBox/Model/PairedComputer.swift
+      - path: PhoneBox/Networking/DeviceIdentity.swift
+    dependencies:
+      - package: PhoneBoxKit
+        product: PhoneBoxKit
+    info:
+      path: Support/InfoLegacy.plist
+      properties:
+        CFBundleDisplayName: PhoneBox
+        CFBundleShortVersionString: "0.1.0"
+        CFBundleVersion: "1"
+        CFBundleURLTypes:
+          - CFBundleURLName: net.oxog.phonebox.legacy
+            CFBundleTypeRole: Editor
+            CFBundleURLSchemes:
+              - phonebox
+        LSRequiresIPhoneOS: true
+        UILaunchScreen: {}
+        UIRequiresFullScreen: true
+        UIStatusBarHidden: true
+        UIViewControllerBasedStatusBarAppearance: false
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        NSCameraUsageDescription: PhoneBox scans the pairing QR code that your desktop agent shows.
+        NSLocalNetworkUsageDescription: PhoneBox connects to your paired computer on the local network or Tailscale.
+        ITSAppUsesNonExemptEncryption: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: net.oxog.phonebox.ios.legacy
+        PRODUCT_NAME: PhoneBoxLegacy
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_STYLE: Automatic
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+    postBuildScripts:
+      - name: Copy the PhoneBox web panel
+        basedOnDependencyAnalysis: false
+        script: |
+          set -eu
+          panel_src="${SRCROOT}/../../android/app/src/main/assets/www"
+          resources_dir="${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}"
+          if [ ! -f "${panel_src}/index.html" ]; then
+            echo "error: the PhoneBox panel is missing at ${panel_src}" >&2
+            exit 1
+          fi
+          mkdir -p "${resources_dir}/www"
+          /usr/bin/rsync -a --delete --exclude '.DS_Store' "${panel_src}/" "${resources_dir}/www/"
+
 schemes:
   PhoneBox:
     build:
       targets:
         PhoneBox: all
+    run:
+      config: Debug
+    archive:
+      config: Release
+  PhoneBoxLegacy:
+    build:
+      targets:
+        PhoneBoxLegacy: all
     run:
       config: Debug
     archive:
