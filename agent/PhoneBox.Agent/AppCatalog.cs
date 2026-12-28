@@ -16,13 +16,15 @@ public sealed record AppEntry(string Id, string Name, string Path);
 public sealed partial class AppCatalog(ConfigStore config, ILogger<AppCatalog> log)
 {
     public const string WidgetType = "apps";
-    /// <summary>How old the list may get before it is read again. A test changes it.</summary>
+    /// <summary>How long to keep a successfully discovered catalog before refreshing.</summary>
     internal long RescanMs { get; set; } = 5 * 60_000;
+    internal Func<long> ScanClockMs { get; init; } = () => Environment.TickCount64;
 
     private readonly Lock _lock = new();
     private IReadOnlyList<AppEntry> _apps = [];
     private Dictionary<string, AppEntry> _byId = [];
     private long _scannedAt = long.MinValue / 2;
+    private bool _discoveryFailed;
     private Task? _scan;
     private bool _warmRequested;
     private bool _warmStarted;
@@ -30,13 +32,13 @@ public sealed partial class AppCatalog(ConfigStore config, ILogger<AppCatalog> l
     private bool _warmPending;
     private readonly SemaphoreSlim _mediaIconSlot = new(1);
     private Dictionary<string, string?> _mediaIcons = [];
-    private sealed record IconEntry(byte[]? Png, long At);
-    private readonly ConcurrentDictionary<string, IconEntry> _icons = new();
+    private readonly ConcurrentDictionary<string, byte[]> _icons = new();
+    private readonly ConcurrentDictionary<(string Id, bool Media), long> _iconFailures = new();
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _iconGates = new(); // one conversion per app at a time
     private readonly SemaphoreSlim _iconSlots = new(2); // icon conversion spawns sips / qlmanage: at most two at a time
 
     /// <summary>
-    /// How long a failed conversion is remembered before it is tried again (a timeout on a busy computer). Shorter than
+    /// How long to wait before retrying failed Windows discovery or an icon conversion. Shorter than
     /// the panel's one retry after 15 s (widgets/pc.js), so that retry gets a fresh attempt instead of the cached failure.
     /// </summary>
     internal long FailureRetryMs { get; init; } = 10_000;
@@ -82,7 +84,10 @@ public sealed partial class AppCatalog(ConfigStore config, ILogger<AppCatalog> l
     // Called under _lock. All apps can request warming even if a media poll started discovery.
     private void RefreshIfStale(bool warm)
     {
-        if (Environment.TickCount64 - _scannedAt <= RescanMs)
+        // A busy Windows shell can time out even on the first poll. Back off without
+        // treating an empty or retained catalog as a successful five-minute scan.
+        var interval = _discoveryFailed ? Math.Min(RescanMs, FailureRetryMs) : RescanMs;
+        if (ScanClockMs() - _scannedAt < interval)
         {
             if (warm) StartWarming();
             return;
@@ -190,17 +195,14 @@ public sealed partial class AppCatalog(ConfigStore config, ILogger<AppCatalog> l
         var mediaIcons = OperatingSystem.IsWindows() ? MediaIconIndex(list) : [];
         lock (_lock)
         {
-            if (WindowsCatalogAfterDiscovery(_apps, list, windowsDiscoveryFailed) is { } kept && !ReferenceEquals(kept, list))
-            {
-                _scannedAt = Environment.TickCount64; // tried again after the usual wait, not with every request
-                return;
-            }
+            _scannedAt = ScanClockMs();
+            _discoveryFailed = windowsDiscoveryFailed;
+            if (!ReferenceEquals(WindowsCatalogAfterDiscovery(_apps, list, windowsDiscoveryFailed), list)) return;
             _apps = list;
             _warmStarted = false;
             _mediaIcons = mediaIcons;
             _byId = found;
             _linuxIcons = icons;
-            _scannedAt = Environment.TickCount64;
         }
     }
 
@@ -259,7 +261,7 @@ public sealed partial class AppCatalog(ConfigStore config, ILogger<AppCatalog> l
     {
         foreach (var a in apps)
         {
-            if (TryCached(a.Id, out _)) continue;
+            if (TryCached(a.Id, false, out _)) continue;
             try { await IconAsync(a.Id, CancellationToken.None); } catch { }
         }
     }
@@ -324,15 +326,16 @@ public sealed partial class AppCatalog(ConfigStore config, ILogger<AppCatalog> l
     public async Task<byte[]?> IconAsync(string id, CancellationToken ct, bool media = false)
     {
         if (!Supported || Find(id) is not { } app) return null;
-        if (TryCached(id, out var cached)) return cached;
+        media = media && OperatingSystem.IsWindows();
+        if (TryCached(id, media, out var cached)) return cached;
         // background warming and a phone request can ask for the same app at once: the second waits for the first
         var gate = _iconGates.GetOrAdd(id, _ => new SemaphoreSlim(1, 1));
         await gate.WaitAsync(ct);
         try
         {
-            if (TryCached(id, out cached)) return cached;
+            if (TryCached(id, media, out cached)) return cached;
             // Keep slow picker extractions out of the All apps queue, even after a Shell timeout.
-            var slots = media && OperatingSystem.IsWindows() ? _mediaIconSlot : _iconSlots;
+            var slots = media ? _mediaIconSlot : _iconSlots;
             await slots.WaitAsync(ct);
             try
             {
@@ -342,7 +345,13 @@ public sealed partial class AppCatalog(ConfigStore config, ILogger<AppCatalog> l
                 var png = OperatingSystem.IsWindows()
                     ? defaultConverter ? WindowsIcon(app, media) : Converter(app)
                     : linuxIcons.TryGetValue(id, out var icon) && defaultConverter ? LinuxIcon(icon) : Converter(app);
-                _icons[id] = new IconEntry(png, Environment.TickCount64);
+                if (png is null) _iconFailures[(id, media)] = Environment.TickCount64;
+                else
+                {
+                    _icons[id] = png;
+                    _iconFailures.TryRemove((id, false), out _);
+                    _iconFailures.TryRemove((id, true), out _);
+                }
                 return png;
             }
             finally { slots.Release(); }
@@ -350,13 +359,11 @@ public sealed partial class AppCatalog(ConfigStore config, ILogger<AppCatalog> l
         finally { gate.Release(); }
     }
 
-    private bool TryCached(string id, out byte[]? png)
+    private bool TryCached(string id, bool media, out byte[]? png)
     {
-        png = null;
-        if (!_icons.TryGetValue(id, out var e)) return false;
-        if (e.Png is null && Environment.TickCount64 - e.At >= FailureRetryMs) return false; // failed a while ago: try again
-        png = e.Png;
-        return true;
+        if (_icons.TryGetValue(id, out png)) return true;
+        return _iconFailures.TryGetValue((id, media), out var failedAt)
+            && Environment.TickCount64 - failedAt < FailureRetryMs;
     }
 
     private static byte[]? MakeIcon(AppEntry app)

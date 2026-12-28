@@ -310,23 +310,57 @@ public sealed class AppCatalogWindowsTests
         Assert.Equal([4, 5, 6, 255, 1, 2, 3, 255], pixels);
     }
 
-    [Fact]
-    public async Task AFailedScanKeepsTheListAndWaitsLikeAnyOther()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task FailedDiscoveryBacksOffThenRecoversBeforeNormalRefresh(bool cold)
     {
-        var shell = new FakeWindowsAppsShell([new WindowsShellApp("Calculator", "Calculator!App")]);
+        long now = 0;
+        var apps = new List<WindowsShellApp> { new("Calculator", "Calculator!App") };
+        var shell = new FakeWindowsAppsShell(apps);
         var catalog = new AppCatalog(null!, Microsoft.Extensions.Logging.Abstractions.NullLogger<AppCatalog>.Instance)
         {
-            WindowsShell = shell, Roots = [], WarmIcons = false
+            WindowsShell = shell, Roots = [], WarmIcons = false, ScanClockMs = () => Interlocked.Read(ref now)
         };
-        Assert.Single(catalog.List());
-        await Task.Delay(2200); // the list is older than the limit below
+        if (!cold) Assert.Single(catalog.List());
         shell.Fails = true;
-        catalog.Rescan();
+        if (cold)
+        {
+            catalog.WithMediaIcons([]);
+            Assert.Empty(catalog.List());
+        }
+        else catalog.Rescan();
         var scans = shell.Scans;
-        catalog.RescanMs = 2000;
-        for (var i = 0; i < 5; i++) Assert.Single(catalog.List());
-        await Task.Delay(100);
+        Interlocked.Exchange(ref now, 9_999);
+        for (var i = 0; i < 5; i++) Assert.Equal(cold ? 0 : 1, catalog.List().Count);
         Assert.Equal(scans, shell.Scans);
+        apps.Add(new("Player", "Player!App"));
+        shell.Fails = false;
+        Interlocked.Exchange(ref now, 10_000);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        while (catalog.List().Count != 2) await Task.Delay(10, timeout.Token);
+        Assert.Equal(scans + 1, shell.Scans);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task IconFailuresAreWorkerSpecificButSuccessesAreShared(bool mediaFirst)
+    {
+        var calls = 0;
+        byte[] png = [1, 2, 3];
+        var catalog = new AppCatalog(null!, Microsoft.Extensions.Logging.Abstractions.NullLogger<AppCatalog>.Instance)
+        {
+            WindowsShell = new FakeWindowsAppsShell([new("Player", "Player!App")]),
+            Roots = [], WarmIcons = false, Converter = _ => ++calls == 1 ? null : png
+        };
+        var id = Assert.Single(catalog.List()).Id;
+        Assert.Null(await catalog.IconAsync(id, CancellationToken.None, mediaFirst));
+        Assert.Null(await catalog.IconAsync(id, CancellationToken.None, mediaFirst));
+        Assert.Equal(1, calls);
+        Assert.Same(png, await catalog.IconAsync(id, CancellationToken.None, !mediaFirst));
+        Assert.Same(png, await catalog.IconAsync(id, CancellationToken.None, mediaFirst));
+        Assert.Equal(2, calls);
     }
 
     [Theory]
