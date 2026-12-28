@@ -2,6 +2,7 @@ import { API, PREVIEW, PANEL_HEADERS, api, applyState, bridge, buzz, curPage, D,
 import { W } from '../registry.js';
 import { wholeTitle } from './helpers.js';
 import { trackpadLink } from './trackpad-link.js';
+import { visibleObsInputs } from './obs-mixer-sources.js';
 
 let cached = null, at = 0, epoch = 0, pending = null, cachedLevels = false, pendingLevels = false;
 // the widget types that draw level meters (the agent checks the same list against the enabled pages)
@@ -1478,8 +1479,11 @@ function integrationWidget(type, title, endpoint, create, drawn = (data) => data
 integrationWidget('obs-mixer', 'OBS mixer', 'obs', (root, data, send, o) => {
   // the audio mixers' upright faders, side by side (#1174); horizontal stays the default
   root.classList.toggle('deck-vertical', o.layout === 'vertical');
-  if (!data.inputs?.length) { empty(root, 'No OBS inputs found'); return; }
-  for (const input of data.inputs) {
+  // Sources to show (#2685): empty shows every input in OBS's order. A choice shows only those, in
+  // the order they were picked, and changes nothing in OBS itself.
+  const inputs = visibleObsInputs(data.inputs, o.sources);
+  if (!inputs.length) { empty(root, data.inputs?.length ? 'None of the chosen OBS inputs are available' : 'No OBS inputs found'); return; }
+  for (const input of inputs) {
     const s = slider(tpv('{name} volume', { name: input.name }), value => send('volume', {id:input.id,value}));
     s.set(input.volume || 0); s.input.disabled = input.volume == null;
     const mute = button(input.muted ? tp('Unmute') : tp('Mute'), ()=>send('mute',{id:input.id,enabled:!input.muted}), 'Mute ' + input.name);
