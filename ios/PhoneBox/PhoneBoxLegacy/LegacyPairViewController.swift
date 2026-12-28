@@ -35,12 +35,16 @@ final class LegacyPairViewController: UIViewController {
         connect.titleLabel?.font = .systemFont(ofSize: 17, weight: .semibold)
         connect.addTarget(self, action: #selector(connectTap), for: .touchUpInside)
 
+        let scan = UIButton(type: .system)
+        scan.setTitle("Scan the QR code on your computer", for: .normal)
+        scan.addTarget(self, action: #selector(scanTap), for: .touchUpInside)
+
         status.font = .systemFont(ofSize: 13)
         status.textColor = .lightGray
         status.textAlignment = .center
         status.numberOfLines = 0
 
-        let stack = UIStackView(arrangedSubviews: [title, field, connect, status])
+        let stack = UIStackView(arrangedSubviews: [title, field, connect, scan, status])
         stack.axis = .vertical
         stack.spacing = 14
         stack.translatesAutoresizingMaskIntoConstraints = false
@@ -61,6 +65,14 @@ final class LegacyPairViewController: UIViewController {
             return
         }
         connectWith(link)
+    }
+
+    // The QR code on the computer: scanned with the same PairLink rules, and the claim follows at once
+    @objc private func scanTap() {
+        let scanner = LegacyQRScannerViewController()
+        scanner.onLink = { [weak self] link in self?.connectWith(link) }
+        scanner.modalPresentationStyle = .fullScreen
+        present(scanner, animated: true)
     }
 
     private func connectWith(_ link: PairLink) {
