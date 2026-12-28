@@ -33,6 +33,7 @@ test('the overview: the machines, the busiest node, the memory and space of the 
   await expect(card.locator('.kp-status')).toHaveText('Proxmox VE 9.1.2');
   await expect(card.locator('.tn-health')).toHaveClass(/\bok\b/);
   await expect(card.locator('.tn-health')).toHaveText('All nodes are up');
+  await expect(card.locator('.tn-meter.nodes .tn-v')).toHaveText('2 / 2');
   await expect(card.locator('.tn-meter.guests .tn-v')).toHaveText('5 / 7');
   await expect(card.locator('.tn-meter.guests .tn-pips > i')).toHaveCount(7);
   await expect(card.locator('.tn-meter.cpu .tn-v')).toHaveText('24%');
@@ -56,6 +57,26 @@ test('a node that is down is named and shown as offline, without figures', async
   await expect(down.locator('.tn-gauge, .tn-foot')).toHaveCount(0);
   await expect(card.locator('.tn-store').nth(2).locator('.tn-tag')).toHaveText('?');
   await expect(card.locator('.tn-meter.guests, .tn-meter.space')).toHaveCount(0); // it has none
+});
+
+test('a cluster says how many of its nodes are up, from the agent or from a whole list', async ({ page }) => {
+  const nodes = [node('pve1', true), node('pve2', false), node('pve3', null)];
+  const totals = (more) => ({ totals: { cpu: 10, cpuNode: 'pve1', mem: GB, memTotal: 4 * GB, used: 0, size: 0, storages: 0, ...more } });
+  const meter = page.locator('.w-truenas .tn-meter.nodes');
+  await open(page, config({}), answer({ nodes, ...totals({ nodes: 3, nodesUp: 1 }) }));
+  await expect(meter.locator('.tn-v')).toHaveText('1 / 3');
+  await expect(meter).toHaveClass(/\berr\b/);
+  for (const [i, tone] of ['ok', 'err', 'unk'].entries()) await expect(meter.locator('.tn-pips > i').nth(i)).toHaveClass(tone);
+  await open(page, config({}), answer({ nodes, ...totals({ nodes: 40, nodesUp: 37 }) })); // the list is cut
+  await expect(meter.locator('.tn-v')).toHaveText('37 / 40');
+  await open(page, config({}), answer({ nodes, ...totals({ nodes: 3 }) })); // an older agent
+  await expect(meter.locator('.tn-v')).toHaveText('1 / 3');
+  await open(page, config({}), answer({ nodes, ...totals({ nodes: 40 }) }));
+  await expect(page.locator('.w-truenas .tn-meter.cpu')).toBeVisible();
+  await expect(meter).toHaveCount(0);
+  await open(page, config({}), answer({})); // a single server
+  await expect(page.locator('.w-truenas .tn-meter.cpu')).toBeVisible();
+  await expect(meter).toHaveCount(0);
 });
 
 test('the figures of the overview are the whole cluster\'s, also when the lists are cut', async ({ page }) => {
