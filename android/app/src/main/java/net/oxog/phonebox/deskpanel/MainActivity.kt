@@ -2215,6 +2215,15 @@ class MainActivity : Activity(), SensorEventListener {
             }
         }
 
+        private fun launchPanelLink(intent: Intent): Boolean {
+            runOnUiThread {
+                try { startActivity(intent) }
+                catch (_: android.content.ActivityNotFoundException) { }
+                catch (_: SecurityException) { } // Screen pinning can prevent leaving the panel.
+            }
+            return true
+        }
+
         /**
          * A row of the GitHub widget: opens that pull request in the phone's GitHub app, or its browser without one.
          * The panel passes only the repository and number the agent reported, and the address is built here, so the
@@ -2225,11 +2234,7 @@ class MainActivity : Activity(), SensorEventListener {
             if (!ok(key) || number <= 0 || !gitHubRepo.matches(repo) || repo.endsWith("/.") || repo.endsWith("/..")) return false
             val intent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/$repo/pull/$number"))
                 .addCategory(Intent.CATEGORY_BROWSABLE)
-            runOnUiThread {
-                // with screen pinning on, Android itself refuses to leave the panel; nothing to open is no error either
-                try { startActivity(intent) } catch (_: android.content.ActivityNotFoundException) { }
-            }
-            return true
+            return launchPanelLink(intent)
         }
 
         @JavascriptInterface
@@ -2237,10 +2242,7 @@ class MainActivity : Activity(), SensorEventListener {
             if (!ok(key) || !Regex("[A-Za-z0-9_-]{11}").matches(videoId)) return false
             val intent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://www.youtube.com/watch?v=$videoId"))
                 .addCategory(Intent.CATEGORY_BROWSABLE)
-            runOnUiThread {
-                try { startActivity(intent) } catch (_: android.content.ActivityNotFoundException) { }
-            }
-            return true
+            return launchPanelLink(intent)
         }
 
         @JavascriptInterface
@@ -2251,10 +2253,7 @@ class MainActivity : Activity(), SensorEventListener {
             if (port != null && port !in 1..65535) return false
             val intent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://$host/$repo/pull/$number"))
                 .addCategory(Intent.CATEGORY_BROWSABLE)
-            runOnUiThread {
-                try { startActivity(intent) } catch (_: android.content.ActivityNotFoundException) { }
-            }
-            return true
+            return launchPanelLink(intent)
         }
 
         /**
