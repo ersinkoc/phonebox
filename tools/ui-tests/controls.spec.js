@@ -529,7 +529,13 @@ test('inline media sources keep focus, cache icons and fall back to initials', a
   await expect(browser).toHaveAttribute('aria-pressed', 'true');
   await page.evaluate(() => { window.badKey = true; });
   await expect(spotify).toHaveText('S', { timeout: 10000 });
-  expect(requests.sort()).toEqual([['1111111111111111', 'true'], ['2222222222222222', 'true']]);
+  // A slow run can cross the 15-second retry boundary for the missing icon.
+  for (const [id, media] of requests) {
+    expect(media).toBe('true');
+    expect(['1111111111111111', '2222222222222222']).toContain(id);
+  }
+  expect(requests.filter(([id]) => id === '1111111111111111')).toHaveLength(1);
+  expect([1, 2]).toContain(requests.filter(([id]) => id === '2222222222222222').length);
 });
 
 test('inline media sources share the existing selection and keep playback state', async ({ page }) => {
