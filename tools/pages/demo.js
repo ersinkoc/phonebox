@@ -2305,8 +2305,10 @@
         notes: '- Night screen: a *flashlight* option lights the phone\'s flash\n  or a white screen for a few minutes.' },
     ] });
     if (path === '/api/stocks') return json({ quotes: [
-      { code: 'sh000001', name: 'Shanghai Composite', price: 3375.21, change: 17.12, changePct: 0.51 },
-      { code: 'hk00700', name: '腾讯控股', englishName: 'TENCENT', price: 410.8, change: -1.2, changePct: -0.29 },
+      { code: 'sh000001', name: 'Shanghai Composite', market: 'sh', price: 3375.21, change: 17.12, changePct: 0.51 },
+      { code: 'hk00700', name: '腾讯控股', englishName: 'TENCENT', market: 'hk', price: 410.8, change: -1.2, changePct: -0.29 },
+      { code: 'usaapl', name: 'Apple', market: 'us', price: 190.1, change: 1.2, changePct: 0.63 },
+      { code: 'sh600000', name: 'SPDB', market: 'sh', price: 7.1, change: 0.05, changePct: 0.71 },
     ], updated: now() });
     if (path === '/api/stocks/minutes') {
       if (q.get('code') === 'sh000001') return json({

@@ -402,6 +402,7 @@ async function viewOnlyNote() {
   setTimeout(show, 120); // the caller's own message first
 }
 
+// The open-on-pc endpoints answer 400 with the reason in the body; surface that text instead of a generic toast.
 export async function api(path, method = 'GET', timeout = 2500) {
   const ctl = new AbortController();
   // The deadline rejects the caller itself instead of only aborting the request. Aborting is not enough: a body
