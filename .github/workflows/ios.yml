@@ -147,36 +147,10 @@ jobs:
         working-directory: ios/PhoneBox
         run: xcodegen generate
 
-      - name: Build the legacy Simulator app
-        working-directory: ios/PhoneBox
-        run: |
-          xcodebuild \
-            -project PhoneBox.xcodeproj \
-            -scheme PhoneBoxLegacy \
-            -configuration Debug \
-            -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath build-legacy \
-            CODE_SIGNING_ALLOWED=NO \
-            build
-
-      - name: Check the legacy bundle (panel assets and shim copied in, iOS 12 floor)
-        working-directory: ios/PhoneBox
-        run: |
-          set -eu
-          app="build-legacy/Build/Products/Debug-iphonesimulator/PhoneBoxLegacy.app"
-          test -f "$app/Info.plist"
-          test -f "$app/PanelShim.js"
-          test -f "$app/www/index.html"
-          test -f "$app/www/main.js"
-          floor="$(/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$app/Info.plist" 2>/dev/null || true)"
-          echo "MinimumOSVersion: ${floor:-<unset>}"
-          if [ -n "$floor" ] && [ "$floor" != "12.0" ]; then
-            echo "::error::legacy bundle's minimum OS is $floor, expected 12.0"
-            exit 1
-          fi
-
-      - name: Build the legacy Device app (release, unsigned — for sideloading onto iOS 12 devices)
+      # No simulator build: no Xcode since 14 ships an iOS 12 simulator runtime, and actool on the shared
+      # runners refuses the SDK/runtime pairing an old Xcode needs. The device build is the deliverable —
+      # an unsigned IPA to sideload onto an iOS 12 device.
+      - name: Build the legacy Device app (release, unsigned)
         working-directory: ios/PhoneBox
         run: |
           xcodebuild \
@@ -188,6 +162,27 @@ jobs:
             -derivedDataPath build-legacy \
             CODE_SIGNING_ALLOWED=NO \
             build
+
+      - name: Check the legacy bundle (panel assets, shim, the iOS 12 floor, down-levelled syntax)
+        working-directory: ios/PhoneBox
+        run: |
+          set -eu
+          app="build-legacy/Build/Products/Release-iphoneos/PhoneBoxLegacy.app"
+          test -f "$app/Info.plist"
+          test -f "$app/PanelShim.js"
+          test -f "$app/www/index.html"
+          test -f "$app/www/main.js"
+          floor="$(/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$app/Info.plist" 2>/dev/null || true)"
+          echo "MinimumOSVersion: ${floor:-<unset>}"
+          if [ -n "$floor" ] && [ "$floor" != "12.0" ]; then
+            echo "::error::legacy bundle's minimum OS is $floor, expected 12.0"
+            exit 1
+          fi
+          # the transpile pass must have removed the syntax Safari 12 cannot parse
+          if grep -q "?\." "$app/www/main.js"; then
+            echo "::error::the bundled panel still carries optional chaining"
+            exit 1
+          fi
 
       - name: Package the unsigned legacy device IPA
         working-directory: ios/PhoneBox
