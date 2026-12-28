@@ -298,12 +298,12 @@ Last updated: 2026-12-28 (PhoneBox 0.13.6).
   no new host) while an app update is pending, or when the phone first asks for it, checks it against the release's
   SHA256SUMS and hands out only a file that matches.
   For the phone bridge's clipboard sharing (off until you turn it on in the app's Phone bridge screen)
-  it also holds `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_SPECIAL_USE` (a service with a visible notification keeps
-  the connection to your computer), `POST_NOTIFICATIONS` (so that notification can show, asked when you turn the
+  it also holds `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_CONNECTED_DEVICE` (a service with a visible notification keeps
+  the connection to your computer), `CHANGE_NETWORK_STATE` (Android wants it for that kind of service; granted without a prompt, and the app does not use it), `POST_NOTIFICATIONS` (so that notification can show, asked when you turn the
   switch on) and `RECEIVE_BOOT_COMPLETED` (to start that service again after a restart; the receiver is switched off,
   and the app does not start at boot, while the bridge is off). Notification forwarding uses Android's **Notification
   access**, which you grant in Settings. On Samsung phones Android may also ask for **Contacts** so PhoneBox can resolve
-  a caller's number as described below. PhoneBox requests no SMS, call-log or phone-state permission for forwarding and lists
+  a caller's number as described below (only in the app from GitHub: the one from Google Play has no Contacts permission). PhoneBox requests no SMS, call-log or phone-state permission for forwarding and lists
   launchable apps so you can choose which ones to send.
 - **Computer data shown on the panel** (CPU, GPU, memory, disks, processes, media, volume, AI coding sessions and
   quotas, Docker / Podman, OBS) is read locally and goes only to your phone: over the USB cable (`adb reverse` to
@@ -759,7 +759,7 @@ Last updated: 2026-12-28 (PhoneBox 0.13.6).
   notification's picture). The **All apps** switch on the Phone bridge screen (off until you turn it on) sends every app's
   notifications instead of the list, which includes banking, security and other private ones. On a Samsung phone, opening
   the Phone bridge screen while forwarding is on can prompt once for **Contacts**. With permission, PhoneBox can look up the number shown
-  in a Samsung in-call UI notification and use a matching contact name as its title. Selecting the default dialer also
+  in a Samsung in-call UI notification and use a matching contact name as its title. The app from Google Play never asks: it has no Contacts permission, so a call shows what Android's own notification shows, the number when there is no name. Selecting the default dialer also
   allows Samsung's in-call UI call notifications because that app posts calls for the dialer. Its incoming and outgoing
   calls use the same format, so either can be forwarded. If PhoneBox learns the name later for a Samsung call, it sends
   an update with the title, text, app metadata and icon when available. PhoneBox always excludes its own notifications
