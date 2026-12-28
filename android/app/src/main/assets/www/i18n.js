@@ -15465,6 +15465,37 @@
     Object.assign(CATALOG[lang], { 'Show media sources': showSources, 'Hide widget title': hideTitle });
   }
 
+  const CHART_CUSTOM_COLOR_CATALOG = {
+    tr: "Özel renk kullan",
+    de: "Eigene Farbe verwenden",
+    fr: "Utiliser une couleur personnalisée",
+    es: "Usar un color personalizado",
+    it: "Usa un colore personalizzato",
+    pt: "Usar uma cor personalizada",
+    "pt-BR": "Usar uma cor personalizada",
+    ro: "Folosește o culoare personalizată",
+    nl: "Aangepaste kleur gebruiken",
+    pl: "Użyj własnego koloru",
+    ru: "Использовать свой цвет",
+    el: "Χρήση προσαρμοσμένου χρώματος",
+    vi: "Dùng màu tùy chỉnh",
+    zh: "使用自定义颜色",
+    ja: "カスタムカラーを使用",
+    ko: "사용자 지정 색상 사용",
+    id: "Gunakan warna khusus",
+    th: "ใช้สีที่กำหนดเอง",
+    uk: "Використовувати власний колір",
+    hi: "कस्टम रंग उपयोग करें",
+    cs: "Použít vlastní barvu",
+    ar: "استخدام لون مخصص",
+    fa: "استفاده از رنگ دلخواه",
+    "zh-Hant": "使用自訂顏色",
+  };
+  for (const [lang, customColor] of Object.entries(CHART_CUSTOM_COLOR_CATALOG)) {
+    if (!CATALOG[lang]) CATALOG[lang] = {};
+    CATALOG[lang]['Use a custom colour'] = customColor;
+  }
+
   const AGENDA_COUNTDOWN_CATALOG = {
     "en": "Show time until next event",
     "tr": "Sonraki etkinliğe kalan süreyi göster",

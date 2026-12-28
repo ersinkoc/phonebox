@@ -73,10 +73,20 @@ test('chart title option replaces the computed label, and an empty or blank one 
 });
 
 test('chart customColor option styles a single-series chart and hides in Settings for multi-series (#2617)', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.__chartStrokes = new WeakMap();
+    const origStroke = CanvasRenderingContext2D.prototype.stroke;
+    CanvasRenderingContext2D.prototype.stroke = function () {
+      const list = window.__chartStrokes.get(this.canvas) || [];
+      list.push(String(this.strokeStyle).toLowerCase());
+      window.__chartStrokes.set(this.canvas, list);
+      return origStroke.apply(this, arguments);
+    };
+  });
   await page.goto('/panel/style.css');
   await page.evaluate(() => {
     localStorage.setItem('pb-demo-config', JSON.stringify({
-      night: { enabled: false }, shortcuts: [],
+      display: { theme: 'system' }, night: { enabled: false }, shortcuts: [],
       pages: [{ id: 'charts', title: 'Charts', widgets: [
         { id: 'disk-c', type: 'chart', x: 0, y: 0, w: 3, h: 3, options: { title: 'Disk C:', metrics: ['disk'], customColor: true, color: '#f97316' } },
         { id: 'disk-d', type: 'chart', x: 3, y: 0, w: 3, h: 3, options: { title: 'Disk D:', metrics: ['disk'], customColor: false, color: '#f97316' } },
@@ -85,15 +95,46 @@ test('chart customColor option styles a single-series chart and hides in Setting
       ] }]
     }));
   });
+  await page.emulateMedia({ colorScheme: 'dark' });
   await page.goto('/panel/');
   const cards = page.locator('.w-chart');
   await expect(cards).toHaveCount(4);
 
-  const vars = await cards.evaluateAll((els) => els.map((el) => el.style.getPropertyValue('--c').trim()));
-  expect(vars[0]).toBe('#f97316');
-  expect(vars[1]).not.toBe('#f97316');
-  expect(vars[2]).toBe('#38bdf8'); // fallback 6-digit hex when customColor is on with invalid value
-  expect(vars[3]).not.toBe('#f97316'); // multi-series keeps its own per-metric colours
+  const readColors = () => cards.evaluateAll((els) => els.map((el) => {
+    const canvas = el.querySelector('canvas');
+    const strokes = (canvas ? (window.__chartStrokes.get(canvas) || []) : []).filter((s) => s.startsWith('#'));
+    return { accent: el.style.getPropertyValue('--c').trim().toLowerCase(), strokes };
+  }));
+
+  // wait for at least 2 history samples so every chart strokes its series lines (ignoring rgba gridlines)
+  await expect.poll(async () => {
+    const info = await readColors();
+    return info.every((c) => c.strokes.length > 0);
+  }, { timeout: 10000 }).toBe(true);
+
+  const first = await readColors();
+  expect(first[0].accent).toBe('#f97316');
+  expect(first[0].strokes).toContain('#f97316');
+  expect(first[1].accent).not.toBe('#f97316');
+  expect(first[1].strokes).not.toContain('#f97316');
+  expect(first[2].accent).toBe('#38bdf8'); // fallback 6-digit hex when customColor is on with invalid value
+  expect(first[2].strokes).toContain('#38bdf8');
+  expect(first[3].accent).not.toBe('#f97316'); // multi-series keeps its own per-metric colours
+  expect(first[3].strokes).not.toContain('#f97316');
+
+  // switching theme calls widget.theme() and redraws with the custom colour preserved
+  await page.evaluate(() => { window.__chartStrokes = new WeakMap(); });
+  await page.emulateMedia({ colorScheme: 'light' });
+  await expect.poll(async () => {
+    const info = await readColors();
+    return info.every((c) => c.strokes.length > 0);
+  }, { timeout: 10000 }).toBe(true);
+  const themed = await readColors();
+  expect(themed[0].accent).toBe('#f97316');
+  expect(themed[0].strokes).toContain('#f97316');
+  expect(themed[2].accent).toBe('#38bdf8');
+  expect(themed[2].strokes).toContain('#38bdf8');
+  expect(themed[3].strokes).not.toContain('#f97316');
 
   await page.goto('/settings/#pages');
   await expect(page.locator('#ver')).toHaveText(/^v\d/);
@@ -115,6 +156,14 @@ test('chart customColor option styles a single-series chart and hides in Setting
   await expect(picker).toHaveCount(0);
   // returning to one series shows them again
   await page.locator('#inspector [data-multi-option="metrics"] input[value="cpu"]').uncheck();
+  await expect(toggle).toBeVisible();
+  await expect(picker).toBeVisible();
+  // stored config with one valid + one unknown metric still renders as one series, so controls stay visible
+  await page.evaluate(() => {
+    const p = curPage();
+    p.widgets[selWidget].options.metrics = ['cpu', 'unknown'];
+    renderInspector();
+  });
   await expect(toggle).toBeVisible();
   await expect(picker).toBeVisible();
 });

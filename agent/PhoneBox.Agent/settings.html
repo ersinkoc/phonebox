@@ -2915,8 +2915,9 @@ function optVal(w, o) {
   return w.type === 'clock' && o.key === 'align' && value === 'left' ? 'start' : value;
 }
 /**
- * An option can depend on a sibling's value (is / not) or on what's selected (includesAny: one of the choices picked
- * in a multi-choice list, or a single choice that is one of them).
+ * An option can depend on a sibling's value (is / not), on what's selected (includesAny: one of the choices picked
+ * in a multi-choice list, or a single choice that is one of them), or on the effective selection count (count, for
+ * built-in multi-choice options).
  */
 function optionShown(w, d, o, seen = new Set()) {
   if (o.os && osName !== o.os) return false;
@@ -2928,7 +2929,13 @@ function optionShown(w, d, o, seen = new Set()) {
   seen.add(o.key);
   if (driver && !seen.has(driver.key) && !optionShown(w, d, driver, seen)) return false;
   const v = driver ? optVal(w, driver) : undefined;
-  if (count !== undefined) return Array.isArray(v) && v.length === count;
+  if (count !== undefined) {
+    if (!Array.isArray(v)) return false;
+    const choices = Array.isArray(driver?.choices) ? new Set(driver.choices.map((c) => Array.isArray(c) ? c[0] : c)) : null;
+    const valid = choices ? v.filter((x) => choices.has(x)) : v;
+    const effective = valid.length ? valid.length : (Array.isArray(driver?.default) ? driver.default.length : 0);
+    return effective === count;
+  }
   if (includesAny) return Array.isArray(v) ? includesAny.some((choice) => v.includes(choice)) : includesAny.includes(v);
   if (is !== undefined) return v === is;
   return v !== not;
