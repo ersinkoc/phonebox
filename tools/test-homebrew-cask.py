@@ -120,10 +120,15 @@ regenerated = subprocess.run(
 assert regenerated == cask_text, 'Casks/phonebox.rb must match make-cask.py output verbatim'
 
 release_yml = (ROOT / '.github/workflows/release.yml').read_text(encoding='utf-8')
-assert 'packaging/homebrew/make-cask.py' in release_yml, (
-    'Release workflow must invoke packaging/homebrew/make-cask.py'
-)
-assert 'Casks/phonebox.rb' in release_yml, (
+# the commands themselves, not a comment or another line that names the files: the generator
+# call (continued with backslashes) writes the cask, and the commit adds it
+assert re.search(
+    r'^[ \t]*python3 packaging/homebrew/make-cask\.py "\$v"(?:[^\n#]*\\\n)*[^\n#]*'
+    r'> Casks/phonebox\.rb[ \t]*$',
+    release_yml,
+    re.M,
+), 'Release workflow must invoke packaging/homebrew/make-cask.py'
+assert re.search(r'^[ \t]*git add [^\n#]*\bCasks/phonebox\.rb\b', release_yml, re.M), (
     'Release workflow must update Casks/phonebox.rb'
 )
 

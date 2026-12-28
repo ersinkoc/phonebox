@@ -42,7 +42,11 @@ checked against the SHA-256 its release published: to bump it, change `NFPM_VERS
 installs the `.deb` on the runner, starts its agent (which must report `managedBy: deb`) and removes it. The packages ship
 the `packaged` marker, so their agent never updates itself; they are in `SHA256SUMS-<version>.txt` and the attestation.
 
-Published releases update the Scoop bucket and generate winget manifests in a follow-up commit.
+Published releases update the Scoop bucket and the Homebrew cask and generate winget manifests in a follow-up commit.
+A draft published later from its release page runs no workflow, and the workflow refuses a version already tagged, so all
+three stay at the previous version until they are committed by hand from the release's `SHA256SUMS-<version>.txt`:
+`packaging/homebrew/make-cask.py` prints the cask, `packaging/winget/make-manifests.py` writes the manifests, and the
+version, URL and hash of `bucket/phonebox.json` are edited directly.
 Winget manifests are prepared for submission; generation alone does not mean the package is accepted into winget-pkgs.
 
 An agent running from `PhoneBox.app` updates itself from the release's DMG (`UpdateService.UpdateBundleAsync`): it downloads
