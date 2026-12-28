@@ -2546,8 +2546,107 @@ W.github = {
       h('div', 'gh-sec', h('span', null, tp('My pull requests')), mc), mine
     );
 
+    // The contributions calendar view (the layout's "contributions"): month labels over the week
+    // columns, weekday labels at the left, square cells — drawn like GitHub's profile heat map. The
+    // cells start on Sunday, like GitHub's calendar; a day with no contributions still gets its
+    // square (a thin border), so the grid never hides a day.
+    const GH_GREEN = ['#9be9a8', '#40c463', '#30a14e', '#216e39'];
+    const contribWrap = h('div', 'gh-contrib');
+    contribWrap.style.cssText = 'display:none;flex-direction:column;gap:3px;flex:1;min-height:0;';
+    const contribMonthRow = h('div');
+    contribMonthRow.style.cssText = 'position:relative;flex:0 0 14px;overflow:hidden;white-space:nowrap;font-size:10px;color:var(--muted,#888);';
+    const contribMid = h('div');
+    contribMid.style.cssText = 'flex:1;min-height:0;display:flex;gap:3px;';
+    const contribDayCol = h('div', 'gh-daycol');
+    contribDayCol.style.cssText = 'flex:0 0 auto;display:flex;flex-direction:column;gap:3px;font-size:10px;color:var(--muted,#888);text-align:right;padding-right:2px;';
+    const contribGrid = h('div', 'gh-grid');
+    contribGrid.style.cssText = 'flex:1;min-height:0;display:flex;gap:3px;overflow-x:auto;overflow-y:hidden;';
+    // a narrow box scrolls the weeks; the month labels must travel with them, never spill out of the card
+    contribGrid.addEventListener('scroll', () => { contribMonthRow.scrollLeft = contribGrid.scrollLeft; });
+    contribMid.append(contribDayCol, contribGrid);
+    contribWrap.append(contribMonthRow, contribMid);
+
+    // The calendar of one signed-in user's days: week columns from Sunday, a month label at every
+    // change, three weekday rows labelled in the panel's language, the window the option asks for.
+    const renderContributions = (days, opts) => {
+      const win = typeof opts?.days === 'number' && opts.days > 0 ? Math.min(3650, Math.round(opts.days)) : 365;
+      const cutoff = new Date();
+      cutoff.setUTCDate(cutoff.getUTCDate() - win);
+      const cutoffStr = cutoff.toISOString().slice(0, 10);
+      const byWeek = new Map(); // the week's Sunday -> weekday row -> count
+      for (const d of days || []) {
+        if (typeof d?.date !== 'string' || d.date < cutoffStr) continue;
+        const dt = new Date(d.date + 'T00:00:00Z');
+        if (Number.isNaN(dt.getTime())) continue;
+        const sun = new Date(dt);
+        sun.setUTCDate(sun.getUTCDate() - sun.getUTCDay());
+        const col = byWeek.get(sun.toISOString().slice(0, 10)) || new Map();
+        col.set(dt.getUTCDay(), d.count || 0);
+        byWeek.set(sun.toISOString().slice(0, 10), col);
+      }
+      const weeks = [...byWeek.keys()].sort();
+      const counts = weeks.flatMap((k) => [...byWeek.get(k).values()]);
+      const max = Math.max(0, ...counts);
+      const level = (count) => count <= 0 ? 0 : count >= max * 0.75 ? 4 : count >= max * 0.5 ? 3 : count >= max * 0.25 ? 2 : 1;
+      const ramp = opts?.ghColors === 'accent'
+        ? [1, 2, 3, 4].map((n) => `color-mix(in srgb, var(--accent, #58a6ff) ${n * 25}%, transparent)`)
+        : GH_GREEN;
+      // one square per day: as large as the height allows, but never wider than the box can hold
+      const csH = Math.max(4, Math.floor((contribMid.clientHeight - 6 * 3) / 7));
+      const csW = weeks.length ? Math.max(4, Math.floor((contribGrid.clientWidth - (weeks.length - 1) * 3) / weeks.length)) : 4;
+      const cs = Math.min(csH, csW);
+      const cell = (background, title) => {
+        const c = h('div');
+        c.style.cssText = `flex:0 0 ${cs}px;width:${cs}px;height:${cs}px;border-radius:2px;background:${background};`
+          + (background === 'transparent' ? 'box-shadow:inset 0 0 0 1px var(--border, rgba(128,128,128,0.35));box-sizing:border-box;' : '');
+        if (title) c.title = title;
+        return c;
+      };
+      // weekday labels: the rows the grid labels (Monday, Wednesday, Friday), in the panel's language;
+      // the cells start on Sunday, so the first row is Sunday's and the labels sit at rows 1, 3 and 5
+      const labels = Array(7).fill('');
+      if (cs >= 10) for (const r of [1, 3, 5]) {
+        labels[r] = new Date(Date.UTC(2024, 0, 7 + r)).toLocaleDateString(LOCALE, { weekday: 'short', timeZone: 'UTC' });
+      }
+      contribDayCol.replaceChildren(...labels.map((txt) => {
+        const s = h('span', null, txt);
+        s.style.cssText = `flex:0 0 ${cs}px;height:${cs}px;line-height:${cs}px;overflow:hidden;`;
+        return s;
+      }));
+      contribDayCol.style.display = cs >= 10 ? '' : 'none';
+      // month labels sit at their month's first week column: every change is labelled, and they travel
+      // with the grid's scroll; a label is skipped only where it would collide with the previous one
+      contribMonthRow.replaceChildren();
+      const base = contribDayCol.offsetWidth + 3;
+      let prevMonth = -1, lastRight = -1;
+      weeks.forEach((key, i) => {
+        const at = new Date(key + 'T00:00:00Z');
+        const m = at.getUTCMonth();
+        if (m === prevMonth) return;
+        prevMonth = m;
+        const name = at.toLocaleDateString(LOCALE, { month: 'short', timeZone: 'UTC' });
+        const x = base + i * (cs + 3);
+        const est = name.length * 6 + 2;
+        if (x < lastRight + 4) return; // would collide with the previous label
+        lastRight = x + est;
+        const s = h('span', null, name);
+        s.style.cssText = `position:absolute;left:${x}px;top:0;line-height:14px;white-space:nowrap;`;
+        contribMonthRow.append(s);
+      });
+      contribGrid.replaceChildren(...(weeks.length ? weeks.map((key) => {
+        const col = byWeek.get(key);
+        const colEl = h('div');
+        colEl.style.cssText = 'flex:0 0 auto;display:flex;flex-direction:column;gap:3px;';
+        for (let r = 0; r < 7; r++) {
+          const count = col.get(r);
+          colEl.append(count === undefined ? cell('transparent', '') : cell(count > 0 ? ramp[level(count)] : 'transparent', count > 0 ? `${key}: ${count}` : ''));
+        }
+        return colEl;
+      }) : [h('div', 'empty', tp('No contribution data'))]));
+    };
+
     box.append(h('div', 'w-head', h('span', 's-label', 'GitHub'), user, bell),
-      counterRow, listsContainer, err);
+      counterRow, listsContainer, contribWrap, err);
     return {
       update() {
         const g = D.work?.github;
@@ -2567,6 +2666,20 @@ W.github = {
         
         // Determine effective layout: if layout is 'counters' but no counter option is on, fall back to 'lists'
         const effectiveLayout = layout === 'counters' && !hasCounters ? 'lists' : layout;
+
+        // The contributions calendar is its own view: the counters and the lists step aside
+        if (effectiveLayout === 'contributions') {
+          counterRow.style.display = 'none';
+          listsContainer.style.display = 'none';
+          contribWrap.style.display = 'flex';
+          user.textContent = multi
+            ? g.hosts.map(({ host, user }) => user ? `${host} @${user}` : host).join(' · ')
+            : g.user ? '@' + g.user : '';
+          bell.replaceChildren(rich(`🔔 ${g.notifications >= 50 ? '50+' : g.notifications}`));
+          renderContributions(g.contributions, o);
+          return;
+        }
+        contribWrap.style.display = 'none';
         
         // notifications get up to half the rows, and only rows the two pull request lists (one row each at least) leave
         // over: a short widget shows no notification rows rather than clipping its pull requests

@@ -602,7 +602,20 @@
           needsMe: { changesRequested: 1, unansweredThreads: 1 },
           ciFailed: 1,
           mentions: 2
-        } },
+        },
+        // the contributions calendar ("green wall"): a stable pattern per day, zero days included —
+        // the agent sends it only while a widget shows the layout; the demo sends it along
+        contributions: (() => {
+          const out = [];
+          const start = new Date(n);
+          start.setUTCDate(start.getUTCDate() - 400);
+          for (let i = 0; i <= 400; i++) {
+            const d = new Date(start);
+            d.setUTCDate(d.getUTCDate() + i);
+            out.push({ date: d.toISOString().slice(0, 10), count: (d.getUTCDate() * 3 + d.getUTCMonth()) % 5 });
+          }
+          return out;
+        })() },
       // the same hook state and approval switch the settings page's demo shows (/api/workbuddy/hook, the defaults)
       // plus the usage aggregates the details panel draws (showUsage on: today, this month, the busiest models)
          hermes: { online: true, titles: true, agents: [
