@@ -92,12 +92,19 @@ public class PackageMarkerTests : IDisposable
         File.WriteAllText(orphanOld, "orphan");
 
         var staleDownload = Path.Combine(downloadsDir, "PhoneBox-old.apk");
+        var boundaryDownload = Path.Combine(downloadsDir, "PhoneBox-boundary.apk");
         var freshDownload = Path.Combine(downloadsDir, "PhoneBox-fresh.apk");
+        var staleSubDir = Path.Combine(downloadsDir, "extracted-old");
+        Directory.CreateDirectory(staleSubDir);
+        File.WriteAllText(Path.Combine(staleSubDir, "nested.txt"), "old");
         File.WriteAllText(staleDownload, "old");
+        File.WriteAllText(boundaryDownload, "boundary");
         File.WriteAllText(freshDownload, "fresh");
         var now = DateTime.UtcNow;
         File.SetLastWriteTimeUtc(staleDownload, now.AddDays(-8));
+        File.SetLastWriteTimeUtc(boundaryDownload, now.AddDays(-7));
         File.SetLastWriteTimeUtc(freshDownload, now.AddDays(-1));
+        Directory.SetLastWriteTimeUtc(staleSubDir, now.AddDays(-8));
 
         var restored = UpdateService.CleanupOldFiles(installDir, downloadsDir, managedBy: "apt", nowUtc: now);
 
@@ -105,6 +112,8 @@ public class PackageMarkerTests : IDisposable
         Assert.True(File.Exists(oldCopy));
         Assert.True(File.Exists(orphanOld));
         Assert.False(File.Exists(staleDownload));
+        Assert.False(Directory.Exists(staleSubDir));
+        Assert.True(File.Exists(boundaryDownload));
         Assert.True(File.Exists(freshDownload));
 
         // unpackaged agents still tidy .old copies and restore missing ones
@@ -113,6 +122,7 @@ public class PackageMarkerTests : IDisposable
         Assert.False(File.Exists(oldCopy));
         Assert.False(File.Exists(orphanOld));
         Assert.True(File.Exists(Path.Combine(installDir, "missing.dll")));
+        Assert.True(File.Exists(boundaryDownload));
         Assert.True(File.Exists(freshDownload));
     }
 }
