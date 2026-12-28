@@ -3473,6 +3473,24 @@ W.command = {
   },
 };
 
+function linkYouTubeVideo(row, id) {
+  if (PREVIEW || !bridge?.openYouTubeVideo || typeof id !== 'string' || !/^[A-Za-z0-9_-]{11}$/.test(id)) return;
+  row.setAttribute('role', 'button');
+  row.tabIndex = 0;
+  row.classList.add('push-video');
+  const open = (event) => {
+    if (!event.isTrusted) return;
+    haptic();
+    bridge.openYouTubeVideo(id);
+  };
+  row.addEventListener('click', open);
+  row.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    if (!event.repeat) open(event);
+  });
+}
+
 W.push = {
   needs: ['push', 'tick'],
   create(box, { o }) {
@@ -3507,6 +3525,7 @@ W.push = {
         body = h('div', 'push-list', items.slice(0, 30).map((x) => {
           if (x && typeof x === 'object') {
             const li = h('div', 'pl-i', h('span', 'pl-l', x.label ?? x.title ?? x.name ?? ''), h('span', 'pl-v', fmtValue(x.value ?? x.status ?? '')));
+            linkYouTubeVideo(li, x.youtubeVideoId);
             const lc = LEVEL_COLOR[x.level || levelOf({ value: x.value ?? x.status })];
             if (lc) li.style.setProperty('--lc', lc);
             return li;
@@ -3529,6 +3548,7 @@ W.push = {
         const bar = body.querySelector('.track i');
         if (bar) bar.style.width = Math.max(0, Math.min(100, v.progress * 100)) + '%';
       }
+      if (style !== 'list') linkYouTubeVideo(body, item?.data?.youtubeVideoId);
       box.className = box.className.replace(/\bps-\w+/g, '') + ' ps-' + style;
       box.replaceChildren(title, body);
     };

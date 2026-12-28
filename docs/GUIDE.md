@@ -2024,6 +2024,11 @@ the answer is logged or kept.
 
 ## Webhooks
 
+On Android, add `youtubeVideoId` to a **Pushed value** or to individual rows in its `items` list.
+For example, send `{"value":"Watch on YouTube","youtubeVideoId":"aB3_-678901"}` to `/api/push/video` and
+set the widget key to `video`. Use the 11-character video ID, not a URL. Tap the underlined value or
+row to open it in the phone's YouTube app or browser. Other panels show plain text.
+
 On Windows and Linux the local port answers only programs of your own account: a connection from another account's
 program on the same computer is closed unanswered (see [SECURITY.md](../SECURITY.md)). The agent accepts data as well
 as serving it, so anything of yours that can make an HTTP request can put things on the panel:

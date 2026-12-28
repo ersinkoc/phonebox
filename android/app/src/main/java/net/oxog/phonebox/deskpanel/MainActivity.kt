@@ -2233,6 +2233,17 @@ class MainActivity : Activity(), SensorEventListener {
         }
 
         @JavascriptInterface
+        fun openYouTubeVideo(key: String, videoId: String): Boolean {
+            if (!ok(key) || !Regex("[A-Za-z0-9_-]{11}").matches(videoId)) return false
+            val intent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://www.youtube.com/watch?v=$videoId"))
+                .addCategory(Intent.CATEGORY_BROWSABLE)
+            runOnUiThread {
+                try { startActivity(intent) } catch (_: android.content.ActivityNotFoundException) { }
+            }
+            return true
+        }
+
+        @JavascriptInterface
         fun openGitHubPullRequestHost(key: String, repo: String, number: Int, host: String): Boolean {
             if (!ok(key) || number <= 0 || !gitHubRepo.matches(repo) || repo.endsWith("/.") || repo.endsWith("/..")) return false
             val match = gitHubHost.matchEntire(host) ?: return false

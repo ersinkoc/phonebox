@@ -160,3 +160,41 @@ test('a saved initial value of zero is shown until a value arrives for that key'
   await expect(widget.locator('.pv')).toHaveText('0');
   await expect(widget.locator('.push-age')).toHaveCount(0);
 });
+
+test('a pushed YouTube ID opens only on an Android tap and follows the current value', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.__phoneboxKey = 'test-key';
+    window.__videos = [];
+    window.Android = {
+      openYouTubeVideo: (key, id) => window.__videos.push([key, id]),
+      haptic: () => {},
+    };
+  });
+  const [card] = await showPushWidgets(page, ['video']);
+  const push = (data) => page.evaluate(async (data) => {
+    await fetch('/api/push/video', { method: 'POST', body: JSON.stringify(data) });
+  }, data);
+  await push({ value: 'Watch', youtubeVideoId: 'aB3_-678901' });
+  const button = card.getByRole('button');
+  await expect(button).toHaveText('Watch');
+  await button.evaluate((el) => el.click());
+  expect(await page.evaluate(() => window.__videos)).toEqual([]);
+  await button.click();
+  await push({ items: [
+    { label: 'Next', youtubeVideoId: '1234567890_' },
+    { label: 'Invalid', youtubeVideoId: '1234567890&' },
+    { label: 'URL', youtubeVideoId: 'https://youtu.be/1234567890_' },
+  ] });
+  await expect(button).toHaveText('Next');
+  await button.press('Enter');
+  expect(await page.evaluate(() => window.__videos)).toEqual([['test-key', 'aB3_-678901'], ['test-key', '1234567890_']]);
+});
+
+test('a pushed YouTube ID stays plain text without the Android method', async ({ page }) => {
+  const [card] = await showPushWidgets(page, ['video']);
+  await page.evaluate(async () => {
+    await fetch('/api/push/video', { method: 'POST', body: JSON.stringify({ value: 'Watch', youtubeVideoId: 'aB3_-678901' }) });
+  });
+  await expect(card).toContainText('Watch');
+  await expect(card.getByRole('button')).toHaveCount(0);
+});
