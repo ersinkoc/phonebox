@@ -2,7 +2,6 @@ import { API, PREVIEW, PANEL_HEADERS, api, applyState, bridge, buzz, curPage, D,
 import { W } from '../registry.js';
 import { wholeTitle } from './helpers.js';
 import { trackpadLink } from './trackpad-link.js';
-import { EMERGENCY_HOLD_MS, holdPress } from './emergency-hold.js';
 
 let cached = null, at = 0, epoch = 0, pending = null, cachedLevels = false, pendingLevels = false;
 // the widget types that draw level meters (the agent checks the same list against the enabled pages)
@@ -52,46 +51,7 @@ const button = (label, click, name = label, locked = () => false) => {
   b.onclick = async () => { haptic(); b.disabled = true; try { await click(); } catch (e) { fail(e); } finally { b.disabled = locked(); } };
   return b;
 };
-// A short buzz when a hold is long enough and the action starts. Night mode and the vibration
-// switch already silence buzz(), and a panel with no app around it simply does not buzz.
-const HELD_PATTERN = '0,40';
-/**
- * An emergency button. With `hold` off it is an ordinary tap, as before. With `hold` on, a press
- * that is let go before EMERGENCY_HOLD_MS does nothing, and one held that long runs `click` and
- * buzzes as it starts. A keyboard user holds Enter or Space the same way. Letting go, or the press
- * being cancelled, before the time is up never runs it. Whether a press was long enough is
- * holdPress's decision, which is tested on its own.
- */
-export function holdButton(label, click, { hold = false, holdMs = EMERGENCY_HOLD_MS, name = label } = {}) {
-  const b = h('button', 'deck-button', label); b.type = 'button'; b.setAttribute('aria-label', name);
-  if (!hold) {
-    b.onclick = async () => { haptic(); b.disabled = true; try { await click(); } catch (e) { fail(e); } finally { b.disabled = false; } };
-    return b;
-  }
-  b.classList.add('deck-hold');
-  b.title = tp('Hold to activate');
-  const press = holdPress(() => performance.now(), holdMs);
-  let timer = 0;
-  const run = async () => {
-    b.classList.remove('held');
-    buzz(HELD_PATTERN); haptic(); b.disabled = true;
-    try { await click(); } catch (e) { fail(e); } finally { b.disabled = false; }
-  };
-  const begin = event => {
-    if (b.disabled) return;
-    if (event?.pointerType === 'mouse' && event.button !== 0) return; // a right-click is not a hold
-    if (!press.start()) return;
-    event?.preventDefault();
-    b.classList.add('held');
-    if (event?.pointerId != null) try { b.setPointerCapture(event.pointerId); } catch (_) {}
-    timer = setTimeout(() => { timer = 0; if (press.release()) run(); }, holdMs);
-  };
-  const end = () => { clearTimeout(timer); timer = 0; if (press.pending) { press.release(); b.classList.remove('held'); } };
-  b.onpointerdown = begin; b.onpointerup = end; b.onpointercancel = end; b.onlostpointercapture = end;
-  b.onkeydown = e => { if (!e.repeat && (e.key === ' ' || e.key === 'Enter')) begin(e); };
-  b.onkeyup = e => { if (e.key === ' ' || e.key === 'Enter') end(); };
-  return b;
-}
+
 let followed = ''; // the player shown last without a choice: it stays while it plays, and after it is paused here
 const selectedPlayer = (data, options) => {
   const chosen = options.player || store.get('control-player', '');
@@ -503,6 +463,66 @@ function audioDevicesView(box, options) {
 
 const holdLabel = (power) => (power === 'sleep' ? tp('Hold: sleep') : power === 'hibernate' ? tp('Hold: hibernate')
   : power === 'restart' ? tp('Hold: restart') : power === 'shutdown' ? tp('Hold: shutdown') : tp('Hold to talk'));
+// How long an emergency button must be held before it acts, when "Hold to activate" is on (#2686).
+const EMERGENCY_HOLD_MS = 600;
+// A short buzz as a held emergency button acts. buzz() is already silent in night mode, with no app
+// around the panel, and when vibration is switched off; the native tap buzz is not, so it is skipped then.
+const HELD_PATTERN = '0,40';
+/**
+ * The press a hold button watches, shared by Power controls, Push to talk and the emergency buttons
+ * so a hold is cancelled in the same places everywhere: letting go, the press being cancelled, the
+ * button losing keyboard focus, the window losing focus, the page being hidden, or the button
+ * leaving the screen. `onHold` runs once the press has lasted `ms`. A second press while one is
+ * running is ignored, and a right-click never starts one. Returns cancel(), for a widget removed
+ * mid-hold. Android's WebView opens a menu on a long press, so that is stopped too.
+ */
+function watchHold(b, { ms, onHold }) {
+  let timer = 0, down = false;
+  const cancel = () => { clearTimeout(timer); timer = 0; down = false; b.classList.remove('held'); };
+  const begin = event => {
+    if (down || b.disabled) return;
+    if (event?.pointerType === 'mouse' && event.button !== 0) return;
+    event?.preventDefault();
+    down = true; b.classList.add('held');
+    if (event?.pointerId != null) try { b.setPointerCapture(event.pointerId); } catch (_) {}
+    timer = setTimeout(() => { timer = 0; down = false; b.classList.remove('held'); onHold(); }, ms);
+  };
+  const end = () => { if (down) cancel(); };
+  b.onpointerdown = begin; b.onpointerup = end; b.onpointercancel = end; b.onlostpointercapture = end;
+  b.onkeydown = e => { if (!e.repeat && (e.key === ' ' || e.key === 'Enter')) begin(e); };
+  b.onkeyup = e => { if (e.key === ' ' || e.key === 'Enter') end(); };
+  b.onblur = end;
+  b.addEventListener('contextmenu', e => e.preventDefault());
+  const onWindowBlur = () => end();
+  const onHide = () => { if (document.hidden) end(); };
+  window.addEventListener('blur', onWindowBlur);
+  document.addEventListener('visibilitychange', onHide);
+  const observer = typeof IntersectionObserver === 'function'
+    ? new IntersectionObserver(entries => { if (entries.some(entry => !entry.isIntersecting)) end(); }) : null;
+  observer?.observe(b);
+  return () => { cancel(); observer?.disconnect(); window.removeEventListener('blur', onWindowBlur); document.removeEventListener('visibilitychange', onHide); };
+}
+/**
+ * An emergency button (#2686). With the option off it is an ordinary tap, as before. With it on, the
+ * button shares watchHold with Power controls: a press let go early does nothing, and one held for
+ * EMERGENCY_HOLD_MS runs `click` and buzzes where vibration is allowed. The caption says so, because a
+ * phone never shows a button's title. Returns cancel(), so a page rebuilt mid-hold does not mute anything.
+ */
+function emergencyButton(label, click, { hold = false } = {}) {
+  const b = h('button', 'deck-button', label); b.type = 'button'; b.setAttribute('aria-label', label);
+  if (!hold) {
+    b.onclick = async () => { haptic(); b.disabled = true; try { await click(); } catch (e) { fail(e); } finally { b.disabled = false; } };
+    return { button: b, caption: null, cancel() {} };
+  }
+  b.classList.add('deck-hold');
+  const caption = h('div', 'deck-caption', tp('Hold to activate'));
+  const cancel = watchHold(b, { ms: EMERGENCY_HOLD_MS, onHold() {
+    if (cfg.display?.vibrate !== false) buzz(HELD_PATTERN);
+    haptic(); b.disabled = true;
+    Promise.resolve(click()).catch(fail).finally(() => { b.disabled = false; });
+  } });
+  return { button: b, caption, cancel };
+}
 function hold(box, options, power = null) {
   const b = h('button', 'deck-hold', holdLabel(power)); b.type = 'button';
   b.disabled = true;
@@ -1375,12 +1395,15 @@ export function registerDeckWidget(type, title, mode = type) {
       else if (mode === 'panic' || mode === 'mics-camera-off') {
         // "Hold to activate" (off unless the widget's option says so) asks for a long press, so a
         // stray tap during a stream does not mute everything (#2686). Unmute stays a single tap.
-        const held = o.longPress === true;
-        box.append(mode === 'panic' ? holdButton(tp('Mute audio + microphones'), () => deckCommand('panic'), { hold: held })
-          : holdButton(tp('Mute microphones + stop OBS camera'), micsCameraOff, { hold: held }));
+        const action = emergencyButton(mode === 'panic' ? tp('Mute audio + microphones') : tp('Mute microphones + stop OBS camera'),
+          mode === 'panic' ? () => deckCommand('panic') : micsCameraOff, { hold: o.longPress === true });
+        box.append(action.button);
+        if (action.caption) box.append(action.caption);
         // shown only while there is something to open again, so the widget looks as before until it is used
         const unmute = button(tp('Unmute microphones'), micsOn); unmute.hidden = true; box.append(unmute);
         render = data => { unmute.hidden = !(data.micsToUnmute > 0); };
+        // a page rebuilt while a finger is down must not mute anything
+        component = { destroy() { action.cancel(); } };
       }
       else if (mode === 'desktops') box.append(button(tp('← Desktop'), () => deckCommand('desktop', { value: -1 })), button(tp('Desktop →'), () => deckCommand('desktop', { value: 1 })));
       else if (mode === 'system') box.append(button(tp('Lock'), () => deckCommand('lock')), button(tp('Display off'), () => deckCommand('monitor-off')));
