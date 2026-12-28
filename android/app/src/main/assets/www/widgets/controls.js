@@ -533,8 +533,31 @@ function inlineMediaSources(heading, choose) {
         const badge = Array.from(name)[0]?.toUpperCase() || '?';
         const element = button(badge, () => choose(player.id), name);
         element.title = name;
-        entry = { element, name };
+        entry = { element, name, badge };
         buttons.set(player.id, entry);
+      }
+      const id = typeof player.iconId === 'string' && /^[a-f0-9]{16}$/.test(player.iconId) ? player.iconId : null;
+      if (entry.iconId !== id) {
+        entry.iconId = id;
+        entry.element.textContent = entry.badge;
+        entry.retryAt = 0;
+        entry.attempts = 0;
+      }
+      // Keep the same button (and its focus) while the image loads. Retry a slow conversion
+      // once after the agent's negative cache expires, without a timer on a discarded widget.
+      if (id && entry.attempts < 2 && performance.now() >= entry.retryAt) {
+        entry.attempts++;
+        entry.retryAt = Infinity;
+        const img = new Image();
+        entry.image = img;
+        img.alt = '';
+        img.onload = () => {
+          if (entry.image === img && entry.iconId === id) entry.element.replaceChildren(img);
+        };
+        img.onerror = () => {
+          if (entry.image === img) entry.retryAt = performance.now() + 15000;
+        };
+        img.src = API + '/apps/icon?id=' + id + '&v=2';
       }
       entry.element.setAttribute('aria-pressed', String(player.id === current?.id));
       return entry.element;
