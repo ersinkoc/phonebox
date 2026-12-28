@@ -1570,6 +1570,7 @@ public sealed class PageConfig
     /// <summary>True when the user typed this page's title in Settings › Pages: it stays exactly as typed, also
     /// when it happens to be a word of the catalog. False (the default, and every template page): the title is
     /// the panel's own, and the panel shows it in the interface language.</summary>
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
     public bool TitleTyped { get; set; }
     [JsonConverter(typeof(IconJsonConverter))]
     public string Icon { get; set; } = "";
