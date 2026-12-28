@@ -24,7 +24,7 @@ public sealed record CalendarSnapshot(IReadOnlyList<CalendarEvent> Events, long 
 /// Calendar app ("mac-calendar:" addresses, read by <see cref="IMacCalendars"/>). Fetched every 10 minutes; the URLs stay on
 /// this computer (they are secrets), the phone gets events for two weeks by default, or up to a month when an Agenda requests it.
 /// Recurring events are expanded for the usual rules (daily / weekly / monthly / yearly, INTERVAL, COUNT, UNTIL,
-/// BYDAY, EXDATE, moved occurrences via RECURRENCE-ID).
+/// BYDAY, EXDATE, RDATE, moved occurrences via RECURRENCE-ID).
 /// </summary>
 public sealed class CalendarMonitor(ConfigStore config, ILogger<CalendarMonitor> log, IMacCalendars? mac = null) : BackgroundService
 {
@@ -345,9 +345,12 @@ public static class Ics
             var uid = e.FirstOrDefault(p => p.Name == "UID")?.Value ?? "";
             var rrule = e.FirstOrDefault(p => p.Name == "RRULE")?.Value;
             var isOverride = e.Any(p => p.Name == "RECURRENCE-ID");
+            // dates added to the series one by one (RDATE), with or without a rule
+            var added = isOverride ? [] : e.Where(p => p.Name == "RDATE").ToList();
 
             IEnumerable<DateTime> starts = [start];
-            if (rrule is not null && !isOverride)
+            IEnumerable<(DateTime Start, TimeSpan Length)> extra = [];
+            if ((rrule is not null || added.Count > 0) && !isOverride)
             {
                 // a local start (floating, or a TZID nobody knows) keeps its wall-clock time in the
                 // computer's zone, like ToUtc reads it; only a UTC start ("...Z") repeats in UTC
@@ -355,21 +358,33 @@ public static class Ics
                 var exdates = new HashSet<long>(e.Where(p => p.Name == "EXDATE")
                     .SelectMany(p => p.Value.Split(',').Select(v => ToUtc(new Prop("EXDATE", p.Params, v) { Zone = p.Params.ContainsKey("TZID") ? p.Zone : zone }, out _, local)))
                     .Where(x => x is not null).Select(x => x!.Value.Ticks));
+                bool Takes(DateTime s) => !exdates.Contains(s.Ticks) && !overrides.Contains((uid, s.Ticks));
+                extra = added.SelectMany(p => p.Value.Split(',').Select(v => AddedDate(v, p, zone, allDay, length, local)))
+                    .Where(x => x is not null).Select(x => x!.Value).Where(x => Takes(x.Start));
                 // Older occurrences may still overlap the window; fast-forward from their earliest possible start.
                 var earliestStart = fromUtc.AddTicks(-Math.Min(fromUtc.Ticks, Math.Max(0, length.Ticks)));
                 // the clock time of the series: a first start skipped by a clock change moves alone, not the later ones with it
                 var wall = allDay || zone is null ? start : DateTime.ParseExact(dtStart.Value.Trim(), "yyyyMMdd'T'HHmmss", CultureInfo.InvariantCulture);
-                starts = Expand(start, wall, rrule, zone, allDay, earliestStart, toUtc, local, ct)
-                    .Where(s => !exdates.Contains(s.Ticks) && !overrides.Contains((uid, s.Ticks)));
+                starts = (rrule is null ? starts : Expand(start, wall, rrule, zone, allDay, earliestStart, toUtc, local, ct)).Where(Takes);
+            }
+            var listed = new HashSet<long>(); // an added date the rule gives too is one occurrence
+            void Add(DateTime s, TimeSpan lasts)
+            {
+                var f = s + lasts;
+                if (f <= fromUtc && !(lasts == TimeSpan.Zero && s >= fromUtc)) return;
+                if (listed.Add(s.Ticks)) result.Add(new CalendarEvent(title, Ms(s), Ms(f), allDay, location, "", ""));
+            }
+            foreach (var (s, lasts) in extra)
+            {
+                ct.ThrowIfCancellationRequested();
+                if (s < toUtc && lasts.Ticks <= DateTime.MaxValue.Ticks - s.Ticks) Add(s, lasts);
             }
             try
             {
                 foreach (var s in starts)
                 {
-                    var f = s + length;
-                    if (f <= fromUtc && !(length == TimeSpan.Zero && s >= fromUtc)) continue;
                     if (s >= toUtc) break;
-                    result.Add(new CalendarEvent(title, Ms(s), Ms(f), allDay, location, "", ""));
+                    Add(s, length);
                 }
             }
             catch (ArgumentOutOfRangeException)
@@ -379,6 +394,21 @@ public static class Ics
             }
         }
         return result;
+    }
+
+    /// <summary>
+    /// One value of an RDATE: a date or a time like the series' own start, or a period ("start/end" or "start/duration")
+    /// that lasts as long as it says. Null for one that can't be read, or a date in a series with a time of day.
+    /// </summary>
+    private static (DateTime Start, TimeSpan Length)? AddedDate(string value, Prop p, TimeZoneInfo? seriesZone, bool allDay, TimeSpan length, TimeZoneInfo local)
+    {
+        var zone = p.Params.ContainsKey("TZID") ? p.Zone : seriesZone;
+        DateTime? Read(string v, out bool day) => ToUtc(new Prop(p.Name, p.Params, v) { Zone = zone }, out day, local);
+        var parts = value.Split('/', 2);
+        if (Read(parts[0], out var isDay) is not { } start || isDay != allDay) return null;
+        if (parts.Length == 1) return (start, length);
+        if (TryDuration(parts[1].Trim(), out var d)) return d < TimeSpan.Zero ? null : (start, d);
+        return Read(parts[1], out _) is { } end && end >= start ? (start, end - start) : null;
     }
 
     private static long Ms(DateTime utc) => new DateTimeOffset(DateTime.SpecifyKind(utc, DateTimeKind.Utc)).ToUnixTimeMilliseconds();
