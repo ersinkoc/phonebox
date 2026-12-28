@@ -1660,7 +1660,7 @@ var batteryIds = new BatteryDeviceIds(configDir);
 // Read completion first so a scan finishing during Snapshot cannot label an earlier empty result as final.
 app.MapGet("/api/batteries", (HttpRequest req, BatteryMonitor b, bool? individual) =>
 {
-    var phones = PhoneRegistry.Batteries.Snapshot(req.Headers["X-PhoneBox-Device"].ToString().Trim(), Environment.TickCount64);
+    var phones = PhoneRegistry.Batteries.Snapshot(req.Headers["X-PhoneBox-Device"].ToString().Trim());
     return Results.Json(new { scanned = b.Scanned, devices = b.Snapshot(individual == true).Concat(phones).Select(batteryIds.ForPanel) });
 });
 

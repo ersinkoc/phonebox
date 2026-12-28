@@ -481,8 +481,15 @@ class AgentLink(private val context: Context, private val onConnectedRouteChange
         return requestBridge(target, method, path, body, contentType)
     }
 
-    internal fun reportBattery(body: String) =
-        requestBridge(notificationTarget(), "POST", "/api/bridge/battery", body.toByteArray(Charsets.UTF_8), "application/json")
+    // Resolve credentials afresh for a queued clear, but never substitute another paired computer.
+    internal fun batteryTarget(identity: String): NotificationTarget? {
+        val paired = pcs.firstOrNull { it.id == identity }
+        val usb = UsbKey.pin(context)?.takeIf { it == identity }
+        return if (paired == null && usb == null) null else NotificationTarget(paired, usb)
+    }
+
+    internal fun reportBattery(target: NotificationTarget, body: String) =
+        requestBridge(target, "POST", "/api/bridge/battery", body.toByteArray(Charsets.UTF_8), "application/json")
 
     private fun requestBridge(target: NotificationTarget, method: String, path: String, body: ByteArray?, contentType: String?): Reply {
         val wired = target.usbPin?.let { usb(method, path, 4000, body, contentType, pin = it) }

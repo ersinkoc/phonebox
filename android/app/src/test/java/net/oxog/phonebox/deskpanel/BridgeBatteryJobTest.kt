@@ -35,15 +35,44 @@ class BridgeBatteryJobTest {
         val jobs = app.getSystemService(Context.JOB_SCHEDULER_SERVICE) as JobScheduler
         fun pending() = jobs.allPendingJobs.filter { it.service.className == BridgeBatteryJob::class.java.name }
         assertFalse(BridgePrefs.batteryEnabled(app))
+        BridgeBatteryJob.restore(app)
         BridgeBatteryJob.refresh(app)
         assertTrue(pending().isEmpty())
         BridgeBatteryJob.setEnabled(app, true)
         assertTrue(BridgePrefs.batteryEnabled(app))
         assertTrue(pending().single { it.isPeriodic }.isPersisted)
         val update = pending().single { !it.isPeriodic }.id
+        jobs.cancelAll()
+        BridgeBatteryJob.restore(app)
+        assertTrue(pending().single { it.isPeriodic }.isPersisted)
+        jobs.cancel(update)
+        BridgeBatteryJob.restore(app)
+        assertTrue(pending().single().isPeriodic)
+        val pairing = app.getSharedPreferences(AgentLink.PAIRING_PREFS, Context.MODE_PRIVATE)
+        val pcs = org.json.JSONArray()
+        for (id in listOf("one", "two"))
+            pcs.put(AgentLink.Pc(id, id, listOf("localhost"), 8766, "token").json())
+        pairing.edit().putString("pcs", pcs.toString()).putString("active", "one").apply()
         BridgeBatteryJob.setEnabled(app, false)
         assertFalse(BridgePrefs.batteryEnabled(app))
         assertNotEquals(update, pending().single().id)
         assertFalse(pending().single().isPeriodic)
+        pairing.edit().putString("active", "two").apply()
+        val destination = pending().single().extras.getString(BridgeBatteryJob.DESTINATION)!!
+        val link = AgentLink(app)
+        try {
+            assertEquals("two", link.notificationTarget().identity)
+            assertEquals("one", link.batteryTarget(destination)?.identity)
+            assertNull(link.batteryTarget("forgotten"))
+        } finally { link.close() }
+    }
+
+    @Test
+    fun batterySequenceAlwaysAdvancesEvenWhenTheClockGoesBack() {
+        val app = RuntimeEnvironment.getApplication()
+        val future = System.currentTimeMillis() + 60_000
+        app.getSharedPreferences("bridge", Context.MODE_PRIVATE).edit().putLong("batterySequence", future).apply()
+        assertEquals(future + 1, BridgePrefs.nextBatterySequence(app))
+        assertEquals(future + 2, BridgePrefs.nextBatterySequence(app))
     }
 }

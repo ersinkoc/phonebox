@@ -269,6 +269,7 @@ class BridgeActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        BridgeBatteryJob.restore(applicationContext)
         // Android may have stopped the service (the Task Manager, an update): opening the screen brings it back
         if (!mediaOnly && BridgePrefs.clipboardEnabled(this) && BridgePrefs.clipboardState == ClipboardState.STOPPED) ClipboardService.sync(this)
         if (!mediaOnly) askForContactsOnce()

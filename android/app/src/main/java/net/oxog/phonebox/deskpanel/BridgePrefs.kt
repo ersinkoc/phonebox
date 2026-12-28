@@ -1,5 +1,6 @@
 package net.oxog.phonebox.deskpanel
 
+import android.annotation.SuppressLint
 import android.content.Context
 
 /**
@@ -10,6 +11,15 @@ object BridgePrefs {
     private fun prefs(context: Context) = context.getSharedPreferences("bridge", Context.MODE_PRIVATE)
 
     fun batteryEnabled(context: Context): Boolean = prefs(context).getBoolean("battery", false)
+
+    // Called only by the serial battery worker. Persist before sending: a timeout can mean a late delivery.
+    @SuppressLint("ApplySharedPref")
+    internal fun nextBatterySequence(context: Context): Long {
+        val store = prefs(context)
+        val next = maxOf(System.currentTimeMillis(), store.getLong("batterySequence", 0) + 1)
+        check(store.edit().putLong("batterySequence", next).commit())
+        return next
+    }
 
     fun setBatteryEnabled(context: Context, on: Boolean) {
         prefs(context).edit().putBoolean("battery", on).apply()

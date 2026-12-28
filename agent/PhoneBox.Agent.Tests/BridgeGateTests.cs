@@ -175,9 +175,9 @@ public sealed class BridgeGateTests : IAsyncLifetime
             using var response = await _http!.SendAsync(request);
             return response.StatusCode;
         }
-        DeviceBattery? Read(string? viewer = null) => PhoneRegistry.Batteries.Snapshot(viewer, Environment.TickCount64)
+        DeviceBattery? Read(string? viewer = null) => PhoneRegistry.Batteries.Snapshot(viewer)
             .SingleOrDefault(d => d.SourceKey == "bridge:" + id);
-        const string valid = """{"level":67,"charging":true}""";
+        const string valid = """{"sequence":1,"level":67,"charging":true}""";
         try
         {
             Assert.NotEqual(HttpStatusCode.OK, await Send(valid, null));
@@ -186,14 +186,17 @@ public sealed class BridgeGateTests : IAsyncLifetime
             Assert.Null(Read(id));
             Assert.Equal("Test phone", Read()!.Name);
             Assert.True(Read()!.Charging);
-            foreach (var body in new[] { "{}", "null", """{"level":101,"charging":true}""",
-                """{"level":-1,"charging":true}""", """{"level":50,"charging":"false"}""" })
+            foreach (var body in new[] { "{}", "null", """{"sequence":2,"level":101,"charging":true}""",
+                """{"sequence":2,"level":-1,"charging":true}""", """{"sequence":2,"level":50,"charging":"false"}""" })
                 Assert.Equal(HttpStatusCode.BadRequest, await Send(body, key));
             Assert.Equal(HttpStatusCode.RequestEntityTooLarge, await Send(new string('a', 257), key));
             Assert.Equal(67, Read()!.Level);
-            Assert.Equal(HttpStatusCode.OK, await Send("""{"clear":true}""", key));
+            Assert.Equal(HttpStatusCode.OK, await Send("""{"sequence":2,"clear":true}""", key));
             Assert.Null(Read());
             Assert.Equal(HttpStatusCode.OK, await Send(valid, key));
+            Assert.Null(Read()); // an earlier report finished after the clear
+            Assert.Equal(HttpStatusCode.OK, await Send("""{"sequence":3,"level":20,"charging":false}""", key));
+            Assert.Equal(20, Read()!.Level);
             PhoneRegistry.Remove(id);
             Assert.Null(Read());
         }
@@ -203,10 +206,14 @@ public sealed class BridgeGateTests : IAsyncLifetime
     [Fact]
     public void BatteryReportsAreBoundedEvenIfAClientRotatesDeviceIds()
     {
-        var phones = new BridgeBatteries();
+        long now = 0;
+        using var phones = new BridgeBatteries(clock: () => now);
         for (var i = 0; i < 65; i++)
-            phones.Report("phone" + i, new DeviceBattery("Phone", i, "phone", false), i);
-        var readings = phones.Snapshot(null, 65);
+        {
+            now = i;
+            phones.Report("phone" + i, new DeviceBattery("Phone", i, "phone", false), 1, () => true);
+        }
+        var readings = phones.Snapshot(null);
         Assert.Equal(64, readings.Length);
         Assert.DoesNotContain(readings, d => d.Level == 0);
     }
@@ -214,15 +221,39 @@ public sealed class BridgeGateTests : IAsyncLifetime
     [Fact]
     public void BatteryUpdatesReplaceOnlyTheirOwnReadingAndExpireIndependently()
     {
-        var phones = new BridgeBatteries();
+        long now = 0;
+        using var phones = new BridgeBatteries(10000, () => now);
         var first = new DeviceBattery("Same model", 0, "phone", false);
-        phones.Report("one", first, 0);
-        phones.Report("two", first, 0);
-        phones.Report("one", first with { Level = 100, Charging = true }, 10);
-        Assert.Equal(2, phones.Snapshot(null, 10).Length);
-        Assert.Equal(0, Assert.Single(phones.Snapshot("one", 10)).Level);
-        Assert.Equal(100, Assert.Single(phones.Snapshot(null, BridgeBatteries.LifetimeMs)).Level);
-        Assert.Empty(phones.Snapshot(null, BridgeBatteries.LifetimeMs + 10));
+        phones.Report("one", first, 1, () => true);
+        phones.Report("two", first, 1, () => true);
+        now = 10;
+        phones.Report("one", first with { Level = 100, Charging = true }, 2, () => true);
+        Assert.Equal(2, phones.Snapshot(null).Length);
+        Assert.Equal(0, Assert.Single(phones.Snapshot("one")).Level);
+        now = 10000;
+        Assert.Equal(100, Assert.Single(phones.Snapshot(null)).Level);
+        now = 10010;
+        Assert.Empty(phones.Snapshot(null));
+    }
+
+    [Fact]
+    public async Task BatteryReadingsExpireWithoutAPanel()
+    {
+        using var phones = new BridgeBatteries(50);
+        phones.Report("one", new DeviceBattery("Phone", 30, "phone", false), 1, () => true);
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        while (phones.Count != 0) await Task.Delay(10, stop.Token);
+    }
+
+    [Fact]
+    public void DisconnectRejectsAnInFlightBatteryReport()
+    {
+        using var phones = new BridgeBatteries();
+        var reading = new DeviceBattery("Phone", 30, "phone", false);
+        phones.Report("one", reading, 1, () => true);
+        phones.Remove("one");
+        Assert.False(phones.Report("one", reading, 2, () => false));
+        Assert.Empty(phones.Snapshot(null));
     }
 
     [Fact]

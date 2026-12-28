@@ -9,6 +9,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
+import android.os.PersistableBundle
+import org.json.JSONObject
 import java.util.concurrent.Executors
 
 /** A periodic snapshot even with the panel closed. No clipboard service or notification access needed. */
@@ -30,8 +32,12 @@ class BridgeBatteryJob : JobService() {
                 } else """{"clear":true}"""
                 val link = AgentLink(app)
                 try {
+                    val target = if (enabled) link.notificationTarget() else
+                        link.batteryTarget(params.extras.getString(DESTINATION) ?: return@execute) ?: return@execute
+                    if (target.identity == null) return@execute
+                    val request = JSONObject(body).put("sequence", BridgePrefs.nextBatterySequence(app))
                     if (running[params.jobId] === params && enabled == BridgePrefs.batteryEnabled(app))
-                        link.reportBattery(body).body.close()
+                        link.reportBattery(target, request.toString()).body.close()
                 } finally { link.close() }
             } catch (_: Exception) {
                 // No offline queue: the next job reads a fresh level. Old readings expire on the agent.
@@ -49,6 +55,7 @@ class BridgeBatteryJob : JobService() {
         private const val PERIODIC = 19650
         private const val UPDATE = 19651
         private const val CLEAR = 19652
+        internal const val DESTINATION = "destination"
         private val worker = Executors.newSingleThreadExecutor()
 
         internal fun report(intent: Intent?): String? {
@@ -58,6 +65,13 @@ class BridgeBatteryJob : JobService() {
             val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, BatteryManager.BATTERY_STATUS_UNKNOWN)
             val charging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL
             return """{"level":${level * 100L / scale},"charging":$charging}"""
+        }
+
+        // Android drops scheduled jobs after force-stop but keeps the user's preference.
+        fun restore(context: Context) {
+            if (!BridgePrefs.batteryEnabled(context)) return
+            val jobs = context.getSystemService(Context.JOB_SCHEDULER_SERVICE) as JobScheduler
+            if (jobs.allPendingJobs.none { it.id == PERIODIC }) setEnabled(context, true)
         }
 
         fun setEnabled(context: Context, enabled: Boolean) {
@@ -75,7 +89,11 @@ class BridgeBatteryJob : JobService() {
             } else {
                 jobs.cancel(PERIODIC)
                 jobs.cancel(UPDATE)
-                schedule(jobs, JobInfo.Builder(CLEAR, service).setOverrideDeadline(0))
+                val link = AgentLink(context.applicationContext)
+                val id = try { link.notificationTarget().identity } finally { link.close() }
+                if (id == null) return
+                val extras = PersistableBundle().apply { putString(DESTINATION, id) }
+                schedule(jobs, JobInfo.Builder(CLEAR, service).setExtras(extras).setOverrideDeadline(0))
             }
         }
 

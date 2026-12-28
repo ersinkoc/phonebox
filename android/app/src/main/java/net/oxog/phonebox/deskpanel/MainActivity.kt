@@ -1465,6 +1465,7 @@ class MainActivity : Activity(), SensorEventListener {
         startChecks()
         link.trackpadSocket.resume()
         ClipboardService.sync(applicationContext) // Phone bridge: starts, stops or reconnects it to match the switch
+        BridgeBatteryJob.restore(applicationContext)
         if (!hasWeb) return
         resumed = true
         panelInFront = true

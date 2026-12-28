@@ -24,7 +24,7 @@ public static class PhoneRegistry
 
     public static bool Remove(string id)
     {
-        Batteries.Report(id, null, Environment.TickCount64);
+        Batteries.Remove(id);
         var removed = Seen.TryRemove(id, out _);
         Warned.TryRemove(id, out _);
         return removed;

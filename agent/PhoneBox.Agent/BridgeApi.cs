@@ -57,7 +57,9 @@ internal static class BridgeApi
         if (id is null || !authorized()) return Results.StatusCode(403);
         var (body, error) = await ReadJson<JsonElement>(ctx.Request, 256, root => root.Clone());
         if (error is not null) return BodyError(error);
-        if (body.ValueKind != JsonValueKind.Object) return BodyError("invalid battery report");
+        if (body.ValueKind != JsonValueKind.Object || !body.TryGetProperty("sequence", out var order)
+            || order.ValueKind != JsonValueKind.Number || !order.TryGetInt64(out var sequence) || sequence <= 0)
+            return BodyError("invalid battery report");
         DeviceBattery? reading = null;
         if (!body.TryGetProperty("clear", out var clear) || clear.ValueKind != JsonValueKind.True)
         {
@@ -68,9 +70,8 @@ internal static class BridgeApi
                 return BodyError("invalid battery report");
             reading = new(PhoneRegistry.ModelFor(id), level, "phone", charging.GetBoolean());
         }
-        if (!authorized()) return Results.StatusCode(403);
-        PhoneRegistry.Batteries.Report(id, reading, Environment.TickCount64);
-        return Results.Ok();
+        return PhoneRegistry.Batteries.Report(id, reading, sequence, () => !ctx.RequestAborted.IsCancellationRequested && authorized())
+            ? Results.Ok() : Results.StatusCode(403);
     }
 
     public static async Task<IResult> PostNotificationAsync(HttpContext ctx, NotificationBridge? bridge, Func<bool> authorized)
