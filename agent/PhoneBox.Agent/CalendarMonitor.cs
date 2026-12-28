@@ -7,6 +7,29 @@ namespace PhoneBox.Agent;
 public sealed record CalendarEvent(string Title, long Start, long End, bool AllDay, string? Location, string Calendar, string Color)
 {
     /// <summary>
+    /// The event's own page when its ICS carries one (the holiday feeds do); it stays on this computer: the phone
+    /// sends the event's opaque <see cref="Id"/> back and the agent opens the address that names. Null for events
+    /// whose ICS has no URL (a personal Google export): the agent then refuses the open and says so.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? Url { get; init; }
+
+    /// <summary>
+    /// An opaque id for this event (a hash of the feed, the start and the title): what the phone sends back when a
+    /// widget allows opening, and what the agent refuses once it is no longer in its list. Stable across refreshes,
+    /// so a tap between two renders opens the event that was under the finger.
+    /// </summary>
+    public string Id => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+        Encoding.UTF8.GetBytes(Source + '\u0000' + Start + '\u0000' + Title + '\u0000' + AllDay)))[..16];
+
+    /// <summary>
+    /// True when a tap on this event can open its page on this computer: the event carries an http or https address
+    /// and a widget on an enabled page allows opening. The phone makes a row tappable on this, so a row without a
+    /// page is not tappable at all.
+    /// </summary>
+    public bool CanOpen { get; init; }
+
+    /// <summary>
     /// Which feed the event came from, for telling events apart when two feeds share a name (or have none): a hash of
     /// the feed's address, so the address itself never shows. Internal, so it stays out of what the phone receives.
     /// </summary>
@@ -55,6 +78,31 @@ public sealed class CalendarMonitor(ConfigStore config, ILogger<CalendarMonitor>
         : _public ??= new HttpClient(Handler ?? FeedHttp.CreateHandler(allowPrivate: false), disposeHandler: Handler is null) { Timeout = Timeout.InfiniteTimeSpan };
 
     public CalendarSnapshot Snapshot() => _snap;
+
+    /// <summary>Opening an event's page starts the browser on this computer, like the feeds' "open".</summary>
+    internal Action<Uri> Opener { get; init; } = FeedMonitor.OpenInBrowser;
+
+    /// <summary>Whether a widget on an enabled page allows opening events on this computer (the widget's option).</summary>
+    public bool OpenAllowed() => config.Get().Widgets(enabledPagesOnly: true)
+        .Any(w => w.Type is "agenda" or "nextup" && w.Bool("open") == true);
+
+    /// <summary>Opens the event the phone names by its opaque id; an id that is no longer in the list is refused.</summary>
+    public string? Open(string id)
+    {
+        if (!OpenAllowed()) return "Opening events on the computer is off for this widget";
+        var events = Snapshot().Events;
+        if (string.IsNullOrEmpty(id) || events.FirstOrDefault(e => e.Id == id) is not { } ev) return "That event is no longer in the list";
+        if (!HasWebAddress(ev.Url)) return "That event has no web address of its own";
+        try { Opener(new Uri(ev.Url!)); }
+        catch (Exception ex) { log.LogWarning("calendar: could not open the event page: {Msg}", ex.Message); return "Could not open it on the computer"; }
+        log.LogInformation("calendar event opened from the phone");
+        return null;
+    }
+
+    /// <summary>True when the address is an absolute http or https one: what an event's own page can be.</summary>
+    internal static bool HasWebAddress(string? url) =>
+        url is { } u && Uri.TryCreate(u, UriKind.Absolute, out var uri)
+        && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
 
     public override void Dispose()
     {
@@ -196,7 +244,9 @@ public sealed class CalendarMonitor(ConfigStore config, ILogger<CalendarMonitor>
         foreach (var gone in _lastGood.Keys.Except(sources.Select(s => s.Url)).ToList()) _lastGood.Remove(gone);
         // A failed feed can retain a previously longer window; don't send those extra events after the setting is reduced.
         var toMs = new DateTimeOffset(to).ToUnixTimeMilliseconds();
-        _snap = new(events.Where(e => e.Start < toMs).OrderBy(e => e.Start).ThenBy(e => e.Title).ToList(), DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), errors);
+        // each event says whether a tap on it can open its page here: it carries an http(s) address and the option is on
+        var openAllowed = OpenAllowed();
+        _snap = new(events.Where(e => e.Start < toMs).Select(e => e with { CanOpen = openAllowed && HasWebAddress(e.Url) }).OrderBy(e => e.Start).ThenBy(e => e.Title).ToList(), DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), errors);
         if (sources.Count > 0) log.LogInformation("calendars: {Count} events{Errors}", events.Count, errors.Count > 0 ? "; " + string.Join("; ", errors) : "");
     }
 
@@ -344,6 +394,7 @@ public static class Ics
             var title = Unescape(e.FirstOrDefault(p => p.Name == "SUMMARY")?.Value ?? "(no title)");
             var location = e.FirstOrDefault(p => p.Name == "LOCATION")?.Value is { Length: > 0 } loc ? Unescape(loc) : null;
             var uid = e.FirstOrDefault(p => p.Name == "UID")?.Value ?? "";
+            var url = e.FirstOrDefault(p => p.Name == "URL")?.Value;
             var rrule = e.FirstOrDefault(p => p.Name == "RRULE")?.Value;
             var isOverride = e.Any(p => p.Name == "RECURRENCE-ID");
             // dates added to the series one by one (RDATE), with or without a rule
@@ -375,7 +426,7 @@ public static class Ics
                 var f = s + lasts;
                 // noted even when it is over: the rule's own, longer occurrence must not take its place
                 if (!listed.Add(s.Ticks) || (f <= fromUtc && !(lasts == TimeSpan.Zero && s >= fromUtc))) return;
-                result.Add(new CalendarEvent(title, Ms(s), Ms(f), allDay, location, "", ""));
+                result.Add(new CalendarEvent(title, Ms(s), Ms(f), allDay, location, "", "") { Url = string.IsNullOrWhiteSpace(url) ? null : url });
             }
             foreach (var (s, lasts) in extra)
             {

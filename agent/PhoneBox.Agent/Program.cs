@@ -1079,6 +1079,10 @@ object State(IServiceProvider sp, long? ev, bool includeAndroid = true, string? 
 
 // Upcoming calendar events (Agenda widget); the feed URLs stay here.
 app.MapGet("/api/calendar", (CalendarMonitor cal) => Results.Json(cal.Snapshot()));
+// Opening an agenda event's own page on this computer; the widget's option gates it, and an event id that is
+// no longer in the list is refused.
+app.MapPost("/api/calendar/open", (string? id, CalendarMonitor cal) =>
+    cal.Open(id ?? "") is { } error ? Results.BadRequest(new { error }) : Results.Ok(new { ok = true }));
 // The calendars of this Mac, for Settings › Calendars: the click that lists them may let macOS ask for access. Local only (not on
 // the Wi-Fi allow-list): the phone never sees calendar names it was not given.
 app.MapPost("/api/calendars/mac", async (IServiceProvider services, CancellationToken ct) =>

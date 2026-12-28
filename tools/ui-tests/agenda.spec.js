@@ -327,3 +327,44 @@ test('Agenda end time labels are available in all interface languages', async ({
   expect(missing).toEqual([]);
   expect(english).toEqual(['Show end time for ongoing events', 'Now', 'until {time}']);
 });
+
+test('an agenda row opens its event on the computer only when the widget allows it', async ({ page }) => {
+  // a pinned clock keeps the demo's event ids stable between the list load and the tap
+  await page.clock.setFixedTime(new Date('2026-06-15T10:00:00Z'));
+  await page.addInitScript(() => { window.__pc = []; });
+  // the demo answers the endpoint in the page, so the recorder goes in front of it after it loads
+  const record = () => page.evaluate(() => {
+    const demoFetch = window.fetch;
+    window.fetch = (input, ...rest) => {
+      const u = String(input);
+      if (u.includes('/api/calendar/open')) window.__pc.push([(rest[0] && rest[0].method) || 'GET', u]);
+      return demoFetch(input, ...rest);
+    };
+  });
+  const config = (open) => JSON.stringify({
+    night: { enabled: false }, rules: [], shortcuts: [],
+    pages: [{ id: 'cal', title: 'Cal', enabled: true, widgets: [
+      { id: 'ag', type: 'agenda', x: 0, y: 0, w: 12, h: 6, options: { days: 7, open } },
+    ] }],
+  });
+  // off by default: no row is tappable and nothing is asked of the computer
+  await page.goto('/panel/style.css');
+  await page.evaluate((c) => { localStorage.clear(); localStorage.setItem('pb-demo-config', c); }, config(false));
+  await page.goto('/panel/');
+  await record();
+  await expect(page.locator('.w-agenda .ag-row').first()).toBeVisible();
+  await expect(page.locator('.w-agenda .ag-row.link')).toHaveCount(0);
+  await page.locator('.w-agenda .ag-row').first().click();
+  expect(await page.evaluate(() => window.__pc)).toEqual([]);
+  // the option on: the row carries the event's opaque id to the computer, and the agent can refuse a stale one
+  await page.evaluate((c) => localStorage.setItem('pb-demo-config', c), config(true));
+  await page.reload();
+  await record();
+  await expect(page.locator('.w-agenda .ag-row.link').first()).toBeVisible();
+  await page.locator('.w-agenda .ag-row.link').first().click();
+  await expect.poll(() => page.evaluate(() => window.__pc.length)).toBe(1);
+  const [method, url] = await page.evaluate(() => window.__pc[0]);
+  expect(method).toBe('POST');
+  // the id the demo serves for the first row is the one the tap sends
+  expect(url).toContain('/api/calendar/open?id=');
+});
