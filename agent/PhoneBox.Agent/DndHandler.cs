@@ -17,9 +17,25 @@ public static class DndHandler
     internal static Func<string, string?>? TestWhich;
     internal static Func<int, string, string[], string?>? TestRun;
 
-    private static string? Which(string tool) => TestWhich is not null ? TestWhich(tool) : Sh.Which(tool);
-    private static string? Run(int timeoutMs, string tool, params string[] args) =>
-        TestRun is not null ? TestRun(timeoutMs, tool, args) : Sh.RunWithTimeout(timeoutMs, tool, args);
+    private static string? Which(string tool)
+    {
+        if (TestWhich is not null) return TestWhich(tool);
+#if WINDOWS
+        return null; // the Windows build does not carry the Unix tool helpers (Unix/ is excluded there)
+#else
+        return Sh.Which(tool);
+#endif
+    }
+
+    private static string? Run(int timeoutMs, string tool, params string[] args)
+    {
+        if (TestRun is not null) return TestRun(timeoutMs, tool, args);
+#if WINDOWS
+        return null;
+#else
+        return Sh.RunWithTimeout(timeoutMs, tool, args);
+#endif
+    }
 
     /// <summary>The platform's do-not-disturb switch, by name: "gnome", "kde", "xfce", "windows", "macos";
     /// null when the platform offers no command-line switch the agent can reach.</summary>
