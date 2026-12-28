@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.13.6 — 2026-12-28
+
+- **Android 16** ([#2643](https://github.com/ersinkoc/phonebox/pull/2643), thanks @rachitst): the app now targets Android 16 (API 36). USB, Wi-Fi, full screen and Back were tried on Android 12 and 17. Waking the phone, its microphone and its speaker were not: please tell us if one of them behaves differently on a newer phone.
+- **Device batteries: SteelSeries** ([#1521](https://github.com/ersinkoc/phonebox/issues/1521), [#2640](https://github.com/ersinkoc/phonebox/pull/2640), thanks @Avussanluis): wireless mice, keyboards and headsets, read from SteelSeries GG on Windows. Off by default. Tried with an Aerox 3 Wireless; a report from a headset is welcome.
+- **Device batteries: another Android phone** ([#1965](https://github.com/ersinkoc/phonebox/issues/1965), [#2665](https://github.com/ersinkoc/phonebox/pull/2665), thanks @xPach0 and @metergames): turn on **Share this phone's battery** on that phone's Phone bridge screen. Off by default; its level comes about every 15 minutes.
+- **Agenda: up to 31 days ahead** ([#2661](https://github.com/ersinkoc/phonebox/issues/2661), [#2664](https://github.com/ersinkoc/phonebox/pull/2664), thanks @JohnHoTW and @chiragdhunna). It was 14.
+- **Pushed value: open a YouTube video on the phone** ([#1130](https://github.com/ersinkoc/phonebox/issues/1130), [#2660](https://github.com/ersinkoc/phonebox/pull/2660), thanks @tianola and @metergames): send a `youtubeVideoId` with the value or with a list entry, and a tap opens it. Android only.
+- **Synced lyrics: try Traditional Chinese** ([#2671](https://github.com/ersinkoc/phonebox/issues/2671), [#2672](https://github.com/ersinkoc/phonebox/pull/2672), thanks @hkai1221) when nothing is found. An option of the widget, off by default.
+- **Steam: covers of games that only have translated art** ([#2670](https://github.com/ersinkoc/phonebox/pull/2670), thanks @hkai1221).
+- **Chart: a color of your own** ([#2617](https://github.com/ersinkoc/phonebox/issues/2617), [#2649](https://github.com/ersinkoc/phonebox/pull/2649), thanks @tznOG and @departure05) for a chart with one series.
+- **AI sessions: a tap on a session's message brings its window to the front on Linux too** ([#1164](https://github.com/ersinkoc/phonebox/issues/1164), [#2676](https://github.com/ersinkoc/phonebox/pull/2676), thanks @AustrussApps and @mehmetnadir), under X11 with `xdotool`. Off by default, as on Windows and macOS.
+- **Screen control** (thanks @tznOG): long text and emoji arrive whole and in order, and typing during a paste is kept ([#2656](https://github.com/ersinkoc/phonebox/pull/2656)); scrolling with two fingers no longer turns into zoom ([#2657](https://github.com/ersinkoc/phonebox/pull/2657)); two phones no longer disturb each other's clicks ([#2652](https://github.com/ersinkoc/phonebox/pull/2652)); a tap is refused when the computer doesn't know which screen the phone shows ([#2653](https://github.com/ersinkoc/phonebox/pull/2653)).
+- **Live screen video** (thanks @tznOG): a viewer that stopped reading no longer keeps the video running on the computer ([#2654](https://github.com/ersinkoc/phonebox/pull/2654)), and a slow browser no longer fills its memory ([#2655](https://github.com/ersinkoc/phonebox/pull/2655)).
+- **Panel: less work while it is awake** ([#2638](https://github.com/ersinkoc/phonebox/pull/2638), thanks @Pacoaldev): it measures its pulsing elements once a second instead of four times.
+- **WorkBuddy history: the note beside Retry stays** ([#2681](https://github.com/ersinkoc/phonebox/pull/2681)) until the computer answers.
+- **Installed from a package** ([#2650](https://github.com/ersinkoc/phonebox/pull/2650), [#2651](https://github.com/ersinkoc/phonebox/pull/2651), thanks @tznOG): PhoneBox leaves old files in a folder the package manager owns alone, and no longer misreads a damaged package marker.
+- **Settings › Phones and docs** ([#2641](https://github.com/ersinkoc/phonebox/pull/2641)): the pages chosen for a phone are its layout, not a limit on what it may do.
+- **For builders** ([#2680](https://github.com/ersinkoc/phonebox/pull/2680), thanks @rachitst): the Android app now has two builds, `github` and `play`, the second for a later Google Play listing. The APK here is the `github` one and updates as before.
+
 ## 0.13.5 — 2026-12-27
 
 - **All apps: now on Windows too** ([#2582](https://github.com/ersinkoc/phonebox/pull/2582), thanks @kabelan-10): the apps of the Start menu with their icons, searched and opened from the phone.
