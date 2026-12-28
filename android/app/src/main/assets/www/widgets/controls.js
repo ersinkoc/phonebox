@@ -530,7 +530,7 @@ function hold(box, options, power = null) {
         try { await deckCommand('power', { id: power, lease }); status.textContent = tp('Power action scheduled'); } catch (e) { fail(e); }
         press.release();
       }, 1700);
-      else renewal = setInterval(() => deckCommand('ptt', { op: 'renew', lease }).catch(press.release), 1000);
+      else renewal = setInterval(() => deckCommand('ptt', { op: 'renew', lease }).catch(() => { if (mine === turn) press.release(); }), 1000);
     } catch (e) { fail(e); if (mine === turn) press.release(); }
   };
   const press = watchPress(b, start, stop);
