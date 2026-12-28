@@ -22,6 +22,7 @@ test('no choice shows every input in OBS order, a choice filters and orders, and
       blank: names(visibleObsInputs(inputs, ['', '  ', 'Desktop'])),
       twice: visibleObsInputs(inputs, ['Mic', 'Mic']).map((i) => i.id),
       spaced: visibleObsInputs([{ id: '9', name: ' Mic ' }], ['Mic']).map((i) => i.id),
+      sameName: visibleObsInputs([{ id: '9', name: 'Mic ' }, { id: '10', name: 'Mic' }], ['Mic']).map((i) => i.id),
       untouched: JSON.stringify(inputs) === before,
     };
     return out;
@@ -34,6 +35,7 @@ test('no choice shows every input in OBS order, a choice filters and orders, and
   expect(seen.blank).toEqual(['Desktop']);
   expect(seen.twice).toEqual(['1']);
   expect(seen.spaced).toEqual(['9']);
+  expect(seen.sameName).toEqual(['9', '10']);
   expect(seen.untouched).toBe(true);
 });
 

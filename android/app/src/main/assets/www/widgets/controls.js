@@ -1476,37 +1476,17 @@ function integrationWidget(type, title, endpoint, create, drawn = (data) => data
   } };
 }
 /**
- * The OBS mixer inputs to draw (#2685), in the order to draw them. With no `shown` (or an empty one)
- * every input comes back in OBS's own order, which is what a saved layout does. With `shown`, only
- * those names come back, in the order they were picked. Both sides are trimmed, so an OBS source
- * named "Mic " can still be picked, and a name typed twice is shown once. A picked name OBS does not
- * have right now is skipped. The input objects are not changed: a hidden input keeps its volume and
- * mute in OBS, and the commands still send its own id.
+ * The OBS mixer inputs to draw (#2685): with no names chosen all of them in OBS's own order, else only those named, in the
+ * order of the names. Spaces around a name don't count. Hiding an input changes nothing in OBS.
  */
 export function visibleObsInputs(inputs, shown) {
-  const list = Array.isArray(inputs) ? inputs.filter(input => input && String(input.name || '').trim()) : [];
-  const want = Array.isArray(shown) ? shown.map(name => String(name).trim()).filter(Boolean) : [];
-  if (!want.length) return list;
-  const byName = new Map();
-  for (const input of list) {
-    const name = String(input.name).trim();
-    if (!byName.has(name)) byName.set(name, input);
-  }
-  const seen = new Set();
-  const out = [];
-  for (const name of want) {
-    const input = byName.get(name);
-    if (!input || seen.has(name)) continue;
-    seen.add(name);
-    out.push(input);
-  }
-  return out;
+  const names = [...new Set((Array.isArray(shown) ? shown : []).map(name => String(name).trim()).filter(Boolean))];
+  if (!names.length) return inputs || [];
+  return names.flatMap(name => (inputs || []).filter(input => String(input.name).trim() === name));
 }
 integrationWidget('obs-mixer', 'OBS mixer', 'obs', (root, data, send, o) => {
   // the audio mixers' upright faders, side by side (#1174); horizontal stays the default
   root.classList.toggle('deck-vertical', o.layout === 'vertical');
-  // Sources to show (#2685): empty shows every input in OBS's order. A choice shows only those, in
-  // the order they were picked, and changes nothing in OBS itself.
   const inputs = visibleObsInputs(data.inputs, o.sources);
   if (!inputs.length) { empty(root, data.inputs?.length ? 'None of the chosen OBS inputs are available' : 'No OBS inputs found'); return; }
   for (const input of inputs) {
