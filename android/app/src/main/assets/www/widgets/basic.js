@@ -1013,7 +1013,13 @@ W.stat = {
           setBdi(sub2, more.join(' · ') || ' ');
         }
         setBdi(sub, line || ' ');
-        chart(canvas, [{ data: hist[m.hist || o.metric] || (m.hist ? [] : hist.cpu), color: c, max: Math.max(floor, m.max(s)) }]);
+        // The GPU tile can carry a second line: the memory (VRAM) use next to the computation load,
+        // both percent on the same scale. Off, the tile is the plain single-series one.
+        const dual = shown === 'gpu' && o.gpuMemGraph !== false;
+        chart(canvas, dual ? [
+          { data: hist.gpu || [], color: c, max: Math.max(floor, m.max(s)) },
+          { data: hist.vram || [], color: color('--ram'), max: 100 },
+        ] : [{ data: hist[m.hist || o.metric] || (m.hist ? [] : hist.cpu), color: c, max: Math.max(floor, m.max(s)) }]);
       },
     };
   },
