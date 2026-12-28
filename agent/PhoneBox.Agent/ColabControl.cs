@@ -18,7 +18,7 @@ public sealed class ColabControl : IDisposable
     private sealed record Token(string ClientId, string Access, string Refresh, long Expires);
     private sealed record Pending(string State, string Verifier, string ClientId, long Expires);
 
-    private const string Scope = "https://www.googleapis.com/auth/colaboratory.readonly";
+    private const string Scope = "https://www.googleapis.com/auth/colaboratory";
     private const string AuthEndpoint = "https://accounts.google.com/o/oauth2/v2/auth";
     private const string TokenEndpoint = "https://oauth2.googleapis.com/token";
     private const string ApiBase = "https://colaboratory.googleapis.com/v1beta";
@@ -30,6 +30,8 @@ public sealed class ColabControl : IDisposable
     private readonly Lock _gate = new();
     private Pending? _pending;
     private Token? _token;
+    // Bumped by Disconnect: a sign-in whose exchange was in flight must not save after the user disconnected
+    private long _generation;
     // a snapshot is reused for a short while: the widget polls, and Google answers in about a second
     private long _readAt;
     private JsonObject? _snapshot;
@@ -84,7 +86,13 @@ public sealed class ColabControl : IDisposable
     public async Task<bool> Complete(string? state, string? code, CancellationToken ct)
     {
         Pending pending;
-        lock (_gate) { if (!HasPendingState(state) || string.IsNullOrEmpty(code) || code.Length > 4096) return false; pending = _pending!; _pending = null; }
+        long generation;
+        lock (_gate)
+        {
+            if (!HasPendingState(state) || string.IsNullOrEmpty(code) || code.Length > 4096) return false;
+            pending = _pending!; _pending = null;
+            generation = _generation;
+        }
         if (pending.ClientId != (_config.Get().Controls.ColabClientId ?? "")) return false;
         try
         {
@@ -96,6 +104,15 @@ public sealed class ColabControl : IDisposable
                 ["redirect_uri"] = RedirectUri,
                 ["code_verifier"] = pending.Verifier,
             }, ct);
+            // A disconnect that landed while the exchange was in flight wins: the connection stays off, and
+            // the sign-in in flight must not bring the credential file back. The cached "not connected"
+            // answer must not outlive the sign-in either.
+            lock (_gate)
+            {
+                if (_generation != generation) return false;
+                _snapshot = null;
+                _retryAt = 0;
+            }
             await SaveAsync(token, ct);
             return true;
         }
@@ -132,7 +149,10 @@ public sealed class ColabControl : IDisposable
                 foreach (var runtime in assigned.OfType<JsonObject>())
                 {
                     var spec = runtime["runtimeSpec"] as JsonObject;
-                    var item = new JsonObject { ["accelerator"] = spec?["accelerator"]?.GetValue<string>(), ["variant"] = spec?["variant"]?.GetValue<string>() };
+                    // the API names the variant VARIANT_GPU and friends; the panel's labels are the bare names
+                    var variant = spec?["variant"]?.GetValue<string>();
+                    if (variant?.StartsWith("VARIANT_", StringComparison.Ordinal) == true) variant = variant["VARIANT_".Length..];
+                    var item = new JsonObject { ["accelerator"] = spec?["accelerator"]?.GetValue<string>(), ["variant"] = variant };
                     list.Add(item);
                 }
             json["runtimes"] = list;
@@ -169,7 +189,9 @@ public sealed class ColabControl : IDisposable
                 ["grant_type"] = "refresh_token",
                 ["refresh_token"] = token.Refresh,
             }, ct);
-            await SaveAsync(refreshed, ct);
+            // This method already holds the gate: SaveAsync would wait on it forever. WriteCredential is the
+            // same write without the second acquisition.
+            WriteCredential(refreshed);
             return refreshed.Access;
         }
         finally
@@ -219,35 +241,37 @@ public sealed class ColabControl : IDisposable
         }
     }
 
-    /// <summary>Atomic write with user-only permissions, the same the Spotify credential file uses.</summary>
+    /// <summary>Atomic write with user-only permissions, the same the Spotify credential file uses. The
+    /// caller guarantees single-flight: SaveAsync holds the gate, Access already holds it.</summary>
+    private void WriteCredential(Token token)
+    {
+        var temporary = CredentialPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        Directory.CreateDirectory(Path.GetDirectoryName(CredentialPath)!);
+        var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None };
+        if (!OperatingSystem.IsWindows()) options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        try
+        {
+            using (var file = new FileStream(temporary, options)) { JsonSerializer.Serialize(file, token); file.Flush(flushToDisk: true); }
+            File.Move(temporary, CredentialPath, overwrite: true);
+            _token = token;
+        }
+        finally { if (File.Exists(temporary)) File.Delete(temporary); }
+    }
+
     private async Task SaveAsync(Token token, CancellationToken ct)
     {
         await _tokenGate.WaitAsync(ct);
-        try
-        {
-            var temporary = CredentialPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
-            Directory.CreateDirectory(Path.GetDirectoryName(CredentialPath)!);
-            var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None };
-            if (!OperatingSystem.IsWindows()) options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
-            try
-            {
-                await using (var file = new FileStream(temporary, options)) { await JsonSerializer.SerializeAsync(file, token); await file.FlushAsync(ct); }
-                File.Move(temporary, CredentialPath, overwrite: true);
-                _token = token;
-            }
-            finally { if (File.Exists(temporary)) File.Delete(temporary); }
-        }
-        finally
-        {
-            _tokenGate.Release();
-        }
+        try { WriteCredential(token); }
+        finally { _tokenGate.Release(); }
     }
 
     public Task Disconnect(CancellationToken ct)
     {
-        lock (_gate) { _pending = null; _snapshot = null; _retryAt = 0; }
+        lock (_gate) { _pending = null; _snapshot = null; _retryAt = 0; _generation++; }
         _token = null;
-        try { if (File.Exists(CredentialPath)) File.Delete(CredentialPath); } catch (IOException) { }
+        // A file that refuses to be deleted must not silently leave a connection behind: the IOException
+        // surfaces to the endpoint instead of an empty catch that claims success.
+        if (File.Exists(CredentialPath)) File.Delete(CredentialPath);
         return Task.CompletedTask;
     }
 

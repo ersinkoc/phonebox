@@ -2421,7 +2421,7 @@ W.trackpad = {
 // Colab API. The sign-in lives in desktop settings (the way Spotify's does); the widget only ever sees
 // what the agent reports — never a token — and says when the sign-in has expired.
 W.colab = {
-  needs: [],
+  needs: ['tick'],
   create(box, { o }) {
     box.classList.add('control-deck');
     const status = h('div', 'colab-status', ' ');

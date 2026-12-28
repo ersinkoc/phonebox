@@ -2722,6 +2722,7 @@ let cfgVersion = null; // version of the settings file this page loaded; a save 
 let pluginData = null; // Settings › Plugins: the agent's last list, { plugins, limits } (declared here: applyLanguageUi draws it)
 let pluginBusy = false; // one plugin upload or change at a time
 let spotifyOpen = false; // the Spotify connection section stays open across the re-render a save does
+let colabOpen = false;   // the Google Colab section does the same
 let selKey = 0;
 // the setup guide (see "the setup guide" below): declared here, with the other state, because the first render can run early
 let guideInfo = null;          // the last /api/info answer
@@ -9876,7 +9877,6 @@ function renderControlSettings() {
   // Google Colab: the client id stays here; the sign-in runs through Google and the agent keeps only the
   // refresh token — the same shape as the Spotify connection above. The panel widget shows the tier and
   // the assigned runtimes; Google's API reports no numeric GPU-hours quota, so none is shown.
-  let colabOpen = false;
   const colab=h('details',{id:'colabConn',ontoggle:()=>{colabOpen=colab.open;}},h('summary',{},t('s.cd.colabConn')));
   colab.open=colabOpen;
   const colabRedirect=`http://127.0.0.1:${location.port || '8765'}/api/controls/colab/callback`;

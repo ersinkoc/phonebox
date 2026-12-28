@@ -45,7 +45,7 @@ public sealed class ColabControlTests
         Assert.Equal("test-client", QueryValue(url, "client_id"));
         Assert.Equal("code", QueryValue(url, "response_type"));
         Assert.Equal("S256", QueryValue(url, "code_challenge_method"));
-        Assert.Contains("colaboratory.readonly", QueryValue(url, "scope"));
+        Assert.Contains("auth%2Fcolaboratory", QueryValue(url, "scope"));
         Assert.Equal("offline", QueryValue(url, "access_type"));
         Assert.Contains("/api/controls/colab/callback", Uri.UnescapeDataString(QueryValue(url, "redirect_uri")));
         Assert.NotEmpty(QueryValue(url, "state"));
@@ -111,7 +111,7 @@ public sealed class ColabControlTests
                 : path.EndsWith("/subscription")
                     ? Json("""{"tier":"SUBSCRIPTION_TIER_PRO_PLUS"}""")
                     : path.EndsWith("/runtimes")
-                        ? Json("""{"runtimes":[{"runtimeSpec":{"accelerator":"L4","variant":"GPU"}},{"runtimeSpec":{"accelerator":"NONE","variant":"CPU"}}]}""")
+                        ? Json("""{"runtimes":[{"runtimeSpec":{"accelerator":"L4","variant":"VARIANT_GPU"}},{"runtimeSpec":{"accelerator":"NONE","variant":"VARIANT_CPU"}}]}""")
                         : throw new InvalidOperationException("unexpected " + path);
         });
         var url = colab.Begin();
@@ -122,7 +122,9 @@ public sealed class ColabControlTests
         var runtimes = snapshot["runtimes"]!.AsArray();
         Assert.Equal(2, runtimes.Count);
         Assert.Equal("L4", runtimes[0]!["accelerator"]!.GetValue<string>());
+        // the API's VARIANT_ prefix is stripped: the panel's labels are the bare names
         Assert.Equal("GPU", runtimes[0]!["variant"]!.GetValue<string>());
+        Assert.Equal("CPU", runtimes[1]!["variant"]!.GetValue<string>());
     }
 
     [Fact]
