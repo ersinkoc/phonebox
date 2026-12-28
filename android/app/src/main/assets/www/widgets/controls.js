@@ -2,7 +2,6 @@ import { API, PREVIEW, PANEL_HEADERS, api, applyState, bridge, buzz, curPage, D,
 import { W } from '../registry.js';
 import { wholeTitle } from './helpers.js';
 import { trackpadLink } from './trackpad-link.js';
-import { visibleObsInputs } from './obs-mixer-sources.js';
 
 let cached = null, at = 0, epoch = 0, pending = null, cachedLevels = false, pendingLevels = false;
 // the widget types that draw level meters (the agent checks the same list against the enabled pages)
@@ -1475,6 +1474,33 @@ function integrationWidget(type, title, endpoint, create, drawn = (data) => data
       window.removeEventListener('pointercancel', release, true);
     } };
   } };
+}
+/**
+ * The OBS mixer inputs to draw (#2685), in the order to draw them. With no `shown` (or an empty one)
+ * every input comes back in OBS's own order, which is what a saved layout does. With `shown`, only
+ * those names come back, in the order they were picked. Both sides are trimmed, so an OBS source
+ * named "Mic " can still be picked, and a name typed twice is shown once. A picked name OBS does not
+ * have right now is skipped. The input objects are not changed: a hidden input keeps its volume and
+ * mute in OBS, and the commands still send its own id.
+ */
+export function visibleObsInputs(inputs, shown) {
+  const list = Array.isArray(inputs) ? inputs.filter(input => input && String(input.name || '').trim()) : [];
+  const want = Array.isArray(shown) ? shown.map(name => String(name).trim()).filter(Boolean) : [];
+  if (!want.length) return list;
+  const byName = new Map();
+  for (const input of list) {
+    const name = String(input.name).trim();
+    if (!byName.has(name)) byName.set(name, input);
+  }
+  const seen = new Set();
+  const out = [];
+  for (const name of want) {
+    const input = byName.get(name);
+    if (!input || seen.has(name)) continue;
+    seen.add(name);
+    out.push(input);
+  }
+  return out;
 }
 integrationWidget('obs-mixer', 'OBS mixer', 'obs', (root, data, send, o) => {
   // the audio mixers' upright faders, side by side (#1174); horizontal stays the default
