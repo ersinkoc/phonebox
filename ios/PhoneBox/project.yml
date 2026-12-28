@@ -93,7 +93,9 @@ targets:
           - "Resources/PanelShim.js"
       - path: PhoneBox/Resources/PanelShim.js
         buildPhase: resources
-      - path: PhoneBox/Assets.xcassets
+      # No asset catalog: Xcode 16.0's actool probes simulator runtimes its SDK does not match, and the
+      # probe fails the build on the shared runners. The legacy app ships with the generic icon instead —
+      # it is sideloaded onto 2013-era hardware, where the home-screen icon matters least.
       # The storage and identity pieces need no iOS 15 API, so the legacy build compiles the same files
       - path: PhoneBox/Storage/KeychainStore.swift
       - path: PhoneBox/Model/PairedComputer.swift
@@ -139,7 +141,6 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
         GENERATE_INFOPLIST_FILE: NO
         CODE_SIGN_STYLE: Automatic
-        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ENABLE_USER_SCRIPT_SANDBOXING: NO
     postBuildScripts:
       - name: Copy the PhoneBox web panel
