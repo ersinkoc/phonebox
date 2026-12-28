@@ -1074,7 +1074,12 @@ W.chart = {
     // alone do not say which is which, so the typed title replaces the computed label; empty keeps it
     const ownTitle = typeof o.title === 'string' && o.title.trim() ? o.title : '';
     const label = ownTitle || (single ? metricLabel(single, 'name') : isNet ? tp('Network') : keys.map((k) => metricLabel(metrics[k], 'name')).join(' · '));
-    box.style.setProperty('--c', color((single || metrics[keys[0]]).color));
+    // a colour of your own for a single-series chart (#2617): two disk or sensor charts can look different;
+    // validated as 6-digit hex because chart() appends alpha digits directly to the stroke colour
+    const ownColor = single && o.customColor === true
+      ? (typeof o.color === 'string' && /^#[0-9a-f]{6}$/i.test(o.color) ? o.color : '#38bdf8') : '';
+    const seriesColor = (m) => ownColor || color(m.color);
+    box.style.setProperty('--c', seriesColor(single || metrics[keys[0]]));
     const head = hideTitle ? null : h('div', 's-head', h('span', 's-label', label), h('span', 's-name', ''));
     const main = h('div', 's-main');
     const canvas = h('canvas');
@@ -1089,7 +1094,7 @@ W.chart = {
     if (keys.includes('cpu')) bindCpuDetails(box);
     else if (keys.includes('ram')) bindProcessLink(box, 'mem');
     return {
-      theme() { box.style.setProperty('--c', color((single || metrics[keys[0]]).color)); },
+      theme() { box.style.setProperty('--c', seriesColor(single || metrics[keys[0]])); },
       update() {
         const s = D.state;
         if (!s) return;
@@ -1129,7 +1134,7 @@ W.chart = {
         }
         chart(canvas, keys.map((k) => {
           const m = metrics[k];
-          return { data: hist[m.hist || k] || [], color: color(m.color), max: Math.max(m.rate ? floor : 0, m.max(s)) };
+          return { data: hist[m.hist || k] || [], color: seriesColor(m), max: Math.max(m.rate ? floor : 0, m.max(s)) };
         }), { grid: true });
       },
     };
