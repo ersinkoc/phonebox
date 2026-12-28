@@ -528,7 +528,7 @@ export const bratLyrics = {
       destroy() { cancelCue(); resizeStage?.disconnect(); requestGen++; },
       gapState() {
         if (!media || !track || loading || !result) return null;
-        if (!lines.length) return { instrumental: result.instrumental || result.status === 'notfound' };
+        if (!lines.length) return result.instrumental ? { instrumental: true } : null;
         if (!timedShown) return null;
         const pos = (stage ? lyricPosition(media) : mediaPosMs(media)) + offsetFor(perPlayer, media.app, offset);
         const at = lyricAt(lines, pos);

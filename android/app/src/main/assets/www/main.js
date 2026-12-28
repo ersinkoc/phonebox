@@ -3650,11 +3650,20 @@ function settleRotation() {
 window.addEventListener('orientationchange', settleRotation);
 window.visualViewport?.addEventListener('resize', settleRotation);
 function layoutResizedPanel() {
+  if (document.body.classList.contains('pb-lyrics-fullscreen') || pager.children[curPage]?.querySelector('.lyp-editing')) {
+    fullscreenLayoutPending = true;
+    return;
+  }
   fullscreenLayoutPending = false;
   buildLayout();
   goPage(curPage, true);
   fitPageBar();
 }
+window.addEventListener('phonebox-viewer-closed', () => {
+  requestAnimationFrame(() => {
+    if (!document.fullscreenElement && fullscreenLayoutPending) layoutResizedPanel();
+  });
+});
 document.addEventListener('fullscreenchange', () => {
   rememberFullscreenWebFrame();
   if (!document.fullscreenElement && fullscreenLayoutPending) requestAnimationFrame(() => {
@@ -4753,6 +4762,7 @@ function nextRequest() {
 
 /** Why a request has to wait, or '' when it may go. */
 function waitReason(req) {
+  if (document.body.classList.contains('pb-lyrics-fullscreen')) return 'after closing lyrics';
   if (!$('approval').hidden) return 'after the permission prompt';
   if (req.kind === 'home') return '';
   if (pagePaused) return t('panel.pagePausedWait');
@@ -4929,6 +4939,7 @@ function closeDiscordMore() {
 }
 
 export function onScroll() {
+  if (document.body.classList.contains('pb-lyrics-fullscreen')) return;
   ringSettle();
   const p = subOpen >= 0 ? subOpen : Math.min(mainCount - 1, pageAt(Math.round(pager.scrollLeft / pageWidth())));
   if (p === curPage) return;

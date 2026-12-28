@@ -100,7 +100,6 @@ body:has(#overview:not([hidden])) #dots,
 body:has(#approval:not([hidden])) #dots,
 body:has(.shortcut-dashboard.picker-open) #dots {display:none !important}
 body:has(.w-sessions.in-detail.chat-expanded) #pager,
-body:has(.lyc-viewing) #pager,
 body:has(.cam-big) #pager {overflow:visible !important;scroll-snap-type:none !important}
 body:has(.chat-photo-lightbox) :is(#pbPower,#pbMouse,#pbAndroid,#pbSpeaker),
 body:has(.cam-big) :is(#pbPower,#pbMouse,#pbAndroid,#pbSpeaker) {display:none !important}
@@ -121,7 +120,7 @@ body:has(.cam-big) :is(#pbPower,#pbMouse,#pbAndroid,#pbSpeaker) {display:none !i
 #pager>.page .w-lyrics-ctrl .lyc-tab {min-height:40px;border-radius:0;border-bottom:2px solid transparent;color:rgba(255,255,255,.65);background:transparent}
 #pager>.page .w-lyrics-ctrl .lyc-tab.on {background:transparent;color:#ffffff;border-bottom-color:#ffffff}
 #pager>.page .w-lyrics-ctrl .lyc-pane {gap:0}
-#pager>.page .w-lyrics-ctrl .lyc-controls-col,
+#pager>.page .w-lyrics-ctrl:not(.lyc-viewing) .lyc-controls-col,
 #pager>.page .w-lyrics-ctrl .lyp-controls-col {display:flex;flex-direction:column;gap:0;min-width:0}
 
 /* Compact sticky preview that follows you in portrait without eating the screen */
@@ -137,35 +136,6 @@ body:has(.cam-big) :is(#pbPower,#pbMouse,#pbAndroid,#pbSpeaker) {display:none !i
 #pager>.page .w-lyrics-ctrl .lyc-acts {padding:12px 16px;border-bottom:1px solid rgba(255,255,255,.1)}
 #pager>.page .w-lyrics-ctrl .lyc-card {padding:14px 16px;border-radius:0;border:0;border-bottom:1px solid rgba(255,255,255,.1);background:transparent}
 #pager>.page .w-lyrics-ctrl .lyc-card.active {border-bottom-color:rgba(255,255,255,.26)}
-
-/* Compact sticky Lyrics Pic mini-dock (tap preview to expand/collapse) */
-#pager>.page .w-lyrics-ctrl .lyp-root {gap:0}
-#pager>.page .w-lyrics-ctrl .lyp-preview-card {
-  position:sticky;top:0;z-index:8;
-  display:flex;flex-direction:row;align-items:center;gap:10px;
-  padding:8px 12px;background:#08080c;
-  border-bottom:1px solid rgba(255,255,255,.12);
-}
-#pager>.page .w-lyrics-ctrl .lyp-stage-frame {
-  flex:0 0 42%;min-height:110px;max-height:17dvh;
-  border-radius:10px;border:1px solid rgba(255,255,255,.1);
-  background:rgba(0,0,0,.45);padding:4px;cursor:pointer;
-}
-#pager>.page .w-lyrics-ctrl .lyp-canvas {max-height:calc(17dvh - 8px);border-radius:7px}
-#pager>.page .w-lyrics-ctrl .lyp-dim-badge {font-size:9px;padding:2px 5px;right:4px;bottom:4px}
-#pager>.page .w-lyrics-ctrl .lyp-preview-side {flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
-#pager>.page .w-lyrics-ctrl .lyp-export-row {display:grid;grid-template-columns:1fr 1fr 48px;gap:5px;padding:0}
-#pager>.page .w-lyrics-ctrl .lyp-btn {min-height:34px;padding:0 6px;font-size:11.5px;border-radius:9px;gap:4px}
-#pager>.page .w-lyrics-ctrl .lyp-btn.primary {grid-column:1 / -1;min-height:36px;font-size:12.5px}
-#pager>.page .w-lyrics-ctrl .lyp-btn.fmt {min-width:0;font-size:10.5px}
-#pager>.page .w-lyrics-ctrl .lyp-status:not(:empty) {padding:2px 0 0;font-size:11px;text-align:left}
-
-/* Expanded portrait preview on tap */
-#pager>.page .w-lyrics-ctrl .lyp-preview-card.lyp-expanded {flex-direction:column;align-items:stretch}
-#pager>.page .w-lyrics-ctrl .lyp-preview-card.lyp-expanded .lyp-stage-frame {flex:none;width:100%;min-height:200px;max-height:46dvh;padding:8px}
-#pager>.page .w-lyrics-ctrl .lyp-preview-card.lyp-expanded .lyp-canvas {max-height:calc(46dvh - 16px)}
-#pager>.page .w-lyrics-ctrl .lyp-preview-card.lyp-expanded .lyp-export-row {display:flex}
-#pager>.page .w-lyrics-ctrl .lyp-preview-card.lyp-expanded .lyp-btn.primary {grid-column:auto}
 
 /* Horizontal / Landscape split: 40% Preview on Left, 60% Modifications on Right — reclaim full screen height */
 @media (orientation: landscape) {
@@ -185,8 +155,7 @@ body:has(.cam-big) :is(#pbPower,#pbMouse,#pbAndroid,#pbSpeaker) {display:none !i
   #pager>.page .w-lyrics-ctrl:not(.lyc-viewing) .lyp-root {
     flex:1 1 0;min-height:0;display:flex;flex-direction:row;align-items:stretch;gap:0;overflow:hidden;
   }
-  #pager>.page .w-lyrics-ctrl:not(.lyc-viewing) .lyc-pv-wrap,
-  #pager>.page .w-lyrics-ctrl:not(.lyc-viewing) .lyp-preview-card {
+  #pager>.page .w-lyrics-ctrl:not(.lyc-viewing) .lyc-pv-wrap {
     position:static !important;flex:0 0 40%;width:40%;height:100%;
     display:flex;flex-direction:column;align-items:stretch;justify-content:stretch;gap:6px;
     padding:8px 10px;border-bottom:0;border-right:1px solid rgba(255,255,255,.12);
@@ -197,25 +166,11 @@ body:has(.cam-big) :is(#pbPower,#pbMouse,#pbAndroid,#pbSpeaker) {display:none !i
   }
   #pager>.page .w-lyrics-ctrl:not(.lyc-viewing) .lyc-apply-row {flex:none;margin-top:0}
   #pager>.page .w-lyrics-ctrl:not(.lyc-viewing) .lyc-apply-row button {min-height:32px;font-size:12px}
-  #pager>.page .w-lyrics-ctrl:not(.lyc-viewing) .lyp-stage-frame {
-    flex:1 1 0;min-height:0;height:100%;max-height:none;width:100%;padding:2px;
-    background:transparent;border:0;
-  }
-  #pager>.page .w-lyrics-ctrl:not(.lyc-viewing) .lyp-canvas {
-    max-height:100%;max-width:100%;width:auto;height:auto;object-fit:contain;
-  }
-  #pager>.page .w-lyrics-ctrl:not(.lyc-viewing) .lyp-preview-side {flex:none;gap:4px}
-  #pager>.page .w-lyrics-ctrl:not(.lyc-viewing) .lyp-export-row {display:flex;gap:4px}
-  #pager>.page .w-lyrics-ctrl:not(.lyc-viewing) .lyp-btn {min-height:32px;padding:0 6px;font-size:11px;flex:1}
-  #pager>.page .w-lyrics-ctrl:not(.lyc-viewing) .lyp-btn.primary {grid-column:auto;min-height:32px;flex:1.45}
-  #pager>.page .w-lyrics-ctrl:not(.lyc-viewing) .lyp-btn.fmt {flex:0 0 auto;min-width:40px;font-size:10.5px}
-  #pager>.page .w-lyrics-ctrl:not(.lyc-viewing) .lyc-controls-col,
-  #pager>.page .w-lyrics-ctrl:not(.lyc-viewing) .lyp-controls-col {
+  #pager>.page .w-lyrics-ctrl:not(.lyc-viewing) .lyc-controls-col {
     flex:1 1 0;min-width:0;height:100%;overflow-y:auto;overflow-x:hidden;
     overscroll-behavior-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;
     padding:0 10px 44px 6px;
   }
-  #pager>.page .w-lyrics-ctrl:not(.lyc-viewing) .lyp-lines-list {max-height:none;overflow:visible;padding-right:0}
   #pager>.page .w-lyrics-ctrl:not(.lyc-viewing) .lyc-card {padding:10px 14px}
 }
 
@@ -226,8 +181,11 @@ body.pb-lyrics-fullscreen #pbMouse,
 body.pb-lyrics-fullscreen #pbAndroid,
 body.pb-lyrics-fullscreen #pbSpeaker,
 body.pb-lyrics-fullscreen #ptitle {display:none !important}
-body.pb-lyrics-fullscreen #pager {overflow:visible !important;scroll-snap-type:none !important}
+/* Keep the pager's horizontal offset while the viewer owns touch input. */
+body.pb-lyrics-fullscreen #pager {touch-action:none}
 #pager>.page .w.w-lyrics-ctrl.lyc-viewing {
+  margin:0 !important;padding:0 !important;border:0 !important;border-radius:0 !important;
+  max-width:none !important;max-height:none !important;box-sizing:border-box;
   container-type:normal !important;
   position:fixed !important;inset:0 !important;z-index:9999 !important;
   width:100vw !important;height:100vh !important;height:100dvh !important;
@@ -236,6 +194,14 @@ body.pb-lyrics-fullscreen #pager {overflow:visible !important;scroll-snap-type:n
 #pager>.page .w-lyrics-ctrl.lyc-viewing .lyc-scroll {height:100%;padding:0 !important;overflow:hidden !important}
 #pager>.page .w-lyrics-ctrl.lyc-viewing .lyc-pv-wrap {position:static !important;border-bottom:0;height:100%;width:100%;padding:0;background:#000000}
 #pager>.page .w-lyrics-ctrl.lyc-viewing .lyc-pv-screen {height:100%;max-height:none;width:100%;border-radius:0;box-shadow:none}
+dialog.lyc-dialog[open] {
+  position:fixed;inset:0;margin:0;padding:0 !important;border:0;border-radius:0;
+  width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;
+  background:#000;color:white;overflow:hidden;z-index:10000;
+}
+dialog.lyc-dialog::backdrop {background:#000}
+dialog.lyc-dialog .lyc-pv-screen {border-radius:0}
+dialog.lyc-dialog .lyc-expand,
 #pager>.page .w-lyrics-ctrl.lyc-viewing .lyc-expand {
   top:max(14px,env(safe-area-inset-top));bottom:auto;
   right:max(14px,env(safe-area-inset-right));
@@ -484,3 +450,7 @@ body[data-theme="default"] #dots.pagebar .dot.on .dot-ic {
   #pbMouseSheet .pb-kbd-clear,#pbMouseSheet .pb-kbd-bksp,#pbMouseSheet .pb-kbd-input,
   #pbMouseSheet .pb-kbd-keys-toggle,#pbMouseSheet .pb-pc-toggle,#pbMouseSheet .pb-kbd-focus {height:44px}
 }
+
+#pager>.page .w-lyrics-ctrl .lyc-scroll.lyp-editing {padding:0;overflow:hidden;display:flex;flex-direction:column}
+#pager>.page .w-lyrics-ctrl .lyp-root .lyp-preview-card {padding:7px 10px;background:#08080b}
+#pager>.page .w-lyrics-ctrl .lyp-dock .lyc-card {padding:12px;border:0}

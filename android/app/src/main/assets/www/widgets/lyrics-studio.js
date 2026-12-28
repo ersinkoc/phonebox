@@ -1,5 +1,6 @@
 /* Hybrid Lyrics Studio: true edge-to-edge fullscreen Android stage + scrollable PWA Studio Controller with Live Preview, Lyrics Pic Studio & Apply. */
 import { API, api, h, haptic, media, mediaPosMs } from '../main.js';
+import { instrumentalGap, breakContext } from './lyric-breaks.js';
 import { createLyricsCardStudio } from './lyrics-card.js';
 
 const TEXT_ENGINES = ['classic', 'focus', 'brat', 'karaoke', 'cinema', 'typewriter', 'sing', 'neon', 'poster', 'flash', 'vinyl', 'thread'];
@@ -247,46 +248,12 @@ function artUrlFor(m) {
   return `${API}/art?t=${tag}`;
 }
 
-// Prefer explicit gap markers and timed word endings. Estimate only when a long break is left.
-function hasWords(line) {
-  return !!line?.text?.trim() && !/^(?:[♪♫♬\s]+|\[(?:instrumental|music|interlude|solo)\])$/i.test(line.text.trim());
-}
-
-function breakContext({ lines = [], at = -1 }) {
-  function nearest(i, step) {
-    while (i >= 0 && i < lines.length) {
-      if (hasWords(lines[i])) return lines[i].text.trim();
-      i += step;
-    }
-    return '';
-  }
-  return [nearest(at, -1), nearest(at + 1, 1)];
-}
-
-function instrumentalGap(state) {
-  if (!state) return false;
-  if (state.instrumental) return true;
-  const { line, pos, next, cues } = state;
-  if (!Number.isFinite(pos)) return false;
-  if (!hasWords(line)) return true;
-  const pieces = line.pieces || cues;
-  const last = pieces?.[pieces.length - 1];
-  const end = last?.at ?? last?.ms;
-  if (Number.isFinite(end) && end >= line.ms) {
-    const boundary = end + (last.text?.trim() ? 1300 : 0);
-    return pos >= boundary && next - boundary >= 650;
-  }
-  const hold = Math.max(4800, Math.min(14000, line.text.trim().split(/\s+/).length * 560 + 1300));
-  return next - line.ms >= hold + 2400 && pos - line.ms >= hold;
-}
-
 function makeWave() {
   const wave = h('div', 'ly-wave');
   wave.setAttribute('aria-hidden', 'true');
   wave.hidden = true;
   for (let i = 0; i < 31; i++) {
     const bar = h('i');
-    bar.style.setProperty('--phase', String(-i / 13));
     bar.style.setProperty('--amp', String(.22 + .78 * Math.sin(Math.PI * i / 30)));
     wave.append(bar);
   }
@@ -302,23 +269,35 @@ function paintWave(wave, st, show, playing) {
   if (wave.dataset.settings === signature) return;
   wave.dataset.settings = signature;
   wave.dataset.type = st.waveStyle;
+  for (const [i, bar] of Array.from(wave.children).entries()) {
+    const phase = st.waveStyle === 'equalizer' ? Math.abs(i - 15) / 10 : st.waveStyle === 'orbit' ? i / 6 : i / 13;
+    bar.style.setProperty('--phase', String(-phase));
+  }
   wave.style.color = st.waveColor;
   wave.style.setProperty('--period', { slow: '2.1s', medium: '1.25s', fast: '.76s' }[st.waveSpeed]);
   wave.style.setProperty('--scale', String(st.waveSize / 100));
 }
 
+function breakLayer(wave) {
+  const layer = h('div', 'ly-break', wave);
+  layer.hidden = true;
+  wave.contextLines = ['previous', 'next'].map(side => {
+    const row = h('div', 'ly-break-line ' + side);
+    row.dir = 'auto';
+    layer.append(row);
+    return row;
+  });
+  return layer;
+}
+
 function updateGap(host, wave, engine, st) {
   const state = st.waveStyle !== 'off' && engine?.gapState?.();
   const gap = instrumentalGap(state);
+  const layer = wave.parentElement;
+  layer.hidden = !gap;
   if (gap) {
-    if (!wave.contextLines) {
-      wave.contextLines = ['previous', 'next'].map(side => {
-        const row = h('div', 'ly-break-line ' + side);
-        row.dir = 'auto';
-        return row;
-      });
-      wave.after(...wave.contextLines);
-    }
+    if (layer.dataset.theme !== st.textStyle) layer.dataset.theme = st.textStyle;
+    if (layer.dataset.align !== st.align) layer.dataset.align = st.align;
     breakContext(state).forEach((text, i) => {
       const row = wave.contextLines[i];
       if (row.textContent !== text) row.textContent = text;
@@ -384,12 +363,11 @@ function videoLayer(parent, before, caption) {
   const mkVid = (cls) => {
     const v = document.createElement('video');
     v.className = 'ly-video ' + cls;
-    v.muted = v.defaultMuted = v.loop = v.playsInline = v.autoplay = true;
+    v.muted = v.defaultMuted = v.loop = v.playsInline = true;
     v.preload = 'auto';
     v.setAttribute('muted', '');
     v.setAttribute('playsinline', '');
     v.setAttribute('webkit-playsinline', '');
-    v.setAttribute('autoplay', '');
     v.setAttribute('loop', '');
     v.disablePictureInPicture = true;
     v.setAttribute('aria-hidden', 'true');
@@ -399,6 +377,34 @@ function videoLayer(parent, before, caption) {
   const sideL = mkVid('ly-video-side ly-video-l');
   const sideR = mkVid('ly-video-side ly-video-r');
   const sides = [sideL, sideR];
+  // Some WebViews release the video surface on pause. Hold a display-only
+  // copy above it until the first playing event, including in three-panel mode.
+  const stills = [video, ...sides].map(source => {
+    const frame = document.createElement('canvas');
+    frame.className = source.className + ' ly-freeze';
+    frame.hidden = true;
+    frame.setAttribute('aria-hidden', 'true');
+    return frame;
+  });
+  function holdFrame() {
+    if (video.readyState < 2 || !video.videoWidth) return;
+    stills.forEach((frame, i) => {
+      if (!frame.hidden || (i && !triptych)) return;
+      frame.width = video.videoWidth;
+      frame.height = video.videoHeight;
+      try {
+        frame.getContext('2d').drawImage(video, 0, 0);
+        frame.hidden = false;
+      } catch { /* Keep the native paused frame. */ }
+    });
+  }
+  function releaseFrame() {
+    for (const frame of stills) {
+      if (frame.hidden) continue;
+      frame.hidden = true;
+      frame.width = frame.height = 0;
+    }
+  }
   const cover = document.createElement('img');
   cover.className = 'ly-video-cover';
   cover.alt = '';
@@ -407,6 +413,7 @@ function videoLayer(parent, before, caption) {
   parent.insertBefore(sideL, before);
   parent.insertBefore(video, before);
   parent.insertBefore(sideR, before);
+  for (const frame of stills) parent.insertBefore(frame, before);
   let key = '', generation = 0, enabled = false, triptych = false, visible = true, speed = 'medium', disposed = false;
   let pending = false, failed = false, timer, retries = 0;
   const note = text => { if (caption && caption.textContent !== text) caption.textContent = text; };
@@ -441,6 +448,7 @@ function videoLayer(parent, before, caption) {
   }
   function reset() {
     generation++;
+    releaseFrame();
     clearTimeout(timer);
     pending = failed = false;
     video.pause();
@@ -467,6 +475,7 @@ function videoLayer(parent, before, caption) {
   function markReady() {
     if (!failed && video.hasAttribute('src')) {
       clearTimeout(timer);
+      if (!media?.playing) holdFrame();
       video.classList.add('ready');
       cover.hidden = true;
       syncSides();
@@ -486,13 +495,26 @@ function videoLayer(parent, before, caption) {
   video.onerror = () => { if (video.hasAttribute('src')) fallback(); };
   video.onloadeddata = () => { markReady(); tryPlay(); };
   video.oncanplay = () => { tryPlay(); };
-  video.onplaying = () => { markReady(); };
+  video.onplaying = () => {
+    if (media?.playing) releaseFrame();
+    else video.pause();
+    markReady();
+  };
+  // Players may drop the session or optional metadata on stop. Keep the
+  // decoded frame and its source until a different recording is reported.
+  let recording;
   function sync() {
     if (disposed) return;
-    const next = enabled && media?.title && speed !== 'off'
-      ? JSON.stringify([media.app, media.title, media.artist, media.album]) : '';
+    if (media?.title) {
+      if (!media.playing && media.title === recording?.title) {
+        recording = { ...recording, ...media, artist: media.artist || recording.artist,
+          album: media.album || recording.album, app: media.app || recording.app };
+      } else recording = media;
+    }
+    const next = enabled && recording && speed !== 'off'
+      ? JSON.stringify([recording.app, recording.title, recording.artist, recording.album]) : '';
     if (key !== next) { reset(); retries = 0; key = next; }
-    const art = enabled ? artUrlFor(media) : '';
+    const art = enabled ? artUrlFor(recording) : '';
     if (art && cover.getAttribute('src') !== art) cover.src = art;
     cover.hidden = !art || video.classList.contains('ready');
     if (!key) { clearSides(); note(speed === 'off' ? 'Motion off' : 'Cover art'); return; }
@@ -506,7 +528,7 @@ function videoLayer(parent, before, caption) {
     if (!video.hasAttribute('src')) {
       pending = true;
       note('Checking Canvas…');
-      const song = { ...media }, epoch = generation;
+      const song = { ...recording }, epoch = generation;
       const current = () => !disposed && epoch === generation;
       timer = setTimeout(async () => {
         if (!current()) return;
@@ -525,6 +547,7 @@ function videoLayer(parent, before, caption) {
       return;
     }
     if (!media?.playing) {
+      holdFrame();
       video.pause();
       for (const s of sides) s.pause();
       note(video.classList.contains('ready') ? 'Canvas paused' : 'Paused');
@@ -597,6 +620,7 @@ export function createPwaLyricsController(box, ctx, createStandard, createBrat) 
   const artImg = document.createElement('img');
   artImg.className = 'lyc-art';
   artImg.alt = '';
+  artImg.onerror = () => { artImg.hidden = true; };
   const trackTitle = h('div', 'lyc-title', 'Nothing playing');
   const trackArtist = h('div', 'lyc-artist', 'Play a song on your PC');
   const mkMediaBtn = (label, action, svgPath) => {
@@ -656,7 +680,7 @@ export function createPwaLyricsController(box, ctx, createStandard, createBrat) 
   const stage = h('div', 'ly-studio-host');
   const viewerWave = makeWave();
   const viewerProgress = makeStageProgress();
-  const stageLyricsCol = h('div', 'ly-lyrics-col', stage, viewerWave);
+  const stageLyricsCol = h('div', 'ly-lyrics-col', stage, breakLayer(viewerWave));
   const stageWrap = h('div', 'ly-stage-wrap', pvStageSide, stageLyricsCol);
   const expand = document.createElement('button');
   expand.className = 'lyc-expand';
@@ -664,7 +688,7 @@ export function createPwaLyricsController(box, ctx, createStandard, createBrat) 
   const setExpandLabel = (open) => {
     expand.innerHTML = open
       ? '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg><span>Close</span>'
-      : '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg><span>Full Screen</span>';
+      : '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg><span>Expand lyrics</span>';
   };
   setExpandLabel(false);
 
@@ -688,6 +712,11 @@ export function createPwaLyricsController(box, ctx, createStandard, createBrat) 
   pvScreen.append(caption, stageWrap, viewerProgress.el, fsHud, expand);
 
   let viewer, viewerKey;
+  let editorScroll = 0;
+  const pager = document.getElementById('pager');
+  let pageOffset = 0;
+  let viewerDialog = null;
+  const previewSlot = h('div', 'lyc-preview-slot');
   const onEscKey = (e) => { if (e.key === 'Escape' && viewer) stopViewer(); };
   function startViewerEngine() {
     viewer?.destroy?.();
@@ -696,28 +725,63 @@ export function createPwaLyricsController(box, ctx, createStandard, createBrat) 
     updateGap(stage, viewerWave, viewer, draft);
     viewerProgress.paint(draft.showProgress);
   }
+  function onViewerFullscreenChange() {
+    if (document.fullscreenElement !== box) stopViewer();
+  }
   function stopViewer() {
+    if (!viewerDialog && !box.classList.contains('lyc-viewing')) return;
+    document.removeEventListener('fullscreenchange', onViewerFullscreenChange);
+    if (viewerDialog) {
+      viewerDialog.close?.();
+      previewSlot.replaceWith(pvScreen);
+      viewerDialog.remove();
+      viewerDialog = null;
+    }
     if (document.fullscreenElement === box) document.exitFullscreen().catch(() => {});
     viewer?.destroy?.();
     viewer = null;
     stage.replaceChildren();
-    viewerWave.hidden = true;
+    viewerWave.parentElement.hidden = true;
     viewerProgress.el.hidden = true;
     box.classList.remove('lyc-viewing');
+    // WebKit can reset a horizontal scroll container when the viewer opens.
+    // Restore its page before the dashboard resumes processing scroll events.
+    if (pager) pager.scrollLeft = pageOffset * pager.clientWidth;
     document.body.classList.remove('lyrics-only', 'pb-lyrics-fullscreen');
+    window.dispatchEvent(new Event('phonebox-viewer-closed'));
     document.removeEventListener('keydown', onEscKey);
     setExpandLabel(false);
+    scroller.scrollTop = editorScroll;
   }
-  expand.onclick = () => {
-    if (viewer) { stopViewer(); return; }
-    box.classList.add('lyc-viewing');
+  expand.onclick = (event) => {
+    event.stopPropagation();
+    if (viewerDialog || box.classList.contains('lyc-viewing')) { stopViewer(); return; }
+    editorScroll = scroller.scrollTop;
+    if (pager?.clientWidth) pageOffset = pager.scrollLeft / pager.clientWidth;
     document.body.classList.add('lyrics-only', 'pb-lyrics-fullscreen');
     document.addEventListener('keydown', onEscKey);
-    scroller.scrollTop = 0;
     setExpandLabel(true);
-    if (document.fullscreenEnabled && box.requestFullscreen) {
+    // Leave the actual widget in its grid slot so WebKit never reflows the pager.
+    if (matchMedia('(orientation: portrait)').matches) {
+      previewSlot.style.height = pvScreen.getBoundingClientRect().height + 'px';
+      pvScreen.replaceWith(previewSlot);
+      viewerDialog = document.createElement('dialog');
+      viewerDialog.className = 'lyc-dialog lyc-viewing w-lyrics-ctrl';
+      viewerDialog.setAttribute('aria-label', 'Live lyrics');
+      viewerDialog.addEventListener('cancel', e => { e.preventDefault(); stopViewer(); });
+      viewerDialog.append(pvScreen);
+      document.body.append(viewerDialog);
+      if (viewerDialog.showModal) viewerDialog.showModal();
+      else viewerDialog.setAttribute('open', '');
+    } else {
+      box.classList.add('lyc-viewing');
+      scroller.scrollTop = 0;
+    }
+    if (!viewerDialog && document.fullscreenEnabled && box.requestFullscreen) {
       box.requestFullscreen().then(() => {
-        if (document.fullscreenElement === box && viewer) return screen.orientation?.lock?.('landscape');
+        if (document.fullscreenElement !== box) return stopViewer();
+        if (!viewer) return document.exitFullscreen();
+        document.addEventListener('fullscreenchange', onViewerFullscreenChange);
       }).catch(() => {});
     }
     startViewerEngine();
@@ -1342,7 +1406,7 @@ export function createPwaLyricsController(box, ctx, createStandard, createBrat) 
     h('div', 'lyc-remix-row', smartRemix, surprise, resetDefaultsBtn));
 
   const waveCard = h('div', 'lyc-card lyc-waves',
-    h('div', 'lyc-sec-head', h('span', '', 'Instrumental breaks'), h('small', '', '6 visualizers between lyrics')),
+    h('div', 'lyc-sec-head', h('span', '', 'Instrumental breaks'), h('small', '', '5 visualizers or Off')),
     h('div', 'lyc-wave-demo', wavePreview, waveOff),
     choices('waveStyle', { off: 'Off', bars: 'Bars', dots: 'Dots', ripple: 'Ripple', orbit: 'Rings', equalizer: 'Mirror EQ' }),
     h('div', 'lyc-row', h('label', '', 'Speed'), choices('waveSpeed', { slow: 'Slow', medium: 'Normal', fast: 'Fast' })),
@@ -1363,7 +1427,13 @@ export function createPwaLyricsController(box, ctx, createStandard, createBrat) 
 
   const stageControls = h('div', 'lyc-controls-col', actionsBar, comboCard, mixCard, labCard, waveCard, canvasBox, tuneCard, fileInput);
   const stagePane = h('div', 'lyc-pane', previewCard, stageControls);
-  const picStudio = createLyricsCardStudio(ctx, () => draft);
+  const picStudio = createLyricsCardStudio(ctx, () => draft, {
+    engines: TEXT_ENGINES, waves: WAVE_STYLES, effects: SCREEN_FXS, textEffects: TEXT_FXS,
+    presets: () => [...customPresets, ...COMBOS].map(({ name, patch }) => ({
+      name, style: normalizeStudio({ ...DEFAULT_STUDIO, ...patch, offsetMs: draft.offsetMs }),
+    })),
+    findCanvas,
+  });
   picStudio.el.hidden = true;
 
   const setTab = (tab) => {
@@ -1371,6 +1441,7 @@ export function createPwaLyricsController(box, ctx, createStandard, createBrat) 
     haptic();
     if (tab === 'pic' && viewer) stopViewer();
     activeTab = tab;
+    scroller.classList.toggle('lyp-editing', tab === 'pic');
     stageTabBtn.classList.toggle('on', tab === 'stage');
     picTabBtn.classList.toggle('on', tab === 'pic');
     stageTabBtn.setAttribute('aria-pressed', String(tab === 'stage'));
@@ -1379,6 +1450,7 @@ export function createPwaLyricsController(box, ctx, createStandard, createBrat) 
     picStudio.el.hidden = tab !== 'pic';
     scroller.scrollTop = 0;
     if (tab === 'pic') picStudio.activate();
+    else window.dispatchEvent(new Event('phonebox-viewer-closed'));
   };
   stageTabBtn.onclick = () => setTab('stage');
   picTabBtn.onclick = () => setTab('pic');
@@ -1390,7 +1462,8 @@ export function createPwaLyricsController(box, ctx, createStandard, createBrat) 
   const escHtml = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   function paintDraft() {
     const st = draft;
-    const coverUrl = artUrlFor(media);
+    picStudio.syncStyle(st);
+    const coverUrl = artUrlFor(media) || lastArt;
 
     // Hot-update PWA Fullscreen Viewer live without losing fullscreen!
     if (viewer) {
@@ -1570,12 +1643,12 @@ export function createPwaLyricsController(box, ctx, createStandard, createBrat) 
   }
 
   const paintMedia = () => {
-    trackTitle.textContent = media?.title || 'Nothing playing';
-    trackArtist.textContent = media?.artist || (media?.app || 'Play a song on your PC');
+    if (media?.title || !lastArt) trackTitle.textContent = media?.title || 'Nothing playing';
+    trackArtist.textContent = media?.artist || (media?.app || (lastArt ? 'Stopped' : 'Play a song on your PC'));
     const url = artUrlFor(media);
-    if (!url || url !== lastArt) {
+    if (url && url !== lastArt) {
       lastArt = url;
-      if (url) { artImg.src = url; artImg.hidden = false; } else { artImg.hidden = true; }
+      artImg.src = url; artImg.hidden = false;
     }
     const playSvg = media?.playing
       ? '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>'
@@ -1604,6 +1677,7 @@ export function createPwaLyricsController(box, ctx, createStandard, createBrat) 
     update(kind) {
       paintMedia();
       if (activeTab === 'pic') picStudio.update();
+      else picStudio.rememberTrack();
       if (viewer) {
         viewer.update?.(kind);
         updateGap(stage, viewerWave, viewer, draft);
@@ -1656,7 +1730,7 @@ export function createAndroidLyricsStudio(box, ctx, createStandard, createBrat) 
   const host = h('div', 'ly-studio-host');
   const wave = makeWave();
   const progress = makeStageProgress();
-  const lyricsCol = h('div', 'ly-lyrics-col', host, wave);
+  const lyricsCol = h('div', 'ly-lyrics-col', host, breakLayer(wave));
   const stageWrap = h('div', 'ly-stage-wrap', sideArt, lyricsCol);
   box.append(canvasLayer, trackPill, stageWrap, progress.el);
 
@@ -1664,9 +1738,11 @@ export function createAndroidLyricsStudio(box, ctx, createStandard, createBrat) 
   let inner = null;
   let lastArtKey = '';
 
+  let lastCover = '';
   const syncTrackAndPhotos = () => {
     const st = studioCache;
-    const coverUrl = artUrlFor(media);
+    if (media?.title) lastCover = artUrlFor(media);
+    const coverUrl = lastCover;
     const showSide = !!st.showSideArt && !!media?.title;
     sideArt.hidden = !showSide;
     if (showSide) {
@@ -1746,6 +1822,7 @@ export function createAndroidLyricsStudio(box, ctx, createStandard, createBrat) 
     } else {
       paintLook(host, st);
     }
+    updateGap(host, wave, inner, st);
   };
 
   const onStudioEvent = (e) => applyStudio(e.detail || studioCache);

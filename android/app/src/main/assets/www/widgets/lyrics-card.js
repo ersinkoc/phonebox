@@ -1,6 +1,9 @@
 /* Full-featured PWA Lyrics Pic / Card Studio: pick song lines, style with studio backgrounds, and export in Vertical, Horizontal, or Square sizes. */
 import { API, api, h, haptic, media, mediaPosMs } from '../main.js';
 
+import { parseLrc, lyricAt, addWordTimes, parsePlayerOffsets, offsetFor } from './lyric-timing.js';
+import { hasWords, instrumentalGap, breakContext } from './lyric-breaks.js';
+
 const ORIENTATIONS = {
   vertical: {
     label: 'Vertical',
@@ -40,6 +43,7 @@ const LAYOUTS = [
 ];
 
 const BG_MODES = [
+  { id: 'video', name: 'Canvas still' },
   { id: 'ambient', name: 'Cover Blur' },
   { id: 'cover', name: 'Cover Art' },
   { id: 'collage', name: '3-Photo' },
@@ -49,6 +53,9 @@ const BG_MODES = [
 ];
 
 const FONTS = [
+  { id: 'display', name: 'Display', family: 'Impact, "Arial Black", sans-serif', weight: '900' },
+  { id: 'hand', name: 'Hand', family: '"Segoe Script", "Bradley Hand", cursive', weight: '600' },
+  { id: 'condensed', name: 'Condensed', family: '"Arial Narrow", "Roboto Condensed", sans-serif', weight: '800' },
   { id: 'modern', name: 'Modern', family: 'Manrope, "Segoe UI", system-ui, sans-serif', weight: '800', upper: false, tracking: -0.02 },
   { id: 'editorial', name: 'Serif', family: 'Georgia, "Times New Roman", serif', weight: '700', upper: false, tracking: 0 },
   { id: 'brat', name: 'Brat', family: '"Arial Narrow", "Helvetica Neue", Arial, sans-serif', weight: '900', upper: true, tracking: -0.04 },
@@ -78,29 +85,6 @@ function fontForToken(px, fontSpec, ws) {
   const style = ws?.italic ? 'italic ' : '';
   const weight = ws?.bold ? '900' : fontSpec.weight;
   return `${style}${weight} ${px}px ${fontSpec.family}`;
-}
-
-function parseLrcLocal(raw) {
-  const out = [];
-  for (const line of String(raw || '').split(/\r?\n/)) {
-    const lead = line.match(/^\s*(?:\[\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?\]\s*)+/);
-    if (!lead) continue;
-    const text = line.slice(lead[0].length).trim();
-    if (!text) continue;
-    for (const m of lead[0].matchAll(/\[(\d{1,3}):(\d{1,2}(?:[.:]\d{1,3})?)\]/g)) {
-      out.push({ ms: Math.round((+m[1] * 60 + parseFloat(m[2].replace(':', '.'))) * 1000), text });
-    }
-  }
-  return out.sort((a, b) => a.ms - b.ms);
-}
-
-function lyricIndexAt(lines, ms) {
-  let lo = 0, hi = lines.length - 1, at = -1;
-  while (lo <= hi) {
-    const mid = (lo + hi) >> 1;
-    if (lines[mid].ms <= ms) { at = mid; lo = mid + 1; } else hi = mid - 1;
-  }
-  return at;
 }
 
 function isRtlText(text) {
@@ -168,8 +152,9 @@ function roundRectPath(ctx, x, y, w, h, r) {
 }
 
 function drawCoverImage(ctx, img, x, y, w, h, zoom = 1) {
-  if (!img || !img.naturalWidth || !img.naturalHeight) return;
-  const ir = img.naturalWidth / img.naturalHeight;
+  const width = img?.naturalWidth || img?.width, height = img?.naturalHeight || img?.height;
+  if (!width || !height) return;
+  const ir = width / height;
   const tr = w / h;
   let dw = w, dh = h;
   if (ir > tr) { dh = h * zoom; dw = dh * ir; }
@@ -224,18 +209,120 @@ function getGrainTile() {
   return (grainTile = c);
 }
 
-function renderLyricsCard(canvas, st, assets) {
-  const W = canvas.width;
-  const H = canvas.height;
+// Render a still of the selected motion inside the layout's actual text bounds.
+function drawBreak(ctx, st, font, x, y, w, h) {
+  const { waveStyle, waveColor, waveSize, textStyle } = st;
+  const [before, after] = st.rest;
+  const cx = x + w / 2, cy = y + h / 2;
+  const size = waveSize / 100;
+  const width = Math.min(w * (['cinema', 'focus', 'vinyl'].includes(textStyle) ? .32 : .52), h * 1.1) * size;
+  const height = h * .19 * size;
+  ctx.save();
+  ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+  ctx.fillStyle = ctx.strokeStyle = waveColor;
+  if (waveStyle === 'orbit') {
+    const radius = Math.min(width * .32, height / 2);
+    ctx.lineWidth = Math.max(1, radius * .035);
+    for (const r of [1, .74, .48]) {
+      ctx.beginPath(); ctx.arc(cx, cy, radius * r, 0, Math.PI * 2); ctx.stroke();
+    }
+  } else {
+    for (let i = 0; i < 31; i++) {
+      const amp = .22 + .78 * Math.sin(Math.PI * i / 30);
+      const phase = waveStyle === 'equalizer' ? Math.abs(i - 15) * .71 : i * .49;
+      const px = cx + (i - 15) * width / 32;
+      const t = Math.max(.6, width * .0175);
+      if (waveStyle === 'dots') {
+        ctx.beginPath(); ctx.arc(px, cy + Math.sin(phase) * amp * t * 2, t / 2, 0, Math.PI * 2); ctx.fill();
+      } else {
+        const ripple = waveStyle === 'ripple';
+        const dy = ripple ? Math.sin(phase) * height * .23 : 0;
+        const length = height * (ripple ? .18 : amp * (.62 + .36 * Math.cos(phase)));
+        ctx.fillRect(px - t / 2, cy + dy - length / 2, t, length);
+      }
+    }
+  }
+  ctx.textAlign = st.align;
+  ctx.textBaseline = 'middle';
+  ctx.shadowColor = '#0008'; ctx.shadowBlur = ctx.getTransform().a * h * .012;
+  const tx = st.align === 'left' ? x : st.align === 'right' ? x + w : cx;
+  [before, after].forEach((line, i) => {
+    if (!line || (!i && ['focus','flash'].includes(textStyle))) return;
+    ctx.direction = isRtlText(line) ? 'rtl' : 'ltr';
+    ctx.fillStyle = i && ['karaoke','sing','thread'].includes(textStyle) ? st.accentColor : st.textColor;
+    ctx.globalAlpha = i ? .96 : .52;
+    const text = cardCase(line, st, font);
+    const px = Math.min(w * .055, h * .075) * st.fontSize / 100;
+    ctx.font = font.weight + ' ' + px + 'px ' + font.family;
+    const rows = wrapParagraph(ctx, text, w);
+    const shown = rows.length > 2 ? [rows[0], rows.slice(1).join(' ')] : rows;
+    shown.forEach((row, j) => ctx.fillText(row, tx, cy + (i ? 1 : -1) * h * .24 + (j - (shown.length - 1) / 2) * px * 1.18, w));
+  });
+  ctx.restore();
+}
+
+function cardCase(text, st, font) {
+  if (st.textCase === 'lower') return text.toLowerCase();
+  return font.upper || st.textCase === 'upper' ? text.toUpperCase() : text;
+}
+
+// Fixed positions keep these still versions of the stage effects reproducible at any size.
+function drawOverlay(ctx, fx, accent, w, h) {
+  if (!fx || fx === 'none' || fx === 'grain') return;
+  const unit = Math.min(w, h);
+  ctx.save();
+  ctx.strokeStyle = accent;
+  ctx.lineWidth = unit / 750;
+  ctx.globalAlpha = .22;
+  if (fx === 'grid' || fx === 'vhs') {
+    const step = unit / (fx === 'grid' ? 14 : 110);
+    ctx.beginPath();
+    for (let y = 0; y < h; y += step) { ctx.moveTo(0, y); ctx.lineTo(w, y); }
+    if (fx === 'grid') for (let x = 0; x < w; x += step) { ctx.moveTo(x, 0); ctx.lineTo(x, h); }
+    ctx.stroke();
+  } else if (fx === 'rain' || fx === 'sparkle') {
+    ctx.globalAlpha = .5;
+    ctx.beginPath();
+    for (let i = 1; i <= 130; i++) {
+      const x = w * ((i * .618034) % 1), y = h * ((i * .414214) % 1);
+      const r = unit * (.002 + (i % 5) * .001);
+      ctx.moveTo(x, y);
+      if (fx === 'rain') ctx.lineTo(x - r, y + r * 6);
+      else {
+        ctx.moveTo(x - r, y); ctx.lineTo(x + r, y);
+        ctx.moveTo(x, y - r); ctx.lineTo(x, y + r);
+      }
+    }
+    ctx.stroke();
+  } else {
+    const vignette = fx === 'vignette';
+    const g = vignette ? ctx.createRadialGradient(w/2,h/2,0,w/2,h/2,Math.hypot(w,h)/2)
+      : ctx.createLinearGradient(0,h,w,0);
+    ctx.globalAlpha = vignette ? .85 : .38;
+    g.addColorStop(0, vignette ? 'transparent' : accent);
+    g.addColorStop(.45, 'transparent');
+    g.addColorStop(1, vignette ? '#000' : fx === 'aurora' ? '#42ffd7' : '#bb72ff');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+  }
+  ctx.restore();
+}
+
+function renderLyricsCard(canvas, st, assets, size) {
+  // Lay out both views in export pixels so preview wrapping matches the file.
+  const W = size.w, H = size.h;
+  const scale = canvas.width / W;
   const ctx = canvas.getContext('2d');
   const minDim = Math.min(W, H);
   const isWide = W > H * 1.18;
   const isUltraWide = W > H * 2.1;
   const fontSpec = FONTS.find((f) => f.id === st.font) || FONTS[0];
   const palette = assets.palette || ['#1e293b', '#3b2667', '#0f172a'];
-  const bgImg = st.bgMode === 'custom' && assets.customImg ? assets.customImg : assets.coverImg;
+  const still = st.bgMode === 'video' && assets.still;
+  const bgImg = still || (st.bgMode === 'custom' && assets.customImg ? assets.customImg : assets.coverImg);
 
   ctx.save();
+  ctx.scale(scale, canvas.height / H);
   ctx.clearRect(0, 0, W, H);
   ctx.fillStyle = '#070709';
   ctx.fillRect(0, 0, W, H);
@@ -244,8 +331,19 @@ function renderLyricsCard(canvas, st, assets) {
   const zoom = Math.max(1, (st.zoom || 100) / 100);
   const blurPx = Math.round(((st.blur ?? 0) / 1080) * minDim);
 
-  if (st.bgMode === 'solid') {
-    const grad = ctx.createLinearGradient(0, 0, W, H);
+  if (still && st.collageLayout === 'triptych') {
+    for (let i = 0; i < 3; i++) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(i * W / 3, 0, W / 3, H);
+      ctx.clip();
+      drawCoverImage(ctx, still, i * W / 3, 0, W / 3, H, zoom);
+      ctx.restore();
+    }
+  } else if (st.bgMode === 'solid') {
+    const grad = st.backdrop === 'spotlight' || st.backdrop === 'mesh'
+      ? ctx.createRadialGradient(W * .32, H * .24, 0, W * .32, H * .24, Math.max(W,H) * .88)
+      : ctx.createLinearGradient(0, 0, W, H);
     grad.addColorStop(0, st.bgColor1);
     grad.addColorStop(1, st.bgColor2);
     ctx.fillStyle = grad;
@@ -282,7 +380,7 @@ function renderLyricsCard(canvas, st, assets) {
           ctx.beginPath();
           ctx.rect(px, 0, pw, H);
           ctx.clip();
-          if (blurPx > 0) ctx.filter = `blur(${Math.round(blurPx * 0.45)}px) saturate(1.12)`;
+          if (blurPx > 0) ctx.filter = `blur(${scale * (Math.round(blurPx * 0.45))}px) saturate(1.12)`;
           drawCoverImage(ctx, im, px, 0, pw, H, zoom);
           ctx.restore();
         }
@@ -296,7 +394,7 @@ function renderLyricsCard(canvas, st, assets) {
     } else {
       if (photos[0]) {
         ctx.save();
-        ctx.filter = `blur(${Math.max(18, Math.round(minDim * 0.045))}px) saturate(1.3) brightness(0.58)`;
+        ctx.filter = `blur(${scale * (Math.max(18, Math.round(minDim * 0.045)))}px) saturate(1.3) brightness(0.58)`;
         drawCoverImage(ctx, photos[0], -W * 0.1, -H * 0.1, W * 1.2, H * 1.2, 1.15);
         ctx.restore();
       }
@@ -318,8 +416,8 @@ function renderLyricsCard(canvas, st, assets) {
         ctx.translate(sp.x + sp.s / 2, sp.y + sp.s / 2);
         ctx.rotate(sp.rot);
         ctx.shadowColor = 'rgba(0,0,0,0.65)';
-        ctx.shadowBlur = minDim * 0.05;
-        ctx.shadowOffsetY = minDim * 0.018;
+        ctx.shadowBlur = scale * (minDim * 0.05);
+        ctx.shadowOffsetY = scale * (minDim * 0.018);
         roundRectPath(ctx, -sp.s / 2, -sp.s / 2, sp.s, sp.s, sp.s * 0.08);
         ctx.fillStyle = '#000';
         ctx.fill();
@@ -336,7 +434,7 @@ function renderLyricsCard(canvas, st, assets) {
     ctx.save();
     if (blurPx > 0 || st.bgMode === 'ambient') {
       const sat = st.bgMode === 'ambient' ? 1.32 : 1.08;
-      ctx.filter = `blur(${blurPx}px) saturate(${sat})`;
+      ctx.filter = `blur(${scale * (blurPx)}px) saturate(${sat})`;
     }
     const pad = blurPx * 2.2;
     drawCoverImage(ctx, bgImg, -pad, -pad, W + pad * 2, H + pad * 2, zoom);
@@ -352,6 +450,8 @@ function renderLyricsCard(canvas, st, assets) {
     ctx.fillStyle = vig;
     ctx.fillRect(0, 0, W, H);
   }
+
+  drawOverlay(ctx, st.fx, st.accentColor, W, H);
 
   // Optional film grain
   if ((st.grain || 0) > 0) {
@@ -371,8 +471,8 @@ function renderLyricsCard(canvas, st, assets) {
     .map((l) => l.trim())
     .filter(Boolean);
   const displayLines = rawLines.length ? rawLines : ['Pick lines from your song', 'to design a lyrics pic'];
-  const titleText = (st.customTitle || media?.title || 'Song Title').trim();
-  const artistText = (st.customArtist || media?.artist || 'Artist').trim();
+  const titleText = (st.customTitle || assets.track?.title || 'Song Title').trim();
+  const artistText = (st.customArtist || assets.track?.artist || 'Artist').trim();
   const showMeta = st.showMeta !== false;
   const showArt = st.showArt !== false && !!assets.coverImg;
   const align = st.align || 'left';
@@ -381,18 +481,19 @@ function renderLyricsCard(canvas, st, assets) {
 
   // Helper to draw wrapped lyric lines (with per-word styling & highlight pills) inside (bx, by, bw, bh)
   const drawLyricsBlock = (bx, by, bw, bh, opts = {}) => {
+    if (st.rest && st.waveStyle !== 'off') return drawBreak(ctx, st, fontSpec, bx, by, bw, bh);
     const scaleFactor = (st.fontSize || 100) / 100;
     const lineHeightMult = st.lineHeight || 1.28;
     const basePx = Math.round(
-      minDim * (isUltraWide ? 0.088 : isWide ? 0.056 : 0.058) * scaleFactor * (opts.sizeMult || 1)
+      minDim * (isUltraWide ? 0.088 : isWide ? 0.066 : 0.076) * scaleFactor * (opts.sizeMult || 1)
     );
-    const maxPx = Math.max(22, Math.min(Math.round(minDim * 0.14), basePx));
-    const minPx = Math.max(14, Math.round(minDim * 0.024));
+    const maxPx = Math.max(1, Math.min(Math.round(minDim * 0.14), basePx));
+    const minPx = Math.max(1, Math.round(minDim * 0.012));
     const wordStyles = st.wordStyles || {};
 
     let chosenPx = maxPx;
     let wrapped = [];
-    for (let px = maxPx; px >= minPx; px -= Math.max(2, Math.round(px * 0.06))) {
+    for (let px = maxPx; px >= minPx; px -= Math.max(1, Math.round(px * 0.06))) {
       const baseFont = `${fontSpec.weight} ${px}px ${fontSpec.family}`;
       ctx.font = baseFont;
       const spaceW = ctx.measureText(' ').width;
@@ -410,7 +511,7 @@ function renderLyricsCard(canvas, st, assets) {
           if (!curTokens.length) return;
           out.push({
             tokens: curTokens,
-            width: curW,
+            lineIdx, width: curW,
             rtl: rtlLine,
             styled: lineStyled,
             plainText: curTokens.map((tk) => tk.text).join(' '),
@@ -423,7 +524,7 @@ function renderLyricsCard(canvas, st, assets) {
         words.forEach((rawWord, wordIdx) => {
           const ws = wordStyles[`${lineIdx}:${wordIdx}`] || null;
           const hasWs = !!(ws && (ws.color || ws.bg || ws.bold || ws.italic || ws.upper));
-          const text = (fontSpec.upper || ws?.upper) ? rawWord.toUpperCase() : rawWord;
+          const text = ws?.upper ? rawWord.toUpperCase() : cardCase(rawWord, st, fontSpec);
           ctx.font = hasWs ? fontForToken(px, fontSpec, ws) : baseFont;
           const tw = ctx.measureText(text).width;
           const pad = ws?.bg ? pillPadX * 2 : 0;
@@ -457,10 +558,18 @@ function renderLyricsCard(canvas, st, assets) {
     ctx.fillStyle = opts.color || textColor;
     ctx.textBaseline = 'top';
     const applyShadow = () => {
-      if (st.shadow !== false) {
+      if (st.textFx === 'shadow3d') {
+        ctx.shadowColor = accentColor;
+        ctx.shadowBlur = 0;
+        ctx.shadowOffsetX = ctx.shadowOffsetY = scale * (chosenPx * .075);
+      } else if (st.textStyle === 'neon' || st.glow > 0 && st.shadow) {
+        ctx.shadowColor = accentColor;
+        ctx.shadowBlur = scale * (chosenPx * (st.glow || 80) / 180);
+        ctx.shadowOffsetY = 0;
+      } else if (st.shadow !== false) {
         ctx.shadowColor = 'rgba(0,0,0,0.58)';
-        ctx.shadowBlur = Math.round(chosenPx * 0.38);
-        ctx.shadowOffsetY = Math.round(chosenPx * 0.08);
+        ctx.shadowBlur = scale * (Math.round(chosenPx * 0.38));
+        ctx.shadowOffsetY = scale * (Math.round(chosenPx * 0.08));
       } else {
         ctx.shadowColor = 'transparent';
         ctx.shadowBlur = 0;
@@ -485,16 +594,43 @@ function renderLyricsCard(canvas, st, assets) {
     const pillPadY = Math.round(chosenPx * 0.08);
     const pillR = Math.round(chosenPx * 0.24);
 
+    function drawText(text, x, width, color, custom) {
+      ctx.save();
+      ctx.fillStyle = color;
+      if (st.textFx === 'gradient' && !custom) {
+        const ink = ctx.createLinearGradient(bx, y, bx + bw, y);
+        ink.addColorStop(0, color);
+        ink.addColorStop(1, accentColor);
+        ctx.fillStyle = ink;
+      }
+      if (st.textFx === 'outline') {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = chosenPx * .035;
+        ctx.strokeText(text, x, y, width);
+      } else ctx.fillText(text, x, y, width);
+      ctx.restore();
+    }
     for (const item of wrapped) {
       if (item.gap) { y += chosenPx * 0.36; continue; }
+      const pill = st.textFx === 'pill';
+      const lineColor = pill ? contrastTextFor(accentColor)
+        : item.lineIdx === 0 && ['sing','karaoke','thread','poster'].includes(st.textStyle) ? accentColor : opts.color || textColor;
+      if (pill) {
+        const width = Math.min(bw, item.width);
+        const left = bx + (bw - width) * (align === 'center' ? .5 : align === 'right' ? 1 : 0);
+        ctx.save();
+        roundRectPath(ctx, left - chosenPx * .16, y - pillPadY, width + chosenPx * .32, chosenPx * 1.16, pillR);
+        ctx.fillStyle = accentColor;
+        ctx.fill();
+        ctx.restore();
+      }
       if (!item.styled) {
         ctx.font = baseFont;
-        ctx.fillStyle = opts.color || textColor;
         applyShadow();
         ctx.direction = item.rtl ? 'rtl' : 'ltr';
         ctx.textAlign = align;
         const x = align === 'center' ? bx + bw / 2 : align === 'right' ? bx + bw : bx;
-        ctx.fillText(item.plainText, x, y, bw);
+        drawText(item.plainText, x, bw, lineColor);
       } else {
         const ordered = item.rtl ? [...item.tokens].reverse() : item.tokens;
         const drawW = Math.min(bw, item.width);
@@ -522,8 +658,8 @@ function renderLyricsCard(canvas, st, assets) {
             const ph = chosenPx * 1.14 + pillPadY;
             ctx.save();
             ctx.shadowColor = 'rgba(0,0,0,0.38)';
-            ctx.shadowBlur = Math.round(chosenPx * 0.24);
-            ctx.shadowOffsetY = Math.round(chosenPx * 0.06);
+            ctx.shadowBlur = scale * (Math.round(chosenPx * 0.24));
+            ctx.shadowOffsetY = scale * (Math.round(chosenPx * 0.06));
             roundRectPath(ctx, curX, y - pillPadY * 0.6, pw, ph, pillR);
             ctx.fillStyle = pillColor;
             ctx.fill();
@@ -538,8 +674,7 @@ function renderLyricsCard(canvas, st, assets) {
             curX += pw + spaceW;
           } else {
             applyShadow();
-            ctx.fillStyle = ws?.color || opts.color || textColor;
-            ctx.fillText(tk.text, curX, y);
+            drawText(tk.text, curX, tk.width, ws?.color || lineColor, ws?.color);
             curX += tk.width + spaceW;
           }
         }
@@ -554,8 +689,8 @@ function renderLyricsCard(canvas, st, assets) {
   // Helper to draw track header / footer strip
   const drawTrackRow = (x, y, maxW, artSize, alignMode = 'left', fg = '#ffffff') => {
     const gap = Math.round(artSize * 0.32);
-    const titlePx = Math.max(15, Math.round(artSize * 0.38));
-    const artistPx = Math.max(13, Math.round(artSize * 0.30));
+    const titlePx = Math.max(1, Math.round(artSize * 0.38));
+    const artistPx = Math.max(1, Math.round(artSize * 0.30));
 
     let blockW = maxW;
     if (alignMode === 'center') {
@@ -571,7 +706,7 @@ function renderLyricsCard(canvas, st, assets) {
       ctx.save();
       roundRectPath(ctx, startX, y, artSize, artSize, artSize * 0.18);
       ctx.shadowColor = 'rgba(0,0,0,0.45)';
-      ctx.shadowBlur = artSize * 0.25;
+      ctx.shadowBlur = scale * (artSize * 0.25);
       ctx.fillStyle = '#111';
       ctx.fill();
       ctx.shadowColor = 'transparent';
@@ -623,8 +758,8 @@ function renderLyricsCard(canvas, st, assets) {
     ctx.save();
     roundRectPath(ctx, padX, padY, cardW, cardH, cardR);
     ctx.shadowColor = 'rgba(0,0,0,0.55)';
-    ctx.shadowBlur = Math.round(minDim * 0.06);
-    ctx.shadowOffsetY = Math.round(minDim * 0.02);
+    ctx.shadowBlur = scale * (Math.round(minDim * 0.06));
+    ctx.shadowOffsetY = scale * (Math.round(minDim * 0.02));
     ctx.fillStyle = 'rgba(12, 14, 18, 0.56)';
     ctx.fill();
     ctx.shadowColor = 'transparent';
@@ -651,8 +786,8 @@ function renderLyricsCard(canvas, st, assets) {
     ctx.save();
     roundRectPath(ctx, padX, padY, cardW, cardH, cardR);
     ctx.shadowColor = 'rgba(0,0,0,0.55)';
-    ctx.shadowBlur = Math.round(minDim * 0.06);
-    ctx.shadowOffsetY = Math.round(minDim * 0.02);
+    ctx.shadowBlur = scale * (Math.round(minDim * 0.06));
+    ctx.shadowOffsetY = scale * (Math.round(minDim * 0.02));
     const cg = ctx.createLinearGradient(padX, padY, padX + cardW, padY + cardH);
     cg.addColorStop(0, st.bgMode === 'solid' ? st.bgColor1 : palette[0]);
     cg.addColorStop(1, st.bgMode === 'solid' ? st.bgColor2 : palette[1]);
@@ -705,7 +840,7 @@ function renderLyricsCard(canvas, st, assets) {
         ctx.save();
         roundRectPath(ctx, artX, artY, artSize, artSize, artSize * 0.07);
         ctx.shadowColor = 'rgba(0,0,0,0.65)';
-        ctx.shadowBlur = artSize * 0.16;
+        ctx.shadowBlur = scale * (artSize * 0.16);
         ctx.fillStyle = '#111';
         ctx.fill();
         ctx.shadowColor = 'transparent';
@@ -755,7 +890,7 @@ function renderLyricsCard(canvas, st, assets) {
         ctx.save();
         roundRectPath(ctx, artX, artY, artSize, artSize, artSize * 0.08);
         ctx.shadowColor = 'rgba(0,0,0,0.65)';
-        ctx.shadowBlur = artSize * 0.16;
+        ctx.shadowBlur = scale * (artSize * 0.16);
         ctx.fillStyle = '#111';
         ctx.fill();
         ctx.shadowColor = 'transparent';
@@ -819,10 +954,17 @@ function renderLyricsCard(canvas, st, assets) {
     drawWatermark(W - padX, H - Math.round(padY * 0.42), 'right');
   }
 
+  if (st.showProgress && st.progress != null) {
+    const thickness = minDim * .005;
+    ctx.fillStyle = '#ffffff40';
+    ctx.fillRect(padX, H - padY * .48, W - padX * 2, thickness);
+    ctx.fillStyle = accentColor;
+    ctx.fillRect(padX, H - padY * .48, (W - padX * 2) * st.progress, thickness);
+  }
   ctx.restore();
 }
 
-export function createLyricsCardStudio(ctx, getStudioDraft) {
+export function createLyricsCardStudio(ctx, getStudioDraft, { engines, waves, effects, textEffects, presets, findCanvas }) {
   const root = h('div', 'lyp-root');
 
   const state = {
@@ -859,6 +1001,10 @@ export function createLyricsCardStudio(ctx, getStudioDraft) {
     customPhotoUrl: '',
   };
 
+  let track = media;
+  const offsets = parsePlayerOffsets(ctx.o?.playerOffsets);
+  const songPosition = () => mediaPosMs(track) + offsetFor(offsets, track?.app, (Number(ctx.o?.offset) || 0) + (state.offsetMs || 0));
+  let following = true, linked = true, instrumental = false, lastCue = '', requestId = 0;
   let songLines = []; // [{ ms, text }]
   let selectedIdx = new Set();
   let manualEdit = false;
@@ -881,7 +1027,7 @@ export function createLyricsCardStudio(ctx, getStudioDraft) {
   previewCanvas.className = 'lyp-canvas';
   const dimBadge = h('span', 'lyp-dim-badge', '1080 × 1920 · 9:16');
   const stageFrame = h('div', 'lyp-stage-frame', previewCanvas, dimBadge);
-  stageFrame.title = 'Tap to expand / compact preview';
+  stageFrame.title = 'Tap to expand · Swipe to switch tools';
   const statusLine = h('div', 'lyp-status', '');
 
   const saveBtn = document.createElement('button');
@@ -916,13 +1062,26 @@ export function createLyricsCardStudio(ctx, getStudioDraft) {
       statusLine,
     ),
   );
-  stageFrame.onclick = () => {
-    haptic();
-    previewCard.classList.toggle('lyp-expanded');
-  };
+
 
   // --- 2. Line Picker Card ---
   const pickCount = h('small', '', 'Tap lines to select');
+  const followBtn = h('button', 'lyp-mini-btn', 'Following');
+  followBtn.type = 'button';
+  followBtn.setAttribute('aria-pressed', 'true');
+  function setFollowing(value) {
+    following = value;
+    followBtn.textContent = value ? 'Following' : 'Follow song';
+    followBtn.setAttribute('aria-pressed', String(value));
+    if (!value && state.rest) { state.rest = null; scheduleRender(); }
+  }
+  followBtn.onclick = () => {
+    setFollowing(!following);
+    if (following) {
+      manualEdit = false; customTextarea.hidden = true; editToggleBtn.classList.remove('on');
+      followPlayback(true);
+    }
+  };
   const pickCurrentBtn = h('button', 'lyp-mini-btn', 'Pick Current');
   pickCurrentBtn.type = 'button';
   const clearLinesBtn = h('button', 'lyp-mini-btn', 'Clear');
@@ -939,7 +1098,9 @@ export function createLyricsCardStudio(ctx, getStudioDraft) {
   customTextarea.placeholder = 'Type or edit your lyrics lines here…';
   customTextarea.hidden = true;
   customTextarea.oninput = () => {
+    activeWord = null;
     state.linesText = customTextarea.value;
+    pickCount.textContent = 'Custom text';
     paintWordEditor();
     scheduleRender();
   };
@@ -1049,11 +1210,10 @@ export function createLyricsCardStudio(ctx, getStudioDraft) {
   wordEditorSec.hidden = true;
 
   const pickerCard = h('div', 'lyc-card',
-    h('div', 'lyc-sec-head', h('span', '', '1. Pick & Edit Lyrics'), pickCount),
-    h('div', 'lyp-mini-row', pickCurrentBtn, clearLinesBtn, editToggleBtn, refreshLyricsBtn),
-    linesList,
+    h('div', 'lyc-sec-head', h('span', '', 'Song lyrics'), pickCount),
+    h('div', 'lyp-mini-row', followBtn, pickCurrentBtn, clearLinesBtn, editToggleBtn, refreshLyricsBtn),
     customTextarea,
-    wordEditorSec,
+    linesList,
   );
 
   // --- 3. Export Size & Orientation Card (Vertical / Horizontal / Square) ---
@@ -1092,7 +1252,7 @@ export function createLyricsCardStudio(ctx, getStudioDraft) {
   customHInput.onchange = applyCustomSize;
 
   const sizeCard = h('div', 'lyc-card',
-    h('div', 'lyc-sec-head', h('span', '', '2. Size & Orientation'), h('small', '', 'Vertical · Horizontal · Square')),
+    h('div', 'lyc-sec-head', h('span', '', 'Image size'), h('small', '', 'Vertical · Horizontal · Square')),
     orientRow,
     sizeGrid,
     h('div', 'lyp-custom-size',
@@ -1110,7 +1270,7 @@ export function createLyricsCardStudio(ctx, getStudioDraft) {
     b.append(h('strong', '', l.name), h('span', '', l.sub));
     b.onclick = () => {
       haptic();
-      state.layout = l.id;
+      unlink(); state.layout = l.id;
       paintStyleControls();
       scheduleRender();
     };
@@ -1129,7 +1289,7 @@ export function createLyricsCardStudio(ctx, getStudioDraft) {
     reader.onload = async () => {
       state.customPhotoUrl = String(reader.result || '');
       assets.customImg = await loadImage(state.customPhotoUrl);
-      state.bgMode = 'custom';
+      unlink(); state.bgMode = 'custom';
       paintStyleControls();
       scheduleRender();
     };
@@ -1149,7 +1309,7 @@ export function createLyricsCardStudio(ctx, getStudioDraft) {
         bgUpload.click();
         return;
       }
-      state.bgMode = m.id;
+      unlink(); state.backdrop = ''; state.bgMode = m.id;
       if (m.id === 'ambient' && state.blur < 12) state.blur = 26;
       else if (m.id === 'cover' && state.blur === 24) state.blur = 0;
       paintStyleControls();
@@ -1159,28 +1319,82 @@ export function createLyricsCardStudio(ctx, getStudioDraft) {
     return b;
   }));
 
-  const syncStudioBtn = h('button', 'lyp-mini-btn', 'Match Live Studio');
+  const syncStudioBtn = h('button', 'lyp-mini-btn');
   syncStudioBtn.type = 'button';
-  syncStudioBtn.onclick = () => {
-    haptic();
-    const st = getStudioDraft?.() || {};
-    if (st.bg === 'canvas') {
-      state.bgMode = 'collage';
-      state.collageLayout = st.canvasLayout === 'triptych' ? 'triptych' : 'drift';
+  const presetGrid = h('div', 'lyp-looks');
+  const fxPicker = document.createElement('select');
+  const inkPicker = document.createElement('select');
+  const themePicker = document.createElement('select');
+  const wavePicker = document.createElement('select');
+  for (const [select, name, options, key] of [[themePicker,'Theme',engines,'textStyle'],[wavePicker,'Break',waves,'waveStyle'], [fxPicker,'Overlay',effects,'fx'], [inkPicker,'Text effect',textEffects,'textFx']]) {
+    select.setAttribute('aria-label', name);
+    select.className = 'lyp-mini-btn';
+    for (const option of options) {
+      const label = ({ orbit: 'Rings', equalizer: 'Mirror EQ' })[option] || option[0].toUpperCase() + option.slice(1);
+      select.add(new Option(label, option));
     }
-    else if (st.bg === 'black') { state.bgMode = 'solid'; state.bgColor1 = '#000000'; state.bgColor2 = '#000000'; }
-    else if (st.bg === 'ambient' || st.bg === 'video') state.bgMode = 'ambient';
-    else state.bgMode = 'cover';
-    if (st.textStyle === 'brat') state.font = 'brat';
-    else if (st.textStyle === 'focus') state.font = 'modern';
-    state.align = st.align === 'left' ? 'left' : 'center';
-    state.dim = Math.max(10, Math.min(80, Number(st.dim ?? 35)));
-    syncStudioAssets().then(() => {
-      paintStyleControls();
-      scheduleRender();
-      setStatus('Matched Live Studio style');
-    });
-  };
+    select.onchange = () => {
+      unlink();
+      if (key === 'textStyle') {
+        const match = presets().find(p => p.style.textStyle === select.value);
+        applyStyle(match?.style || { ...getStudioDraft(), textStyle: select.value });
+      } else {
+        state[key] = select.value;
+        if (key === 'fx') state.grain = select.value === 'grain' ? 12 : 0;
+        if (key === 'waveStyle') followPlayback(true);
+        paintStyleControls();
+        scheduleRender();
+      }
+    };
+  }
+  function syncStyle(st) {
+    syncStudioBtn.textContent = linked ? 'Linked to Studio' : 'Link to Studio';
+    syncStudioBtn.setAttribute('aria-pressed', String(linked));
+    if (linked) applyStyle(st);
+  }
+  function applyStyle(st) {
+    const theme = st.textStyle;
+    const fonts = { serif: 'editorial', sans: 'modern' };
+    const defaults = { brat:'brat', cinema:'editorial', typewriter:'mono', poster:'display', flash:'display', sing:'rounded', karaoke:'condensed' };
+    const bgMode = ({canvas:'collage', black:'solid', gradient:'solid', mesh:'solid', spotlight:'solid', ambient:'ambient', video:'video'})[st.bg] || 'cover';
+    const next = {
+      fx: st.fx, glow: st.glow, textFx: st.textFx, showArt: st.showSideArt, showMeta: st.showHeader || st.showSideArt,
+      showProgress: st.showProgress, textStyle: theme, textCase: st.textCase, waveStyle: st.waveStyle, waveColor: st.waveColor, waveSize: st.waveSize,
+      layout: ({vinyl:'vinyl', cinema:'editorial', thread:'glass'})[theme] || 'poster',
+      font: st.font === 'sans' ? defaults[theme] || 'modern' : fonts[st.font] || st.font,
+      align: st.align, fontSize: st.fontScale, lineHeight: ({compact:1.1, airy:1.5})[st.lineGap] || 1.28,
+      accentColor: st.accent || '#ffffff', bgMode, backdrop: st.bg, collageLayout: st.canvasLayout,
+      dim: Math.min(85, st.dim), blur: Math.min(50, st.bgBlur), grain: st.fx === 'grain' ? 12 : 0,
+      bgColor1: st.bg === 'black' ? '#000000' : st.bgColor1, bgColor2: st.bg === 'black' ? '#000000' : st.bgColor2,
+    };
+    if (!Object.keys(next).some(key => state[key] !== next[key]) && state.offsetMs === st.offsetMs) return;
+    Object.assign(state, next, { offsetMs: st.offsetMs });
+    bgColor1Inp.value = state.bgColor1; bgColor2Inp.value = state.bgColor2;
+    paintStyleControls();
+    followPlayback(true);
+    scheduleRender();
+  }
+  syncStudioBtn.onclick = () => { presetGrid.querySelector('[aria-pressed]')?.removeAttribute('aria-pressed'); linked = !linked; syncStyle(getStudioDraft()); };
+  function renderLooks() {
+    presetGrid.replaceChildren();
+    for (const { name, style } of presets()) {
+      const button = h('button', 'lyp-look', name);
+      button.type = 'button';
+      button.style.setProperty('--tone', style.accent || '#fff');
+      button.style.setProperty('--base', style.bg === 'black' ? '#000' : style.bgColor1);
+      button.onclick = () => {
+        haptic();
+        unlink();
+        applyStyle(style);
+        button.setAttribute('aria-pressed', 'true');
+      };
+      presetGrid.append(button);
+    }
+  }
+  function unlink() {
+    presetGrid.querySelector('[aria-pressed]')?.removeAttribute('aria-pressed');
+    if (linked) { linked = false; syncStyle(getStudioDraft()); }
+  }
 
   const pickPhotoBtn = h('button', 'lyp-mini-btn', 'Upload Photo');
   pickPhotoBtn.type = 'button';
@@ -1203,7 +1417,7 @@ export function createLyricsCardStudio(ctx, getStudioDraft) {
       const n = Number(inp.value);
       out.textContent = `${n}${unit}`;
       fill();
-      onChange(n);
+      unlink(); onChange(n);
       scheduleRender();
     };
     return { row: h('div', 'lyc-row', h('label', '', label, out), inp), inp, out, fill };
@@ -1216,10 +1430,10 @@ export function createLyricsCardStudio(ctx, getStudioDraft) {
 
   const bgColor1Inp = document.createElement('input');
   bgColor1Inp.type = 'color'; bgColor1Inp.value = state.bgColor1; bgColor1Inp.setAttribute('aria-label', 'Background color 1');
-  bgColor1Inp.oninput = () => { state.bgColor1 = bgColor1Inp.value; state.bgMode = 'solid'; paintStyleControls(); scheduleRender(); };
+  bgColor1Inp.oninput = () => { unlink(); state.bgColor1 = bgColor1Inp.value; state.bgMode = 'solid'; paintStyleControls(); scheduleRender(); };
   const bgColor2Inp = document.createElement('input');
   bgColor2Inp.type = 'color'; bgColor2Inp.value = state.bgColor2; bgColor2Inp.setAttribute('aria-label', 'Background color 2');
-  bgColor2Inp.oninput = () => { state.bgColor2 = bgColor2Inp.value; state.bgMode = 'solid'; paintStyleControls(); scheduleRender(); };
+  bgColor2Inp.oninput = () => { unlink(); state.bgColor2 = bgColor2Inp.value; state.bgMode = 'solid'; paintStyleControls(); scheduleRender(); };
   const bgColorRow = h('div', 'lyc-row lyp-colors-row',
     h('label', '', 'Colors'),
     h('div', 'lyp-color-pair', bgColor1Inp, bgColor2Inp),
@@ -1231,14 +1445,15 @@ export function createLyricsCardStudio(ctx, getStudioDraft) {
     h('div', 'lyc-pills', ...[['drift', 'Floating'], ['triptych', '3 Side-by-Side']].map(([val, lbl]) => {
       const b = document.createElement('button');
       b.type = 'button'; b.textContent = lbl;
-      b.onclick = () => { haptic(); state.collageLayout = val; paintStyleControls(); scheduleRender(); };
+      b.onclick = () => { haptic(); unlink(); state.collageLayout = val; paintStyleControls(); scheduleRender(); };
       collageLayoutBtns.set(val, b);
       return b;
     })),
   );
 
   const bgCard = h('div', 'lyc-card',
-    h('div', 'lyc-sec-head', h('span', '', '3. Layout & Background'), h('div', 'lyp-head-acts', syncStudioBtn, pickPhotoBtn)),
+    h('div', 'lyc-sec-head', h('span', '', 'Layout & background'), h('div', 'lyp-head-acts', pickPhotoBtn)),
+
     layoutGrid,
     bgRow,
     collageLayoutRow,
@@ -1257,7 +1472,7 @@ export function createLyricsCardStudio(ctx, getStudioDraft) {
     b.type = 'button';
     b.className = 'lyp-chip';
     b.textContent = f.name;
-    b.onclick = () => { haptic(); state.font = f.id; paintStyleControls(); scheduleRender(); };
+    b.onclick = () => { haptic(); unlink(); state.font = f.id; paintStyleControls(); scheduleRender(); };
     fontBtns.set(f.id, b);
     return b;
   }));
@@ -1266,7 +1481,7 @@ export function createLyricsCardStudio(ctx, getStudioDraft) {
   const alignRow = h('div', 'lyc-pills', ...[['left', 'Left'], ['center', 'Center'], ['right', 'Right']].map(([val, lbl]) => {
     const b = document.createElement('button');
     b.type = 'button'; b.textContent = lbl;
-    b.onclick = () => { haptic(); state.align = val; paintStyleControls(); scheduleRender(); };
+    b.onclick = () => { haptic(); unlink(); state.align = val; paintStyleControls(); scheduleRender(); };
     alignBtns.set(val, b);
     return b;
   }));
@@ -1293,12 +1508,13 @@ export function createLyricsCardStudio(ctx, getStudioDraft) {
     b.type = 'button';
     b.className = 'lyc-toggle';
     b.textContent = label;
-    b.onclick = () => { haptic(); state[key] = !state[key]; paintStyleControls(); scheduleRender(); };
+    b.onclick = () => { haptic(); unlink(); state[key] = !state[key]; paintStyleControls(); scheduleRender(); };
     return { b, key };
   };
   const toggles = [
     mkToggle('Cover Art', 'showArt'),
     mkToggle('Song & Artist', 'showMeta'),
+    mkToggle('Progress', 'showProgress'),
     mkToggle('Shadow', 'shadow'),
     mkToggle('Quotes', 'quotes'),
     mkToggle('Watermark', 'watermark'),
@@ -1312,7 +1528,8 @@ export function createLyricsCardStudio(ctx, getStudioDraft) {
   artistInput.oninput = () => { state.customArtist = artistInput.value; scheduleRender(); };
 
   const typoCard = h('div', 'lyc-card',
-    h('div', 'lyc-sec-head', h('span', '', '4. Typography & Details'), h('small', '', 'Live canvas')),
+    h('div', 'lyc-sec-head', h('span', '', 'Typography & details')),
+    h('div', 'lyc-row', h('label', '', 'Text effect'), inkPicker),
     fontRow,
     h('div', 'lyc-row', h('label', '', 'Align'), alignRow),
     sizeCtrl.row,
@@ -1322,8 +1539,71 @@ export function createLyricsCardStudio(ctx, getStudioDraft) {
     h('div', 'lyp-meta-inputs', titleInput, artistInput),
   );
 
-  const controlsCol = h('div', 'lyp-controls-col', pickerCard, sizeCard, bgCard, typoCard);
-  root.append(previewCard, controlsCol);
+  const themesCard = h('div', 'lyc-card',
+    h('div', 'lyc-sec-head', h('span', '', 'Studio themes'), syncStudioBtn),
+    presetGrid,
+    h('div', 'lyc-row', h('label', '', 'Lyric style'), themePicker),
+    h('div', 'lyc-row', h('label', '', 'Overlay'), fxPicker),
+    h('div', 'lyc-row', h('label', '', 'Instrumental break'), wavePicker),
+  );
+  const wordsCard = h('div', 'lyc-card', wordEditorSec,
+    h('div', 'lyp-empty lyp-words-hint', 'Choose lines or enter text in Lyrics first.'));
+  const tools = [
+    ['Lyrics', pickerCard], ['Themes', themesCard], ['Words', wordsCard],
+    ['Type', typoCard], ['Scene', bgCard], ['Size', sizeCard],
+  ];
+  const controlsCol = h('div', 'lyp-controls-col', ...tools.map(([, panel]) => panel));
+  const toolbar = h('div', 'lyp-toolbar');
+  toolbar.setAttribute('role', 'group');
+  toolbar.setAttribute('aria-label', 'Picture tools');
+  statusLine.setAttribute('role', 'status');
+  stageFrame.tabIndex = 0;
+  stageFrame.setAttribute('role', 'button');
+  stageFrame.setAttribute('aria-label', 'Toggle full preview');
+  let tool = 0;
+  function showTool(index, expanded = false) {
+    tool = (index + tools.length) % tools.length;
+    root.classList.toggle('lyp-full', expanded);
+    controlsCol.hidden = expanded;
+    stageFrame.setAttribute('aria-expanded', String(expanded));
+    tools.forEach(([, panel], i) => {
+      panel.hidden = i !== tool;
+      toolbar.children[i].setAttribute('aria-pressed', String(!expanded && i === tool));
+    });
+    controlsCol.scrollTop = 0;
+  }
+  tools.forEach(([name], i) => {
+    const b = h('button', '', name);
+    b.type = 'button';
+    b.onclick = () => { haptic(); showTool(i, tool === i && !controlsCol.hidden); };
+    toolbar.append(b);
+  });
+  stageFrame.onclick = () => {
+    haptic();
+    showTool(tool, !controlsCol.hidden);
+  };
+  stageFrame.onkeydown = e => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); showTool(tool, !controlsCol.hidden); }
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') showTool(tool + (e.key === 'ArrowRight' ? 1 : -1));
+  };
+  // Give sliders, text selections and vertical scrolling their native gestures.
+  let start;
+  root.addEventListener('touchstart', e => {
+    start = e.touches.length === 1 && !e.target.closest('input,textarea,select,.lyp-export-row')
+      ? e.touches[0] : null;
+  }, { passive: true });
+  root.addEventListener('touchcancel', () => { start = null; });
+  root.addEventListener('touchend', e => {
+    if (!start) return;
+    const dx = e.changedTouches[0].clientX - start.clientX;
+    const dy = e.changedTouches[0].clientY - start.clientY;
+    start = null;
+    if (Math.abs(dx) < 44 || Math.abs(dx) < Math.abs(dy) * 1.6) return;
+    if (e.cancelable) e.preventDefault();
+    showTool(tool + (dx < 0 ? 1 : -1));
+  }, { passive: false });
+  root.append(previewCard, h('div', 'lyp-dock', controlsCol, toolbar));
+  showTool(0);
 
   // --- Helpers ---
   function setStatus(msg) {
@@ -1376,6 +1656,7 @@ export function createLyricsCardStudio(ctx, getStudioDraft) {
     state.linesText = matrix.map((words) => words.join(' ')).filter(Boolean).join('\n');
     customTextarea.value = state.linesText;
     manualEdit = true;
+    pickCount.textContent = 'Custom text';
     scheduleRender();
   }
 
@@ -1435,6 +1716,7 @@ export function createLyricsCardStudio(ctx, getStudioDraft) {
           if (isSel) {
             activeWord = null;
           } else {
+            setFollowing(false);
             activeWord = { lineIdx, wordIdx };
           }
           paintWordEditor();
@@ -1554,12 +1836,17 @@ export function createLyricsCardStudio(ctx, getStudioDraft) {
       linesList.append(h('div', 'lyp-empty', 'Loading song lyrics…'));
       return;
     }
+    if (instrumental) {
+      linesList.append(h('div', 'lyp-empty', 'Instrumental track'));
+      return;
+    }
     if (!songLines.length) {
-      linesList.append(h('div', 'lyp-empty', media?.title ? 'No synced/plain lyrics found for this track. Tap "Edit Text" to write your own!' : 'Play a song on your PC or tap "Edit Text" to create a custom lyrics pic.'));
+      linesList.append(h('div', 'lyp-empty', track?.title ? 'No synced/plain lyrics found for this track. Tap "Edit Text" to write your own!' : 'Play a song on your PC or tap "Edit Text" to create a custom lyrics pic.'));
       return;
     }
     const ordered = [...selectedIdx].sort((a, b) => a - b);
     songLines.forEach((line, idx) => {
+      if (!hasWords(line)) return;
       const pos = ordered.indexOf(idx);
       const b = document.createElement('button');
       b.type = 'button';
@@ -1570,6 +1857,7 @@ export function createLyricsCardStudio(ctx, getStudioDraft) {
       b.append(badge, txt);
       b.onclick = () => {
         haptic();
+        setFollowing(false);
         manualEdit = false;
         customTextarea.hidden = true;
         editToggleBtn.classList.remove('on');
@@ -1583,15 +1871,33 @@ export function createLyricsCardStudio(ctx, getStudioDraft) {
     });
   }
 
-  function pickCurrentLines() {
+  function followPlayback(force = false) {
+    if (!following || manualEdit || lyricsLoading || (!media?.title && !force)) return;
+    const timed = songLines[0]?.ms >= 0;
+    const pos = timed ? songPosition() : 0;
+    const at = timed ? lyricAt(songLines, pos) : 0;
+    const cue = { lines: songLines, line: songLines[at], pos, at, next: songLines[at + 1]?.ms ?? track?.durMs };
+    const rest = state.waveStyle !== 'off' && (instrumental || (timed && instrumentalGap(cue)));
+    const key = at + '/' + rest;
+    if (!force && key === lastCue) return;
+    lastCue = key;
+    state.rest = rest ? breakContext(cue) : null;
+    if (songLines.length) pickCurrentLines(Math.max(0, at), false);
+    else scheduleRender();
+  }
+
+  function pickCurrentLines(startAt, scroll = true) {
     if (!songLines.length) return;
-    let start = 0;
-    if (songLines[0].ms >= 0 && media?.title) {
-      const at = lyricIndexAt(songLines, mediaPosMs(media));
+    let start = startAt ?? 0;
+    if (startAt == null && songLines[0].ms >= 0 && track?.title) {
+      const at = lyricAt(songLines, songPosition());
       if (at >= 0) start = at;
     }
     selectedIdx.clear();
-    for (let i = start; i < Math.min(songLines.length, start + 4); i++) selectedIdx.add(i);
+    const count = following ? ({focus:1, flash:1, brat:1, cinema:2, karaoke:2, neon:2, sing:2, vinyl:3, poster:3})[state.textStyle] || 4 : 4;
+    for (let i = start; i < songLines.length && selectedIdx.size < count; i++) {
+      if (hasWords(songLines[i])) selectedIdx.add(i);
+    }
     manualEdit = false;
     customTextarea.hidden = true;
     editToggleBtn.classList.remove('on');
@@ -1599,13 +1905,16 @@ export function createLyricsCardStudio(ctx, getStudioDraft) {
     paintLinesList();
     scheduleRender();
     // Scroll active item into view
-    const activeEl = linesList.children[start];
-    if (activeEl) activeEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    const activeEl = (scroll || following) && linesList.querySelector(".on");
+    if (activeEl) {
+      const item = activeEl.getBoundingClientRect(), list = linesList.getBoundingClientRect();
+      if (scroll || item.top < list.top || item.bottom > list.bottom) linesList.scrollTop += item.top - list.top;
+    }
   }
 
-  pickCurrentBtn.onclick = () => { haptic(); pickCurrentLines(); };
+  pickCurrentBtn.onclick = () => { haptic(); setFollowing(false); pickCurrentLines(); };
   clearLinesBtn.onclick = () => {
-    haptic();
+    haptic(); setFollowing(false);
     selectedIdx.clear();
     state.linesText = '';
     state.wordStyles = {};
@@ -1617,8 +1926,8 @@ export function createLyricsCardStudio(ctx, getStudioDraft) {
     scheduleRender();
   };
   editToggleBtn.onclick = () => {
-    haptic();
-    manualEdit = !manualEdit;
+    haptic(); setFollowing(false);
+    manualEdit = customTextarea.hidden;
     customTextarea.hidden = !manualEdit;
     editToggleBtn.classList.toggle('on', manualEdit);
     if (manualEdit) {
@@ -1648,14 +1957,20 @@ export function createLyricsCardStudio(ctx, getStudioDraft) {
       return b;
     }));
     const sz = currentSize();
+    customWInput.value = String(sz.w);
+    customHInput.value = String(sz.h);
     dimBadge.textContent = `${sz.w} × ${sz.h} · ${sz.ratio}`;
   }
 
   function paintStyleControls() {
+    themePicker.value = state.textStyle;
+    wavePicker.value = state.waveStyle;
+    fxPicker.value = state.fx;
+    inkPicker.value = state.textFx;
     for (const [id, b] of layoutBtns) b.classList.toggle('on', state.layout === id);
     for (const [id, b] of bgBtns) b.classList.toggle('on', state.bgMode === id);
     for (const [id, b] of collageLayoutBtns) b.classList.toggle('on', state.collageLayout === id);
-    collageLayoutRow.hidden = state.bgMode !== 'collage';
+    collageLayoutRow.hidden = !['collage', 'video'].includes(state.bgMode);
     for (const [id, b] of fontBtns) b.classList.toggle('on', state.font === id);
     for (const [id, b] of alignBtns) b.classList.toggle('on', state.align === id);
     for (const { b, hex } of swatchBtns) b.classList.toggle('on', state.textColor.toLowerCase() === hex.toLowerCase());
@@ -1669,39 +1984,90 @@ export function createLyricsCardStudio(ctx, getStudioDraft) {
     lhCtrl.inp.value = String(Math.round(state.lineHeight * 100)); lhCtrl.out.textContent = `${Math.round(state.lineHeight * 100)}%`; lhCtrl.fill();
   }
 
+  // Load a single exportable video frame. Never draw an opaque cross-origin
+  // video onto the editing canvas: that would disable every export path.
+  let stillKey = '', frameVideo, stillRequest = 0;
+  function syncStill() {
+    const key = state.bgMode === 'video' && track?.title ? loadedTrackKey : '';
+    if (stillKey === key) return;
+    const request = ++stillRequest;
+    stillKey = key;
+    assets.still = null;
+    if (frameVideo) {
+      frameVideo.onloadeddata = frameVideo.onerror = null;
+      frameVideo.removeAttribute('src');
+      frameVideo.load();
+      frameVideo = null;
+    }
+    if (!key) {
+      if (statusLine.textContent.includes('Canvas')) setStatus('');
+      return;
+    }
+    const current = () => request === stillRequest && !disposed;
+    const fallback = () => { if (current()) setStatus('Canvas unavailable · using artwork'); };
+    setStatus('Loading Canvas still…');
+    findCanvas(track, current).then(url => {
+      if (!current()) return;
+      if (!url) return fallback();
+      const video = frameVideo = document.createElement('video');
+      video.crossOrigin = 'anonymous';
+      video.muted = video.playsInline = true;
+      video.preload = 'auto';
+      video.onerror = fallback;
+      video.onloadeddata = () => {
+        if (!current()) return;
+        try {
+          const frame = document.createElement('canvas');
+          frame.width = video.videoWidth;
+          frame.height = video.videoHeight;
+          frame.getContext('2d').drawImage(video, 0, 0);
+          assets.still = frame;
+          setStatus('');
+          scheduleRender();
+        } catch { fallback(); }
+      };
+      video.src = url;
+    }).catch(fallback);
+  }
+  let disposed = false;
   function scheduleRender() {
+    if (disposed) return;
     if (rafId) return;
     rafId = requestAnimationFrame(() => {
       rafId = 0;
+      if (!root.hidden) syncStill();
+      if (following || state.progress == null) state.progress = track?.durMs
+        ? Math.max(0, Math.min(1, mediaPosMs(track) / track.durMs)) : null;
       const sz = currentSize();
-      // Render preview at crisp ~540px max edge for fast 60/120fps iOS updates (full-res export still renders full size)
-      const maxPrev = 540;
+      // Render preview at crisp ~810px max edge for fast 60/120fps iOS updates (full-res export still renders full size)
+      const maxPrev = 810;
       const scale = Math.min(1, maxPrev / Math.max(sz.w, sz.h));
-      const pw = Math.max(160, Math.round(sz.w * scale));
-      const ph = Math.max(160, Math.round(sz.h * scale));
+      const pw = Math.max(1, Math.round(sz.w * scale));
+      const ph = Math.max(1, Math.round(sz.h * scale));
       if (previewCanvas.width !== pw || previewCanvas.height !== ph) {
         previewCanvas.width = pw;
         previewCanvas.height = ph;
       }
-      renderLyricsCard(previewCanvas, state, assets);
+      renderLyricsCard(previewCanvas, state, assets, sz);
     });
   }
 
-  async function renderFullBlob() {
+  async function renderFullBlob(format = state.format) {
+    if (!state.rest && !state.linesText.trim()) throw new Error('Choose lines or enter text before exporting.');
     const sz = currentSize();
     const out = document.createElement('canvas');
     out.width = sz.w;
     out.height = sz.h;
-    renderLyricsCard(out, state, assets);
-    const mime = state.format === 'jpeg' ? 'image/jpeg' : 'image/png';
-    const quality = state.format === 'jpeg' ? 0.94 : undefined;
+    renderLyricsCard(out, state, assets, sz);
+    const mime = format === 'jpeg' ? 'image/jpeg' : 'image/png';
+    const quality = format === 'jpeg' ? 0.94 : undefined;
     return new Promise((resolve, reject) => {
       out.toBlob((blob) => (blob ? resolve({ blob, sz, mime }) : reject(new Error('Export failed'))), mime, quality);
     });
   }
 
   function buildFilename(sz) {
-    const base = (state.customTitle || media?.title || 'lyrics-pic')
+    const base = (state.customTitle || track?.title || 'lyrics-pic')
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '')
@@ -1726,7 +2092,7 @@ export function createLyricsCardStudio(ctx, getStudioDraft) {
         setStatus('Tap "Save Image" to save to Photos');
         await navigator.share({
           files: [file],
-          title: state.customTitle || media?.title || 'Lyrics Pic',
+          title: state.customTitle || track?.title || 'Lyrics Pic',
         });
         setStatus(`Saved ${sz.w}×${sz.h} to Images`);
       } else {
@@ -1742,7 +2108,7 @@ export function createLyricsCardStudio(ctx, getStudioDraft) {
       }
     } catch (err) {
       if (err?.name === 'AbortError') setStatus('');
-      else setStatus('Could not save image');
+      else setStatus(err?.message || 'Could not save image');
     } finally {
       saveBtn.disabled = false;
     }
@@ -1759,7 +2125,7 @@ export function createLyricsCardStudio(ctx, getStudioDraft) {
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
         await navigator.share({
           files: [file],
-          title: state.customTitle || media?.title || 'Lyrics Pic',
+          title: state.customTitle || track?.title || 'Lyrics Pic',
           text: state.linesText.split('\n')[0] || '',
         });
         setStatus(`Shared ${sz.w}×${sz.h}`);
@@ -1785,10 +2151,7 @@ export function createLyricsCardStudio(ctx, getStudioDraft) {
     copyBtn.disabled = true;
     setStatus('Copying image…');
     try {
-      const prevFmt = state.format;
-      state.format = 'png';
-      const { blob, sz } = await renderFullBlob();
-      state.format = prevFmt;
+      const { blob, sz } = await renderFullBlob('png');
       if (navigator.clipboard && window.ClipboardItem) {
         await navigator.clipboard.write([new window.ClipboardItem({ 'image/png': blob })]);
         setStatus(`Copied ${sz.w}×${sz.h} PNG to clipboard`);
@@ -1803,16 +2166,29 @@ export function createLyricsCardStudio(ctx, getStudioDraft) {
   };
 
   let lastMetaKey = '';
+  function rememberTrack() {
+    if (media?.title) {
+      track = !media.playing && media.title === track?.title
+        ? { ...media, artist: media.artist || track.artist, app: media.app || track.app,
+            album: media.album || track.album, durMs: media.durMs || track.durMs, artRev: media.artRev || track.artRev }
+        : media;
+    } else if (track?.playing) track = { ...track, posMs: mediaPosMs(track), playing: false };
+    assets.track = track;
+  }
   async function syncStudioAssets() {
+    rememberTrack();
     let changed = false;
-    const mk = `${media?.title || ''}\n${media?.artist || ''}`;
+    const mk = `${track?.title || ''}\n${track?.artist || ''}`;
     if (mk !== lastMetaKey) { lastMetaKey = mk; changed = true; }
-    const cover = artUrlFor(media);
+    const cover = artUrlFor(track);
     if (cover !== assets.coverUrl) {
       assets.coverUrl = cover;
-      assets.coverImg = await loadImage(cover);
+      assets.coverImg = null;
+      const loaded = await loadImage(cover);
+      if (cover !== assets.coverUrl) return false;
+      assets.coverImg = loaded;
       assets.palette = extractPalette(assets.coverImg);
-      state.accentColor = assets.palette[0];
+
       changed = true;
     }
     const st = getStudioDraft?.();
@@ -1821,7 +2197,9 @@ export function createLyricsCardStudio(ctx, getStudioDraft) {
       const src = photos[i] || '';
       if (src !== assets.studioSrcs[i]) {
         assets.studioSrcs[i] = src;
-        assets.studioImgs[i] = src ? await loadImage(src) : null;
+        const photo = src ? await loadImage(src) : null;
+        if (assets.studioSrcs[i] !== src) return changed;
+        assets.studioImgs[i] = photo;
         changed = true;
       }
     }
@@ -1829,11 +2207,17 @@ export function createLyricsCardStudio(ctx, getStudioDraft) {
   }
 
   async function loadSongLyrics(force = false) {
-    const key = media?.title && !media.phone
-      ? [media.app, media.title, media.artist, media.album, media.durMs].join('\n')
+    const key = track?.title && !track.phone
+      ? [track.app, track.title, track.artist, track.album, track.durMs].join('\n')
       : '';
     if (!force && key === loadedTrackKey) return;
+    if (key !== loadedTrackKey) state.progress = null;
+    const request = ++requestId;
     loadedTrackKey = key;
+    lyricsLoading = false; instrumental = false; lastCue = ''; state.rest = null;
+    songLines = []; selectedIdx.clear();
+    if (following && !manualEdit) syncSelectedText();
+    scheduleRender();
     if (!key) {
       songLines = [];
       selectedIdx.clear();
@@ -1846,10 +2230,11 @@ export function createLyricsCardStudio(ctx, getStudioDraft) {
     try {
       const wq = 'widget=' + encodeURIComponent(`${ctx.page?.id || 'music'}/${ctx.w?.id || 'lyrics'}`);
       const res = await api(`/lyrics?${wq}`, 'GET', 15000);
-      if (loadedTrackKey !== key) return;
+      if (request !== requestId) return;
       lyricsLoading = false;
       if (res && res.status === 'ok') {
-        const synced = res.synced ? parseLrcLocal(res.synced) : [];
+        const synced = res.synced ? addWordTimes(parseLrc(res.synced), res.words) : [];
+        instrumental = !!res.instrumental && !synced.some(hasWords);
         if (synced.length) {
           songLines = synced;
         } else if (res.plain) {
@@ -1864,15 +2249,14 @@ export function createLyricsCardStudio(ctx, getStudioDraft) {
       } else {
         songLines = [];
       }
-      if (!manualEdit) {
+      if (!manualEdit && following) {
         selectedIdx.clear();
-        if (songLines.length) pickCurrentLines();
-        else { paintLinesList(); scheduleRender(); }
+        paintLinesList(); followPlayback(true);
       } else {
         paintLinesList();
       }
     } catch (_) {
-      if (loadedTrackKey !== key) return;
+      if (request !== requestId) return;
       lyricsLoading = false;
       songLines = [];
       paintLinesList();
@@ -1887,15 +2271,24 @@ export function createLyricsCardStudio(ctx, getStudioDraft) {
 
   return {
     el: root,
+    syncStyle,
+    rememberTrack,
     activate() {
+      renderLooks();
       syncStudioAssets().then(() => scheduleRender());
       loadSongLyrics(false);
+      followPlayback();
     },
     update() {
       syncStudioAssets().then((changed) => { if (changed) scheduleRender(); });
       loadSongLyrics(false);
+      followPlayback();
     },
     destroy() {
+      disposed = true;
+      state.bgMode = null;
+      syncStill();
+      requestId++;
       if (rafId) cancelAnimationFrame(rafId);
     },
   };
