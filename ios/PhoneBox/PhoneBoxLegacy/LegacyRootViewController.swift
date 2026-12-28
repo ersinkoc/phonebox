@@ -3,13 +3,12 @@ import PhoneBoxKit
 
 // One screen at a time: the pairing form while nothing is paired, the paired computer once a token is
 // saved. The token itself stays in the Keychain (the same KeychainStore the SwiftUI build uses); this
-// screen only ever shows its name and check code.
+// screen only ever shows its name and the panel it hosts.
 final class LegacyRootViewController: UIViewController {
     private let keychain = KeychainStore()
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        // iOS 12 has no systemBackground/secondaryLabel/dark-mode adaptation: the legacy build is light-only
         view.backgroundColor = .white
         showCurrent()
     }
@@ -20,8 +19,7 @@ final class LegacyRootViewController: UIViewController {
     }
 
     private func showCurrent() {
-        let computers = keychain.load()
-        if let computer = computers.first {
+        if let computer = keychain.load().first {
             showPaired(computer)
         } else {
             showPair(with: nil)
@@ -29,73 +27,79 @@ final class LegacyRootViewController: UIViewController {
     }
 
     private func showPair(with link: PairLink?) {
+        resetView()
         let pair = LegacyPairViewController()
         pair.link = link
         pair.onPaired = { [weak self] in self?.showCurrent() }
-        embed(pair)
+        addChild(pair)
+        pair.view.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(pair.view)
+        NSLayoutConstraint.activate([
+            pair.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            pair.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            pair.view.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            pair.view.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+        ])
+        pair.didMove(toParent: self)
     }
 
     private func showPaired(_ computer: PairedComputer) {
-        let stack = UIStackView()
-        stack.axis = .vertical
-        stack.spacing = 14
-        stack.alignment = .center
-        stack.translatesAutoresizingMaskIntoConstraints = false
+        resetView()
+
+        // A slim bar over the panel: the computer's name and the way out. The panel itself is the web
+        // app in a WKWebView, served from the bundle and bridged to the agent natively.
+        let bar = UIView()
+        bar.translatesAutoresizingMaskIntoConstraints = false
+        bar.backgroundColor = .white
 
         let name = UILabel()
         name.text = computer.name
-        name.font = .systemFont(ofSize: 28, weight: .bold)
-        name.textAlignment = .center
-
-        let check = UILabel()
-        check.text = "Check code: \(computer.checkCode)"
-        check.font = .systemFont(ofSize: 17, weight: .regular)
-        check.textColor = .lightGray
-        check.textAlignment = .center
-
-        // The panel host (the WKWebView with the proxied agent) arrives with the next step of this build;
-        // until then the screen says so instead of showing an empty web view.
-        let note = UILabel()
-        note.text = "Paired. The panel arrives in the next step of the iOS 12 build."
-        note.font = .systemFont(ofSize: 14)
-        note.textColor = .lightGray
-        note.textAlignment = .center
-        note.numberOfLines = 0
+        name.font = .systemFont(ofSize: 15, weight: .semibold)
+        name.textColor = .black
 
         let unpair = UIButton(type: .system)
         unpair.setTitle("Unpair", for: .normal)
         unpair.addTarget(self, action: #selector(unpairTap), for: .touchUpInside)
 
-        stack.addArrangedSubview(name)
-        stack.addArrangedSubview(check)
-        stack.addArrangedSubview(note)
-        stack.addArrangedSubview(unpair)
-        view.addSubview(stack)
+        bar.addSubview(name)
+        bar.addSubview(unpair)
+        view.addSubview(bar)
         NSLayoutConstraint.activate([
-            stack.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-            stack.centerYAnchor.constraint(equalTo: view.centerYAnchor),
-            stack.leadingAnchor.constraint(greaterThanOrEqualTo: view.leadingAnchor, constant: 24),
-            stack.trailingAnchor.constraint(lessThanOrEqualTo: view.trailingAnchor, constant: -24),
+            bar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            bar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            bar.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            bar.heightAnchor.constraint(equalToConstant: 44),
+            name.leadingAnchor.constraint(equalTo: bar.leadingAnchor, constant: 16),
+            name.centerYAnchor.constraint(equalTo: bar.centerYAnchor),
+            unpair.trailingAnchor.constraint(equalTo: bar.trailingAnchor, constant: -16),
+            unpair.centerYAnchor.constraint(equalTo: bar.centerYAnchor),
         ])
-        self.pairedComputer = computer
-    }
 
-    private var pairedComputer: PairedComputer?
+        let panel = LegacyPanelViewController(computer: computer)
+        panel.view.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(panel.view)
+        NSLayoutConstraint.activate([
+            panel.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            panel.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            panel.view.topAnchor.constraint(equalTo: bar.bottomAnchor),
+            panel.view.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+        ])
+        addChild(panel)
+        panel.didMove(toParent: self)
+    }
 
     @objc private func unpairTap() {
         try? keychain.delete()
         showCurrent()
     }
 
-    private func embed(_ child: UIViewController) {
-        for sub in view.subviews where sub != child { sub.removeFromSuperview() }
-        child.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(child)
-        NSLayoutConstraint.activate([
-            child.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            child.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            child.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
-            child.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-        ])
+    private func resetView() {
+        for child in children {
+            child.willMove(toParent: nil)
+            child.view.removeFromSuperview()
+            child.removeFromParent()
+            child.didMove(toParent: nil)
+        }
+        for sub in view.subviews { sub.removeFromSuperview() }
     }
 }

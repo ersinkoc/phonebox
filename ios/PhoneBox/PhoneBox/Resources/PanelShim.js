@@ -12,6 +12,20 @@
   var originalFetch = window.fetch ? window.fetch.bind(window) : null;
   var bridgeState = window.__phoneboxBridgeState || {};
 
+  // The reply transport depends on the WebKit version. iOS 14+ has WKScriptMessageHandlerWithReply:
+  // postMessage() returns a Promise that resolves with the native reply. iOS 12/13 have only the plain
+  // handler, whose postMessage() returns undefined — there the native side answers by calling the global
+  // below with the reply's id. Both natives speak the same message; the replyId is ignored by the newer one.
+  var proxyReplies = {};
+  var proxyReplySeq = 0;
+  window.__phoneboxProxyReply = function (id, reply) {
+    var pending = proxyReplies[id];
+    if (!pending) return;
+    delete proxyReplies[id];
+    if (reply && reply.error) pending.reject(new TypeError(String(reply.error)));
+    else pending.resolve(reply);
+  };
+
   function bridgeAllowed(key) {
     return window.__phoneboxIOS === true && key === window.__phoneboxBridgeKey;
   }
@@ -213,21 +227,38 @@
     throw new TypeError('unsupported request body');
   }
 
-  function postWithSignal(handler, message, signal) {
-    if (!signal) return handler.postMessage(message);
-    return new Promise(function (resolve, reject) {
-      function onAbort() {
-        reject(signal.reason !== undefined ? signal.reason : new DOMException('Aborted', 'AbortError'));
-      }
-      if (signal.aborted) { onAbort(); return; }
-      signal.addEventListener('abort', onAbort, { once: true });
-      try {
-        Promise.resolve(handler.postMessage(message)).then(resolve, reject).finally(function () {
+  // The reply transport: iOS 14+'s WithReply handler answers through the Promise postMessage() returns;
+  // the plain handler of iOS 12/13 answers through window.__phoneboxProxyReply(replyId, …). The message
+  // is the same either way; the newer native ignores the replyId.
+  function sendToNative(handler, message, signal) {
+    var result;
+    try {
+      result = handler.postMessage(message);
+    } catch (error) {
+      return Promise.reject(error);
+    }
+    if (result && typeof result.then === 'function') {
+      if (!signal) return Promise.resolve(result);
+      return new Promise(function (resolve, reject) {
+        function onAbort() {
+          reject(signal.reason !== undefined ? signal.reason : new DOMException('Aborted', 'AbortError'));
+        }
+        if (signal.aborted) { onAbort(); return; }
+        signal.addEventListener('abort', onAbort, { once: true });
+        Promise.resolve(result).then(resolve, reject).finally(function () {
           signal.removeEventListener('abort', onAbort);
         });
-      } catch (error) {
-        signal.removeEventListener('abort', onAbort);
-        reject(error);
+      });
+    }
+    return new Promise(function (resolve, reject) {
+      proxyReplies[message.replyId] = { resolve: resolve, reject: reject };
+      if (signal) {
+        signal.addEventListener('abort', function onAbort() {
+          var pending = proxyReplies[message.replyId];
+          if (!pending) return;
+          delete proxyReplies[message.replyId];
+          pending.reject(signal.reason !== undefined ? signal.reason : new DOMException('Aborted', 'AbortError'));
+        }, { once: true });
       }
     });
   }
@@ -255,12 +286,13 @@
     var signal = (init && init.signal) || (isRequest(input) ? input.signal : null);
     if (signal && signal.aborted) throw new DOMException('Aborted', 'AbortError');
 
-    var reply = await postWithSignal(handler, {
+    var reply = await sendToNative(handler, {
       key: window.__phoneboxBridgeKey || '',
       method: method,
       path: url.pathname + url.search,
       headers: headers,
-      body: body
+      body: body,
+      replyId: ++proxyReplySeq
     }, signal);
 
     if (signal && signal.aborted) throw new DOMException('Aborted', 'AbortError');

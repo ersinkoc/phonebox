@@ -98,7 +98,8 @@ final class LegacyAgent: NSObject {
 
 /// Accepts the server trust only when the leaf certificate's SHA-256 is the fingerprint the pairing
 /// link carried; every other certificate is refused, which is the whole point of the pairing link.
-private final class PinnedDelegate: NSObject, URLSessionDelegate {
+/// Shared with the panel client below (the same target compiles both).
+final class PinnedDelegate: NSObject, URLSessionDelegate {
     private let fingerprint: String
 
     init(fingerprint: String) {
