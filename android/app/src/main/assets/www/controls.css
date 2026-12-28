@@ -117,7 +117,7 @@ input.deck-mic-big-slider::-moz-range-track{width:8px}input.deck-mic-big-slider:
 .deck-progress>.deck-value{font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--muted)}
 @container (max-height:135px){
   .with-progress>.deck-caption{display:none}
-  .with-progress>.deck-toolbar>.deck-button{min-height:26px;padding-block:0}
+  .with-progress>.deck-toolbar>.deck-button{min-height:26px;padding-block-start:0;padding-block-end:0}
   .with-progress>.deck-track{font-size:13px}
 }
 @container (max-width:180px){.deck-progress>.deck-value{display:none}}
