@@ -632,6 +632,7 @@ app.MapPost("/api/phone/install", async (UpdateService upd) =>
 // Settings › Phone connection › Wi-Fi ADB: pair with Wireless debugging and connect adb to it (local only, like the routes
 // around it: not on the phone's allow-lists)
 WifiAdb.Map(app);
+ScrcpyMirror.Map(app);
 app.MapPost("/api/update/check", async (UpdateService upd) => { await upd.CheckAsync(); return Results.Json(upd.Status()); });
 // Settings › Updates › See changelog (local only, like the other update routes: not on the phone's allow-lists)
 app.MapGet("/api/update/changelog", async (UpdateService upd, HttpRequest req, CancellationToken ct) =>
@@ -885,6 +886,7 @@ app.MapGet("/api/info", (AdbReverse adb, ConfigStore cfg, SystemMonitor monitor,
     configPath = cfg.Path,
     logPath = AppPaths.LogPath,
     adb = AdbReverse.FindAdb(cfg.Get().AdbPath),
+    scrcpy = ScrcpyMirror.FindProgram() is not null,
     // USB (adb) or a live stream from the phone in the last few seconds, which covers Wi-Fi / Tailscale too
     connected = ApprovalStore.LinkVia(adb.Connected) is not null,
     via = ApprovalStore.LinkVia(adb.Connected),
@@ -2324,10 +2326,11 @@ app.MapDelete("/api/settings/wallpaper", (HttpRequest req, ConfigStore cfg, Wall
 });
 
 // Phones that have talked to this agent, with their settings (Settings › Phones).
-app.MapGet("/api/phones", (ConfigStore cfg) =>
+app.MapGet("/api/phones", (ConfigStore cfg, AdbReverse adb, UsbLink usbLink) =>
 {
     var c = cfg.Get();
     var seen = PhoneRegistry.All().ToDictionary(p => p.Id);
+    var attached = new HashSet<string>(adb.AllDevices, StringComparer.Ordinal);
     var ids = seen.Keys.Union(c.Phones.Select(p => p.Id)).Where(id => !c.IsPhoneBlocked(id));
     return Results.Json(ids.Select(id => new
     {
@@ -2335,6 +2338,7 @@ app.MapGet("/api/phones", (ConfigStore cfg) =>
         model = seen.TryGetValue(id, out var s) ? s.Model : null,
         lastSeen = s?.LastSeen,
         via = s?.Via,
+        adbConnected = usbLink.SerialsForDevice(id).Any(attached.Contains),
         webView = s?.WebView,
         appVersion = s?.AppVersion,
         viewport = s?.Viewport,

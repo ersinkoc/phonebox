@@ -477,6 +477,8 @@ number; another device there is disconnected, and that address is not tried agai
 connected, only at an IP address on your network (or Tailscale), and adb's own pairing still decides whether the phone
 lets this computer in: a phone that refuses shows **Refused: pair again**.
 
+If `scrcpy` is installed on this computer, **Settings › Phone connection** also shows a **Mirror with scrcpy** button for each phone connected over ADB (using PhoneBox's own `adb`).
+
 Each remembered phone has its own switch and a choice of connection:
 
 - **Automatic (USB when plugged in)**: USB while the cable is in, Wi-Fi ADB when it is not.

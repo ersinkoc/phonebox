@@ -28,26 +28,58 @@ test('with the option off, one tap mutes as before and no caption is shown', asy
   expect(await muted(page)).toBe(true);
 });
 
+// Every control command the panel sends, answered by the demo as usual.
+const countCommands = (page) => page.evaluate(() => {
+  window.sent = [];
+  const original = window.fetch;
+  window.fetch = (url, init) => {
+    const path = new URL(url, location.href).pathname;
+    if (path.includes('/controls/command/')) window.sent.push(path.split('/').pop());
+    return original(url, init);
+  };
+});
+const sent = (page) => page.evaluate(() => window.sent.length);
+
 test('a short press does nothing, and a long one mutes exactly once', async ({ page }) => {
   await show(page, { longPress: true });
+  await countCommands(page);
   const button = page.getByRole('button', { name: 'Mute microphones + stop OBS camera' });
   await expect(page.locator('.deck-caption')).toHaveText('Hold to activate');
 
-  await button.dispatchEvent('pointerdown');
+  await button.dispatchEvent('pointerdown', { pointerId: 1 });
   await page.waitForTimeout(200);
-  await button.dispatchEvent('pointerup');
-  await page.waitForTimeout(500);
+  await button.dispatchEvent('pointerup', { pointerId: 1 });
+  await page.waitForTimeout(700);
+  expect(await sent(page)).toBe(0);
   expect(await muted(page)).toBe(false);
-  await expect(page.locator('#toast')).not.toHaveClass(/\bon\b/);
 
-  await button.dispatchEvent('pointerdown');
-  await page.waitForTimeout(700);
-  expect(await muted(page)).toBe(true);
-
+  await button.dispatchEvent('pointerdown', { pointerId: 1 });
+  await expect.poll(() => muted(page)).toBe(true);
+  const once = await sent(page);
+  expect(once).toBeGreaterThan(0);
   // still held: it must not run a second time
+  await page.waitForTimeout(900);
+  await button.dispatchEvent('pointerup', { pointerId: 1 });
+  await expect(button).toBeEnabled();
+  expect(await sent(page)).toBe(once);
+  // the state still reaches the widget: the way back is offered
+  await expect(page.getByRole('button', { name: 'Unmute microphones' })).toBeVisible();
+});
+
+test('a second finger that lifts does not end the hold, and a lost focus does', async ({ page }) => {
+  await show(page, { longPress: true });
+  await countCommands(page);
+  const button = page.getByRole('button', { name: 'Mute microphones + stop OBS camera' });
+  await button.dispatchEvent('pointerdown', { pointerId: 1 });
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await expect(button).not.toHaveClass(/held/);
   await page.waitForTimeout(700);
-  await button.dispatchEvent('pointerup');
-  await expect(page.locator('#toast')).toHaveClass(/\bok\b/);
+  expect(await sent(page)).toBe(0);
+
+  await button.dispatchEvent('pointerdown', { pointerId: 1 });
+  await button.dispatchEvent('pointerdown', { pointerId: 2 });
+  await button.dispatchEvent('pointerup', { pointerId: 2 });
+  await expect.poll(() => muted(page)).toBe(true);
 });
 
 test('the caption follows the panel language', async ({ page }) => {

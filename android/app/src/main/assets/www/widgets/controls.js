@@ -51,7 +51,6 @@ const button = (label, click, name = label, locked = () => false) => {
   b.onclick = async () => { haptic(); b.disabled = true; try { await click(); } catch (e) { fail(e); } finally { b.disabled = locked(); } };
   return b;
 };
-
 let followed = ''; // the player shown last without a choice: it stays while it plays, and after it is paused here
 const selectedPlayer = (data, options) => {
   const chosen = options.player || store.get('control-player', '');
@@ -465,96 +464,72 @@ const holdLabel = (power) => (power === 'sleep' ? tp('Hold: sleep') : power === 
   : power === 'restart' ? tp('Hold: restart') : power === 'shutdown' ? tp('Hold: shutdown') : tp('Hold to talk'));
 // How long an emergency button must be held before it acts, when "Hold to activate" is on (#2686).
 const EMERGENCY_HOLD_MS = 600;
-// A short buzz as a held emergency button acts. buzz() is already silent in night mode, with no app
-// around the panel, and when vibration is switched off; the native tap buzz is not, so it is skipped then.
-const HELD_PATTERN = '0,40';
 /**
- * The press a hold button watches, shared by Power controls, Push to talk and the emergency buttons
- * so a hold is cancelled in the same places everywhere: letting go, the press being cancelled, the
- * button losing keyboard focus, the window losing focus, the page being hidden, or the button
- * leaving the screen. `onHold` runs once the press has lasted `ms`. A second press while one is
- * running is ignored, and a right-click never starts one. Returns cancel(), for a widget removed
- * mid-hold. Android's WebView opens a menu on a long press, so that is stopped too.
+ * A press that lasts, by finger, mouse or keyboard: Power controls, Push to talk and the emergency buttons share it.
+ * `start` runs when it begins and `stop` when it ends for whatever reason: letting go, a press taken over by a scroll,
+ * the button or the window losing focus, a hidden page, or the button leaving the screen. Only the finger that began it
+ * ends it by letting go. `release` ends it from code, `destroy` also stops listening.
  */
-function watchHold(b, { ms, onHold }) {
-  let timer = 0, down = false;
-  const cancel = () => { clearTimeout(timer); timer = 0; down = false; b.classList.remove('held'); };
+function watchPress(b, start, stop) {
+  let down = false, pointer = null;
+  const release = () => { if (!down) return; down = false; pointer = null; b.classList.remove('held'); stop(); };
   const begin = event => {
-    if (down || b.disabled) return;
-    if (event?.pointerType === 'mouse' && event.button !== 0) return;
-    event?.preventDefault();
-    down = true; b.classList.add('held');
-    if (event?.pointerId != null) try { b.setPointerCapture(event.pointerId); } catch (_) {}
-    timer = setTimeout(() => { timer = 0; down = false; b.classList.remove('held'); onHold(); }, ms);
+    if (down || b.disabled || event.button > 0) return;
+    event.preventDefault(); down = true; pointer = event.pointerId ?? null; b.classList.add('held');
+    if (pointer != null) try { b.setPointerCapture(pointer); } catch (_) {}
+    start();
   };
-  const end = () => { if (down) cancel(); };
-  b.onpointerdown = begin; b.onpointerup = end; b.onpointercancel = end; b.onlostpointercapture = end;
+  const lift = event => { if (event.pointerId === pointer) release(); };
+  b.onpointerdown = begin; b.onpointerup = lift; b.onpointercancel = lift; b.onlostpointercapture = lift;
   b.onkeydown = e => { if (!e.repeat && (e.key === ' ' || e.key === 'Enter')) begin(e); };
-  b.onkeyup = e => { if (e.key === ' ' || e.key === 'Enter') end(); };
-  b.onblur = end;
-  b.addEventListener('contextmenu', e => e.preventDefault());
-  const onWindowBlur = () => end();
-  const onHide = () => { if (document.hidden) end(); };
-  window.addEventListener('blur', onWindowBlur);
-  document.addEventListener('visibilitychange', onHide);
-  const observer = typeof IntersectionObserver === 'function'
-    ? new IntersectionObserver(entries => { if (entries.some(entry => !entry.isIntersecting)) end(); }) : null;
+  b.onkeyup = b.onblur = release;
+  b.addEventListener('contextmenu', e => e.preventDefault()); // Android's WebView opens a menu on a long press
+  const visibility = () => { if (document.hidden) release(); };
+  const observer = typeof IntersectionObserver === 'function' ? new IntersectionObserver(entries => { if (entries.some(entry => !entry.isIntersecting)) release(); }) : null;
   observer?.observe(b);
-  return () => { cancel(); observer?.disconnect(); window.removeEventListener('blur', onWindowBlur); document.removeEventListener('visibilitychange', onHide); };
+  window.addEventListener('blur', release); document.addEventListener('visibilitychange', visibility);
+  return {
+    release,
+    destroy() { release(); observer?.disconnect(); window.removeEventListener('blur', release); document.removeEventListener('visibilitychange', visibility); },
+  };
 }
-/**
- * An emergency button (#2686). With the option off it is an ordinary tap, as before. With it on, the
- * button shares watchHold with Power controls: a press let go early does nothing, and one held for
- * EMERGENCY_HOLD_MS runs `click` and buzzes where vibration is allowed. The caption says so, because a
- * phone never shows a button's title. Returns cancel(), so a page rebuilt mid-hold does not mute anything.
- */
-function emergencyButton(label, click, { hold = false } = {}) {
-  const b = h('button', 'deck-button', label); b.type = 'button'; b.setAttribute('aria-label', label);
-  if (!hold) {
-    b.onclick = async () => { haptic(); b.disabled = true; try { await click(); } catch (e) { fail(e); } finally { b.disabled = false; } };
-    return { button: b, caption: null, cancel() {} };
-  }
-  b.classList.add('deck-hold');
-  const caption = h('div', 'deck-caption', tp('Hold to activate'));
-  const cancel = watchHold(b, { ms: EMERGENCY_HOLD_MS, onHold() {
-    if (cfg.display?.vibrate !== false) buzz(HELD_PATTERN);
-    haptic(); b.disabled = true;
-    Promise.resolve(click()).catch(fail).finally(() => { b.disabled = false; });
-  } });
-  return { button: b, caption, cancel };
+/** A button that acts only after EMERGENCY_HOLD_MS, with a caption that says so (#2686). */
+function heldButton(box, label, action) {
+  const b = h('button', 'deck-hold', label); b.type = 'button';
+  let timer = 0;
+  const press = watchPress(b, () => {
+    timer = setTimeout(async () => {
+      press.release(); haptic(); b.disabled = true;
+      try { await action(); } catch (e) { fail(e); } finally { b.disabled = false; }
+    }, EMERGENCY_HOLD_MS);
+  }, () => clearTimeout(timer));
+  box.append(b, h('div', 'deck-caption', tp('Hold to activate')));
+  return press;
 }
 function hold(box, options, power = null) {
   const b = h('button', 'deck-hold', holdLabel(power)); b.type = 'button';
   b.disabled = true;
   const status = h('div', 'deck-caption', power ? tp('Hold for 2 seconds') : tp('Release to restore the microphone')); box.append(b, status);
   let held = false, lease = null, timer = 0, renewal = 0, device = null;
-  const end = async () => {
-    held = false; clearTimeout(timer); clearInterval(renewal); b.classList.remove('held');
+  const stop = async () => {
+    held = false; clearTimeout(timer); clearInterval(renewal);
     const old = lease; lease = null;
     if (old && !power) try { await deckCommand('ptt', { op: 'end', lease: old }); } catch (_) { /* the server lease expires independently */ }
   };
-  const begin = async event => {
-    if (held || b.disabled) return;
-    event.preventDefault(); held = true; b.classList.add('held');
-    if (event.pointerId != null) try { b.setPointerCapture(event.pointerId); } catch (_) {}
+  const start = async () => {
+    held = true;
     try {
       const result = await deckCommand(power ? 'power-arm' : 'ptt', { id: power || device, op: 'begin' });
       lease = result.lease;
-      if (!held) { await end(); return; }
+      if (!held) { await stop(); return; }
       if (power) timer = setTimeout(async () => {
         try { await deckCommand('power', { id: power, lease }); status.textContent = tp('Power action scheduled'); } catch (e) { fail(e); }
-        await end();
+        press.release();
       }, 1700);
-      else renewal = setInterval(() => deckCommand('ptt', { op: 'renew', lease }).catch(end), 1000);
-    } catch (e) { fail(e); await end(); }
+      else renewal = setInterval(() => deckCommand('ptt', { op: 'renew', lease }).catch(press.release), 1000);
+    } catch (e) { fail(e); press.release(); }
   };
-  b.onpointerdown = begin; b.onpointerup = end; b.onpointercancel = end; b.onlostpointercapture = end;
-  b.onkeydown = e => { if (!e.repeat && (e.key === ' ' || e.key === 'Enter')) begin(e); };
-  b.onkeyup = end;
-  const visibility = () => { if (document.hidden) end(); };
-  const observer = typeof IntersectionObserver === 'function' ? new IntersectionObserver(entries => { if (entries.some(entry => !entry.isIntersecting)) end(); }) : null;
-  observer?.observe(b);
-  window.addEventListener('blur', end); document.addEventListener('visibilitychange', visibility);
+  const press = watchPress(b, start, stop);
   return {
     render(data) {
       device = options.device || data.audio?.devices?.find(d => d.direction === 'input' && d.default)?.id;
@@ -563,7 +538,7 @@ function hold(box, options, power = null) {
         : audioUnavailable(data) ? data.audio.error || tp('Audio is unavailable on this computer')
         : onlyOnWindows(data) ? tp('Microphone control is only on Windows for now') : tp('No microphone is available');
     },
-    destroy() { end(); observer?.disconnect(); window.removeEventListener('blur', end); document.removeEventListener('visibilitychange', visibility); },
+    destroy: press.destroy,
   };
 }
 
@@ -1393,17 +1368,13 @@ export function registerDeckWidget(type, title, mode = type) {
       else if (mode === 'listen') component = listening(box, `${page.id}/${w.id}`, o, heading);
       else if (['remote', 'seek', 'modes'].includes(mode)) render = mediaView(box, o, mode, heading);
       else if (mode === 'panic' || mode === 'mics-camera-off') {
-        // "Hold to activate" (off unless the widget's option says so) asks for a long press, so a
-        // stray tap during a stream does not mute everything (#2686). Unmute stays a single tap.
-        const action = emergencyButton(mode === 'panic' ? tp('Mute audio + microphones') : tp('Mute microphones + stop OBS camera'),
-          mode === 'panic' ? () => deckCommand('panic') : micsCameraOff, { hold: o.longPress === true });
-        box.append(action.button);
-        if (action.caption) box.append(action.caption);
+        const label = mode === 'panic' ? tp('Mute audio + microphones') : tp('Mute microphones + stop OBS camera');
+        const action = mode === 'panic' ? () => deckCommand('panic') : micsCameraOff;
+        const press = o.longPress === true ? heldButton(box, label, action) : null;
+        if (!press) box.append(button(label, action));
         // shown only while there is something to open again, so the widget looks as before until it is used
         const unmute = button(tp('Unmute microphones'), micsOn); unmute.hidden = true; box.append(unmute);
-        render = data => { unmute.hidden = !(data.micsToUnmute > 0); };
-        // a page rebuilt while a finger is down must not mute anything
-        component = { destroy() { action.cancel(); } };
+        component = { render(data) { unmute.hidden = !(data.micsToUnmute > 0); }, destroy() { press?.destroy(); } };
       }
       else if (mode === 'desktops') box.append(button(tp('← Desktop'), () => deckCommand('desktop', { value: -1 })), button(tp('Desktop →'), () => deckCommand('desktop', { value: 1 })));
       else if (mode === 'system') box.append(button(tp('Lock'), () => deckCommand('lock')), button(tp('Display off'), () => deckCommand('monitor-off')));
