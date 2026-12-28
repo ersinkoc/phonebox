@@ -156,24 +156,30 @@ internal static class SessionWindow
     // only ever the whole answer of its own call. Only a window the window manager handles has a desktop
     // (_NET_WM_DESKTOP): a toolkit's hidden helper windows are left out, while a minimized window or one on another
     // desktop is kept, as windowactivate switches to its desktop and restores it.
-    /// <param name="xdotool">Runs xdotool with these arguments: its output, or null when it failed or no time is left.</param>
-    /// <param name="inTime">Whether a call can still start. A list the time cut short could miss the session's own window
-    /// and raise another one, so it counts as none.</param>
-    internal static List<Window>? X11Windows(Func<string[], string?> xdotool, IEnumerable<int> pids, Func<bool> inTime)
+    /// <param name="xdotool">Runs xdotool with these arguments: how it ended, or null when it gave no answer (out of time, or
+    /// the phone gave up).</param>
+    /// <returns>Null when a question went unanswered: the missing answer could have been the session's own window, and
+    /// another one would be raised instead.</returns>
+    internal static List<Window>? X11Windows(Func<string[], ToolProcess.Result?> xdotool, IEnumerable<int> pids)
     {
         var all = new List<Window>();
         foreach (var pid in pids)
         {
-            var ids = WindowIds(xdotool(["search", "--pid", pid.ToString(CultureInfo.InvariantCulture)]) ?? "");
+            if (xdotool(["search", "--pid", pid.ToString(CultureInfo.InvariantCulture)]) is not { } found) return null;
+            // search prints nothing and exits with 1 when the process has no window: no ids, as with any no
+            var ids = WindowIds(found.Output);
             // xdotool lists back to front (the stacking order), and Find wants the front one first
             for (var i = ids.Count - 1; i >= 0; i--)
             {
                 var id = ids[i].ToString(CultureInfo.InvariantCulture);
-                if (xdotool(["get_desktop_for_window", id]) is not null && xdotool(["getwindowname", id]) is { } name)
-                    all.Add(new Window((nint)ids[i], pid, name.EndsWith('\n') ? name[..^1] : name));
+                if (xdotool(["get_desktop_for_window", id]) is not { } desktop) return null;
+                if (desktop.ExitCode != 0) continue; // no desktop: a helper window
+                if (xdotool(["getwindowname", id]) is not { } name) return null;
+                // a window that closed in between can't come to the front
+                if (name.ExitCode == 0) all.Add(new Window((nint)ids[i], pid, name.Output.EndsWith('\n') ? name.Output[..^1] : name.Output));
             }
         }
-        return inTime() ? all : null;
+        return all;
     }
 
     /// <summary>The window ids of xdotool search, one per line. The X window id stays the window's own until it closes.</summary>
@@ -316,10 +322,12 @@ internal static class SessionWindow
             // xdotool answers within milliseconds: a call starts with at least 200 ms left, and the windows are listed only
             // while a second is left to raise one and see it in front
             int Time(int keep) => Budget(1000, clock.ElapsedMilliseconds + keep, cancel.IsCancellationRequested);
-            string? Run(string[] args, int keep) => Time(keep) is >= 200 and var ms ? Sh.RunWithTimeout(ms, cancel, tool, args) : null;
-            return X11Windows(args => Run(args, 1000), parents, () => Time(1000) >= 200) is { } windows
+            ToolProcess.Result? Ask(string[] args, int keep) =>
+                Time(keep) is >= 200 and var ms ? Sh.RunKeepingResult(ms, cancel, tool, args) : null;
+            return X11Windows(args => Ask(args, 1000), parents) is { } windows
                 && Find(pid, project, procs, windows) is { } chosen
-                && X11Raise(args => Run(args, 0), chosen, () => Time(0) >= 200 && !cancel.WaitHandle.WaitOne(50));
+                && X11Raise(args => Ask(args, 0) is { ExitCode: 0 } done ? done.Output : null, chosen,
+                    () => Time(0) >= 200 && !cancel.WaitHandle.WaitOne(50));
         }
         return Left(2000) is >= 500 and var listing && Sh.RunWithTimeout(listing, cancel, "osascript", ListArgs(parents)) is { } listed
             && Find(pid, project, procs, ParseWindows(listed)) is { } window

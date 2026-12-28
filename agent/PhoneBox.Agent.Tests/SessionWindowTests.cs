@@ -115,14 +115,14 @@ public class SessionWindowTests
         Assert.Equal(new Proc(1702, "gnome-terminal-", T - new TimeSpan(1, 2, 3, 4)), procs[2950]);
         Assert.Equal([4210, 4188, 2950, 1702], Parents(4210, procs));
         // xdotool lists back to front; a helper window without a desktop is left out
-        var windows = X11Windows(Fake(out _), [4210, 4188, 2950], () => true)!;
+        var windows = X11Windows(Fake(out _), [4210, 4188, 2950])!;
         Assert.Equal([new(62914566, 2950, "notes\u001e2950\u001f999\u001fother"), new(62914570, 2950, "claude — ~/phonebox")], windows);
         Assert.Equal(62914570, Find(4210, "phonebox", procs, windows)!.Value.Handle);
         Assert.Equal(62914566, Find(4210, "gone", procs, windows)!.Value.Handle); // none names it: the front one
     }
 
     /// <summary>xdotool as on a gnome-terminal: the server (2950) has two windows and a hidden helper window.</summary>
-    private static Func<string[], string?> Fake(out List<string[]> calls)
+    private static Func<string[], ToolProcess.Result?> Fake(out List<string[]> calls)
     {
         var asked = calls = [];
         return args =>
@@ -130,29 +130,45 @@ public class SessionWindowTests
             asked.Add(args);
             return string.Join(' ', args) switch
             {
-                "search --pid 2950" => "62914570\n62914566\n62914999\n",
-                "get_desktop_for_window 62914570" or "get_desktop_for_window 62914566" => "0\n",
-                "getwindowname 62914570" => "claude — ~/phonebox\n",
+                "search --pid 2950" => Said("62914570\n62914566\n62914999\n"),
+                "get_desktop_for_window 62914570" or "get_desktop_for_window 62914566" => Said("0\n"),
+                "getwindowname 62914570" => Said("claude — ~/phonebox\n"),
                 // a title that looks like more records stays one title
-                "getwindowname 62914566" => "notes\u001e2950\u001f999\u001fother\n",
-                "getwindowname 62914999" => "gnome-terminal-server\n", // the helper window has a name too
-                _ => null, // no window, or no desktop
+                "getwindowname 62914566" => Said("notes\u001e2950\u001f999\u001fother\n"),
+                "getwindowname 62914999" => Said("gnome-terminal-server\n"), // the helper window has a name too
+                _ => new(1, "", ""), // no window, or no desktop
             };
         };
     }
 
+    private static ToolProcess.Result Said(string output) => new(0, output, "");
+
     [Fact]
     public void AWindowTitleNeverReachesXdotool()
     {
-        var windows = X11Windows(Fake(out var calls), [4210, 2950], () => true)!;
+        var windows = X11Windows(Fake(out var calls), [4210, 2950])!;
         Assert.DoesNotContain(windows, w => w.Handle == 999);
         Assert.All(calls, args => Assert.All(args, a => Assert.Matches("^([a-z_-]+|[0-9]+)$", a)));
         Assert.Equal(["search", "--pid", "4210"], calls[0]);
     }
 
+    [Theory]
+    [InlineData("search --pid 4188")] // a parent without a window that didn't answer in time
+    [InlineData("get_desktop_for_window 62914570")]
+    [InlineData("getwindowname 62914566")]
+    public void AQuestionLeftUnansweredVoidsTheList(string silent)
+    {
+        var xdotool = Fake(out _);
+        Assert.Null(X11Windows(args => string.Join(' ', args) == silent ? null : xdotool(args), [4210, 4188, 2950]));
+    }
+
     [Fact]
-    public void AListTheTimeCutShortCountsAsNone() =>
-        Assert.Null(X11Windows(Fake(out _), [2950], () => false));
+    public void AWindowThatClosedMeanwhileIsLeftOut()
+    {
+        var xdotool = Fake(out _);
+        var windows = X11Windows(args => string.Join(' ', args) == "getwindowname 62914570" ? new(1, "", "") : xdotool(args), [2950])!;
+        Assert.Equal([62914566], windows.Select(w => (int)w.Handle));
+    }
 
     [Fact]
     public void TheWindowIdsOfXdotoolAreRead() =>
