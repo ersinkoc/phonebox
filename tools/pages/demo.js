@@ -1012,6 +1012,13 @@
 
   async function handle(method, path, q, body, headers) {
     if (path === '/api/controls/obs') return json(deckObsState());
+    // the Google Colab widget: the demo pretends to be signed in as Pro with one L4 runtime assigned.
+    // A test sets __demoColabDisconnected to see the not-signed-in state.
+    if (path === '/api/controls/colab') {
+      if (window.__demoColabDisconnected === true) return json({ connected: false, error: 'Connect Colab in desktop settings' });
+      if (window.__demoColabNoRuntimes === true) return json({ connected: true, tier: 'SUBSCRIPTION_TIER_FREE', runtimes: [] });
+      return json({ connected: true, tier: 'SUBSCRIPTION_TIER_PRO', runtimes: [{ accelerator: 'L4', variant: 'GPU' }] });
+    }
     // Settings › Calendars › Add a calendar of this Mac: two made-up calendars on the macOS demo
     if (path === '/api/calendars/mac' && method === 'POST') return json((window.__demoOs || 'windows') === 'macos'
       ? { state: 'allowed', why: null, calendars: [{ id: 'demo-work', title: 'Work', account: 'iCloud', color: '#60a5fa' }, { id: 'demo-family', title: 'Family', account: 'iCloud', color: '#f472b6' }] }

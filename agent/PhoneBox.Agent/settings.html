@@ -2418,6 +2418,7 @@ codex</pre>
 <script src="../panel/locale-zz-jira.js"></script>
 <script src="../panel/locale-zz-linear.js"></script>
 <script src="../panel/locale-zz-steelseries.js"></script>
+<script src="../panel/locale-zz-colab.js"></script>
 <script src="../panel/i18n.js"></script>
 <script src="../panel/translation-notes.js"></script>
 <script src="../panel/appearance.js"></script>
@@ -9872,6 +9873,33 @@ function renderControlSettings() {
     return Array.isArray(a)?a.filter(x=>x && x.enabled!==false && x.active!==false):[]; };
   if(cfg.pages?.some(p=>p.enabled!==false && (p.widgets||[]).some(w=>w.type==='spotify-library' || kids(w).some(x=>x.type==='spotify-library'))))
     fetch('/api/controls/spotify/state').then(r=>r.ok?r.json():null).then(j=>{const n=$('spotifyLibraryNote');if(n&&j?.libraryReconnect){n.hidden=false;spotify.open=true;}}).catch(()=>{});
+  // Google Colab: the client id stays here; the sign-in runs through Google and the agent keeps only the
+  // refresh token — the same shape as the Spotify connection above. The panel widget shows the tier and
+  // the assigned runtimes; Google's API reports no numeric GPU-hours quota, so none is shown.
+  let colabOpen = false;
+  const colab=h('details',{id:'colabConn',ontoggle:()=>{colabOpen=colab.open;}},h('summary',{},t('s.cd.colabConn')));
+  colab.open=colabOpen;
+  const colabRedirect=`http://127.0.0.1:${location.port || '8765'}/api/controls/colab/callback`;
+  colab.append(field(t('s.cd.colabClientId'),c,'colabClientId'),h('p',{class:'hint'},t('s.cd.colabAuthHint')),
+    h('p',{class:'hint'},t('s.cd.registerRedirect')+' ',h('code',{class:'cmdline',id:'colabRedirect',title:t('s.wh.clickToCopy'),
+      onclick:async(e)=>{
+        // "Copied" only when it was; otherwise the address is selected, ready for Ctrl+C
+        const code=e.currentTarget;
+        try{if(!navigator.clipboard)throw new Error();await navigator.clipboard.writeText(colabRedirect);toast(t('s.wh.copied'));}
+        catch(_){const range=document.createRange();range.selectNodeContents(code);const sel=getSelection();sel.removeAllRanges();sel.addRange(range);}
+      }},colabRedirect)),
+    btn(t('s.cd.connect'),async()=>{
+      // saving rebuilds this section: it stays open, and the sign-in link goes under these buttons
+      colabOpen=true;
+      if(!await save())return; const j=await request('colab/connect','GET');
+      const slot=$('colabResult');
+      if(slot)slot.replaceChildren(j.url?h('a',{href:j.url,target:'_blank',rel:'noopener'},t('s.cd.continueColab')):h('span',{},j.error||t('s.cd.requestFailed')));
+    }),
+    btn(t('s.cd.checkConn'),async()=>{const j=await request('colab','GET');
+      $('colabResult').textContent=j.connected?(j.error||t('s.cd.connected')):t('s.cd.notConnected');}),
+    btn(t('s.cd.disconnect'),async()=>{await request('colab/disconnect');$('colabResult').textContent=t('s.cd.disconnected');}),
+    h('p',{class:'hint',id:'colabResult','aria-live':'polite'}));
+  root.append(colab);
   // Plex: the server address and token stay on this computer; the token goes to the server only, never to the player
   const plexStatus=h('p',{class:'hint'});
   // The connection key is read from the current config (cfg, not the captured c), so Apply JSON counts as a change.

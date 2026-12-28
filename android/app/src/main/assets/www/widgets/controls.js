@@ -1,6 +1,6 @@
 import { API, PREVIEW, PANEL_HEADERS, api, applyState, bridge, buzz, curPage, D, dimmed, eInk, emojiIcon, evSeq, fmtTime, h, en, haptic, icon, idle, invalidatePhoneAudio, online, phoneAudio, phoneVolume, loadPanelPicture, nightOn, pages, toast, store, scrollBehavior, t, tp, tpv, clockNow } from '../main.js';
 import { W } from '../registry.js';
-import { wholeTitle } from './helpers.js';
+import { every, wholeTitle } from './helpers.js';
 import { trackpadLink } from './trackpad-link.js';
 
 let cached = null, at = 0, epoch = 0, pending = null, cachedLevels = false, pendingLevels = false;
@@ -2415,4 +2415,43 @@ W.trackpad = {
       }
     };
   }
+};
+
+// Google Colab: the subscription tier and the runtimes assigned to the account, from Google's official
+// Colab API. The sign-in lives in desktop settings (the way Spotify's does); the widget only ever sees
+// what the agent reports — never a token — and says when the sign-in has expired.
+W.colab = {
+  needs: [],
+  create(box, { o }) {
+    box.classList.add('control-deck');
+    const status = h('div', 'colab-status', ' ');
+    const rows = h('div', 'colab-rows');
+    box.append(h('div', 'w-head', h('span', 's-label', o.title || tp('Google Colab'))), status, rows);
+    let alive = true;
+    const tierText = (tier) => tier === 'SUBSCRIPTION_TIER_PRO_PLUS' ? tp('Colab: Pro+')
+      : tier === 'SUBSCRIPTION_TIER_PRO' ? tp('Colab: Pro') : tp('Colab: Free');
+    const variantText = (v) => v === 'GPU' ? 'GPU' : v === 'TPU' ? 'TPU' : v === 'CPU' ? 'CPU' : '';
+    const refresh = async () => {
+      try {
+        const d = await api('/controls/colab');
+        if (!alive) return;
+        rows.replaceChildren();
+        if (d.error === 'Connect Colab in desktop settings') { status.textContent = tp('Connect Colab in desktop settings'); return; }
+        if (d.error) { status.textContent = tp('Google did not answer'); return; }
+        status.textContent = tierText(d.tier);
+        const runtimes = d.runtimes || [];
+        if (!runtimes.length) { rows.append(h('div', 'colab-row', tp('No Colab runtime assigned'))); return; }
+        for (const r of runtimes) {
+          const label = [r.accelerator, variantText(r.variant)].filter(Boolean).join(' ');
+          rows.append(h('div', 'colab-row', label || tp('Runtime assigned')));
+        }
+      } catch (_) {
+        if (!alive) return;
+        status.textContent = tp('The agent did not answer');
+      }
+    };
+    const tick = every(30_000, refresh);
+    refresh();
+    return { update() { tick(); }, destroy() { alive = false; } };
+  },
 };

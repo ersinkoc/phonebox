@@ -175,3 +175,8 @@ html[data-theme="neumorphism"] .dev-servers .dev-card,html[data-theme="neumorphi
   .listen-body>.w-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .listen-volume>.ico{display:none}
 }
+
+/* Google Colab: the tier line, then one row per assigned runtime. */
+.colab-status{font-size:12px;line-height:1.4;color:var(--muted,#94a3b8);overflow-wrap:anywhere}
+.colab-rows{display:flex;flex-direction:column;gap:4px;min-height:0;overflow:auto}
+.colab-row{background:#ffffff08;border:1px solid #ffffff12;border-radius:9px;padding:6px 9px;font-size:13px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

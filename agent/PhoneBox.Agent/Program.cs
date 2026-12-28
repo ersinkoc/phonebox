@@ -139,6 +139,7 @@ builder.Services.AddSingleton(sp => new IosUsbBridge(
     sp.GetRequiredService<ILogger<IosUsbBridge>>()));
 builder.Services.AddHostedService(sp => sp.GetRequiredService<IosUsbBridge>());
 builder.Services.AddSingleton<SpotifyControl>();
+builder.Services.AddSingleton<ColabControl>();
 MicrosoftTodo.ConfigureProtection(builder.Services);
 builder.Services.AddSingleton(sp => new MicrosoftTodo(configPath + ".todo-read",
     sp.GetRequiredService<IDataProtectionProvider>().CreateProtector("PhoneBox.MicrosoftTodo.Read"),
@@ -405,6 +406,24 @@ app.MapGet("/api/controls/spotify/callback", async (string? state, string? code,
         return Results.BadRequest($"Spotify sign-in failed: {reason}. Start again from desktop settings.");
     }
 });
+// Google Colab: the same shape as Spotify's — connect from desktop settings, the callback lands here, the
+// panel widget only ever sees the tier and the assigned runtimes, never a token.
+app.MapGet("/api/controls/colab", async (ColabControl colab, CancellationToken ct) => Results.Json(await colab.Snapshot(ct)));
+app.MapGet("/api/controls/colab/connect", (ColabControl colab) =>
+{ try { return Results.Json(new { url = colab.Begin(), redirectUri = colab.RedirectUri }); } catch (InvalidOperationException ex) { return Results.BadRequest(new { error = ex.Message }); } });
+app.MapPost("/api/controls/colab/disconnect", async (ColabControl colab, CancellationToken ct) => { await colab.Disconnect(ct); return Results.Ok(); });
+app.MapGet("/api/controls/colab/callback", async (string? state, string? code, ColabControl colab, CancellationToken ct) =>
+{
+    try { return state is not null && code is not null && await colab.Complete(state, code, ct)
+        ? Results.Text("Colab connected. Return to PhoneBox settings; this tab can be closed.", "text/plain")
+        : Results.BadRequest("Colab sign-in expired or was refused. Start again from desktop settings."); }
+    catch (Exception ex) when (!ct.IsCancellationRequested)
+    {
+        var reason = ex is IOException or HttpRequestException or TaskCanceledException or JsonException ? ex.Message : ex.GetType().Name;
+        app.Logger.LogWarning("Colab sign-in failed: {Reason}", reason);
+        return Results.BadRequest($"Colab sign-in failed: {reason}. Start again from desktop settings.");
+    }
+});
 app.MapGet("/api/controls/obs", async (ObsMonitor obs, CancellationToken ct) => Results.Json(await obs.DeckSnapshot(ct)));
 app.MapPost("/api/controls/obs/{action}", async (string action, string? id, int? value, bool? enabled, ObsMonitor obs, CancellationToken ct) =>
     Results.Json(await obs.DeckAct(action, id, value, enabled, ct)));
@@ -486,8 +505,10 @@ IReadOnlySet<string> BrowserOwnHosts()
     return hosts;
 }
 var gate = new RequestGate(Port, SameOrigins, usb, activeLanPort, configStore,
-    ctx => ctx.Request.Method == "GET" && ctx.Request.Path == "/api/controls/spotify/callback"
-        && app.Services.GetRequiredService<SpotifyControl>().HasPendingState(ctx.Request.Query["state"]),
+    ctx => (ctx.Request.Method == "GET" && ctx.Request.Path == "/api/controls/spotify/callback"
+            && app.Services.GetRequiredService<SpotifyControl>().HasPendingState(ctx.Request.Query["state"]))
+        || (ctx.Request.Method == "GET" && ctx.Request.Path == "/api/controls/colab/callback"
+            && app.Services.GetRequiredService<ColabControl>().HasPendingState(ctx.Request.Query["state"])),
     app.Logger, browserSessions, BrowserOwnHosts);
 app.UseWebSockets();
 app.UseRouting();
