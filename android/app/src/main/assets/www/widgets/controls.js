@@ -565,6 +565,50 @@ function inlineMediaSources(heading, choose) {
   };
 }
 
+function remoteProgress(box, controls, call) {
+  const row = h('div', 'deck-progress');
+  box.insertBefore(row, controls);
+  let seek, key;
+  return player => {
+    const duration = player?.duration;
+    const visible = Number.isFinite(duration) && duration > 0;
+    row.hidden = !visible;
+    box.classList.toggle('with-progress', visible);
+    // A drag started on another track must never seek the newly selected player.
+    // Linux and macOS use the same id ("current") for different applications.
+    const next = visible && JSON.stringify([player.id, player.name, player.title, duration, player.canSeek]);
+    if (next !== key) {
+      key = next;
+      row.replaceChildren();
+      if (!visible) return;
+      seek = slider(tp('Playback position'), value => {
+        if (input.isConnected && key === next && player.canSeek === true) return call('seek', value);
+      }, duration, true);
+      const { input, number } = seek;
+      input.disabled = player.canSeek !== true;
+      // The shared slider works in milliseconds. Move five seconds per arrow key instead.
+      input.addEventListener('keydown', event => {
+        if (input.disabled || !['ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp'].includes(event.key)) return;
+        event.preventDefault();
+        const delta = event.key === 'ArrowRight' || event.key === 'ArrowUp' ? 5000 : -5000;
+        input.value = String(+input.value + delta);
+        input.dispatchEvent(new Event('input'));
+        input.dispatchEvent(new Event('change'));
+      });
+      input.addEventListener('input', () => updateTime(input, number));
+      row.append(input, number);
+    }
+    if (!visible) return;
+    seek.set(player.position || 0);
+    updateTime(seek.input, seek.number);
+  };
+  function updateTime(input, number) {
+    const text = fmtTime(+input.value) + ' / ' + fmtTime(+input.max);
+    number.textContent = text;
+    input.setAttribute('aria-valuetext', text);
+  }
+}
+
 function mediaView(box, options, mode, heading) {
   let latest = null;
   const renderSources = mode === 'remote' && options.showSources === true && !options.player
@@ -578,6 +622,7 @@ function mediaView(box, options, mode, heading) {
   const call = (op, value) => current ? deckCommand('media', { id: current.id, op, value }) : Promise.reject(new Error(t('w.noMediaSelected')));
   const controls = h('div', 'deck-toolbar'); box.append(controls);
   let seek = null, shuffle = null, repeat = null, playPause = null;
+  const progress = mode === 'remote' && options.showProgress === true ? remoteProgress(box, controls, call) : null;
   if (mode === 'seek') {
     // Playback keeps advancing after a seek. Only an active drag should hold the thumb in place.
     seek = slider(tp('Playback position'), value => call('seek', value), 100, true);
@@ -595,6 +640,7 @@ function mediaView(box, options, mode, heading) {
     latest = data;
     current = selectedPlayer(data, options);
     renderSources?.(data.media || [], current);
+    progress?.(current);
     if (playPause && playPause.dataset.playing !== String(!!current?.playing)) {
       playPause.dataset.playing = String(!!current?.playing);
       playPause.replaceChildren(icon(current?.playing ? 'pause' : 'play'));
