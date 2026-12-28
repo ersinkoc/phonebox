@@ -693,6 +693,8 @@ function pOverview(s) {
   const space = pct(used, total), full = space != null && space >= FULL;
   // a cluster's CPU is its busiest node's: an average would hide the one that is full
   const busiest = totals.cpu != null ? { cpu: totals.cpu, name: totals.cpuNode } : null, memPct = pct(mem, memTotal);
+  // how many of a cluster's nodes are up; an older agent doesn't count them, and then only a whole list can say it
+  const nodesUp = totals.nodesUp ?? (totals.nodes === nodes.length ? nodes.filter((n) => n.up).length : null);
   const line = (text) => opt(h('span', 'tn-s', text || '\u00a0'), 6);
   const panels = nodes.length < 2 ? [] : nodes.map((n, i) => {
     const share = pct(n.mem, n.memTotal);
@@ -703,6 +705,8 @@ function pOverview(s) {
         n.uptimeSec != null ? opt(h('span', 'tn-meta', t('w.truenas.up', { dur: fmtDur(uptime(n)) })), 30) : null) : null);
   });
   rows.push(h('div', 'tn-dash', state(verdict, nodes.length === 1 ? uptime(nodes[0]) : null),
+    totals.nodes > 1 && nodesUp != null ? blk('tn-meter nodes' + (bad.length ? ' err' : ''), 2, top('network', t('w.truenas.pve.nodes')),
+      h('b', 'tn-v', String(nodesUp), h('small', null, ' / ' + totals.nodes)), opt(pips(nodes.map(nodeTone)), 7)) : null,
     s.guestCount ? blk('tn-meter guests', 1, top('monitor', t('w.truenas.pve.guests')), h('b', 'tn-v', String(s.guestsRunning), h('small', null, ' / ' + s.guestCount)),
       opt(pips(s.guests.map((g) => (g.state === 'STOPPED' ? 'unk' : guestTone(g)))), 7)) : null,
     blk('tn-meter cpu' + (busiest?.cpu >= FULL ? ' warn' : ''), 1, top('cpu', t('w.truenas.cpu')), big(busiest ? busiest.cpu + '%' : '—'),
