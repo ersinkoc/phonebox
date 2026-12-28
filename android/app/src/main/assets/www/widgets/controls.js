@@ -549,12 +549,13 @@ function hold(box, options, power = null) {
 // Keep the ordinary title and controls in place until the selected session's image loads.
 function remoteArtwork(box, title, source) {
   const row = h('div', 'deck-cover-row'), text = h('div', 'deck-cover-text');
-  let key = '', image = null, retryAt = 0;
+  let key = '', image = null, retryAt = 0, delay = 5000;
   const reset = () => {
-    if (image) { image.onload = image.onerror = null; image.remove(); }
+    if (image) { image.onload = image.onerror = null; image.removeAttribute('src'); image.remove(); }
     if (row.parentNode) row.replaceWith(title, source);
     image = null;
     retryAt = 0;
+    delay = 5000;
   };
   const draw = player => {
     const id = player?.artworkId;
@@ -577,7 +578,8 @@ function remoteArtwork(box, title, source) {
       if (image !== img) return;
       img.remove();
       image = null;
-      retryAt = retryAt ? Infinity : performance.now() + 5000;
+      retryAt = performance.now() + delay;
+      delay = Math.min(delay * 2, 60000);
     };
     img.src = API + '/art?remote=' + key;
     box.append(img);

@@ -508,6 +508,33 @@ test('Media remote artwork follows the chosen source and clears when it has no c
   await expect(remote.locator('.deck-toolbar button')).toHaveCount(3);
 });
 
+test('Media remote recovers after two artwork failures on the same track', async ({ page }) => {
+  await page.clock.install();
+  await page.addInitScript(() => {
+    // The demo swaps artwork URLs for a built-in image before network interception.
+    const src = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src');
+    window.coverFailures = 0;
+    Object.defineProperty(HTMLImageElement.prototype, 'src', {
+      ...src,
+      set(url) {
+        if (String(url).includes('/art?remote=') && window.coverFailures < 2) {
+          this.addEventListener('error', () => window.coverFailures++, { once: true });
+          url = 'data:image/png;base64,AA==';
+        }
+        src.set.call(this, url);
+      },
+    });
+  });
+  await show(page, 'media-remote', { showArtwork: true }, { w: 6, h: 4 });
+  await expect.poll(() => page.evaluate(() => window.coverFailures)).toBe(1);
+  await page.clock.fastForward(5100);
+  await expect.poll(() => page.evaluate(() => window.coverFailures)).toBe(2);
+  await expect(page.locator('.deck-track')).toHaveText('Midnight Circuit');
+  await expect(page.locator('.deck-cover-row')).toHaveCount(0);
+  await page.clock.fastForward(10100);
+  await expect(page.locator('.deck-cover-row img')).toBeVisible({ timeout: 10000 });
+});
+
 test('Media remote skips artwork by default, when pinned elsewhere and on compact tiles', async ({ page }) => {
   const requests = [];
   page.on('request', req => { if (req.url().includes('/art?remote=')) requests.push(req.url()); });
