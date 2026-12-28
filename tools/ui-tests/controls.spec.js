@@ -1551,3 +1551,70 @@ test.describe('power buttons under a finger', () => {
     await finger('touchEnd');
   });
 });
+
+test('Media remote playback position is opt-in and seeks the selected player', async ({ page }) => {
+  await show(page, 'media-remote', { player: 'browser' }, { w: 6, h: 3 });
+  const remote = page.locator('.w-media-remote');
+  await expect(remote.locator('.deck-track')).toHaveText('Engineering session');
+  await expect(remote.getByRole('slider')).toHaveCount(0);
+  await page.goto('/settings/#pages');
+  await page.waitForFunction(() => cfg?.pages?.[0]?.id === 'controls');
+  await page.evaluate(() => { selWidget = 0; renderInspector(); });
+  const option = page.locator('#inspector label', { hasText: 'Playback position' }).locator('input');
+  await expect(option).not.toBeChecked();
+  await option.check();
+  await page.locator('#save').click();
+  await expect(page.locator('#toast')).toHaveText(/^Saved/);
+  await page.goto('/panel/');
+  const slider = remote.getByRole('slider', { name: 'Playback position' });
+  await expect(slider).toHaveAttribute('aria-valuetext', '0:10 / 10:00');
+  await slider.press('ArrowRight');
+  await expect.poll(() => page.evaluate(async () =>
+    (await (await fetch('/agent/api/controls/state')).json()).media.find(p => p.id === 'browser').position
+  )).toBe(15000);
+  await slider.click();
+  await expect.poll(() => page.evaluate(async () =>
+    (await (await fetch('/agent/api/controls/state')).json()).media.find(p => p.id === 'browser').position
+  )).toBeGreaterThan(15000);
+});
+
+test('Media remote discards a stale drag and respects read-only and unknown timelines', async ({ page }) => {
+  await show(page, 'media-remote', { showSources: true, showProgress: true }, { w: 6, h: 3 });
+  const remote = page.locator('.w-media-remote');
+  const slider = remote.getByRole('slider');
+  await expect(slider).toBeEnabled();
+  await slider.evaluate(input => {
+    window.oldRange = input;
+    const original = window.fetch;
+    window.seeks = [];
+    window.fetch = async (url, init) => {
+      if (String(url).includes('op=seek')) window.seeks.push(url);
+      const response = await original(url, init);
+      if (!String(url).includes('/controls/state')) return response;
+      const data = await response.json();
+      const player = data.media.find(p => p.id === 'browser');
+      player.canSeek = false;
+      if (window.live) player.duration = 0;
+      return Response.json(data);
+    };
+  });
+  await remote.getByRole('button', { name: 'Browser', exact: true }).click();
+  await expect(slider).toBeDisabled({ timeout: 10000 });
+  await page.evaluate(() => {
+    window.oldRange.dispatchEvent(new Event('change'));
+    window.live = true;
+  });
+  await expect(slider).toHaveCount(0, { timeout: 10000 });
+  expect(await page.evaluate(() => window.seeks)).toEqual([]);
+  await expect(remote.getByRole('button', { name: 'Play or pause' })).toBeEnabled();
+});
+
+test('Media remote progress leaves room for playback buttons on compact tiles', async ({ page }) => {
+  for (const [w, h] of [[2, 2], [5, 2], [6, 3]]) {
+    await show(page, 'media-remote', { showSources: true, showProgress: true }, { w, h });
+    const box = page.locator('.w-media-remote');
+    await expect(box.locator('.deck-track')).toHaveText('Midnight Circuit');
+    await expect(box.locator('.deck-toolbar button').first()).toBeInViewport({ ratio: 1 });
+    expect(await box.evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+  }
+});
