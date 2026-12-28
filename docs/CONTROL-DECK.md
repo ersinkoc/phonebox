@@ -80,6 +80,7 @@ refuses the mute is retried and closed to push-to-talk until the mute lands. The
 (Settings › OBS) but not the OBS widget's control option. A physical webcam is not touched: turning one off on
 Windows takes admin rights or disabling its driver. The phone shows what happened to each part, and says
 **Camera not turned off** when OBS is not connected or did not stop the virtual camera.
+With **Hold to activate** on (off by default), both act only after a short hold, so a stray tap mutes nothing.
 
 The music sleep timer fades matching application sessions over its final thirty seconds, pauses the selected player,
 then restores volume. A manual volume adjustment takes ownership away from the fade. Players without a matching

@@ -13,6 +13,8 @@ async function show(page, options) {
   }, options);
   await page.goto('/panel/');
   await expect(page.locator('body')).not.toHaveClass(/night/);
+  // the demo starts with this microphone muted, which would hide what a press does
+  await page.evaluate(() => fetch('/agent/api/controls/command/device?id=mic&muted=false', { method: 'POST' }));
 }
 
 const muted = (page) => page.evaluate(async () => {
