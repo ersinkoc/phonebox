@@ -235,6 +235,20 @@ public sealed class ScreenControlTests : IDisposable
         holder.CloseNow();
         await holderTask.WaitAsync(TimeSpan.FromSeconds(5));
         Assert.Equal(["mouseDown", "mouseUp"], _calls.Select(c => c.Action));
+
+        // an HTTP fallback press (no socket owner) is still released when that same phone's socket closes,
+        // but never when an unrelated phone's socket closes
+        _calls.Clear();
+        Assert.Equal(200, await Post(store, "holder", "mousedown"));
+        var otherFallback = new FakeSocket([]);
+        otherFallback.CloseNow();
+        await TrackpadHandler.HandleWebSocketAsync(otherFallback, store, null, default, deviceId: "other");
+        Assert.Equal(["mouseDown"], _calls.Select(c => c.Action));
+
+        var holderReconnect = new FakeSocket([]);
+        holderReconnect.CloseNow();
+        await TrackpadHandler.HandleWebSocketAsync(holderReconnect, store, null, default, deviceId: "holder");
+        Assert.Equal(["mouseDown", "mouseUp"], _calls.Select(c => c.Action));
     }
 
     private sealed class FakeSocket(IEnumerable<string> messages) : System.Net.WebSockets.WebSocket

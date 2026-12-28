@@ -98,7 +98,8 @@ public static class TrackpadHandler
                 var display = msg.Delta is { } d && double.IsFinite(d) ? (int)Math.Clamp(Math.Round(d), 0, 64) : 0;
                 if (DisplayLayout.Touched(deviceId, display) is not { } area)
                 {
-                    if (_misplaced.Count > 64 && !_misplaced.ContainsKey(phone)) _misplaced.Clear();
+                    if (_misplaced.Count >= 64 && !_misplaced.ContainsKey(phone))
+                        foreach (var stale in _misplaced.Keys) { if (_misplaced.TryRemove(stale, out _)) break; }
                     _misplaced[phone] = 0;
                     break;
                 }
@@ -107,16 +108,31 @@ public static class TrackpadHandler
                 break;
             }
             case "click":
-                ClearHeld();
-                KeySender.MouseClick();
+                lock (ButtonGate)
+                {
+                    _leftButtonDown = false;
+                    _heldBy = "";
+                    _heldBySocket = null;
+                    KeySender.MouseClick();
+                }
                 break;
             case "mousedown" or "down":
-                lock (ButtonGate) { _leftButtonDown = true; _heldBy = phone; _heldBySocket = socket; }
-                KeySender.MouseDown();
+                lock (ButtonGate)
+                {
+                    KeySender.MouseDown();
+                    _leftButtonDown = true;
+                    _heldBy = phone;
+                    _heldBySocket = socket;
+                }
                 break;
             case "mouseup" or "up":
-                ClearHeld();
-                KeySender.MouseUp();
+                lock (ButtonGate)
+                {
+                    _leftButtonDown = false;
+                    _heldBy = "";
+                    _heldBySocket = null;
+                    KeySender.MouseUp();
+                }
                 break;
             case "rightclick":
                 KeySender.MouseRightClick();
@@ -170,7 +186,6 @@ public static class TrackpadHandler
     private static readonly ConcurrentDictionary<string, byte> _misplaced = new(); // phones whose last moveto was on a picture of displays since changed
 
     private static bool Holds(string? deviceId) { lock (ButtonGate) return _leftButtonDown && _heldBy == (deviceId ?? ""); }
-    private static void ClearHeld() { lock (ButtonGate) { _leftButtonDown = false; _heldBy = ""; _heldBySocket = null; } }
 
     public static async Task HandleWebSocketAsync(WebSocket ws, ConfigStore config, ILogger? log, CancellationToken ct,
         Func<bool>? stillAuthorized = null, CameraRoute route = CameraRoute.Local, string? deviceId = null)
@@ -265,19 +280,17 @@ public static class TrackpadHandler
         finally
         {
             if (onPoke is not null) StateSignal.Changed -= onPoke;
-            var release = false;
             lock (ButtonGate)
             {
-                if (_leftButtonDown && ReferenceEquals(_heldBySocket, ws))
+                var owner = ReferenceEquals(_heldBySocket, ws) || (_heldBySocket is null && _heldBy == (deviceId ?? ""));
+                if (_leftButtonDown && owner)
                 {
                     _leftButtonDown = false;
                     _heldBy = "";
                     _heldBySocket = null;
-                    release = true;
+                    try { KeySender.MouseUp(); } catch { }
                 }
             }
-            if (release)
-                try { KeySender.MouseUp(); } catch { }
             // the last Trackpad closed: Linux's virtual touchpad goes with it (over USB there is no socket; it goes when idle).
             // Counting and closing share one lock, so a socket opening meanwhile waits and its gestures are not cut short
             lock (SocketsGate)
