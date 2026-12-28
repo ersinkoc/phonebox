@@ -493,6 +493,51 @@ test('Playback position follows the player after a seek while the slider still h
   await expect(slider).toBeFocused();
 });
 
+test('inline media sources keep focus, cache icons and fall back to initials', async ({ page }) => {
+  const requests = [];
+  await page.route('**/apps/icon?*', route => {
+    const params = new URL(route.request().url()).searchParams;
+    const id = params.get('id');
+    requests.push([id, params.get('media')]);
+    if (id !== '1111111111111111') return route.fulfill({ status: 404 });
+    return route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><circle cx="8" cy="8" r="8"/></svg>' });
+  });
+  await show(page, 'media-remote', { showSources: true }, { w: 5, h: 3 });
+  const picker = page.locator('.deck-inline-sources');
+  const spotify = picker.getByRole('button', { name: 'Spotify' });
+  const browser = picker.getByRole('button', { name: 'Browser' });
+  await expect(spotify).toHaveText('S');
+  await spotify.focus();
+  await page.evaluate(() => {
+    const original = window.fetch;
+    window.mediaPolls = 0;
+    window.fetch = async (url, init) => {
+      const response = await original(url, init);
+      if (!String(url).includes('/controls/state')) return response;
+      const data = await response.json();
+      window.mediaPolls++;
+      data.media[0].iconId = window.badKey ? '../other' : '1111111111111111';
+      data.media[1].iconId = '2222222222222222';
+      return Response.json(data);
+    };
+  });
+  await expect(spotify.locator('img')).toBeVisible({ timeout: 10000 });
+  await expect(spotify).toBeFocused();
+  await expect.poll(() => page.evaluate(() => window.mediaPolls), { timeout: 10000 }).toBeGreaterThan(1);
+  await expect(browser).toHaveText('B');
+  await browser.click();
+  await expect(browser).toHaveAttribute('aria-pressed', 'true');
+  await page.evaluate(() => { window.badKey = true; });
+  await expect(spotify).toHaveText('S', { timeout: 10000 });
+  // A slow run can cross the 15-second retry boundary for the missing icon.
+  for (const [id, media] of requests) {
+    expect(media).toBe('true');
+    expect(['1111111111111111', '2222222222222222']).toContain(id);
+  }
+  expect(requests.filter(([id]) => id === '1111111111111111')).toHaveLength(1);
+  expect([1, 2]).toContain(requests.filter(([id]) => id === '2222222222222222').length);
+});
+
 test('inline media sources share the existing selection and keep playback state', async ({ page }) => {
   await show(page, 'media-remote', { showSources: true },
     { w: 8, widgets: [{ id: 'sources', type: 'media-sources', x: 8, y: 0, w: 4, h: 6 }] });

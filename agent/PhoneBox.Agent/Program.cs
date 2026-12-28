@@ -2572,9 +2572,9 @@ app.MapGet("/api/apps", (AppCatalog apps) => Results.Json(new
     canOpen = AppCatalog.Supported && apps.OpenAllowed(),
     apps = apps.List().Select(a => new { id = a.Id, name = a.Name }),
 }));
-app.MapGet("/api/apps/icon", async (string id, AppCatalog apps, HttpResponse res, CancellationToken ct) =>
+app.MapGet("/api/apps/icon", async (string id, AppCatalog apps, HttpResponse res, CancellationToken ct, bool media = false) =>
 {
-    if (await apps.IconAsync(id, ct) is not { } png) return Results.NotFound();
+    if (await apps.IconAsync(id, ct, media) is not { } png) return Results.NotFound();
     res.Headers.CacheControl = "private, max-age=86400"; // icons do not change; the phone may keep them
     return Results.File(png, "image/png");
 });

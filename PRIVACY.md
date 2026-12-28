@@ -298,8 +298,8 @@ Last updated: 2026-12-28 (PhoneBox 0.13.6).
   no new host) while an app update is pending, or when the phone first asks for it, checks it against the release's
   SHA256SUMS and hands out only a file that matches.
   For the phone bridge's clipboard sharing (off until you turn it on in the app's Phone bridge screen)
-  it also holds `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_SPECIAL_USE` (a service with a visible notification keeps
-  the connection to your computer), `POST_NOTIFICATIONS` (so that notification can show, asked when you turn the
+  it also holds `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_CONNECTED_DEVICE` (a service with a visible notification keeps
+  the connection to your computer), `CHANGE_NETWORK_STATE` (Android wants it for that kind of service; granted without a prompt, and the app does not use it), `POST_NOTIFICATIONS` (so that notification can show, asked when you turn the
   switch on) and `RECEIVE_BOOT_COMPLETED` (to start that service again after a restart; the receiver is switched off,
   and the app does not start at boot, while the bridge is off). Notification forwarding uses Android's **Notification
   access**, which you grant in Settings. On Samsung phones Android may also ask for **Contacts** so PhoneBox can resolve
