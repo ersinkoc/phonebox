@@ -416,9 +416,11 @@ W.camera = {
       // split long input into whole-code-point chunks that fit both the agent's 1000-char cap and the URL query cap
       const MAX_TYPE_CHARS = 500, MAX_TYPE_QUERY = 2000;
       const typeChunks = (part) => {
+        // strip control characters that Dictation.Raw() discards so no chunk reduces to empty text (HTTP 400)
+        const clean = part.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, '');
         const out = [];
         let chunk = '', encodedLen = 0;
-        for (const ch of part) {
+        for (const ch of clean) {
           const enc = encodeURIComponent(ch);
           if (chunk && (chunk.length + ch.length > MAX_TYPE_CHARS || encodedLen + enc.length > MAX_TYPE_QUERY)) {
             out.push(chunk);

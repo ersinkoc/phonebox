@@ -283,6 +283,12 @@ test('long typed input is split into ordered chunks that fit the agent and query
   const emojiSent = await page.evaluate(() => window.__typed);
   expect(emojiSent.every((q) => encodeURIComponent(q.slice(5)).length <= 2000)).toBe(true);
   expect(emojiSent.map((q) => q.slice(5)).join('')).toBe(emojis);
+
+  // trailing control characters discarded by Dictation.Raw() do not emit an empty chunk that would drop follow-up typing
+  await page.evaluate(() => { window.__typed.length = 0; });
+  await keyboard(view, '  ' + 'a'.repeat(500) + '\t');
+  await keyboard(view, '  b');
+  await expect.poll(() => page.evaluate(() => window.__typed)).toEqual(['text=' + 'a'.repeat(500), 'text=b']);
 });
 
 test('pasting resets the keyboard baseline immediately without wiping text typed while the paste runs', async ({ page }) => {
@@ -292,23 +298,20 @@ test('pasting resets the keyboard baseline immediately without wiping text typed
   await keyboard(view, '  hello');
   await expect.poll(() => page.evaluate(() => window.__typed)).toEqual(['text=hello']);
 
-  // hold the clipboard POST so we can type into the fresh baseline while the paste is still in flight
+  // hold bridge.clipboardText as a deferred promise so we can type while the clipboard read is still pending
   await page.evaluate(() => {
-    window.Android.postClipboard = (key, id, path, text) => {
-      window.__pasted.push({ path, text });
-      window.__finishPaste = () => window.onClipboardPosted(id, 200, '{"ok":true}');
-      return true;
-    };
+    window.Android.clipboardText = () => new Promise((resolve) => { window.__resolveClipboard = resolve; });
   });
   await view.getByRole('button', { name: 'Clipboard' }).click();
   await view.getByRole('button', { name: 'Paste on the computer' }).click();
-  // baseline is cleared right away, before the paste finishes
+  // baseline is cleared right away, before the clipboard read finishes
   await expect(field).toHaveValue('  ');
-  await expect.poll(() => page.evaluate(() => typeof window.__finishPaste)).toBe('function');
+  await expect.poll(() => page.evaluate(() => typeof window.__resolveClipboard)).toBe('function');
 
-  // typing while the paste is in flight stays in the field after the paste finishes
+  // typing while the clipboard read is pending stays in the field and is sent once the paste completes
   await keyboard(view, '  after');
-  await page.evaluate(() => window.__finishPaste());
+  await page.evaluate(() => window.__resolveClipboard('from the phone'));
+  await expect.poll(() => page.evaluate(() => window.__pasted)).toEqual([{ path: '/api/dictate/clipboard?widget=cams%2Fcam', text: 'from the phone' }]);
   await expect.poll(() => page.evaluate(() => window.__typed)).toEqual(['text=hello', 'text=after']);
   await expect(field).toHaveValue('  after');
 });
