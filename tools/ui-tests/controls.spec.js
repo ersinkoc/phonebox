@@ -493,6 +493,34 @@ test('Playback position follows the player after a seek while the slider still h
   await expect(slider).toBeFocused();
 });
 
+test('Media remote artwork follows the chosen source and clears when it has no cover', async ({ page }) => {
+  await show(page, 'media-remote', { showSources: true, showArtwork: true }, { w: 6, h: 4 });
+  const remote = page.locator('.w-media-remote');
+  const cover = remote.locator('.deck-cover-row img');
+  await expect(cover).toBeVisible();
+  await remote.getByRole('button', { name: 'Browser' }).click();
+  await expect(remote.locator('.deck-track')).toHaveText('Engineering session');
+  await expect(cover).toHaveCount(0);
+  await remote.getByRole('button', { name: 'Spotify' }).click();
+  await expect(cover).toBeVisible();
+  await expect(remote.locator('.deck-toolbar button')).toHaveCount(3);
+});
+
+test('Media remote skips artwork by default, when pinned elsewhere and on compact tiles', async ({ page }) => {
+  const requests = [];
+  page.on('request', req => { if (req.url().includes('/art?remote=')) requests.push(req.url()); });
+  for (const [options, w, h, title] of [
+    [{}, 6, 4, 'Midnight Circuit'],
+    [{ showArtwork: true, player: 'browser' }, 6, 4, 'Engineering session'],
+    [{ showArtwork: true }, 2, 2, 'Midnight Circuit'],
+  ]) {
+    await show(page, 'media-remote', options, { w, h });
+    await expect(page.locator('.deck-track')).toHaveText(title);
+    await expect(page.locator('.deck-cover-row')).toHaveCount(0);
+  }
+  expect(requests).toEqual([]);
+});
+
 test('inline media sources keep focus, cache icons and fall back to initials', async ({ page }) => {
   const requests = [];
   await page.route('**/apps/icon?*', route => {

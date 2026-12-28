@@ -506,6 +506,46 @@ function hold(box, options, power = null) {
   };
 }
 
+// Keep the ordinary title and controls in place until the selected session's image loads.
+function remoteArtwork(box, title, source) {
+  const row = h('div', 'deck-cover-row'), text = h('div', 'deck-cover-text');
+  let key = '', image = null, retryAt = 0;
+  const reset = () => {
+    if (image) { image.onload = image.onerror = null; image.remove(); }
+    if (row.parentNode) row.replaceWith(title, source);
+    image = null;
+    retryAt = 0;
+  };
+  const draw = player => {
+    const id = player?.artworkId;
+    const next = typeof id === 'string' && /^[a-f0-9]{32}$/.test(id) &&
+      box.clientWidth >= 180 && box.clientHeight >= 150 ? id : '';
+    if (next !== key) { reset(); key = next; }
+    if (!key || image || performance.now() < retryAt) return;
+    const img = image = new Image();
+    img.alt = '';
+    img.hidden = true;
+    img.onload = () => {
+      if (image !== img) return;
+      img.onload = img.onerror = null;
+      img.hidden = false;
+      title.before(row);
+      text.replaceChildren(title, source);
+      row.replaceChildren(img, text);
+    };
+    img.onerror = () => {
+      if (image !== img) return;
+      img.remove();
+      image = null;
+      retryAt = retryAt ? Infinity : performance.now() + 5000;
+    };
+    img.src = API + '/art?remote=' + key;
+    box.append(img);
+  };
+  draw.stop = reset;
+  return draw;
+}
+
 function inlineMediaSources(heading, choose) {
   const list = h('div', 'deck-inline-sources');
   list.setAttribute('role', 'group');
@@ -574,6 +614,7 @@ function mediaView(box, options, mode, heading) {
     }) : null;
   const title = h('div', 'deck-track'), source = h('div', 'deck-caption'); box.append(title, source);
   const showTitle = wholeTitle(title, box);
+  const artwork = mode === 'remote' && options.showArtwork === true ? remoteArtwork(box, title, source) : null;
   let current = null;
   const call = (op, value) => current ? deckCommand('media', { id: current.id, op, value }) : Promise.reject(new Error(t('w.noMediaSelected')));
   const controls = h('div', 'deck-toolbar'); box.append(controls);
@@ -599,13 +640,14 @@ function mediaView(box, options, mode, heading) {
       playPause.dataset.playing = String(!!current?.playing);
       playPause.replaceChildren(icon(current?.playing ? 'pause' : 'play'));
     }
+    artwork?.(current);
     showTitle(current?.title || t('w.noMediaSelected')); source.textContent = current?.name || tp('Choose a source in Media sources');
     controls.querySelectorAll('button').forEach(b => b.disabled = !current);
     if (seek) { seek.input.max = Math.max(1, current?.duration || 1); seek.set(current?.position || 0); seek.number.textContent = `${Math.floor((current?.position || 0) / 1000)} / ${Math.floor((current?.duration || 0) / 1000)} s`; seek.input.disabled = !current?.canSeek; }
     if (shuffle) { shuffle.disabled = !current?.canShuffle; shuffle.setAttribute('aria-pressed', String(!!current?.shuffle)); }
     if (repeat) { repeat.disabled = !current?.canRepeat; repeat.textContent = tp('Repeat: ') + tp(current?.repeat || 'None'); }
   };
-  render.stop = showTitle.stop;
+  render.stop = () => { artwork?.stop(); showTitle.stop(); };
   return render;
 }
 
