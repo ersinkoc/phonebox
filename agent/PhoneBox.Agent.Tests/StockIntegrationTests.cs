@@ -156,4 +156,138 @@ public sealed class StockIntegrationTests : IDisposable
     }
 
     public void Dispose() => Directory.Delete(_root, recursive: true);
+
+    [Fact]
+    public void StockSourceTencentKeepsTheTencentFeedForUsCodes()
+    {
+        var store = new ConfigStore(Path.Combine(_root, "config.json"));
+        Assert.Null(store.Save("""{"stocks":["usnvda"],"stockSource":"tencent"}"""));
+        using var feed = new QuoteFeed { Body = Quote("usNVDA", "130.10", "NVDA") };
+        using var http = new HttpClient(feed);
+        var stocks = new StockService(store, NullLogger<StockService>.Instance, http);
+        var snap = stocks.Snapshot();
+        Assert.Equal("NVDA", snap.Quotes.Single().Name);
+        // the feed's own name field is the native name — no second request to get it
+        Assert.Equal("NVDA", snap.Quotes.Single().NativeName);
+    }
+
+    [Fact]
+    public void StockSourceAutoKeepsTheTencentFeedForUsCodes()
+    {
+        // auto is the default and keeps today's behaviour: no request to a new service on its own
+        var store = new ConfigStore(Path.Combine(_root, "config.json"));
+        Assert.Null(store.Save("""{"stocks":["usnvda"],"stockSource":"auto"}"""));
+        var asked = new List<string>();
+        using var feed = new QuoteFeed
+        {
+            Reply = uri => { asked.Add(uri.Host); return Quote("usNVDA", "130.10", "NVDA"); }
+        };
+        using var http = new HttpClient(feed);
+        var stocks = new StockService(store, NullLogger<StockService>.Instance, http);
+        var snap = stocks.Snapshot();
+        Assert.Equal("NVDA", snap.Quotes.Single().Name);
+        Assert.DoesNotContain(asked, h => h.Contains("yahoo"));
+    }
+
+    [Fact]
+    public void StockSourceYahooUsesYahooForCoveredCodesAndTencentForTheRest()
+    {
+        var store = new ConfigStore(Path.Combine(_root, "config.json"));
+        Assert.Null(store.Save("""{"stocks":["usnvda","sh600000"],"stockSource":"yahoo"}"""));
+        var asked = new List<string>();
+        using var feed = new QuoteFeed
+        {
+            Reply = uri =>
+            {
+                asked.Add(uri.Host);
+                return uri.Host.Contains("query1.finance.yahoo.com")
+                    ? YahooJson("NVIDIA Corp", 130.1, 128.9)
+                    : Quote("sh600000", "10.00");
+            }
+        };
+        using var http = new HttpClient(feed);
+        var stocks = new StockService(store, NullLogger<StockService>.Instance, http);
+        var snap = stocks.Snapshot();
+        Assert.Contains(asked, h => h.Contains("query1.finance.yahoo.com"));
+        Assert.Equal(2, snap.Quotes.Count);
+        Assert.Equal("NVIDIA Corp", snap.Quotes.First(q => q.Code == "usnvda").Name);
+        // regularMarketTime with gmtoffset gives the row its time
+        Assert.Equal("20250101 00:00:00", snap.Quotes.First(q => q.Code == "usnvda").Time);
+    }
+
+    [Fact]
+    public async Task StockSourceAutoKeepsYahooOutOfTheMinutes()
+    {
+        // the chart follows the setting the same way the quotes do: auto never asks Yahoo
+        var store = new ConfigStore(Path.Combine(_root, "config.json"));
+        Assert.Null(store.Save("""{"stocks":["usnvda"],"stockSource":"auto"}"""));
+        var asked = new List<string>();
+        using var feed = new QuoteFeed { Reply = uri => { asked.Add(uri.Host); return Quote("usNVDA", "130.10", "NVDA"); } };
+        using var http = new HttpClient(feed);
+        var stocks = new StockService(store, NullLogger<StockService>.Instance, http);
+        var result = await stocks.MinutesAsync("usnvda");
+        Assert.NotNull(result);
+        Assert.DoesNotContain(asked, h => h.Contains("yahoo"));
+    }
+
+    [Fact]
+    public void StockSourceAutoAsksTwseOnceForSeveralTaiwanCodes()
+    {
+        // one batched TWSE request, not one per code: a blocked host holds one request, not a minute per code
+        var store = new ConfigStore(Path.Combine(_root, "config.json"));
+        Assert.Null(store.Save("""{"stocks":["tw2330","tw2317"],"stockSource":"auto"}"""));
+        var twse = new List<string>();
+        using var feed = new QuoteFeed
+        {
+            Reply = uri =>
+            {
+                if (uri.Host.Contains("twse")) twse.Add(uri.Query);
+                return """{"msgArray":[{"c":"2330","z":"100","y":"99","n":"TSMC","ex":"tse"},{"c":"2317","z":"50","y":"49","n":"Hon Hai","ex":"tse"}]}""";
+            }
+        };
+        using var http = new HttpClient(feed);
+        var stocks = new StockService(store, NullLogger<StockService>.Instance, http);
+        var snap = stocks.Snapshot();
+        Assert.Single(twse);
+        Assert.Contains("2330", twse[0]);
+        Assert.Contains("2317", twse[0]);
+        // tse_ names the main board, otc_ the OTC market; TWSE takes both in the one request
+        Assert.Contains("tse_2330.tw", twse[0]);
+        Assert.Contains("otc_2330.tw", twse[0]);
+        Assert.Equal(2, snap.Quotes.Count);
+    }
+
+    [Fact]
+    public async Task StockSourceAutoAnswersNoChartForTwCodesWithoutARequest()
+    {
+        // Tencent has no TW minute series: under auto the chart is answered "no chart" without asking
+        var store = new ConfigStore(Path.Combine(_root, "config.json"));
+        Assert.Null(store.Save("""{"stocks":["tw2330"],"stockSource":"auto"}"""));
+        var asked = new List<string>();
+        using var feed = new QuoteFeed { Reply = uri => { asked.Add(uri.Host); return Quote("tw2330", "100"); } };
+        using var http = new HttpClient(feed);
+        var stocks = new StockService(store, NullLogger<StockService>.Instance, http);
+        var result = await stocks.MinutesAsync("tw2330");
+        Assert.Equal("no chart", result.Error);
+        Assert.Null(result.Points);
+        Assert.Empty(asked);
+    }
+
+    [Fact]
+    public void StockSourceNormalizesGarbageToAuto()
+    {
+        var store = new ConfigStore(Path.Combine(_root, "config.json"));
+        Assert.Null(store.Save("""{"stocks":[],"stockSource":"garbage"}"""));
+        Assert.Equal("auto", store.Get().StockSource);
+        Assert.Null(store.Save("""{"stocks":[],"stockSource":"YAHOO"}"""));
+        Assert.Equal("auto", store.Get().StockSource);
+        Assert.Null(store.Save("""{"stocks":[],"stockSource":"yahoo"}"""));
+        Assert.Equal("yahoo", store.Get().StockSource);
+    }
+
+    private static string YahooJson(string shortName, double price, double prev) =>
+        "{\"chart\":{\"result\":[{\"meta\":{\"shortName\":\"" + shortName
+        + "\",\"regularMarketPrice\":" + price.ToString(System.Globalization.CultureInfo.InvariantCulture)
+        + ",\"regularMarketTime\":1735689600,\"gmtoffset\":0"
+        + ",\"chartPreviousClose\":" + prev.ToString(System.Globalization.CultureInfo.InvariantCulture) + "}}]}}";
 }
