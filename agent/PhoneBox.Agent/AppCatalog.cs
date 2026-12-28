@@ -26,6 +26,9 @@ public sealed partial class AppCatalog(ConfigStore config, ILogger<AppCatalog> l
     private Task? _scan;
     private bool _warmRequested;
     private bool _warmStarted;
+    private bool _warming;
+    private bool _warmPending;
+    private readonly SemaphoreSlim _mediaIconSlot = new(1);
     private Dictionary<string, string?> _mediaIcons = [];
     private sealed record IconEntry(byte[]? Png, long At);
     private readonly ConcurrentDictionary<string, IconEntry> _icons = new();
@@ -203,10 +206,28 @@ public sealed partial class AppCatalog(ConfigStore config, ILogger<AppCatalog> l
 
     private void StartWarming()
     {
-        if (_warmStarted || !Supported || !WarmIcons || Interlocked.CompareExchange(ref _warming, 1, 0) != 0) return;
+        if (_warmStarted || !Supported || !WarmIcons) return;
+        if (_warming)
+        {
+            _warmPending = true;
+            return;
+        }
+        _warming = true;
         _warmStarted = true;
         var list = _apps;
-        _ = Task.Run(async () => { try { await WarmIconsAsync(list); } finally { Volatile.Write(ref _warming, 0); } });
+        _ = Task.Run(async () =>
+        {
+            try { await WarmIconsAsync(list); }
+            finally
+            {
+                lock (_lock)
+                {
+                    _warming = false;
+                    if (_warmPending) StartWarming();
+                    _warmPending = false;
+                }
+            }
+        });
     }
 
     internal static IReadOnlyList<AppEntry> WindowsCatalogAfterDiscovery(
@@ -229,8 +250,6 @@ public sealed partial class AppCatalog(ConfigStore config, ILogger<AppCatalog> l
         }
         log.LogWarning("Application discovery failed: {FailureKind}", kind);
     }
-
-    private int _warming;
 
     /// <summary>
     /// Converts the icons one after another in the background, so the phone gets them from the cache: a first
@@ -302,7 +321,7 @@ public sealed partial class AppCatalog(ConfigStore config, ILogger<AppCatalog> l
     /// A 96 px PNG of the app's icon. Successes are kept; a failure is kept for <see cref="FailureRetryMs"/>, then the
     /// next request converts again.
     /// </summary>
-    public async Task<byte[]?> IconAsync(string id, CancellationToken ct)
+    public async Task<byte[]?> IconAsync(string id, CancellationToken ct, bool media = false)
     {
         if (!Supported || Find(id) is not { } app) return null;
         if (TryCached(id, out var cached)) return cached;
@@ -312,19 +331,21 @@ public sealed partial class AppCatalog(ConfigStore config, ILogger<AppCatalog> l
         try
         {
             if (TryCached(id, out cached)) return cached;
-            await _iconSlots.WaitAsync(ct);
+            // Keep slow picker extractions out of the All apps queue, even after a Shell timeout.
+            var slots = media && OperatingSystem.IsWindows() ? _mediaIconSlot : _iconSlots;
+            await slots.WaitAsync(ct);
             try
             {
                 Dictionary<string, string?> linuxIcons;
                 lock (_lock) linuxIcons = _linuxIcons;
                 var defaultConverter = Converter.Method.DeclaringType == typeof(AppCatalog) && Converter.Method.Name == nameof(MakeIcon);
                 var png = OperatingSystem.IsWindows()
-                    ? defaultConverter ? WindowsIcon(app) : Converter(app)
+                    ? defaultConverter ? WindowsIcon(app, media) : Converter(app)
                     : linuxIcons.TryGetValue(id, out var icon) && defaultConverter ? LinuxIcon(icon) : Converter(app);
                 _icons[id] = new IconEntry(png, Environment.TickCount64);
                 return png;
             }
-            finally { _iconSlots.Release(); }
+            finally { slots.Release(); }
         }
         finally { gate.Release(); }
     }

@@ -496,8 +496,9 @@ test('Playback position follows the player after a seek while the slider still h
 test('inline media sources keep focus, cache icons and fall back to initials', async ({ page }) => {
   const requests = [];
   await page.route('**/apps/icon?*', route => {
-    const id = new URL(route.request().url()).searchParams.get('id');
-    requests.push(id);
+    const params = new URL(route.request().url()).searchParams;
+    const id = params.get('id');
+    requests.push([id, params.get('media')]);
     if (id !== '1111111111111111') return route.fulfill({ status: 404 });
     return route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><circle cx="8" cy="8" r="8"/></svg>' });
   });
@@ -528,7 +529,7 @@ test('inline media sources keep focus, cache icons and fall back to initials', a
   await expect(browser).toHaveAttribute('aria-pressed', 'true');
   await page.evaluate(() => { window.badKey = true; });
   await expect(spotify).toHaveText('S', { timeout: 10000 });
-  expect(requests.sort()).toEqual(['1111111111111111', '2222222222222222']);
+  expect(requests.sort()).toEqual([['1111111111111111', 'true'], ['2222222222222222', 'true']]);
 });
 
 test('inline media sources share the existing selection and keep playback state', async ({ page }) => {

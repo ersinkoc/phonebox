@@ -557,7 +557,7 @@ function inlineMediaSources(heading, choose) {
         img.onerror = () => {
           if (entry.image === img) entry.retryAt = performance.now() + 15000;
         };
-        img.src = API + '/apps/icon?id=' + id + '&v=2';
+        img.src = API + '/apps/icon?id=' + id + '&v=2&media=true';
       }
       entry.element.setAttribute('aria-pressed', String(player.id === current?.id));
       return entry.element;

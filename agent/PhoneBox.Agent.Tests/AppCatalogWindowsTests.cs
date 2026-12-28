@@ -23,6 +23,29 @@ public sealed class AppCatalogWindowsTests
         Assert.Null(icons["exe:play.exe"]);
     }
 
+    [Fact]
+    public async Task BusyMediaWorkerDoesNotBlockTheCatalog()
+    {
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var release = new ManualResetEventSlim();
+        var busy = Task.Run(() => StaWorker.Media.Invoke(() =>
+        {
+            started.SetResult();
+            return release.Wait(15_000);
+        }, 20_000));
+        try
+        {
+            await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.Equal(1, StaWorker.Catalog.Invoke(() => 1, 2000));
+            Assert.Throws<TimeoutException>(() => StaWorker.Media.Invoke(() => 2, 50));
+        }
+        finally
+        {
+            release.Set();
+            await busy;
+        }
+    }
+
 #if WINDOWS
     [Fact]
     public async Task MediaPollsShareOneDiscoveryAndDoNotWarmTheWholeCatalog()
@@ -61,16 +84,45 @@ public sealed class AppCatalogWindowsTests
         { WindowsShell = shell, Roots = [] };
         catalog.WithMediaIcons([]);
         await started.Task.WaitAsync(limit);
-        var list = Task.Run(catalog.List);
+        var unblock = Task.Run(async () => { await Task.Delay(100); release.Set(); });
+        Assert.Single(catalog.List());
+        await unblock;
+        Assert.Equal(1, shell.Scans);
+    }
+
+    [Fact]
+    public async Task NewCatalogWarmsAfterPreviousConversionFinishesWithoutAnotherListCall()
+    {
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var warmed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var limit = TimeSpan.FromSeconds(10);
+        using var release = new ManualResetEventSlim();
+        var apps = new List<WindowsShellApp> { new("First", "First!App") };
+        var catalog = new AppCatalog(null!, Microsoft.Extensions.Logging.Abstractions.NullLogger<AppCatalog>.Instance)
+        {
+            WindowsShell = new FakeWindowsAppsShell(apps), Roots = [],
+            Converter = app =>
+            {
+                if (app.Name == "First")
+                {
+                    started.TrySetResult();
+                    release.Wait(limit);
+                }
+                else if (app.Name == "Second") warmed.TrySetResult();
+                return [1];
+            }
+        };
+        Assert.Single(catalog.List());
         try
         {
-            await Task.Delay(100);
-            Assert.False(list.IsCompleted);
-            Assert.Equal(1, shell.Scans);
+            await started.Task.WaitAsync(limit);
+            apps.Add(new("Second", "Second!App"));
+            catalog.Rescan();
+            Assert.Equal(2, catalog.List().Count);
+            Assert.False(warmed.Task.IsCompleted);
         }
         finally { release.Set(); }
-        Assert.Single(await list.WaitAsync(limit));
-        Assert.Equal(1, shell.Scans);
+        await warmed.Task.WaitAsync(limit);
     }
 
     [Fact]
@@ -138,7 +190,7 @@ public sealed class AppCatalogWindowsTests
         using var blocker = new ManualResetEventSlim();
         using var release = new Releases(blocker); // a failed test must not hold the worker for the others
         using var started = new ManualResetEventSlim();
-        var first = Task.Run(() => StaWorker.Invoke(() =>
+        var first = Task.Run(() => StaWorker.Catalog.Invoke(() =>
         {
             started.Set();
             blocker.Wait();
@@ -147,7 +199,7 @@ public sealed class AppCatalogWindowsTests
         Assert.True(started.Wait(20_000));
         Thread.Sleep(80);
         var sw = System.Diagnostics.Stopwatch.StartNew();
-        Assert.Throws<TimeoutException>(() => StaWorker.Invoke(() =>
+        Assert.Throws<TimeoutException>(() => StaWorker.Catalog.Invoke(() =>
         {
             Thread.Sleep(100);
             return 2;
@@ -163,26 +215,26 @@ public sealed class AppCatalogWindowsTests
         using var blocker = new ManualResetEventSlim();
         using var release = new Releases(blocker); // a failed test must not hold the worker for the others
         using var started = new ManualResetEventSlim();
-        var first = Task.Run(() => StaWorker.Invoke(() =>
+        var first = Task.Run(() => StaWorker.Catalog.Invoke(() =>
         {
             started.Set();
             blocker.Wait();
             return null;
         }, 60_000));
         Assert.True(started.Wait(20_000));
-        Assert.Throws<TimeoutException>(() => StaWorker.Invoke(() => 1, 100));
+        Assert.Throws<TimeoutException>(() => StaWorker.Catalog.Invoke(() => 1, 100));
         blocker.Set();
         first.GetAwaiter().GetResult();
 
-        Assert.Throws<TimeoutException>(() => StaWorker.Invoke(() =>
+        Assert.Throws<TimeoutException>(() => StaWorker.Catalog.Invoke(() =>
         {
             Thread.Sleep(3000);
             return 1;
         }, 100));
-        Assert.Throws<TimeoutException>(() => StaWorker.Invoke(() => 1, 100));
+        Assert.Throws<TimeoutException>(() => StaWorker.Catalog.Invoke(() => 1, 100));
         for (var i = 0; i < 100; i++)
         {
-            try { Assert.Equal(2, StaWorker.Invoke(() => 2, 500)); return; }
+            try { Assert.Equal(2, StaWorker.Catalog.Invoke(() => 2, 500)); return; }
             catch (TimeoutException) { Thread.Sleep(10); }
         }
         Assert.Fail("STA gate did not recover");
@@ -191,14 +243,14 @@ public sealed class AppCatalogWindowsTests
     [Fact]
     public void StaWorkerStartupFailureReleasesGateAndRecovers()
     {
-        Assert.Throws<InvalidOperationException>(() => StaWorker.Invoke(() => 1, 100, _ => throw new InvalidOperationException()));
-        Assert.Equal(2, StaWorker.Invoke(() => 2, 20_000));
+        Assert.Throws<InvalidOperationException>(() => StaWorker.Catalog.Invoke(() => 1, 100, _ => throw new InvalidOperationException()));
+        Assert.Equal(2, StaWorker.Catalog.Invoke(() => 2, 20_000));
     }
 
     [Fact]
     public void StaWorkerConcurrentCallersCompleteSuccessfully()
     {
-        var callers = Enumerable.Range(1, 8).Select(i => Task.Run(() => StaWorker.Invoke(() => i, 20_000))).ToArray();
+        var callers = Enumerable.Range(1, 8).Select(i => Task.Run(() => StaWorker.Catalog.Invoke(() => i, 20_000))).ToArray();
         Assert.All(Task.WhenAll(callers).GetAwaiter().GetResult(), value => Assert.InRange((int)value, 1, 8));
     }
 
@@ -208,18 +260,18 @@ public sealed class AppCatalogWindowsTests
         using var blocker = new ManualResetEventSlim();
         using var release = new Releases(blocker); // a failed test must not hold the worker for the others
         using var started = new ManualResetEventSlim();
-        Assert.Throws<TimeoutException>(() => StaWorker.Invoke(() =>
+        Assert.Throws<TimeoutException>(() => StaWorker.Catalog.Invoke(() =>
         {
             started.Set();
             blocker.Wait();
             return null;
         }, 50));
         Assert.True(started.Wait(20_000));
-        Assert.Throws<TimeoutException>(() => StaWorker.Invoke(() => 1, 50));
+        Assert.Throws<TimeoutException>(() => StaWorker.Catalog.Invoke(() => 1, 50));
         blocker.Set();
         for (var i = 0; i < 100; i++)
         {
-            try { Assert.Equal(2, StaWorker.Invoke(() => 2, 500)); return; }
+            try { Assert.Equal(2, StaWorker.Catalog.Invoke(() => 2, 500)); return; }
             catch (TimeoutException) { Thread.Sleep(10); }
         }
         Assert.Fail("STA gate did not recover");
