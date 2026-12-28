@@ -552,7 +552,8 @@ function remoteProgress(box, controls, call) {
     row.hidden = !visible;
     box.classList.toggle('with-progress', visible);
     // A drag started on another track must never seek the newly selected player.
-    const next = visible && JSON.stringify([player.id, player.title, duration, player.canSeek]);
+    // Linux and macOS use the same id ("current") for different applications.
+    const next = visible && JSON.stringify([player.id, player.name, player.title, duration, player.canSeek]);
     if (next !== key) {
       key = next;
       row.replaceChildren();

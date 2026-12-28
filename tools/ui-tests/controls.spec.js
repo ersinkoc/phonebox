@@ -1609,6 +1609,41 @@ test('Media remote discards a stale drag and respects read-only and unknown time
   await expect(remote.getByRole('button', { name: 'Play or pause' })).toBeEnabled();
 });
 
+test('Media remote drops a pending seek when only the portable player name changes', async ({ page }) => {
+  await show(page, 'media-remote', { showProgress: true });
+  const remote = page.locator('.w-media-remote');
+  await page.evaluate(() => {
+    const original = window.fetch;
+    window.appName = 'First player';
+    window.seeks = [];
+    window.fetch = async (url, init) => {
+      if (String(url).includes('op=seek')) window.seeks.push(url);
+      const response = await original(url, init);
+      if (!String(url).includes('/controls/state')) return response;
+      const data = await response.json();
+      data.media = [{ ...data.media[0], id: 'current', name: window.appName }];
+      return Response.json(data);
+    };
+  });
+  const caption = remote.locator('.deck-caption');
+  await expect(caption).toHaveText('First player', { timeout: 10000 });
+  await remote.getByRole('slider').evaluate(input => {
+    window.drag = input;
+    input.dispatchEvent(new PointerEvent('pointerdown'));
+    input.value = '120000';
+    input.dispatchEvent(new Event('input'));
+    window.appName = 'Second player';
+  });
+  await expect(caption).toHaveText('Second player', { timeout: 10000 });
+  expect(await page.evaluate(() => {
+    window.drag.dispatchEvent(new Event('change'));
+    return window.drag.isConnected;
+  })).toBe(false);
+  expect(await page.evaluate(() => window.seeks)).toEqual([]);
+  await remote.getByRole('slider').press('ArrowRight');
+  await expect.poll(() => page.evaluate(() => window.seeks.length)).toBe(1);
+});
+
 test('Media remote progress leaves room for playback buttons on compact tiles', async ({ page }) => {
   for (const [w, h] of [[2, 2], [5, 2], [6, 3]]) {
     await show(page, 'media-remote', { showSources: true, showProgress: true }, { w, h });
