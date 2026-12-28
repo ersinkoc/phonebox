@@ -123,7 +123,7 @@ W.spectrum = {
     let W2 = 0, H2 = 0, dpr = 1, colors = [], raf = 0, last = 0;
 
     const resize = () => {
-      if (!box.isConnected) return ro.disconnect();
+      if (!box.isConnected) return ro?.disconnect();
       dpr = window.devicePixelRatio || 1;
       W2 = Math.max(1, Math.round(wrap.clientWidth * dpr));
       H2 = Math.max(1, Math.round(wrap.clientHeight * dpr));
@@ -131,8 +131,9 @@ W.spectrum = {
       colors = [];
       draw();
     };
-    const ro = new ResizeObserver(resize);
-    ro.observe(wrap);
+    // ResizeObserver needs Safari 13.1; without it the canvas keeps the size it was created with
+    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(resize) : null;
+    ro?.observe(wrap);
 
     const draw = () => {
       if (style === 'album') {

@@ -53,7 +53,11 @@ export function parseLrc(text) {
   for (const raw of String(text || '').split(/\r?\n/)) {
     const lead = raw.match(/^\s*(?:\[\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?\]\s*)+/);
     if (!lead) continue;
-    const stamps = [...lead[0].matchAll(/\[(\d{1,3}):(\d{1,2}(?:[.:]\d{1,3})?)\]/g)];
+    const stamps = [];
+    // matchAll needs Safari 13; the same matches with a plain exec loop
+    const stampsRe = /\[(\d{1,3}):(\d{1,2}(?:[.:]\d{1,3})?)\]/g;
+    let stamp;
+    while ((stamp = stampsRe.exec(lead[0]))) stamps.push(stamp);
     const words = raw.slice(lead[0].length).trim();
     // a line sung twice carries two times: "[00:10.00][01:20.00] chorus"
     for (const m of stamps) lines.push({ ms: Math.round((+m[1] * 60 + parseFloat(m[2].replace(':', '.'))) * 1000), text: words });

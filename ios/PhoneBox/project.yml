@@ -154,6 +154,9 @@ targets:
           fi
           mkdir -p "${resources_dir}/www"
           /usr/bin/rsync -a --delete --exclude '.DS_Store' "${panel_src}/" "${resources_dir}/www/"
+          # The Safari that ships with iOS 12 cannot parse optional chaining and nullish coalescing:
+          # down-level the syntax in the copy this bundle carries (the source stays modern).
+          bash "${SRCROOT}/../../tools/ios-legacy/transpile-panel.sh" "${resources_dir}/www"
 
 schemes:
   PhoneBox:

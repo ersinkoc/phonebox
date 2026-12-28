@@ -892,12 +892,15 @@ export const cssVar = (name) => {
 };
 /** An element's inner size, kept by an observer: asking the element itself between two updates lays the page out each time. */
 const boxes = new WeakMap();
-const boxWatch = new ResizeObserver((entries) => { for (const { target } of entries) boxes.set(target, [target.clientWidth, target.clientHeight]); });
+// ResizeObserver needs Safari 13.1; without it the sizes are read live every time instead of cached.
+const boxWatch = typeof ResizeObserver === 'function'
+  ? new ResizeObserver((entries) => { for (const { target } of entries) boxes.set(target, [target.clientWidth, target.clientHeight]); })
+  : null;
 export function boxOf(el) {
   let box = boxes.get(el);
   if (!box) {
     box = [el.clientWidth, el.clientHeight];
-    if (box[0] && box[1] && el.nodeType === 1) { boxes.set(el, box); boxWatch.observe(el); } // not laid out yet: ask again next time
+    if (boxWatch && box[0] && box[1] && el.nodeType === 1) { boxes.set(el, box); boxWatch.observe(el); } // not laid out yet: ask again next time
   }
   return box;
 }

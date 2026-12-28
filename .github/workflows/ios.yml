@@ -139,6 +139,10 @@ jobs:
       - name: Install XcodeGen
         run: brew install xcodegen
 
+      # The legacy bundle down-levels the panel's syntax for Safari 12 (tools/ios-legacy/transpile-panel.sh)
+      - name: Install esbuild
+        run: npm install -g esbuild
+
       - name: Generate the Xcode project
         working-directory: ios/PhoneBox
         run: xcodegen generate

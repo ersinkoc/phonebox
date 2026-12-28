@@ -122,7 +122,7 @@ const HISTORY = 300_000, GAP = 30_000, SYN_GAP = 120_000; // 60 s wait plus thre
  * again rather than join what it did not see.
  */
 export function addReading(list, reading, gap = GAP) {
-  const last = list.at(-1)?.at;
+  const last = list[list.length - 1]?.at;
   if (last === reading.at) return list;
   if (last != null && (reading.at < last || reading.at - last > gap)) return [reading];
   return [...list.filter((x) => reading.at - x.at <= HISTORY), reading];
@@ -135,12 +135,12 @@ export function addReading(list, reading, gap = GAP) {
 export function spark(past, key, max, cls, gap = GAP) {
   const v = past.filter((x) => x[key] != null);
   if (v.length < 2) return null;
-  const NS = 'http://www.w3.org/2000/svg', peak = max || Math.max(...v.map((x) => x[key])) || 1, now = past.at(-1).at;
+  const NS = 'http://www.w3.org/2000/svg', peak = max || Math.max(...v.map((x) => x[key])) || 1, now = past[past.length - 1].at;
   const pts = v.map((x) => [100 - (now - x.at) / HISTORY * 100, 29 - Math.max(0, Math.min(1, x[key] / peak)) * 27]);
   const runs = [];
-  pts.forEach((p, i) => { if (i && v[i].at - v[i - 1].at <= gap) runs.at(-1).push(p); else runs.push([p]); });
+  pts.forEach((p, i) => { if (i && v[i].at - v[i - 1].at <= gap) runs[runs.length - 1].push(p); else runs.push([p]); });
   const joined = (run) => run.map(([x, y], i) => (i ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1)).join('');
-  const area = (run) => joined(run) + 'L' + run.at(-1)[0].toFixed(1) + ' 30L' + run[0][0].toFixed(1) + ' 30Z';
+  const area = (run) => joined(run) + 'L' + run[run.length - 1][0].toFixed(1) + ' 30L' + run[0][0].toFixed(1) + ' 30Z';
   const svg = document.createElementNS(NS, 'svg');
   svg.setAttribute('viewBox', '0 0 100 30');
   svg.setAttribute('preserveAspectRatio', 'none');
@@ -774,7 +774,7 @@ W.truenas = {
       // a TrueNAS overview's lines move on with each reading, also one with the same figures;
       // a Synology alerts view draws the overview too (its API has no alerts), so its lines move the same way
       const seen = s && (!['pools', 'alerts', 'disks'].includes(o.show) || (s.type === 'synology' && o.show === 'alerts'))
-        ? past.get(s.name)?.at(-1)?.at : null;
+        ? (past.get(s.name) || []).slice(-1)[0]?.at : null;
       const key = JSON.stringify([data, failed, o.show, o.server, seen, Math.floor(Date.now() / 60000)],
         (k, v) => (k === 'at' || k === 'updated' || k === 'uptimeAt' ? undefined : v));
       if (key === lastKey) return;

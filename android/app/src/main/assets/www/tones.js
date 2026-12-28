@@ -37,5 +37,5 @@
     });
     return (tone.notes.length - 1) * tone.step + tone.len;
   }
-  globalThis.PhoneBoxTones = Object.freeze({ names, defaults, pick, play });
+  window.PhoneBoxTones = Object.freeze({ names, defaults, pick, play });
 })();

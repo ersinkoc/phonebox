@@ -676,11 +676,12 @@ W.stocks = {
             });
         }
       };
-      const ro = new ResizeObserver(() => {
+      // ResizeObserver needs Safari 13.1; without it the tiles keep their drawn size
+      const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => {
         for (const tile of tiles) drawTile(tile, tile.q);
-      });
-      ro.observe(grid);
-      return { update: load, destroy() { ro.disconnect(); tiles.length = 0; } };
+      }) : null;
+      ro?.observe(grid);
+      return { update: load, destroy() { ro?.disconnect(); tiles.length = 0; } };
     }
     // ---- list mode ----
     const list = h('div', 'fx-list', h('div', 'empty', t('w.loading')));
@@ -755,12 +756,13 @@ W.stocks = {
         return false;
       }
     });
-    const ro = new ResizeObserver(fitNameColumn);
-    ro.observe(list);
+    // ResizeObserver needs Safari 13.1; without it the name column keeps its width
+    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(fitNameColumn) : null;
+    ro?.observe(list);
     // a live Font change draws the same rows in another font without resizing the list: measure them again
     const refit = () => fitNameColumn();
     window.addEventListener('phonebox-fontstyle', refit);
-    return { update: load, destroy() { ro.disconnect(); measurer.remove(); window.removeEventListener('phonebox-fontstyle', refit); } };
+    return { update: load, destroy() { ro?.disconnect(); measurer.remove(); window.removeEventListener('phonebox-fontstyle', refit); } };
   },
 };
 
