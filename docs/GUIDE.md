@@ -1495,6 +1495,19 @@ packet, it carries no password, so anyone on the same network who knows a MAC ad
 4. Waking from sleep or hibernate works most reliably. Waking from a full shutdown depends on the board, and
    Windows *Fast startup* can interfere: turn it off if a shut-down machine does not wake.
 
+## Share another Android phone’s battery
+
+Connect the second Android phone to the same computer over USB or pair it over Wi-Fi. On that phone,
+long-press the page dots, open **Phone bridge** and turn on **Share this phone’s battery**. This works
+on Windows, macOS and Linux without notification access or clipboard sharing. Leave the switch off
+on phones whose battery you do not want to share.
+
+Other panels connected to the computer can now show the phone by model in **Device batteries**.
+The sending phone keeps its local **This phone** reading. Sharing does not control charging.
+The switch follows the selected computer. Android schedules updates about every 15 minutes even
+when the panel is closed, but can delay them to save power. Turning off the switch asks the
+computer to remove the reading. If the phone cannot reach it, the reading expires after 45 minutes.
+
 ## Phone bridge (macOS)
 
 Share what you copy between the Mac and the phone. It starts with the clipboard.
@@ -1561,7 +1574,7 @@ Share what you copy between the Mac and the phone. It starts with the clipboard.
   so (the log gets one line too, without the text).
 - Needs macOS: on Windows and Linux the card is hidden and the agent answers the phone with 501.
 - **The phone's music in Now playing (Android):** open the page overview (long-press the page dots) and tap **Phone
-  bridge** with a Mac, or **Phone music** on Windows and Linux, then turn on **Show the phone's music in Now
+  bridge** (or **Phone music** with an older Windows or Linux agent), then turn on **Show the phone's music in Now
   playing**. It is off by default and needs the app's **Notification access** (it reads the phone's media sessions, not
   your notifications). The widget then shows what the phone plays while the computer plays nothing, and its buttons
   (previous, play/pause, next, seek, volume) control that app on the phone. The widget's **Source** option picks which

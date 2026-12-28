@@ -4910,16 +4910,16 @@ export function openOverview() {
   renderAodBtn();
   renderGraphicsBtn();
   renderAppVersion();
-  // the phone's own Phone bridge screen (clipboard sharing with a Mac): only inside the Android app, and only when the agent
-  // says it has a bridge (macOS). A Windows or Linux agent, or one from before the bridge, sends no such flag: no button.
+  // Only the full Mac bridge has clipboard and notification switches.
   const ob = $('ovBridge');
   ob.hidden = PREVIEW || !bridge?.openBridge || cfg.bridge?.supported !== true;
   ob.replaceChildren(icon('smartphone', 'm'), t('s.bridge.title'));
-  // the phone's own music setting works locally on Android without a Mac bridge: offer it on Windows, Linux and offline
+  // On Windows/Linux this opens the same native screen without the Mac-only clipboard and notification controls.
   const opm = $('ovPhoneMedia');
   if (opm) {
     opm.hidden = PREVIEW || !bridge?.openPhoneMedia || cfg.bridge?.supported === true;
-    opm.replaceChildren(icon('music-2', 'm'), t('panel.phoneMusic'));
+    const battery = cfg.bridge?.battery === true;
+    opm.replaceChildren(icon(battery ? 'smartphone' : 'music-2', 'm'), t(battery ? 's.bridge.title' : 'panel.phoneMusic'));
   }
   // the computer's address on this Wi-Fi: typed, or searched for (only inside the Android app)
   const oc = $('ovConn');
