@@ -759,7 +759,7 @@ Last updated: 2026-12-28 (PhoneBox 0.13.6).
   notification's picture). The **All apps** switch on the Phone bridge screen (off until you turn it on) sends every app's
   notifications instead of the list, which includes banking, security and other private ones. On a Samsung phone, opening
   the Phone bridge screen while forwarding is on can prompt once for **Contacts**. With permission, PhoneBox can look up the number shown
-  in a Samsung in-call UI notification and use a matching contact name as its title. The app from Google Play never asks: it has no Contacts permission, and the number is shown. Selecting the default dialer also
+  in a Samsung in-call UI notification and use a matching contact name as its title. The app from Google Play never asks: it has no Contacts permission, so a call shows what Android's own notification shows, the number when there is no name. Selecting the default dialer also
   allows Samsung's in-call UI call notifications because that app posts calls for the dialer. Its incoming and outgoing
   calls use the same format, so either can be forwarded. If PhoneBox learns the name later for a Samsung call, it sends
   an update with the title, text, app metadata and icon when available. PhoneBox always excludes its own notifications
