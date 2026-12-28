@@ -70,8 +70,14 @@ internal sealed class PortableDeckNative(
     public bool Brightness(string id, int value) => brightness?.Set(id, value) ?? false;
     public IReadOnlyList<DeckItem> PowerPlans() => [];
     public Task<bool> PlatformAction(string kind, string target, string? argument, int value, CancellationToken ct) => Task.FromResult(false);
-    public Task<IReadOnlyList<DeckMedia>> Media(CancellationToken ct) => Task.FromResult<IReadOnlyList<DeckMedia>>(media.Snapshot() is { } m
-        ? [new("current", m.App, m.Title, m.Playing, m.PosMs, m.DurMs, m.CanSeek, false, false, false, "None")] : []);
+    public Task<IReadOnlyList<DeckMedia>> Media(CancellationToken ct) => ReadMedia(false);
+    public Task<IReadOnlyList<DeckMedia>> MediaWithArtwork(CancellationToken ct) => ReadMedia(true);
+    private Task<IReadOnlyList<DeckMedia>> ReadMedia(bool artwork) => Task.FromResult<IReadOnlyList<DeckMedia>>(media.Snapshot() is { } m
+        ? [new("current", m.App, m.Title, m.Playing, m.PosMs, m.DurMs, m.CanSeek, false, false, false, "None")
+        {
+            Cover = artwork && m.ArtId != 0 && media.Art is { } art && media.Peek()?.ArtId == m.ArtId
+                ? new(m.Artist, m.Album, _ => Task.FromResult<byte[]?>(art.Bytes), m.ArtId) : null
+        }] : []);
     public Task<bool> MediaAction(string id, string action, long value, CancellationToken ct) =>
         id != "current" ? Task.FromResult(false) : action == "pause" ? media.PauseAsync() : media.Control(action, value);
     public Task<bool> PauseCurrentMedia(CancellationToken ct) => media.PauseAsync();

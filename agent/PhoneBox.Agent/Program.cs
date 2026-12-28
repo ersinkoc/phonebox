@@ -2368,10 +2368,16 @@ app.MapPost("/api/phones/{id}/allow", (string id, HttpRequest req, ConfigStore c
     return PhoneAccessResponse(PhoneAccess.SetBlocked(cfg, id, blocked: false, expected, usbLink), cfg);
 });
 
-app.MapGet("/api/art", (int? id, MediaMonitor media, KodiMonitor kodi, SonosMonitor sonos) =>
-    id >= SonosMonitor.FirstArtId ? (sonos.Art(id.Value) is { } cover ? Results.File(cover.Bytes, cover.Mime) : Results.NotFound())
+app.MapGet("/api/art", async (int? id, string? remote, MediaMonitor media, KodiMonitor kodi, SonosMonitor sonos,
+    ControlDeck deck, CancellationToken ct) =>
+{
+    if (remote is not null)
+        return Guid.TryParseExact(remote, "N", out var key) && await deck.RemoteCover(key, ct) is { } image
+            ? Results.File(image.Bytes, image.Mime) : Results.NotFound();
+    return id >= SonosMonitor.FirstArtId ? (sonos.Art(id.Value) is { } cover ? Results.File(cover.Bytes, cover.Mime) : Results.NotFound())
     : id >= KodiMonitor.FirstArtId ? (kodi.Art(id.Value) is { } picture ? Results.File(picture.Bytes, picture.Mime) : Results.NotFound())
-    : media.Art is { } art ? Results.File(art.Bytes, art.Mime) : Results.NotFound());
+    : media.Art is { } art ? Results.File(art.Bytes, art.Mime) : Results.NotFound();
+});
 
 // A Now playing or Synced lyrics widget on screen asks every few seconds: the agent reads the players every second
 // only while one does (on macOS each reading starts nowplaying-cli, #523)

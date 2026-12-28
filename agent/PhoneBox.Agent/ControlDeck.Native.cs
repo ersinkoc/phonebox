@@ -215,7 +215,9 @@ internal sealed partial class WindowsDeckNative(MediaMonitor? mediaMonitor = nul
         finally { Marshal.ReleaseComObject(policy); }
     }
 
-    public async Task<IReadOnlyList<DeckMedia>> Media(CancellationToken ct)
+    public Task<IReadOnlyList<DeckMedia>> Media(CancellationToken ct) => ReadMedia(ct, false);
+    public Task<IReadOnlyList<DeckMedia>> MediaWithArtwork(CancellationToken ct) => ReadMedia(ct, true);
+    private async Task<IReadOnlyList<DeckMedia>> ReadMedia(CancellationToken ct, bool artwork)
     {
         _media ??= await GlobalSystemMediaTransportControlsSessionManager.RequestAsync();
         var currentSession = _media.GetCurrentSession();
@@ -242,12 +244,37 @@ internal sealed partial class WindowsDeckNative(MediaMonitor? mediaMonitor = nul
                 track.PosMs, track.DurMs,
                 info.Controls.IsPlaybackPositionEnabled && !spansSession, info.Controls.IsShuffleEnabled, info.Controls.IsRepeatEnabled,
                 info.IsShuffleActive ?? false, info.AutoRepeatMode?.ToString() ?? "None")
-                { Counts = mediaMonitor?.Counts(session.SourceAppUserModelId) ?? true },
+                {
+                    Counts = mediaMonitor?.Counts(session.SourceAppUserModelId) ?? true,
+                    Cover = artwork ? CoverFor(properties) : null
+                },
                 ReferenceEquals(session, currentSession)));
         }
         // the apps that count first (a remote with no player chosen follows those), then Windows' current one
         return result.OrderByDescending(x => x.Item.Counts).ThenByDescending(x => x.IsCurrent).Select(x => x.Item).ToArray();
     }
+
+    private static DeckCover? CoverFor(GlobalSystemMediaTransportControlsSessionMediaProperties properties)
+    {
+        try
+        {
+            if (properties.Thumbnail is not { } thumb) return null;
+            return new(properties.Artist, properties.AlbumTitle, token => ReadThumbnail(thumb, token));
+        }
+        catch { return null; } // A broken thumbnail must not hide the playback controls.
+    }
+
+    internal static async Task<byte[]?> ReadThumbnail(Windows.Storage.Streams.IRandomAccessStreamReference thumb, CancellationToken token)
+    {
+        using var stream = await thumb.OpenReadAsync().AsTask(token);
+        var size = stream.Size;
+        if (size is 0 or > RemoteCovers.MaxBytes) return null;
+        using var input = stream.AsStreamForRead();
+        var bytes = new byte[(int)size];
+        await input.ReadExactlyAsync(bytes, token);
+        return bytes;
+    }
+
     public async Task<(bool Ok, bool WasPlaying)> MediaActionWithState(string id, string action, long value, CancellationToken ct)
     {
         _media ??= await GlobalSystemMediaTransportControlsSessionManager.RequestAsync();

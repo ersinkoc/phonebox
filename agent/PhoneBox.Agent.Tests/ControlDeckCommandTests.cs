@@ -197,6 +197,51 @@ public sealed class ControlDeckCommandTests
         $$"""{"pages":[{"id":"p","enabled":{{(enabled ? "true" : "false")}},"widgets":{{widgets}}}]}""",
         new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;
 
+    [Fact]
+    public async Task RemoteArtworkRequiresAnEnabledMatchingWidgetAndReadsOnlyOnDemand()
+    {
+        const string pinned = """[{"type":"media-remote","options":{"player":"A","showArtwork":true}}]""";
+        var config = Pages(pinned);
+        var covers = new RemoteCovers();
+        int reads = 0;
+        var a = new DeckMedia("A", "Player", "Song", true, 0, 0, false, false, false, false, "None")
+        {
+            Cover = new("Artist", "Album", _ => { reads++; return Task.FromResult<byte[]?>([255, 216, 255]); })
+        };
+        Assert.Null(covers.Publish([a], Pages(pinned, false))[0].ArtworkId);
+        Assert.Null(covers.Publish([a], Pages("""[{"type":"media-remote"}]"""))[0].ArtworkId);
+        var result = covers.Publish([a, a with { Id = "B" }], config);
+        var id = Guid.ParseExact(result[0].ArtworkId!, "N");
+        Assert.Null(result[1].ArtworkId);
+        Assert.Equal(result[0].ArtworkId, covers.Publish([a with { Position = 45 }], config)[0].ArtworkId);
+        Assert.Null(await covers.Read(id, () => Pages("[]"), default));
+        Assert.Equal(0, reads);
+        Assert.Equal("image/jpeg", (await covers.Read(id, () => config, default))?.Mime);
+        Assert.Equal(1, reads);
+        covers.Publish([a with { Title = "Next" }], config);
+        Assert.Null(await covers.Read(id, () => config, default));
+        Assert.Equal(1, reads);
+    }
+
+    [Fact]
+    public async Task RemoteArtworkDiscardsStaleAndNonImageResponses()
+    {
+        var config = Pages("""[{"type":"media-remote","options":{"showArtwork":true}}]""");
+        var covers = new RemoteCovers();
+        var pending = new TaskCompletionSource<byte[]?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var player = new DeckMedia("A", "Player", "Song", true, 0, 0, false, false, false, false, "None")
+        { Cover = new("", "", _ => pending.Task) };
+        var first = covers.Publish([player], config)[0];
+        var read = covers.Read(Guid.Parse(first.ArtworkId!), () => config, default);
+        // Portable players share the id "current" even when the app changes.
+        var second = covers.Publish([player with { Name = "Another player",
+            Cover = new("", "", _ => Task.FromResult<byte[]?>("<html>"u8.ToArray())) }], config)[0];
+        Assert.NotEqual(first.ArtworkId, second.ArtworkId);
+        pending.SetResult([255, 216, 255]);
+        Assert.Null(await read);
+        Assert.Null(await covers.Read(Guid.Parse(second.ArtworkId!), () => config, default));
+    }
+
     [Theory]
     [InlineData("""[{"type":"equalizer","options":{"control":true}}]""", true, true)]
     [InlineData("""[{"type":"stack","options":{"widgets":[{"type":"equalizer","options":{"control":true}}]}}]""", true, true)]
