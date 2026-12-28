@@ -15,12 +15,17 @@ final class LegacyPanelViewController: UIViewController, WKNavigationDelegate {
     private let battery = PhoneBattery()
     private var nativeBridge: LegacyNativeBridge?
     private var webView: WKWebView?
+    private var resumeObserver: NSObjectProtocol?
 
     init(computer: PairedComputer, computers: [PairedComputer], onSelect: @escaping (String) -> Void) {
         self.computer = computer
         self.computers = computers
         self.onSelect = onSelect
-        self.client = LegacyPanelClient(computer: computer)
+        // Failover: when the computer on screen goes silent for the rule's window, the other paired
+        // computers are asked, and the first that answers rebuilds the panel around itself.
+        self.client = LegacyPanelClient(computer: computer, others: computers.filter { $0.id != computer.id }) { picked in
+            onSelect(picked.id)
+        }
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -31,6 +36,7 @@ final class LegacyPanelViewController: UIViewController, WKNavigationDelegate {
     deinit {
         battery.stop()
         client.invalidate()
+        if let resumeObserver { NotificationCenter.default.removeObserver(resumeObserver) }
     }
 
     override func viewDidLoad() {
@@ -92,6 +98,11 @@ final class LegacyPanelViewController: UIViewController, WKNavigationDelegate {
             guard let self, let bridge else { return }
             bridge.push(method: "battery", value: PhoneBattery.snapshot())
         }
+
+        // iOS suspends the app in the background: failures before and after that are not one outage
+        resumeObserver = NotificationCenter.default.addObserver(
+            forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main
+        ) { [weak client] _ in client?.appResumed() }
 
         let panelURL = URL(string: "\(LegacyPanelSchemeHandler.scheme)://\(LegacyPanelSchemeHandler.host)/www/index.html")!
         webView.load(URLRequest(url: panelURL))
