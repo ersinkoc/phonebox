@@ -114,29 +114,72 @@ public class SessionWindowTests
         Assert.Equal(new Proc(2950, "bash", T - new TimeSpan(0, 12, 30)), procs[4188]);
         Assert.Equal(new Proc(1702, "gnome-terminal-", T - new TimeSpan(1, 2, 3, 4)), procs[2950]);
         Assert.Equal([4210, 4188, 2950, 1702], Parents(4210, procs));
-        // xdotool lists back to front
-        var windows = ParseX11Windows("2950\u001f62914570\u001fclaude — ~/phonebox\u001e2950\u001f62914566\u001fnotes — ~/home\u001e");
+        // xdotool lists back to front; a helper window without a desktop is left out
+        var windows = X11Windows(Fake(out _), [4210, 4188, 2950], () => true)!;
+        Assert.Equal([new(62914566, 2950, "notes\u001e2950\u001f999\u001fother"), new(62914570, 2950, "claude — ~/phonebox")], windows);
         Assert.Equal(62914570, Find(4210, "phonebox", procs, windows)!.Value.Handle);
         Assert.Equal(62914566, Find(4210, "gone", procs, windows)!.Value.Handle); // none names it: the front one
     }
 
-    [Fact]
-    public void TheX11WindowsAreRead()
+    /// <summary>xdotool as on a gnome-terminal: the server (2950) has two windows and a hidden helper window.</summary>
+    private static Func<string[], string?> Fake(out List<string[]> calls)
     {
-        // a title may hold a tab, a line break or even a unit separator of its own; a record that isn't whole is left out;
-        // the list comes back to front and is turned around
-        var windows = ParseX11Windows("10\u001f4194316\u001fa\tb\nc\u001e20\u001f4294967295\u001fx\u001fy\u001e"
-            + "30\u001f\u001fno id\u001e40\u001f-5\u001fnegative\u001e50\u001f99\u001e\u001e");
-        Assert.Equal([new(unchecked((nint)4294967295u), 20, "x\u001fy"), new(4194316, 10, "a\tb\nc")], windows);
+        var asked = calls = [];
+        return args =>
+        {
+            asked.Add(args);
+            return string.Join(' ', args) switch
+            {
+                "search --pid 2950" => "62914570\n62914566\n62914999\n",
+                "get_desktop_for_window 62914570" or "get_desktop_for_window 62914566" => "0\n",
+                "getwindowname 62914570" => "claude — ~/phonebox\n",
+                // a title that looks like more records stays one title
+                "getwindowname 62914566" => "notes\u001e2950\u001f999\u001fother\n",
+                "getwindowname 62914999" => "gnome-terminal-server\n", // the helper window has a name too
+                _ => null, // no window, or no desktop
+            };
+        };
     }
 
     [Fact]
-    public void AWindowTitleNeverReachesTheX11Tools()
+    public void AWindowTitleNeverReachesXdotool()
     {
-        var list = X11ListArgs("/usr/bin/xdotool", [4210, 2950]);
-        Assert.Equal(["-c", "phonebox", "/usr/bin/xdotool", "4210", "2950"], [list[0], .. list[2..]]);
-        Assert.Contains("get_desktop_for_window", list[1]);
-        Assert.Equal(["windowactivate", "62914570"], X11RaiseArgs(new(62914570, 2950, "-e x; rm -rf ~")));
+        var windows = X11Windows(Fake(out var calls), [4210, 2950], () => true)!;
+        Assert.DoesNotContain(windows, w => w.Handle == 999);
+        Assert.All(calls, args => Assert.All(args, a => Assert.Matches("^([a-z_-]+|[0-9]+)$", a)));
+        Assert.Equal(["search", "--pid", "4210"], calls[0]);
+    }
+
+    [Fact]
+    public void AListTheTimeCutShortCountsAsNone() =>
+        Assert.Null(X11Windows(Fake(out _), [2950], () => false));
+
+    [Fact]
+    public void TheWindowIdsOfXdotoolAreRead() =>
+        Assert.Equal([4194316u, 4294967295u], WindowIds("4194316\n\nabc\n-5\n0\n 4294967295 \n4294967296\n"));
+
+    [Fact]
+    public void ARaisedWindowCountsOnlyOnceItIsInFront()
+    {
+        var window = new Window(62914570, 2950, "claude — ~/phonebox");
+        var active = new Queue<string?>(["1\n", "62914566\n", "62914570\n"]);
+        var calls = new List<string>();
+        string? Xdotool(string[] args)
+        {
+            calls.Add(string.Join(' ', args));
+            return args[0] == "getactivewindow" ? active.Dequeue() : "";
+        }
+        // the window manager takes a moment
+        Assert.True(X11Raise(Xdotool, window, () => true));
+        Assert.Equal(["windowactivate 62914570", "getactivewindow", "getactivewindow", "getactivewindow"], calls);
+        // or never brings it: no success once the time is up
+        var looks = 0;
+        Assert.False(X11Raise(args => args[0] == "getactivewindow" ? "1" : "", window, () => ++looks < 3));
+        Assert.Equal(3, looks);
+        // a window that closed in between
+        calls.Clear();
+        Assert.False(X11Raise(args => { calls.Add(args[0]); return null; }, window, () => true));
+        Assert.Equal(["windowactivate"], calls);
     }
 
     [Theory]
