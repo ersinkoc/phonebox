@@ -378,6 +378,21 @@ test('two fingers moving sideways in parallel scroll horizontally instead of zoo
   const scale = await view.locator('img.cam-img').first().evaluate((i) => new DOMMatrix(getComputedStyle(i).transform).a);
   expect(scale).toBe(1);
   expect((await sent(page)).filter((t) => t === 'hscroll').length).toBeGreaterThan(0);
+
+  // if a third finger replaces one of the original pair before moving, parallel motion still scrolls instead of zooming
+  await page.evaluate(() => { window.__pad.length = 0; });
+  const swapSteps = [
+    ['pointerdown', 1, 300, 150],
+    ['pointerdown', 2, 400, 150],
+    ['pointerdown', 3, 500, 150],
+    ['pointerup', 2, 400, 150],
+  ];
+  for (let dy = 10; dy <= 80; dy += 10) swapSteps.push(['pointermove', 1, 300, 150 + dy], ['pointermove', 3, 500, 150 + dy]);
+  swapSteps.push(['pointerup', 1, 300, 230], ['pointerup', 3, 500, 230]);
+  await touch(view, swapSteps);
+  const scaleAfterSwap = await view.locator('img.cam-img').first().evaluate((i) => new DOMMatrix(getComputedStyle(i).transform).a);
+  expect(scaleAfterSwap).toBe(1);
+  expect((await sent(page)).filter((t) => t === 'scroll').length).toBeGreaterThan(0);
 });
 
 test('a second finger on a joystick button neither re-presses nor releases the first finger\'s hold', async ({ page }) => {

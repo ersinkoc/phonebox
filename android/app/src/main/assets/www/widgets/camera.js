@@ -870,6 +870,13 @@ W.camera = {
       const lift = (e) => {
         if (!fingers.delete(e.pointerId)) return;
         if (e.type === 'pointercancel') cancelled = true;
+        if (pair && fingers.size === 2 && !gesture) {
+          // a third finger replaced one of the original pair: rebase distance so parallel motion stays a scroll
+          const [a, b] = [...fingers.values()];
+          startDist = Math.hypot(a.x - b.x, a.y - b.y);
+          shift = { x: 0, y: 0 };
+          flicks.length = 0;
+        }
         if (pair && gesture === 'scroll' && fingers.size === 1) { gesture = 'done'; if (!cancelled) fling(axis); }
         if (fingers.size > 0) return;
         stopHold();
