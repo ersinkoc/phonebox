@@ -8,12 +8,18 @@ import PhoneBoxKit
 // reach the page.
 final class LegacyPanelViewController: UIViewController, WKNavigationDelegate {
     private let computer: PairedComputer
+    private let computers: [PairedComputer]
+    private let onSelect: (String) -> Void
     private let client: LegacyPanelClient
     private let bridgeKey = UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
+    private let battery = PhoneBattery()
+    private var nativeBridge: LegacyNativeBridge?
     private var webView: WKWebView?
 
-    init(computer: PairedComputer) {
+    init(computer: PairedComputer, computers: [PairedComputer], onSelect: @escaping (String) -> Void) {
         self.computer = computer
+        self.computers = computers
+        self.onSelect = onSelect
         self.client = LegacyPanelClient(computer: computer)
         super.init(nibName: nil, bundle: nil)
     }
@@ -23,6 +29,7 @@ final class LegacyPanelViewController: UIViewController, WKNavigationDelegate {
     }
 
     deinit {
+        battery.stop()
         client.invalidate()
     }
 
@@ -38,9 +45,9 @@ final class LegacyPanelViewController: UIViewController, WKNavigationDelegate {
 
         let controller = configuration.userContentController
         // The shim reads the bridge state and key at document start, before the panel's own scripts.
-        let pcs: [[String: Any]] = [["id": computer.id, "name": computer.name, "active": true]]
-        let state = (try? JSONSerialization.data(withJSONObject: ["pcs": pcs, "version": DeviceIdentity.appVersion, "is24Hour": Self.is24HourClock]))
-            .flatMap { String(data: $0, encoding: .utf8) } ?? "{\"pcs\":[],\"version\":\"\",\"is24Hour\":true}"
+        let paired = computers.map { ["id": $0.id, "name": $0.name, "active": $0.id == computer.id] as [String: Any] }
+        let state = (try? JSONSerialization.data(withJSONObject: ["pcs": paired, "version": DeviceIdentity.appVersion, "is24Hour": Self.is24HourClock, "battery": PhoneBattery.snapshot()]))
+            .flatMap { String(data: $0, encoding: .utf8) } ?? "{\"pcs\":[],\"version\":\"\",\"is24Hour\":true,\"battery\":{}}"
         let quotedKey = bridgeKey.replacingOccurrences(of: "'", with: "")
         controller.addUserScript(WKUserScript(
             source: "window.__phoneboxBridgeState = \(state); window.__phoneboxBridgeKey = '\(quotedKey)'; window.__phoneboxIOS = true;",
@@ -56,6 +63,12 @@ final class LegacyPanelViewController: UIViewController, WKNavigationDelegate {
         // The iOS 12 API: the plain handler, because the content-world and WithReply ones need iOS 14.
         controller.add(proxyHandler, name: LegacyPanelProxyHandler.messageName)
 
+        let bridge = LegacyNativeBridge(bridgeKey: bridgeKey, computers: computers) { [weak self] id in
+            self?.onSelect(id)
+        }
+        controller.add(bridge, name: LegacyNativeBridge.messageName)
+        nativeBridge = bridge
+
         let webView = WKWebView(frame: view.bounds, configuration: configuration)
         webView.navigationDelegate = self
         webView.isOpaque = false
@@ -70,7 +83,15 @@ final class LegacyPanelViewController: UIViewController, WKNavigationDelegate {
             webView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
         ])
         proxyHandler.webView = webView
+        bridge.webView = webView
         self.webView = webView
+
+        // The phone's own battery, kept current the way the modern build keeps it: the shim's
+        // Android.battery() answers from the pushed state, so every change pushes it again.
+        battery.start { [weak self, weak bridge] in
+            guard let self, let bridge else { return }
+            bridge.push(method: "battery", value: PhoneBattery.snapshot())
+        }
 
         let panelURL = URL(string: "\(LegacyPanelSchemeHandler.scheme)://\(LegacyPanelSchemeHandler.host)/www/index.html")!
         webView.load(URLRequest(url: panelURL))

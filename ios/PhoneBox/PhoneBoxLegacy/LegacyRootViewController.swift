@@ -1,11 +1,14 @@
 import UIKit
 import PhoneBoxKit
 
-// One screen at a time: the pairing form while nothing is paired, the paired computer once a token is
-// saved. The token itself stays in the Keychain (the same KeychainStore the SwiftUI build uses); this
-// screen only ever shows its name and the panel it hosts.
+// One screen at a time: the pairing form while nothing is paired, the paired computers once a token is
+// saved. The tokens stay in the Keychain (the same KeychainStore the SwiftUI build uses). With several
+// computers the panel's own switcher picks among them (selectPc), and this screen rebuilds the panel
+// around the picked one; the bar always names the active computer.
 final class LegacyRootViewController: UIViewController {
     private let keychain = KeychainStore()
+    private var computers: [PairedComputer] = []
+    private var activeID: String?
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -19,10 +22,13 @@ final class LegacyRootViewController: UIViewController {
     }
 
     private func showCurrent() {
-        if let computer = keychain.load().first {
-            showPaired(computer)
-        } else {
+        computers = keychain.load()
+        if computers.isEmpty {
+            activeID = nil
             showPair(with: nil)
+        } else {
+            if let activeID, computers.contains(where: { $0.id == activeID }) {} else { activeID = computers.first?.id }
+            showPaired()
         }
     }
 
@@ -43,17 +49,18 @@ final class LegacyRootViewController: UIViewController {
         pair.didMove(toParent: self)
     }
 
-    private func showPaired(_ computer: PairedComputer) {
+    private func showPaired() {
         resetView()
+        guard let active = computers.first(where: { $0.id == activeID }) ?? computers.first else { return }
 
-        // A slim bar over the panel: the computer's name and the way out. The panel itself is the web
-        // app in a WKWebView, served from the bundle and bridged to the agent natively.
+        // A slim bar over the panel: the active computer's name and the way out. The panel itself is the
+        // web app in a WKWebView, served from the bundle and bridged to the agent natively.
         let bar = UIView()
         bar.translatesAutoresizingMaskIntoConstraints = false
         bar.backgroundColor = .white
 
         let name = UILabel()
-        name.text = computer.name
+        name.text = active.name
         name.font = .systemFont(ofSize: 15, weight: .semibold)
         name.textColor = .black
 
@@ -75,7 +82,9 @@ final class LegacyRootViewController: UIViewController {
             unpair.centerYAnchor.constraint(equalTo: bar.centerYAnchor),
         ])
 
-        let panel = LegacyPanelViewController(computer: computer)
+        let panel = LegacyPanelViewController(computer: active, computers: computers) { [weak self] id in
+            self?.select(id)
+        }
         panel.view.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(panel.view)
         NSLayoutConstraint.activate([
@@ -86,6 +95,13 @@ final class LegacyRootViewController: UIViewController {
         ])
         addChild(panel)
         panel.didMove(toParent: self)
+    }
+
+    /// The panel's computer switcher picked another paired computer: rebuild the panel around it.
+    private func select(_ id: String) {
+        guard id != activeID, computers.contains(where: { $0.id == id }) else { return }
+        activeID = id
+        showCurrent()
     }
 
     @objc private func unpairTap() {

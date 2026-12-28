@@ -100,6 +100,9 @@ targets:
       - path: PhoneBox/Storage/KeychainStore.swift
       - path: PhoneBox/Model/PairedComputer.swift
       - path: PhoneBox/Networking/DeviceIdentity.swift
+      # The bridge methods and the phone's own battery are plain UIKit/Foundation on iOS 12 as well
+      - path: PhoneBox/Panel/PanelBridgeMethods.swift
+      - path: PhoneBox/Panel/PhoneBattery.swift
     dependencies:
       - package: PhoneBoxKit
         product: PhoneBoxKit
