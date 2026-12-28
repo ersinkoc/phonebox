@@ -3,11 +3,17 @@ package net.oxog.phonebox.deskpanel
 import android.content.Context
 
 /**
- * The phone's own bridge switches ("Phone bridge" screen). A feature runs only when this switch and the one on the
- * computer (Settings › Phone bridge) are both on; the computer's switch is enforced by the agent.
+ * The phone's own bridge switches ("Phone bridge" screen). Clipboard and notifications also need
+ * their computer-side switches. Battery reporting is controlled on the sending phone.
  */
 object BridgePrefs {
     private fun prefs(context: Context) = context.getSharedPreferences("bridge", Context.MODE_PRIVATE)
+
+    fun batteryEnabled(context: Context): Boolean = prefs(context).getBoolean("battery", false)
+
+    fun setBatteryEnabled(context: Context, on: Boolean) {
+        prefs(context).edit().putBoolean("battery", on).apply()
+    }
 
     fun clipboardEnabled(context: Context): Boolean = prefs(context).getBoolean("clipboard", false)
 

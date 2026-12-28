@@ -478,6 +478,13 @@ class AgentLink(private val context: Context, private val onConnectedRouteChange
         val method = if (body == null) "GET" else "POST"
         val path = if (body == null) "/api/config" else "/api/bridge/notification"
         val contentType = if (body == null) null else "application/json"
+        return requestBridge(target, method, path, body, contentType)
+    }
+
+    internal fun reportBattery(body: String) =
+        requestBridge(notificationTarget(), "POST", "/api/bridge/battery", body.toByteArray(Charsets.UTF_8), "application/json")
+
+    private fun requestBridge(target: NotificationTarget, method: String, path: String, body: ByteArray?, contentType: String?): Reply {
         val wired = target.usbPin?.let { usb(method, path, 4000, body, contentType, pin = it) }
         if (wired != null) return wired
         val wireless = target.paired?.let { wifi(method, path, 4000, body, contentType, target = it) }
