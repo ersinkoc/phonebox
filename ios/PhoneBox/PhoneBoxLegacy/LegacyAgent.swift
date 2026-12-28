@@ -16,11 +16,12 @@ enum LegacyClaimError: Error {
 
 final class LegacyAgent: NSObject {
     func claim(_ link: PairLink, completion: @escaping (Result<PairedComputer, Error>) -> Void) {
-        var failure = LegacyClaimError.unreachable(link.computerName)
-        claimNext(link, index: 0, failure: &failure, completion: completion)
+        claimNext(link, index: 0, failure: LegacyClaimError.unreachable(link.computerName), completion: completion)
     }
 
-    private func claimNext(_ link: PairLink, index: Int, failure: inout LegacyClaimError, completion: @escaping (Result<PairedComputer, Error>) -> Void) {
+    // The failure travels by value, not inout: the data-task closure below is escaping, and an escaping
+    // closure may not capture an inout parameter. Each retry carries the failure it just learned.
+    private func claimNext(_ link: PairLink, index: Int, failure: LegacyClaimError, completion: @escaping (Result<PairedComputer, Error>) -> Void) {
         guard index < link.hosts.count, let url = URL(string: "https://\(link.hosts[index]):\(link.port)/api/pair/claim") else {
             completion(.failure(failure))
             return
@@ -43,8 +44,7 @@ final class LegacyAgent: NSObject {
                     return
                 }
                 if http.statusCode != 200 {
-                    failure = LegacyClaimError.badAnswer(link.computerName, http.statusCode)
-                    self.claimNext(link, index: index + 1, failure: &failure, completion: completion)
+                    self.claimNext(link, index: index + 1, failure: LegacyClaimError.badAnswer(link.computerName, http.statusCode), completion: completion)
                     return
                 }
             }
@@ -59,8 +59,7 @@ final class LegacyAgent: NSObject {
                 case .secureConnectionFailed:
                     completion(.failure(LegacyClaimError.wrongCertificate(link.computerName)))
                 default:
-                    failure = LegacyClaimError.unreachable(link.computerName)
-                    self.claimNext(link, index: index + 1, failure: &failure, completion: completion)
+                    self.claimNext(link, index: index + 1, failure: LegacyClaimError.unreachable(link.computerName), completion: completion)
                 }
                 return
             }
