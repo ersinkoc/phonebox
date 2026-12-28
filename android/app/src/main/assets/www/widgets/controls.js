@@ -2301,7 +2301,7 @@ W.trackpad = {
 // Where a platform has no command-line switch (XFCE, Windows, macOS) the status says so instead of the
 // button failing silently; the state is polled so a change made on the computer itself shows up here.
 W.dnd = {
-  needs: [],
+  needs: ['tick'],
   create(box, { o }) {
     box.classList.add('control-deck');
     const status = h('div', 'dnd-status', ' ');
