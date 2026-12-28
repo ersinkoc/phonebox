@@ -445,11 +445,20 @@ test('browser screen video pauses reading when its queue hits the byte cap and r
         this.dispatchEvent(new Event('updateend'));
       }
     }
+    let sourceOpenDone = null;
     class FakeMediaSource extends EventTarget {
       static isTypeSupported() { return true; }
       constructor() {
         super();
-        setTimeout(() => this.dispatchEvent(new Event('sourceopen')), 0);
+        this._openHandlers = [];
+        setTimeout(() => {
+          const ev = new Event('sourceopen');
+          sourceOpenDone = Promise.all(this._openHandlers.map((fn) => fn(ev)));
+        }, 0);
+      }
+      addEventListener(type, fn, opts) {
+        if (type === 'sourceopen') this._openHandlers.push(fn);
+        else super.addEventListener(type, fn, opts);
       }
       addSourceBuffer() { sb = new FakeSourceBuffer(); return sb; }
     }
@@ -490,10 +499,14 @@ test('browser screen video pauses reading when its queue hits the byte cap and r
       await new Promise((r) => setTimeout(r, 60));
       const pullsAfterDrain = pulls;
 
-      // stopping while paused releases the wait and finishes cleanly
+      // stopping while paused releases the wait and settles the sourceopen read loop
+      let loopSettled = false;
       ctl.stop();
-      await new Promise((r) => setTimeout(r, 30));
-      return { pullsWhileBlocked, appendedWhileBlocked, pullsAfterDrain, ended };
+      await Promise.race([
+        sourceOpenDone.then(() => { loopSettled = true; }),
+        new Promise((r) => setTimeout(r, 200)),
+      ]);
+      return { pullsWhileBlocked, appendedWhileBlocked, pullsAfterDrain, ended, loopSettled };
     } finally {
       window.MediaSource = realMS;
       window.fetch = realFetch;
@@ -507,4 +520,5 @@ test('browser screen video pauses reading when its queue hits the byte cap and r
   expect(result.pullsAfterDrain).toBeGreaterThan(result.pullsWhileBlocked);
   expect(result.pullsAfterDrain).toBeLessThan(50);
   expect(result.ended).toBe(true);
+  expect(result.loopSettled).toBe(true);
 });

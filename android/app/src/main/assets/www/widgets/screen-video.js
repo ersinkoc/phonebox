@@ -113,7 +113,8 @@ function codecOf(bytes) {
 
 // onLive(width, height): the first frame shows; onEnd(wasLive): the stream is over, for whatever reason;
 // onStats({ fps, skipped, kbps, decodeMs, lagMs }) every second
-export function screenVideo(url, headers, video, { onLive, onEnd, onStats, maxQueueBytes = 4 << 20 }) {
+export function screenVideo(url, headers, video, { onLive, onEnd, onStats, maxQueueBytes: cap = 4 << 20 }) {
+  const maxQueueBytes = Number.isFinite(cap) && cap > 0 ? cap : 4 << 20;
   const ctl = new AbortController();
   const source = new MediaSource();
   const src = URL.createObjectURL(source);
