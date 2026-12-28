@@ -27,11 +27,12 @@ public sealed class AppCatalogWindowsTests
     [Fact]
     public async Task MediaPollsShareOneDiscoveryAndDoNotWarmTheWholeCatalog()
     {
-        var shell = new FakeWindowsAppsShell([new("Player", "Player!App"), new("Other", "Other!App")]);
+        var shell = new FakeWindowsAppsShell([new("Player", "Player!App"), new("play", @"C:\A\play.exe"),
+            new("Other", @"C:\B\play.exe")]);
         var catalog = new AppCatalog(null!, Microsoft.Extensions.Logging.Abstractions.NullLogger<AppCatalog>.Instance)
         { WindowsShell = shell, Roots = [] };
         DeckMedia[] players = [new("Player!App", "Music", "Track", true, 0, 1000, true, false, false, false, "None"),
-            new("unknown", "Unknown", "", false, 0, 0, false, false, false, false, "None")];
+            new("play.exe", "play", "", false, 0, 0, false, false, false, false, "None")];
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
         while (catalog.WithMediaIcons(players)[0].IconId is null) await Task.Delay(10, timeout.Token);
         var icons = catalog.WithMediaIcons(players);
@@ -39,6 +40,37 @@ public sealed class AppCatalogWindowsTests
         Assert.Null(icons[1].IconId);
         Assert.Equal(1, shell.Scans);
         Assert.Equal(0, shell.IconCalls);
+        await catalog.IconAsync(icons[0].IconId!, timeout.Token);
+        Assert.Equal(1, shell.IconCalls);
+        Assert.Equal(3, catalog.List().Count);
+        while (shell.IconCalls < 3) await Task.Delay(10, timeout.Token);
+        Assert.Equal(1, shell.Scans);
+    }
+
+    [Fact]
+    public async Task ColdAppListJoinsPendingMediaDiscovery()
+    {
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var release = new ManualResetEventSlim();
+        var limit = TimeSpan.FromSeconds(10);
+        var shell = new FakeWindowsAppsShell([new("Player", "Player!App")])
+        {
+            OnScan = () => { started.TrySetResult(); release.Wait(limit); }
+        };
+        var catalog = new AppCatalog(null!, Microsoft.Extensions.Logging.Abstractions.NullLogger<AppCatalog>.Instance)
+        { WindowsShell = shell, Roots = [] };
+        catalog.WithMediaIcons([]);
+        await started.Task.WaitAsync(limit);
+        var list = Task.Run(catalog.List);
+        try
+        {
+            await Task.Delay(100);
+            Assert.False(list.IsCompleted);
+            Assert.Equal(1, shell.Scans);
+        }
+        finally { release.Set(); }
+        Assert.Single(await list.WaitAsync(limit));
+        Assert.Equal(1, shell.Scans);
     }
 
     [Fact]
@@ -406,13 +438,21 @@ public sealed class AppCatalogWindowsTests
         internal List<string> Launched { get; } = [];
 
         internal bool Fails { get; set; }
-        internal int Scans { get; private set; }
-        public IReadOnlyList<WindowsShellApp> Discover() { Scans++; return Fails ? throw new TimeoutException() : Apps; }
+        internal Action? OnScan { get; init; }
+        private int _scans;
+        internal int Scans => Volatile.Read(ref _scans);
+        public IReadOnlyList<WindowsShellApp> Discover()
+        {
+            Interlocked.Increment(ref _scans);
+            OnScan?.Invoke();
+            return Fails ? throw new TimeoutException() : Apps;
+        }
         internal Exception? IconFailure { get; init; }
-        internal int IconCalls { get; private set; }
+        private int _iconCalls;
+        internal int IconCalls => Volatile.Read(ref _iconCalls);
         public byte[]? Icon(string appUserModelId)
         {
-            IconCalls++;
+            Interlocked.Increment(ref _iconCalls);
             if (IconFailure is not null) throw IconFailure;
             return null;
         }

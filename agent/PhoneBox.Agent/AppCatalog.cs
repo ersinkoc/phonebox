@@ -23,7 +23,9 @@ public sealed partial class AppCatalog(ConfigStore config, ILogger<AppCatalog> l
     private IReadOnlyList<AppEntry> _apps = [];
     private Dictionary<string, AppEntry> _byId = [];
     private long _scannedAt = long.MinValue / 2;
-    private int _scanning;
+    private Task? _scan;
+    private bool _warmRequested;
+    private bool _warmStarted;
     private Dictionary<string, string?> _mediaIcons = [];
     private sealed record IconEntry(byte[]? Png, long At);
     private readonly ConcurrentDictionary<string, IconEntry> _icons = new();
@@ -58,23 +60,50 @@ public sealed partial class AppCatalog(ConfigStore config, ILogger<AppCatalog> l
     /// <summary>The installed apps by name. The first call scans; later calls return the last scan and rescan in the background.</summary>
     public IReadOnlyList<AppEntry> List()
     {
-        bool first;
-        lock (_lock) first = _byId.Count == 0 && _scannedAt < 0;
-        if (first) { Rescan(); return _apps; }
-        RefreshIfStale(warm: true);
-        return _apps;
+        EnsureCatalog(warm: true);
+        lock (_lock) return _apps;
     }
 
+    private void EnsureCatalog(bool warm)
+    {
+        Task? first;
+        lock (_lock)
+        {
+            RefreshIfStale(warm);
+            first = _scannedAt < 0 ? _scan : null;
+        }
+        // Only cold catalog reads wait. Media polls can still return initials during discovery.
+        first?.GetAwaiter().GetResult();
+    }
+
+    // Called under _lock. All apps can request warming even if a media poll started discovery.
     private void RefreshIfStale(bool warm)
     {
-        if (Environment.TickCount64 - Volatile.Read(ref _scannedAt) > RescanMs && Interlocked.CompareExchange(ref _scanning, 1, 0) == 0)
-            _ = Task.Run(() => { try { Rescan(warm); } finally { Volatile.Write(ref _scanning, 0); } });
+        if (Environment.TickCount64 - _scannedAt <= RescanMs)
+        {
+            if (warm) StartWarming();
+            return;
+        }
+        _warmRequested |= warm;
+        _scan ??= Task.Run(() =>
+        {
+            try { Rescan(); }
+            finally
+            {
+                lock (_lock)
+                {
+                    _scan = null;
+                    if (_warmRequested) StartWarming();
+                    _warmRequested = false;
+                }
+            }
+        });
     }
 
     public AppEntry? Find(string id)
     {
         if (string.IsNullOrEmpty(id)) return null;
-        List();
+        EnsureCatalog(warm: false);
         lock (_lock) return _byId.GetValueOrDefault(id);
     }
 
@@ -85,13 +114,16 @@ public sealed partial class AppCatalog(ConfigStore config, ILogger<AppCatalog> l
     // shared catalog loads. Only the visible buttons will request images from /api/apps/icon.
     internal IReadOnlyList<DeckMedia> WithMediaIcons(IReadOnlyList<DeckMedia> media)
     {
-        RefreshIfStale(warm: false);
         Dictionary<string, string?> icons;
-        lock (_lock) icons = _mediaIcons;
+        lock (_lock)
+        {
+            RefreshIfStale(warm: false);
+            icons = _mediaIcons;
+        }
         if (icons.Count == 0) return media;
         return media.Select(player => player with { IconId = icons.GetValueOrDefault("id:" + player.Id)
-            ?? icons.GetValueOrDefault("exe:" + player.Id)
-            ?? icons.GetValueOrDefault("name:" + player.Name) }).ToArray();
+            ?? (icons.TryGetValue("exe:" + player.Id, out var match)
+                ? match : icons.GetValueOrDefault("name:" + player.Name)) }).ToArray();
     }
 
     internal static Dictionary<string, string?> MediaIconIndex(IEnumerable<AppEntry> apps)
@@ -112,7 +144,7 @@ public sealed partial class AppCatalog(ConfigStore config, ILogger<AppCatalog> l
         return icons;
     }
 
-    internal void Rescan(bool warm = true)
+    internal void Rescan()
     {
         var found = new Dictionary<string, AppEntry>(StringComparer.Ordinal);
         var icons = new Dictionary<string, string?>(StringComparer.Ordinal);
@@ -161,13 +193,20 @@ public sealed partial class AppCatalog(ConfigStore config, ILogger<AppCatalog> l
                 return;
             }
             _apps = list;
+            _warmStarted = false;
             _mediaIcons = mediaIcons;
             _byId = found;
             _linuxIcons = icons;
             _scannedAt = Environment.TickCount64;
         }
-        if (warm && Supported && WarmIcons && Interlocked.CompareExchange(ref _warming, 1, 0) == 0)
-            _ = Task.Run(async () => { try { await WarmIconsAsync(list); } finally { Volatile.Write(ref _warming, 0); } });
+    }
+
+    private void StartWarming()
+    {
+        if (_warmStarted || !Supported || !WarmIcons || Interlocked.CompareExchange(ref _warming, 1, 0) != 0) return;
+        _warmStarted = true;
+        var list = _apps;
+        _ = Task.Run(async () => { try { await WarmIconsAsync(list); } finally { Volatile.Write(ref _warming, 0); } });
     }
 
     internal static IReadOnlyList<AppEntry> WindowsCatalogAfterDiscovery(
