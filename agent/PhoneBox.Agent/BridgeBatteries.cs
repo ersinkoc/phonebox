@@ -5,7 +5,7 @@ internal sealed class BridgeBatteries(long lifetimeMs = 45 * 60 * 1000, Func<lon
 {
     private readonly Lock _gate = new();
     private readonly Dictionary<string, (DeviceBattery? Reading, long Sequence, long At)> _reports = [];
-    private Timer? _expiry;
+    private System.Threading.Timer? _expiry; // named in full: Windows Forms has a Timer too
     private long Now => clock?.Invoke() ?? Environment.TickCount64;
     internal int Count { get { lock (_gate) return _reports.Count; } }
 
@@ -41,7 +41,7 @@ internal sealed class BridgeBatteries(long lifetimeMs = 45 * 60 * 1000, Func<lon
             _expiry = null;
             return;
         }
-        _expiry ??= new Timer(_ => Expire());
+        _expiry ??= new System.Threading.Timer(_ => Expire());
         _expiry.Change(Math.Max(0, lifetimeMs - (now - _reports.Values.Min(r => r.At))), Timeout.Infinite);
     }
 
