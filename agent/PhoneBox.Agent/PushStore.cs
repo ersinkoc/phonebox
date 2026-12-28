@@ -57,6 +57,34 @@ public sealed partial class PushStore : IDisposable
     public const int MaxDepth = 32;
     private const int MaxItems = 200;
 
+    /// <summary>The rows of a pushed payload: its <c>items</c> array, or the payload itself when that is one
+    /// (pushView renders either shape, so the open endpoint accepts either).</summary>
+    private static JsonElement RowsOf(JsonElement data) =>
+        data.ValueKind == JsonValueKind.Object && data.TryGetProperty("items", out var items) && items.ValueKind == JsonValueKind.Array
+            ? items
+            : data.ValueKind == JsonValueKind.Array ? data : default;
+
+    /// <summary>
+    /// The http(s) URL of the <c>items[id]</c> entry of a pushed payload, or null when the payload, the entry or its URL
+    /// is missing or not a web address. The phone only ever asks by index; the address opened is the one stored here.
+    /// </summary>
+    public static string? ResolveUrl(JsonElement data, int id)
+    {
+        if (id < 0) return null;
+        var items = RowsOf(data);
+        if (items.ValueKind != JsonValueKind.Array) return null;
+        var i = 0;
+        foreach (var entry in items.EnumerateArray())
+        {
+            if (i++ != id) continue;
+            if (entry.ValueKind != JsonValueKind.Object) continue;
+            if (!entry.TryGetProperty("url", out var url) || url.ValueKind != JsonValueKind.String) continue;
+            if (Uri.TryCreate(url.GetString(), UriKind.Absolute, out var uri)
+                && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)) return uri.ToString();
+        }
+        return null;
+    }
+
     /// <summary>
     /// Removes the "source" property from a JSON object to prevent spoofing.
     /// Any "source" property is removed at the /api/notify ingress so the computer marker cannot be forged by a webhook sender.

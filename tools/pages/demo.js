@@ -2149,6 +2149,27 @@
       bc.postMessage({ type: 'push', key, value, ttl });
       return json({ ok: true, key, version: pushVersion });
     }
+    // the pushed-open endpoint, as the agent answers it: the widget's option gates it per key, and the value's
+    // own time must still match, so a stale tap is refused. The demo cannot open a browser; it records what
+    // would have opened, for the tests.
+    if (path === '/api/open/push' && method === 'POST') {
+      const c = await config();
+      const key = q.get('key') || '';
+      const id = +(q.get('id') ?? -1);
+      const at = +(q.get('at') ?? -1);
+      const allowed = shownWidgets(c).some((w) => w.type === 'push' && (w.options?.key || '') === key && w.options?.open === true);
+      if (!allowed) return json({ error: 'Opening on the computer is off for this widget' }, 400);
+      const item = push[key];
+      if (!item || item.at !== at) return json({ error: 'That message is no longer in the list' }, 400);
+      const data = item.data;
+      const rows = data && typeof data === 'object' && Array.isArray(data.items) ? data.items : Array.isArray(data) ? data : [];
+      const entry = rows[id];
+      const url = entry && typeof entry === 'object' && typeof entry.url === 'string' && /^https?:/i.test(entry.url) ? entry.url : null;
+      if (!url) return json({ error: 'That message is no longer in the list' }, 400);
+      window.__demoOpened = window.__demoOpened || [];
+      window.__demoOpened.push({ key, id, url });
+      return json({ ok: true });
+    }
     if (path === '/api/rules/test' && method === 'POST') {
       // runs the rule's action once, like the agent's Test button
       const r = parse(body) || {};
