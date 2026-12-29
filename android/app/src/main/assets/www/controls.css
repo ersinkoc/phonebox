@@ -179,3 +179,12 @@ html[data-theme="neumorphism"] .dev-servers .dev-card,html[data-theme="neumorphi
   .listen-body>.w-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .listen-volume>.ico{display:none}
 }
+
+/* Touch bar: one slim strip — transport, position, volume — like the bar above the keys. The
+   buttons sit flat on the strip instead of standing in boxes, the way the real bar's do. */
+.control-deck.touchbar{padding:5px 10px;overflow:hidden}
+.tb-row{display:flex;align-items:center;gap:8px;min-width:0;flex:1}
+.tb-row>.deck-button{background:transparent;border:none;min-height:30px;padding:2px 7px;opacity:.8}
+.tb-row>.deck-button:active{opacity:1;background:#ffffff14}
+.tb-row>.deck-slider{flex:1;min-width:40px;height:22px;margin:0}
+.tb-row>.deck-value{flex:none;font-size:11px;opacity:.75;white-space:nowrap}

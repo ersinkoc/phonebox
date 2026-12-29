@@ -1583,6 +1583,50 @@ export function registerDeckWidget(type, title, mode = type) {
   };
 }
 
+// Touch bar: the panel's own strip above the keys — transport, position and volume in a single
+// slim row, no tile chrome around it. The commands are the deck's media ones; the position reads
+// as time (m:ss / m:ss, live during a drag) and the volume follows the computer's master volume.
+W.touchbar = {
+  needs: ['tick'],
+  create(box, { o }) {
+    box.classList.add('control-deck', 'touchbar');
+    let alive = true, current = null;
+    const call = (op, value) => current?.id
+      ? deckCommand('media', { id: current.id, op, value })
+      : Promise.reject(new Error(t('w.noMediaSelected')));
+    const prev = button(icon('skip-back'), () => call('prev'), tp('Previous track'));
+    const playPause = button(icon('play'), () => call('playpause'), tp('Play or pause'));
+    const next = button(icon('skip-forward'), () => call('next'), tp('Next track'));
+    const seek = slider(tp('Playback position'), value => call('seek', value), 100, true);
+    const readout = () => { seek.number.textContent = fmtTime(+seek.input.value) + ' / ' + fmtTime(+seek.input.max); };
+    seek.input.addEventListener('input', readout);
+    const vol = slider(tp('Volume'), value => api('/volume?level=' + value, 'POST'), 100);
+    box.append(h('div', 'tb-row', prev, playPause, next, seek.input, seek.number, vol.input));
+    const render = data => {
+      if (!alive) return;
+      current = selectedPlayer(data, {}) || null;
+      for (const b of [prev, playPause, next]) b.disabled = !current;
+      seek.input.disabled = !current?.canSeek;
+      if (playPause.dataset.playing !== String(!!current?.playing)) {
+        playPause.dataset.playing = String(!!current?.playing);
+        playPause.replaceChildren(icon(current?.playing ? 'pause' : 'play'));
+      }
+      seek.input.max = Math.max(1, current?.duration || 1);
+      seek.set(current?.position || 0);
+      readout();
+      const audio = D.state?.audio;
+      vol.input.disabled = !audio || audio.canControl === false;
+      vol.set(audio?.volume ?? 0);
+    };
+    const load = async () => {
+      try { const data = await deckState(); if (alive) { render(data); box.classList.remove('deck-offline'); } }
+      catch (_) { if (alive) box.classList.add('deck-offline'); }
+    };
+    load();
+    return { update() { load(); }, destroy() { alive = false; } };
+  },
+};
+
 for (const [type, title, mode] of [
   ['audio-mixer', 'Application mixer', 'apps'], ['app-volume', 'Application volume', 'app'],
   ['device-volume', 'Device volume', 'output'], ['audio-balance', 'Channel balance', 'balance'], ['audio-meter', 'Audio levels', 'meter'],
