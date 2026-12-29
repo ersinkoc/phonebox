@@ -6,6 +6,7 @@ import { W, widgetDef, typeClass } from './registry.js';
 import './appearance.js';
 import { depthMotion } from './theme-depth.js';
 import { setLiquidGlassMotion } from './theme-liquid-glass.js';
+import { TILES_ACCENT, sunIsUp, tilesPalette, wearPalette } from './theme-engine.js';
 import { setLiquidGlassScene } from './liquid-glass-scene.js';
 import { lensOn, plan as planLens, setLiquidGlassLens } from './liquid-glass-lens.js';
 import { refreshAccess, startBrowserPanel } from './browser.js';
@@ -4657,6 +4658,8 @@ export function requestPage(d) {
   const rule = d.rule || null;
   // a rule stores a page id, and one like "2" is not the second page; everything else may also send a page number
   const byId = rule ? pages.findIndex((p) => p.id === d.page) : -1;
+  // the rule's page is switched off: it opens nothing, and not the page at that number (#1687)
+  if (rule && byId < 0 && (cfg.pages || []).some((p) => p.id === d.page)) return;
   const page = byId >= 0 ? byId : resolvePage(d.page);
   if (page < 0) return;
   if (rule) {
@@ -6177,6 +6180,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) undi
 const fireworks = newYearFireworks({ store, canShow: () => !PREVIEW && cfg.display?.newYearShow !== false && !nightOn && !eInk
   && !reducedMotion.matches && !idle() });
 
+let sunMinute = -1; // the Tiles theme by the sun is checked once a minute
 export function tick() {
   if (lastHour12 !== null && hour12() !== lastHour12) { buildLayout(); renderRulesBtn(); }
   const now = wallNow();
@@ -6196,6 +6200,7 @@ export function tick() {
     else { navQueue.push({ kind: 'home', at: Date.now(), priority: -1 }); pump(); }
   }
   applyBurnIn();
+  if (now.getMinutes() !== sunMinute) { sunMinute = now.getMinutes(); if (cfg.display?.themeMode === 'sun') systemThemeChanged(); }
   fireworks(now);
   document.body.classList.toggle('controls-top', cfg.display?.controlsTop === true && !controlsSide());
   applyPageBar();
@@ -6356,7 +6361,7 @@ function systemIsLight() {
 }
 // Repaints in place: the widgets keep their state, only the colours they hold are read again.
 let paintedTheme = null; // the palette the mounted widgets were drawn with
-const paintOf = (theme) => theme + (highContrast() ? ' high-contrast' : '');
+const paintOf = (theme) => theme + (highContrast() ? ' high-contrast' : '') + (theme === 'tiles' ? ' ' + Object.values(tilesWorn).join() : '');
 function repaintWidgets(theme) {
   if (paintOf(theme) === paintedTheme) return;
   paintedTheme = paintOf(theme);
@@ -6369,7 +6374,10 @@ function repaintWidgets(theme) {
   setActive();
 }
 function systemThemeChanged() {
-  if (cfg.display?.theme !== 'system') return;
+  const tiles = cfg.display?.theme === 'tiles' && ['system', 'sun'].includes(cfg.display.themeMode);
+  if (cfg.display?.theme !== 'system' && !tiles) return;
+  if (tiles && tilesWorn && tilesLight() === !!tilesWorn.light) return;
+  if (tiles) { applyDisplay(); repaintWidgets('tiles'); return; }
   const before = document.body.dataset.theme, name = applyTheme();
   // the album art colours are fitted to the theme's text colour: work them out again for the new one
   if (name !== before) { tintBoundsOf = null; setAlbumArt(currentArtImg); }
@@ -6378,6 +6386,27 @@ function systemThemeChanged() {
 window.onAndroidTheme = systemThemeChanged;
 if (lightQuery?.addEventListener) lightQuery.addEventListener('change', systemThemeChanged);
 
+// The Tiles theme works all its colours out from the accent (theme-engine.js). They go on before the widgets are built,
+// which read them once; the readable shade is what the rest of the panel calls the accent.
+let tilesWorn = null;
+// The White theme's rules for light surfaces apply to light tiles too: <body> says white, <html> says tiles.
+function tilesLight() {
+  const mode = cfg.display?.themeMode;
+  if (mode === 'light') return true;
+  if (mode === 'system') return systemIsLight();
+  if (mode !== 'sun') return false;
+  const { lat, lon } = phonePlace || readPhonePlace() || cfg.weather || {}, hour = wallNow().getHours();
+  return Number.isFinite(lat) && Number.isFinite(lon) ? sunIsUp(clockNow(), lat, lon) : hour >= 7 && hour < 19;
+}
+function wearTiles(on) {
+  const own = cfg.display?.accent;
+  const picked = hexToRgb(own) && own.toLowerCase() !== '#2dd4bf' ? '#' + own.replace('#', '') : TILES_ACCENT;
+  tilesWorn = on ? tilesPalette(picked, tilesLight()) : null;
+  // on <body> as well, where the White theme sets its own
+  for (const el of [document.documentElement, document.body]) wearPalette(el, tilesWorn);
+  if (tilesWorn?.light) document.body.dataset.theme = 'white';
+  if (on) document.documentElement.style.setProperty('--accent', `rgb(${hexToRgb(tilesWorn.accentHi)})`);
+}
 /** The entry of a theme in the list (themes.js); an unknown name gets the default theme. */
 const themeOf = (id) => window.PhoneBoxThemes.find((t) => t.id === id) || window.PhoneBoxThemes[0];
 
@@ -6398,6 +6427,7 @@ function applyTheme() {
     document.documentElement.dataset.fontStyle = fontStyle;
     window.dispatchEvent(new Event('phonebox-fontstyle'));
   }
+  wearTiles(name === 'tiles');
   cssVars.clear(); // widgets built right after this read the new colours; the observers tell only later
   depthMotion(name === 'depth');
   setLiquidGlassMotion(name === 'liquid-glass');
@@ -6430,7 +6460,7 @@ export function applyDisplay() {
   // user chose a colour (#1260)
   const stock = !d.accent || d.accent.toLowerCase() === '#2dd4bf';
   const own = themeOf(theme).accent;
-  const accent = own && stock ? null : hexToRgb(d.accent);
+  const accent = tilesWorn ? hexToRgb(tilesWorn.accentHi) : own && stock ? null : hexToRgb(d.accent);
   const before = DEFAULT_AMBIENT;
   const beforeTint = artTint;
   DEFAULT_AMBIENT = accent || own || '45, 212, 191';

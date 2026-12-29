@@ -1,0 +1,80 @@
+/* Tiles theme (Settings › Display › Theme): flat tiles in one colour family, no outlines, no glow. Every colour comes from
+   the accent and is set on <html> by theme-engine.js; this file holds only the shapes. Adapted from an MIT-licensed
+   stylesheet: THIRD-PARTY-NOTICES.txt. The selectors sit on <html> as in theme-depth.css, and target Chromium 80. */
+html[data-theme="tiles"],
+html[data-theme="tiles"] body {
+  --card-alpha: 1;
+  --tl-r: 14px;
+  /* a row inside a tile: the tile's corner less its padding, never under half of it */
+  --tl-in: max(calc(var(--tl-r) - 12px), calc(var(--tl-r) / 2));
+  /* one accent instead of a colour per reading; warnings and errors keep theirs */
+  --cpu: var(--accent); --gpu: var(--accent); --ram: var(--accent); --down: var(--accent); --up: var(--accent);
+  --ping: var(--accent); --gpupower: var(--accent); --gpuclock: var(--accent); --cpupower: var(--accent); --swap: var(--accent); --disk: var(--accent);
+  --ok: #8fbf8a; --warn: #e0b45c; --err: #ef8a7d;
+}
+html[data-theme="tiles"] body[data-theme="white"] { --ok: #2f7a3a; --warn: #855800; --err: #a8362b; }
+html[data-theme="tiles"] body::before { display: none; }
+
+/* ---------- tiles ---------- */
+html[data-theme="tiles"] .w.card { border: 0; border-radius: var(--tl-r); }
+html[data-theme="tiles"] .w-shortcuts.card { background: none; border-radius: 0; }
+html[data-theme="tiles"] .w-clock.bare { background: var(--tile-card); border-radius: var(--tl-r); padding: 4px 16px; }
+html[data-theme="tiles"] .key:not(.k-cover):not(.k-tile):not(#_) { border: 0; border-radius: var(--tl-r); background: var(--card); } /* the id: the White theme's own rule has one */
+html[data-theme="tiles"] .q-card { border: 0; border-radius: var(--tl-r); background: var(--card); }
+
+/* ---------- type: sentence case, one size, quiet ---------- */
+html[data-theme="tiles"] .w-title,
+html[data-theme="tiles"] .s-label,
+html[data-theme="tiles"] .t-label,
+html[data-theme="tiles"] .g-label,
+html[data-theme="tiles"] .m-app,
+html[data-theme="tiles"] .dc-kind { font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--muted); }
+html[data-theme="tiles"] .dc-kind { text-transform: capitalize; }
+html[data-theme="tiles"] .ag-day { font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+html[data-theme="tiles"] .clock { font-weight: 500; letter-spacing: -.03em; }
+html[data-theme="tiles"] .wx-temp { font-weight: 500; }
+html[data-theme="tiles"] .w-stat .t-val,
+html[data-theme="tiles"] .w-stat .t-sub { text-shadow: none; }
+
+/* ---------- dials ---------- */
+html[data-theme="tiles"] .g-dial .bg,
+html[data-theme="tiles"] .q-dial .bg { stroke: var(--line); }
+html[data-theme="tiles"] .g-dial .fg,
+html[data-theme="tiles"] .q-dial .fg { filter: none; }
+
+/* ---------- bars that show a reading. The White theme draws them all in its text colour; here they keep their own. ---------- */
+html[data-theme="tiles"] body .track { background: var(--line); }
+html[data-theme="tiles"] body .track i { background: var(--c, var(--cpu)); }
+
+/* ---------- rows and buttons inside a tile ---------- */
+html[data-theme="tiles"] .w:not([data-widget-controls]) { --widget-control-bg: var(--card-hi); }
+html[data-theme="tiles"] .sess,
+html[data-theme="tiles"] .s-count,
+html[data-theme="tiles"] .cl-i,
+html[data-theme="tiles"] .deck-channel { border-color: transparent; border-radius: var(--tl-in); background: var(--card-hi); }
+html[data-theme="tiles"] .sess.waiting { background: var(--tl-accent); }
+html[data-theme="tiles"] .sess.waiting,
+html[data-theme="tiles"] .sess.waiting *:not(#_) { color: var(--tl-on-accent); }
+html[data-theme="tiles"] .sess .st { box-shadow: none; }
+html[data-theme="tiles"] .dc-btn,
+html[data-theme="tiles"] .pb,
+html[data-theme="tiles"] .lt-profile { border-color: transparent; background: var(--card-hi); }
+html[data-theme="tiles"] .pb.main { background: var(--tl-accent); color: var(--tl-on-accent); }
+html[data-theme="tiles"] .dc-btn,
+html[data-theme="tiles"] .lt-profile { border-radius: var(--tl-in); }
+html[data-theme="tiles"] .deck-button,
+html[data-theme="tiles"] .deck-hold { border-color: transparent; border-radius: var(--tl-in); }
+html[data-theme="tiles"] .w:not([data-widget-controls]) .deck-channel .deck-button:not(_):not(_),
+html[data-theme="tiles"] .w:not([data-widget-controls]) .deck-channel .deck-hold:not(_):not(_) { background: var(--line); }
+html[data-theme="tiles"] .w:not([data-widget-controls]) .deck-button[aria-pressed="true"]:not(_):not(_),
+html[data-theme="tiles"] .w:not([data-widget-controls]) .deck-button.selected:not(_):not(_),
+html[data-theme="tiles"] .w:not([data-widget-controls]) .deck-button:active:not(_):not(_),
+html[data-theme="tiles"] .w:not([data-widget-controls]) .deck-hold.held:not(_):not(_) { background: var(--tl-accent); color: var(--tl-on-accent); }
+html[data-theme="tiles"] .deck-value { font-size: 15px; font-weight: 600; }
+html[data-theme="tiles"] .dc-member { background: var(--card-hi); }
+html[data-theme="tiles"] .lt-row.on .lt-switch { background: var(--tl-level); }
+html[data-theme="tiles"] .cl-i.done .cl-box { background: var(--tl-accent); border-color: var(--tl-accent); color: var(--tl-on-accent); }
+
+/* ---------- calendar and page dots ---------- */
+html[data-theme="tiles"] .cal-d.today { border-radius: var(--tl-in); background: var(--tl-accent); color: var(--tl-on-accent); }
+html[data-theme="tiles"] #dots i.on { background: var(--accent); }

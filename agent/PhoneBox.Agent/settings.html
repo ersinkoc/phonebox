@@ -1423,6 +1423,8 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
             <select data-bind="display.language" id="displayLangSel"></select></div>
           <div class="field" style="margin:0"><label data-i18n="s.display.theme">Theme</label>
             <select data-bind="display.theme"><option value="default" data-i18n="s.display.theme.default">Default</option><option value="system" data-i18n="lang.auto">Follow system</option></select></div>
+          <div class="field" id="themeModeField" style="margin:0"><label for="themeMode" data-i18n="s.display.themeMode">Light or dark</label>
+            <select id="themeMode" data-bind="display.themeMode"><option value="dark" data-i18n="s.colorScheme.dark">Dark</option><option value="light" data-i18n="s.colorScheme.light">Light</option><option value="system" data-i18n="lang.auto">Follow system</option><option value="sun" data-i18n="s.display.themeMode.sun">Light while the sun is up (weather location)</option></select></div>
           <div class="field" style="margin:0"><label data-i18n="s.display.font">Font</label>
             <select data-bind="display.fontStyle"><option value="system" data-i18n="s.display.font.system">System</option><option value="rounded" data-i18n="s.display.font.rounded">Rounded</option><option value="serif" data-i18n="s.display.font.serif">Serif</option><option value="mono" data-i18n="s.display.font.mono">Mono</option></select></div>
           <div class="field" style="margin:0"><label data-i18n="s.display.accent">Accent colour</label><input type="color" data-bind="display.accent" style="width:56px;height:36px;padding:2px"></div>
@@ -2460,6 +2462,7 @@ for (const { id, label } of window.PhoneBoxThemes.slice(1)) {
 <script src="../panel/locale-zz-stock-rotation.js"></script>
 <script src="../panel/locale-zz-stock-source.js"></script>
 <script src="../panel/locale-zz-liquid-glass.js"></script>
+<script src="../panel/locale-zz-theme-tiles.js"></script>
 <script src="../panel/i18n.js"></script>
 <script src="../panel/translation-notes.js"></script>
 <script src="../panel/appearance.js"></script>
@@ -3186,10 +3189,17 @@ const pageNumber = (i) => (cfg.pages[i].subPage ? '↳' : String(cfg.pages.slice
 const lastMainPage = (p) => !p.subPage && p.enabled !== false && cfg.pages.filter((x) => !x.subPage && x.enabled !== false).length === 1;
 
 let subPagesChoice = null; // 'open' or 'closed' once the user has folded or opened the Sub pages group
+let pageTabsScroll = 0; // kept while another section hides #pages, where clientHeight is 0 and scrollTop reads 0 (#1725)
+function restorePageTabsScroll() {
+  const box = $('pageTabs').querySelector('.ptab-list');
+  if (box && box.clientHeight > 0) box.scrollTop = pageTabsScroll;
+}
 function renderPages() {
   if (selPage >= cfg.pages.length) selPage = Math.max(0, cfg.pages.length - 1);
   const list = $('pageTabs');
-  const keepScroll = list.querySelector('.ptab-list')?.scrollTop || 0; // the tabs scroll in their own box, which is rebuilt here
+  const prevBox = list.querySelector('.ptab-list');
+  if (prevBox && prevBox.clientHeight > 0) pageTabsScroll = prevBox.scrollTop; // the tabs scroll in their own box, which is rebuilt here
+  const keepScroll = pageTabsScroll;
   const rows = cfg.pages.map((p, i) => {
     const name = h('span', { class: 'pt-name' }, pageTitle(p) || '(untitled)');
     const row = h('div', { class: 'ptab' + (p.subPage ? ' sub' : '') + (i === selPage ? ' on' : '') + (p.enabled === false ? ' off' : ''), draggable: 'true', 'data-i': i,
@@ -3214,7 +3224,8 @@ function renderPages() {
       $('pageTabs').querySelector('.pt-fold').focus();
     } },
     h('span', { class: 'pt-chev', 'aria-hidden': 'true' }, '▸'), h('span', { class: 'pt-name' }, t('s.js.subPages')), h('span', { class: 'pt-n' }, String(subs.length))) : null;
-  const tabBox = h('div', { class: 'ptab-list', role: 'group', tabindex: '0', 'aria-label': t('s.nav.pages') },
+  const tabBox = h('div', { class: 'ptab-list', role: 'group', tabindex: '0', 'aria-label': t('s.nav.pages'),
+    onscroll: () => { if (tabBox.clientHeight > 0) pageTabsScroll = tabBox.scrollTop; } },
     ...rows.filter((_, i) => !cfg.pages[i].subPage), fold,
     fold ? h('div', { class: 'pt-subs', id: 'subPageRows' }, ...subs.filter((i) => open || i === selPage).map((i) => rows[i])) : null);
   list.replaceChildren(tabBox, h('button', { class: 'btn', style: { width: '100%', marginTop: '8px' }, onclick: () => openTemplates(null) }, t('s.js.newPage')),
@@ -3223,11 +3234,14 @@ function renderPages() {
       h('button', { class: 'btn sm', style: { flex: '1' }, title: t('s.js.loadPages'), onclick: importPages }, icon('upload', 'm'), t('s.js.import'))));
   fillSubKeys();
   // keep the scroll position, then bring the selected tab into the box (the box only: scrollIntoView would move the page too)
-  tabBox.scrollTop = keepScroll;
-  const on = tabBox.querySelector('.ptab.on');
-  if (on) {
-    if (on.offsetTop < tabBox.scrollTop) tabBox.scrollTop = on.offsetTop;
-    else if (on.offsetTop + on.offsetHeight > tabBox.scrollTop + tabBox.clientHeight) tabBox.scrollTop = on.offsetTop + on.offsetHeight - tabBox.clientHeight;
+  if (tabBox.clientHeight > 0) {
+    tabBox.scrollTop = keepScroll;
+    const on = tabBox.querySelector('.ptab.on');
+    if (on) {
+      if (on.offsetTop < tabBox.scrollTop) tabBox.scrollTop = on.offsetTop;
+      else if (on.offsetTop + on.offsetHeight > tabBox.scrollTop + tabBox.clientHeight) tabBox.scrollTop = on.offsetTop + on.offsetHeight - tabBox.clientHeight;
+    }
+    pageTabsScroll = tabBox.scrollTop;
   }
   renderPageEditor();
   refreshGuide(); // every change of the page list (a load, a Revert, a look) ends here
@@ -3891,9 +3905,12 @@ function renderPalette() {
     const name = categoryOf(d);
     (groups.find((g) => g.name === name) || (groups[groups.length] = { name, list: [] })).list.push(d);
   }
+  // while a query is active the list is the ranked one searchWidgets returned: regrouping it by category
+  // would pull same-category hits together and bury the best match of another category under them (#1681)
+  const searching = !!palQuery.trim();
   box.replaceChildren(...(shown.length ? [
     ...(recent.length ? [h('div', { class: 'pal-cat' }, t('s.js.palRecent')), ...recent.map((d) => row(d, 'recent'))] : []),
-    ...groups.flatMap((g) => [h('div', { class: 'pal-cat' }, g.name), ...g.list.map((d) => row(d))]),
+    ...(searching ? shown.map(({ d }) => row(d)) : groups.flatMap((g) => [h('div', { class: 'pal-cat' }, g.name), ...g.list.map((d) => row(d))])),
   ] : [h('p', { class: 'hint' }, t('s.js.noWidgetMatch'))]));
   box.onkeydown = (e) => {
     if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
@@ -5426,6 +5443,7 @@ function openTemplates(index) {
     selWidget = -1;
     closeModal(); renderPages(); changed();
   };
+  runModalClose(); // displaced dialog cleanup runs before replacing the modal body (#1656 review note)
   $('modalBody').replaceChildren(
     h('h3', {}, index == null ? tc('New page') : tc('Replace the widgets of "{title}"').replace('{title}', () => cfg.pages[index].title)),
     h('div', { class: 'tpl-grid' },
@@ -5434,16 +5452,19 @@ function openTemplates(index) {
   $('modal').hidden = false;
 }
 let onModalClose = null; // a dialog that has to clean up (the pairing code) sets this
-function closeModal() {
-  $('modal').hidden = true;
+function runModalClose() {
   const done = onModalClose; onModalClose = null;
   done?.();
+}
+function closeModal() {
+  $('modal').hidden = true;
+  runModalClose();
 }
 
 // ---------------------------------------------------------------- pairing over Wi-Fi (no USB)
 let pairAttempt = 0; // the dialog's current attempt: late answers from an older one are ignored
 async function pairOverWifi() {
-  const mine = ++pairAttempt;
+  let mine = ++pairAttempt;
   let r;
   try { r = await (await fetch('/api/pair/start', { method: 'POST' })).json(); } catch (_) { toast(t('s.js.pairFailed'), true); return; }
   const cancel = () => fetch('/api/pair/cancel?attempt=' + encodeURIComponent(r.attempt), { method: 'POST' }).catch(() => {});
@@ -5458,6 +5479,8 @@ async function pairOverWifi() {
     h('b', {}, t('s.wifi.step2')),
     h('img', { src: svg(r.qr), alt: t('s.pair.qr') }),
     h('small', { class: 'hint' }, t('s.wifi.step2Hint'), h('b', {}, r.check), '. ', left));
+  runModalClose(); // displaced dialog cleanup runs before replacing the modal body (#1656 review note)
+  mine = ++pairAttempt; // an earlier pairing dialog's cleanup has just ended the current attempt
   $('modalBody').replaceChildren(
     h('h3', {}, t('s.pair.title', { pc: r.pc })),
     h('p', { class: 'hint', style: 'margin:0' }, t('s.wifi.noCableHint')),
@@ -5472,20 +5495,35 @@ async function pairOverWifi() {
       : t('s.pair.noHosts')),
     h('div', { class: 'row', style: 'margin-top:8px' },
       h('button', { class: 'btn sm', onclick: () => { navigator.clipboard?.writeText(r.link); toast(t('s.js.pairLinkCopied')); } }, t('s.pair.copy'))));
-  const tick = async () => {
-    try {
-      const s = await (await fetch('/api/pair/status')).json();
-      if (mine !== pairAttempt) return; // this dialog was closed (and maybe a new one opened) while waiting
-      if (s.claims > r.claims) { onModalClose = () => { pairAttempt++; clearInterval(timer); }; closeModal(); toast(t('s.js.pairedWifi')); return; }
-    } catch (_) { }
-    if (mine !== pairAttempt) return;
+  // expiry runs on its own clock so a slow status request cannot freeze it or poll past expiry, and at most one
+  // status request is in flight at a time (#1656 / #1699 review notes)
+  let stopped = false, polling = false, again = false;
+  let clock = 0, pollTimer = 0;
+  const stop = () => { stopped = true; clearInterval(clock); clearInterval(pollTimer); };
+  const checkExpiry = () => {
+    if (stopped || mine !== pairAttempt) { stop(); return true; }
     const ms = r.expiresAt - Date.now();
-    if (ms <= 0) { left.textContent = t('s.pair.expired'); pairBox.classList.add('expired'); clearInterval(timer); return; }
+    if (ms <= 0) { left.textContent = t('s.pair.expired'); pairBox.classList.add('expired'); stop(); poll(true); return true; }
     left.textContent = t('s.pair.expires', { time: `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}` });
+    return false;
   };
-  const timer = setInterval(tick, 1000);
-  tick();
-  onModalClose = () => { pairAttempt++; clearInterval(timer); cancel(); };
+  // last: once more after the expiry, for a phone that took the code in the final second
+  const poll = async (last = false) => {
+    if (polling) { again = again || last; return; }
+    if (mine !== pairAttempt || (!last && checkExpiry())) return;
+    polling = true;
+    const giveUp = new AbortController(), timer = setTimeout(() => giveUp.abort(), 5000); // an answer that never comes must not hold up the next
+    try {
+      const s = await (await fetch('/api/pair/status', { signal: giveUp.signal })).json();
+      if (mine !== pairAttempt) return; // this dialog was closed (and maybe a new one opened) while waiting
+      if (s.claims > r.claims) { onModalClose = () => { pairAttempt++; stop(); }; closeModal(); toast(t('s.js.pairedWifi')); }
+    } catch (_) { }
+    finally { clearTimeout(timer); polling = false; if (again) { again = false; poll(true); } }
+  };
+  clock = setInterval(checkExpiry, 1000);
+  pollTimer = setInterval(() => poll(), 1000);
+  poll();
+  onModalClose = () => { pairAttempt++; stop(); cancel(); };
   $('modal').hidden = false;
 }
 
@@ -5494,17 +5532,24 @@ async function pairOverWifi() {
 // key of its own (a cookie). The paired browsers live in browsers.json, not in the settings, so Save never touches them.
 let browserAttempt = 0;
 let browserClaims = 0;
+let browserListSeq = 0;
 async function setBrowserAccess(e, id, viewOnly) {
-  e.currentTarget.disabled = true;
+  const btn = e.currentTarget;
+  btn.disabled = true;
+  const giveUp = new AbortController(), timer = setTimeout(() => giveUp.abort(), 10000);
   try {
-    const done = await fetch(`/api/browsers/${encodeURIComponent(id)}/access?viewOnly=${viewOnly}`, { method: 'POST' });
+    const done = await fetch(`/api/browsers/${encodeURIComponent(id)}/access?viewOnly=${viewOnly}`, { method: 'POST', signal: giveUp.signal });
     if (done.ok && (await done.json()).saved === false) toast(t('s.browser.accessNotSaved'), true);
-  } catch (_) { }
-  loadBrowsers();
+  } catch (_) { } finally { clearTimeout(timer); }
+  if (!await loadBrowsers() && btn.isConnected) btn.disabled = false; // no new list: the button stays, so it can be tried again
 }
 async function loadBrowsers() {
+  const seq = ++browserListSeq;
   let r;
-  try { r = await (await fetch('/api/browsers')).json(); } catch (_) { return null; }
+  const giveUp = new AbortController(), timer = setTimeout(() => giveUp.abort(), 5000); // an answer that never comes must not hold up the next
+  try { r = await (await fetch('/api/browsers', { signal: giveUp.signal })).json(); } catch (_) { return null; } finally { clearTimeout(timer); }
+  // drop a slower earlier answer so it cannot overwrite a newer list (#1656 review note)
+  if (seq !== browserListSeq) return null;
   browserClaims = r.claims || 0;
   const list = r.browsers || [];
   const ago = (ms) => { const s = (Date.now() - ms) / 1000; return s < 60 ? tc('connected now') : s < 3600 ? tcv('seen {n} min ago', { n: Math.round(s / 60) }) : tcv('seen {n} h ago', { n: Math.round(s / 3600) }); };
@@ -5517,9 +5562,13 @@ async function loadBrowsers() {
       t(b.viewOnly ? 's.browser.allowControl' : 's.browser.makeViewOnly')),
     h('button', { type: 'button', class: 'btn sm', onclick: async (e) => {
       if (!confirm(t('s.browser.revokeConfirm'))) return;
-      e.currentTarget.disabled = true;
-      try { await fetch(`/api/browsers/${encodeURIComponent(b.id)}/revoke`, { method: 'POST' }); } catch (_) { }
-      loadBrowsers();
+      const btn = e.currentTarget;
+      btn.disabled = true;
+      let ok = false;
+      const giveUp = new AbortController(), timer = setTimeout(() => giveUp.abort(), 10000);
+      try { ok = (await fetch(`/api/browsers/${encodeURIComponent(b.id)}/revoke`, { method: 'POST', signal: giveUp.signal })).ok; } catch (_) { } finally { clearTimeout(timer); }
+      const refreshed = await loadBrowsers();
+      if ((!ok || !refreshed) && btn.isConnected) btn.disabled = false;
     } }, t('s.browser.revoke'))))
     : [h('p', { class: 'hint', 'data-i18n': 's.browser.none' }, t('s.browser.none'))]));
   return r;
@@ -5552,18 +5601,33 @@ async function addBrowser() {
       r.qr ? h('div', { class: 'pair-qr' }, h('img', { src: svg(r.qr), alt: r.urls[0] })) : null,
       codeBox),
     h('p', { class: 'hint', style: 'margin:0' }, t('s.browser.cert', { check: r.check })));
-  const tick = async () => {
-    if (mine !== browserAttempt) return;
-    const s = await loadBrowsers();
-    if (mine !== browserAttempt) return;
-    if (s && s.claims > r.claims) { onModalClose = () => { browserAttempt++; clearInterval(timer); }; closeModal(); toast(t('s.browser.paired')); return; }
+  // expiry runs on its own clock so a slow list request cannot freeze it or keep polling past expiry, and at most one
+  // list request is in flight at a time (#1656 review notes)
+  let stopped = false, polling = false, again = false;
+  let clock = 0, pollTimer = 0;
+  const stop = () => { stopped = true; clearInterval(clock); clearInterval(pollTimer); };
+  const checkExpiry = () => {
+    if (stopped || mine !== browserAttempt) { stop(); return true; }
     const ms = r.expiresAt - Date.now();
-    if (ms <= 0) { left.textContent = t('s.browser.expired'); codeBox.classList.add('expired'); clearInterval(timer); return; }
+    if (ms <= 0) { left.textContent = t('s.browser.expired'); codeBox.classList.add('expired'); stop(); poll(true); return true; }
     left.textContent = t('s.browser.expires', { time: `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}` });
+    return false;
   };
-  const timer = setInterval(tick, 1000);
-  tick();
-  onModalClose = () => { browserAttempt++; clearInterval(timer); cancel(); };
+  // last: once more after the expiry, for a browser that took the code in the final second
+  const poll = async (last = false) => {
+    if (polling) { again = again || last; return; }
+    if (mine !== browserAttempt || (!last && checkExpiry())) return;
+    polling = true;
+    try {
+      const s = await loadBrowsers();
+      if (mine !== browserAttempt) return;
+      if (s && s.claims > r.claims) { onModalClose = () => { browserAttempt++; stop(); }; closeModal(); toast(t('s.browser.paired')); }
+    } finally { polling = false; if (again) { again = false; poll(true); } }
+  };
+  clock = setInterval(checkExpiry, 1000);
+  pollTimer = setInterval(() => poll(), 1000);
+  poll();
+  onModalClose = () => { browserAttempt++; stop(); cancel(); };
   $('modal').hidden = false;
   add.disabled = false;
 }
@@ -8850,9 +8914,10 @@ function ruleSentence(r) {
     shortcut: () => sn('then.shortcut', { name: shortcut ? plain(shortcut.label) || shortcut.id : '…' }),
     night: () => sn(r.screenOff === true && !r.phones?.length ? 'then.nightOff' : 'then.night'),
   }[r.then]?.() || '…';
-  const out = [!group && !r.not && r.when === 'always' ? sn('ruleAlways', { then }) : sn('rule', { when, then })];
+  const out = [!group && !r.not && r.when === 'always' ? sn('ruleAlways', { then: forSec ? `(${t('s.r.afterSec', { n: forSec })}) ${then}` : then }) : sn('rule', { when, then })];
   if (r.then === 'night' || (r.then !== 'notify' && r.whileActive !== false && !ruleUses(r, 'session-ended'))) out.push(sn('undo.' + r.then));
-  if (ruleHold(r)) out.push(sn('hold', { n: ruleHold(r) }));
+  // the agent keeps every rule but a time window for at least 4 s after its condition ends (RuleEngine.ReleaseMs)
+  if (ruleHold(r)) out.push(sn('hold', { n: r.when === 'time' || hasDiscordEvent(r) ? ruleHold(r) : Math.max(4, ruleHold(r)) }));
   const days = (r.days || '').split(',').filter(Boolean);
   if (days.length) {
     const fmt = new Intl.DateTimeFormat(window.PhoneBoxI18n?.getLocale?.() || undefined, { weekday: 'short' });
@@ -8865,8 +8930,11 @@ function ruleSentence(r) {
   if (r.cooldownMin > 0) out.push(sn('cooldown', { n: r.cooldownMin }));
   if (RULE_PHONE_ACTIONS.includes(r.then) && r.phones?.length) out.push(sn('phones', { phones: rulePhoneNames(r) }));
   if (r.enabled === false) out.push(sn('off'));
-  // no space after an ideographic full stop; an abbreviated weekday ("wt.") must not double the sentence's own full stop
-  return out.join(' ').replace(/([。！？]) /g, '$1').replace(/\.\.(?= |$)/g, '.');
+  // no space after an ideographic full stop. A doubled full stop is only tidied at a generated clause's own
+  // end, where an abbreviated weekday ("wt.") meets the clause's period: dots the user typed inside a clause
+  // ("Wait.. for it") are theirs and stay (#1680 follow-up).
+  const tidy = (c) => c.replace(/([^.])\.\.$/, '$1.'); // exactly two: a name that ends in dots keeps them
+  return out.map(tidy).join(' ').replace(/([。！？]) /g, '$1');
 }
 
 function ruleSummary(r) {
@@ -10522,9 +10590,12 @@ function checkLyricsFolder(wait = 0) {
 function drawEInkContrast() {
   $('eInkContrast').disabled = !cfg.display?.eInk;
 }
+// Only the Tiles theme has a light and a dark side.
+function drawThemeMode() { $('themeModeField').hidden = !window.PhoneBoxThemes.find(t => t.id === cfg.display?.theme)?.lightSide; }
 
 function bindForm() {
   drawEInkContrast();
+  drawThemeMode();
   checkLyricsFolder(); checkLyricsServer();
   drawWallpaperCrop();
   drawToastColorsReset();
@@ -10545,6 +10616,7 @@ function bindForm() {
     else if (p === 'display.pixelShiftDistance') el.value = v === 4 || v === 8 ? v : 2;
     else if (p === 'display.sensorTemperatureUnit') el.value = v === 'celsius' || v === 'fahrenheit' ? v : 'weather';
     else if (p === 'display.networkSpeedUnit') el.value = v === 'bits' ? 'bits' : 'bytes';
+    else if (p === 'display.themeMode') el.value = ['light', 'system', 'sun'].includes(v) ? v : 'dark';
     else if (type === 'hex-opt') el.value = v || TOAST_THEME_COLOURS[p];
     else el.value = v ?? (p === 'display.widgetFill' || PERCENT_OUTPUTS[p] ? 100 : '');
     if (p === 'display.widgetFill') $('widgetFillValue').textContent = el.value + '%';
@@ -10569,6 +10641,7 @@ function bindForm() {
       if (PERCENT_OUTPUTS[p]) $(PERCENT_OUTPUTS[p]).textContent = val + '%';
       if (type === 'hex-opt') drawToastColorsReset();
       if (p === 'display.eInk') drawEInkContrast();
+      if (p === 'display.theme') drawThemeMode();
       if (p === 'libreHardwareMonitorPort') renderLhmSetup();
       if (p === 'display.rotationSec') rotationPlaceholders();
       $('nbv').textContent = Math.round(cfg.night.brightness * 100) + '%';
@@ -13584,7 +13657,7 @@ function route({ keepView = false } = {}) {
   applyFocus(focused ? r : null, keepView);
   markIndex({ reveal: !keepView });
   if (id === 'webhooks') loadPushed();
-  if (id === 'pages') fillSubKeys();
+  if (id === 'pages') { fillSubKeys(); restorePageTabsScroll(); }
   if (focused && !keepView) window.scrollTo(0, 0);
   fitLeads();
   // a section link from the index lands below the header (see the click handler in bindIndex)

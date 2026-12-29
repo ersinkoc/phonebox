@@ -144,7 +144,7 @@ def check_themes():
     ids = [t['id'] for t in themes]
     assert ids[0] == 'default' and len(set(ids)) == len(ids), ids
     for theme in themes:
-        assert not theme.keys() - {'id', 'label', 'css', 'accent', 'base', 'pagerFadeMs'}, theme
+        assert not theme.keys() - {'id', 'label', 'css', 'accent', 'base', 'lightSide', 'pagerFadeMs'}, theme
         assert theme.get('base', 'default') in ids, theme
     # every theme's style sheets are linked in the panel, and every theme style sheet belongs to a theme
     css = [file for theme in themes for file in theme.get('css', [])]

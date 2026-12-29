@@ -185,6 +185,19 @@ test('a drop tries every origin covering the cell before shrinking the widget (#
   expect(result.none).toBeNull();
 });
 
+test('while a search is typed the list stays in ranked order instead of being regrouped by category (#1681)', async ({ page }) => {
+  await open(page, { height: 1500 });
+  const types = () => page.locator('#palette .pal').evaluateAll((els) => els.map((e) => e.dataset.type));
+  await page.locator('#palSearch').fill('battery');
+  // ranked: Battery care (Computer), Battery & power (Personal), Device batteries (Computer) — regrouping by
+  // category would pull Device batteries up into the Computer group ahead of Battery & power
+  await expect.poll(async () => (await types()).slice(0, 3)).toEqual(['chargecare', 'battery', 'batteries']);
+  await expect(page.locator('#palette .pal-cat')).toHaveCount(0);
+  // clearing the query brings the category groups (and their headers) back
+  await page.locator('#palSearch').fill('');
+  await expect(page.locator('#palette .pal-cat').first()).toBeVisible();
+});
+
 test('in a narrow window the editor is one column in the order canvas, inspector, list, with no sideways scroll', async ({ page }) => {
   await open(page, { n: 12, width: 800, height: 900 });
   const [canvas, inspector, list, head] = [await box(page, '#canvas'), await box(page, '#inspector'), await box(page, '#palCard'), await box(page, '#peHead')];
@@ -208,4 +221,17 @@ test('the new strings are translated and the page tabs box has a name', async ({
   await open(page, { language: 'ar' });
   await expect(page.locator('#pageSettingsBtn')).toHaveText('إعدادات الصفحة');
   await expect(page.locator('#pageSettingsBtn')).toHaveAttribute('title', /\S/);
+});
+
+test('page tabs keep their scroll position across another section and a rebuild (#1725 follow-up)', async ({ page }) => {
+  await open(page, { n: 24, height: 700 });
+  const boxEl = page.locator('#pageTabs .ptab-list');
+  await expect(boxEl).toBeVisible();
+  const scrolled = await boxEl.evaluate((el) => { el.scrollTop = 180; el.dispatchEvent(new Event('scroll')); return el.scrollTop; });
+  expect(scrolled).toBeGreaterThan(0);
+  // switching to another section hides #pages; rebuilding the list there must not lose the saved scroll position
+  await page.evaluate(() => { location.hash = '#general'; route(); renderPages(); });
+  await page.evaluate(() => { location.hash = '#pages'; route(); });
+  await expect(boxEl).toBeVisible();
+  expect(await boxEl.evaluate((el) => el.scrollTop)).toBe(scrolled);
 });
