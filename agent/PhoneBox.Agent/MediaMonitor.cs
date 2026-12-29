@@ -168,8 +168,9 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log, ConfigStore? config 
             ? (DateTimeOffset.Now - tl.LastUpdatedTime).TotalMilliseconds
             : 0;
         var durMs = (long)Math.Max(0, (tl.EndTime - tl.StartTime).TotalMilliseconds);
-        var posMs = MediaTimeline.AdvancePositionMs((long)tl.Position.TotalMilliseconds, elapsedMs, playing, rate, durMs);
-        var timeline = StreamTimelines.Shared.Read(s.SourceAppUserModelId, props.Title, props.Artist, posMs, durMs, playing);
+        var rawMs = (long)tl.Position.TotalMilliseconds;
+        var posMs = MediaTimeline.AdvancePositionMs(rawMs, elapsedMs, playing, rate, durMs);
+        var timeline = StreamTimelines.Shared.Read(s.SourceAppUserModelId, props.Title, props.Artist, posMs, durMs, playing, rawMs: rawMs);
 
         var key = $"{s.SourceAppUserModelId}|{props.Title}|{props.Artist}";
         // Refresh after metadata events and while a new track's thumbnail is still settling.

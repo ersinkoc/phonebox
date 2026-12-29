@@ -450,7 +450,8 @@ W.media = {
     const lyricFetcher = lyricEl ? createLyricFetcher(`widget=${encodeURIComponent(widgetKey)}`, true) : null;
     const paintLyric = (m) => {
       if (!lyricEl) return;
-      const at = lyricLines.length && m ? lyricAt(lyricLines, mediaPosMs(m)) : -1;
+      const hasPos = !!(m && (Number(m.durMs) > 0 || m.posKnown === true));
+      const at = lyricLines.length && hasPos ? lyricAt(lyricLines, mediaPosMs(m)) : -1;
       const line = at >= 0 ? lyricLines[at].text : '';
       lyricEl.hidden = !line;
       if (line) { if (lyricEl.textContent !== line) lyricEl.textContent = line; }
@@ -858,6 +859,8 @@ W.media = {
             const pos = mediaPosMs(m);
             q('.fill').style.width = m.playing ? '100%' : '0';
             setText(q('.m-pos'), fmtTime(pos));
+          } else if (m.posKnown === true) {
+            paintLyric(m);
           }
           return;
         }
@@ -2578,8 +2581,72 @@ W.github = {
       h('div', 'gh-sec', h('span', null, tp('My pull requests')), mc), mine
     );
 
+    // The contributions calendar (the layout's "contributions"), like the one on a GitHub profile: a column per week
+    // from Sunday, month names above, weekday names at the left. A box too narrow for the weeks scrolls, and starts at
+    // the newest ones.
+    const calMonths = h('div', 'gh-months'), calDays = h('div', 'gh-daycol'), calGrid = h('div', 'gh-grid');
+    const contribWrap = h('div', 'gh-contrib', calMonths, h('div', 'gh-cal', calDays, calGrid));
+    contribWrap.style.display = 'none';
+    calGrid.addEventListener('scroll', () => { calMonths.scrollLeft = calGrid.scrollLeft; });
+    let calDrawn = '', calList = null, calKey = '';
+    const drawCalendar = (list) => {
+      const win = +o?.days >= 1 ? Math.min(365, Math.floor(+o.days)) : 365; // as the agent reads it
+      if (list !== calList) { calList = list; calKey = JSON.stringify(list || null); }
+      const key = [calGrid.clientWidth, calGrid.clientHeight, win, o?.ghColors, LOCALE, calKey].join('|');
+      if (key === calDrawn) return;
+      calDrawn = key;
+      const day = (iso) => new Date(iso + 'T00:00:00Z'), iso = (d) => d.toISOString().slice(0, 10);
+      const shown = (list || []).filter((d) => /^\d{4}-\d\d-\d\d$/.test(d?.date)).slice(-win);
+      if (!shown.length) {
+        calMonths.replaceChildren(); calDays.replaceChildren();
+        calGrid.classList.remove('scrolls'); // nothing to scroll: a swipe turns the page again
+        calGrid.replaceChildren(h('div', 'empty', list ? tp('No contribution data') : t('w.loading')));
+        return;
+      }
+      const weeks = new Map(); // the week's Sunday -> its seven days
+      for (const d of shown) {
+        const at = day(d.date), row = at.getUTCDay();
+        at.setUTCDate(at.getUTCDate() - row);
+        const sunday = iso(at);
+        if (!weeks.has(sunday)) weeks.set(sunday, Array(7).fill(null));
+        weeks.get(sunday)[row] = d;
+      }
+      const max = Math.max(1, ...shown.map((d) => d.count || 0));
+      const level = (n) => n > 0 ? Math.min(4, Math.ceil(n / max * 4)) : 0;
+      const gap = 3, room = calGrid.clientWidth + calDays.offsetWidth;
+      const side = Math.max(6, Math.min(24, Math.floor((calGrid.clientHeight - 6 * gap) / 7), Math.floor((room - 30) / weeks.size) - gap));
+      contribWrap.style.setProperty('--gh-side', side + 'px');
+      contribWrap.classList.toggle('accent', o?.ghColors === 'accent');
+      calDays.replaceChildren(...[0, 1, 2, 3, 4, 5, 6].map((r) => h('span', null, side >= 10 && r % 2 // 2024-01-07 was a Sunday
+        ? new Date(Date.UTC(2024, 0, 7 + r)).toLocaleDateString(LOCALE, { weekday: 'short', timeZone: 'UTC' }) : '')));
+      calGrid.replaceChildren(...[...weeks.values()].map((week) => h('div', 'gh-week', ...week.map((d) => {
+        const c = h('div', 'gh-day' + (d ? ' l' + level(d.count) : ' none'));
+        if (d) c.title = `${d.date}: ${d.count}`;
+        return c;
+      }))));
+      let month = -1, right = -1;
+      const base = calDays.offsetWidth + gap, labels = [];
+      [...weeks.keys()].forEach((sunday, i) => {
+        const at = day(sunday), x = base + i * (side + gap);
+        if (at.getUTCMonth() === month) return;
+        month = at.getUTCMonth();
+        if (x < right) return; // no room beside the month before
+        const name = h('span', null, at.toLocaleDateString(LOCALE, { month: 'short', timeZone: 'UTC', calendar: 'gregory' }));
+        name.style.left = x + 'px';
+        right = x + name.textContent.length * 7 + 6;
+        labels.push(name);
+      });
+      const end = h('i'); end.style.left = base + weeks.size * (side + gap) - gap - 1 + 'px'; // as wide as the weeks, to scroll with them
+      calMonths.replaceChildren(...labels, end);
+      calGrid.classList.toggle('scrolls', calGrid.scrollWidth > calGrid.clientWidth + 1); // its swipes are its own then (main.js)
+      calGrid.scrollLeft = calGrid.scrollWidth;
+      calMonths.scrollLeft = calGrid.scrollLeft;
+    };
+    const calSize = new ResizeObserver(() => { if (contribWrap.style.display !== 'none') drawCalendar(D.work?.github?.contributions); });
+    calSize.observe(calGrid);
+
     box.append(h('div', 'w-head', h('span', 's-label', 'GitHub'), user, bell),
-      counterRow, listsContainer, err);
+      counterRow, listsContainer, contribWrap, err);
     return {
       update() {
         const g = D.work?.github;
@@ -2599,6 +2666,20 @@ W.github = {
         
         // Determine effective layout: if layout is 'counters' but no counter option is on, fall back to 'lists'
         const effectiveLayout = layout === 'counters' && !hasCounters ? 'lists' : layout;
+
+        // The contributions calendar is its own view: the counters and the lists step aside
+        if (effectiveLayout === 'contributions') {
+          counterRow.style.display = 'none';
+          listsContainer.style.display = 'none';
+          contribWrap.style.display = 'flex';
+          user.textContent = multi
+            ? g.hosts.map(({ host, user }) => user ? `${host} @${user}` : host).join(' · ')
+            : g.user ? '@' + g.user : '';
+          bell.replaceChildren(rich(`🔔 ${g.notifications >= 50 ? '50+' : g.notifications}`));
+          drawCalendar(g.contributions);
+          return;
+        }
+        contribWrap.style.display = 'none';
         
         // notifications get up to half the rows, and only rows the two pull request lists (one row each at least) leave
         // over: a short widget shows no notification rows rather than clipping its pull requests
@@ -2720,6 +2801,7 @@ W.github = {
           listsContainer.style.display = '';
         }
       },
+      destroy() { calSize.disconnect(); },
     };
   },
 };

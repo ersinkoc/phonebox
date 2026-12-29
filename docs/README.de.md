@@ -52,7 +52,7 @@ Windows, Linux und macOS. Kein Root, kein PhoneBox-Konto und kein Cloud-Dienst n
 <p align="center"><img src="hero-0.6.png" width="900" alt="PhoneBox auf drei Smartphones mit Automatisierungs-, Start- und Planerseiten"><br>
 <sub>Beispiellayouts mit Demodaten.</sub></p>
 
-PhoneBox verbindet eine Vollbild-**Android-App** mit einem schlanken **Desktop-Agenten**. Gestalte dein Panel im browserbasierten visuellen Editor: **140+ Widgets**, **31 Vorlagen**, mehrere Seiten und Live-Vorschau. Verbinde mehrere Telefone mit eigenen Layouts oder wechsle mit einem Telefon zwischen gekoppelten Computern.
+PhoneBox verbindet eine Vollbild-**Android-App** mit einem schlanken **Desktop-Agenten**. Gestalte dein Panel im browserbasierten visuellen Editor: **170+ Widgets**, **35+ Vorlagen**, mehrere Seiten und Live-Vorschau. Verbinde mehrere Telefone mit eigenen Layouts oder wechsle mit einem Telefon zwischen gekoppelten Computern.
 
 ## Funktionen
 
@@ -88,7 +88,7 @@ Auch die Telefon-App installiert der Installer nicht: Wählen Sie bei per USB an
 
 #### Setup-Skript
 
-**Windows 10/11 x64** — in ein normales PowerShell-Fenster einfügen:
+**Windows 10/11 x64 oder Windows 11 ARM64** — in ein normales PowerShell-Fenster einfügen:
 
 ```powershell
 irm https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.ps1 | iex
@@ -101,6 +101,8 @@ curl -fsSL https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.sh | b
 ```
 
 Das Setup lädt das neueste Release herunter, prüft die SHA-256-Prüfsumme und öffnet die Einstellungen unter <http://127.0.0.1:8765>. Skripte vorab prüfen: [Windows](../setup.ps1) · [Linux/macOS](../setup.sh) · [Installationsanleitung](SETUP.md).
+
+> **Nur offizielle Downloads:** PhoneBox ist kostenlos und erscheint nur auf der [Release-Seite](https://github.com/ersinkoc/phonebox/releases) dieses Repositorys. Eine andere Website gibt es nicht. Eine Nachahmer-Seite hat einen veränderten „PhoneBox“-Download angeboten. Wenn du einen Agenten von anderswo gestartet hast, lies [SECURITY.md](../SECURITY.md#official-downloads).
 
 ### 2. Telefon verbinden
 

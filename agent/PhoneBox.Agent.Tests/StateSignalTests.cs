@@ -46,6 +46,8 @@ public sealed class StateSignalTests
         var fast = a with { PlaybackRate = 2.0 };
         Assert.False(StateSignal.MediaChanged(fast, fast with { PosMs = 5_000 }));     // 2 s at 2x is normal playback
         Assert.True(StateSignal.MediaChanged(fast, fast with { PosMs = 20_000 }));     // real seek at 2x
+        var zeroDur = a with { DurMs = 0, PosMs = 73_713, PosKnown = false };
+        Assert.True(StateSignal.MediaChanged(zeroDur, zeroDur with { PosMs = 74_717, PosKnown = true })); // live pos confirmed
         Assert.True(StateSignal.MediaChanged(null, a));
         Assert.True(StateSignal.MediaChanged(a, null));
         Assert.False(StateSignal.MediaChanged(null, null));

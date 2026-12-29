@@ -36,9 +36,14 @@ Windows, Linux and macOS. No root, PhoneBox account or cloud service required.</
 
 <p align="center">
   <a href="https://ersinkoc.github.io/phonebox/"><b>Try the live demo</b></a> ·
-  <a href="#windows-installer"><b>Download for Windows</b></a> ·
   <a href="https://github.com/ersinkoc/phonebox/releases/latest"><b>All downloads</b></a> ·
   <a href="#quick-start"><b>Quick start</b></a>
+</p>
+
+<p align="center">
+  <a href="#windows-installer"><img src="https://img.shields.io/badge/Install%20on-Windows-0078d4?style=for-the-badge" alt="Install on Windows"></a>
+  <a href="#linux"><img src="https://img.shields.io/badge/Install%20on-Linux-b45309?style=for-the-badge" alt="Install on Linux"></a>
+  <a href="#macos"><img src="https://img.shields.io/badge/Install%20on-macOS-374151?style=for-the-badge" alt="Install on macOS"></a>
 </p>
 
 <p align="center">
@@ -64,7 +69,11 @@ their own layouts, or switch one phone between paired computers.
 | **AI coding** | Claude, Codex, GitHub Copilot, Grok, Antigravity, Mistral Vibe and other quotas, reset times and burn-rate forecasts; local Claude Code, Codex, OpenCode and Cursor sessions (native and inside WSL), plus Grok, Antigravity, Pi, Gentle Shell, WorkBuddy, Vibe, Cline and Hermes sessions; GitHub reviews and CI status; a local LLM router (llama-swap) |
 | **Touch controls** | App and URL shortcuts, key combinations and macros; application audio, microphone, media, OBS and system controls through [Control Deck](docs/CONTROL-DECK.md) |
 | **Everyday use** | Now Playing, internet radio, clocks, weather, calendars, Slack mentions, prayer times, notes, checklists, pomodoro and timers |
+| **Home and servers** | Lights (Elgato, Philips Hue, OpenRGB), 3D printers, NAS servers, Jellyfin and the status of your websites |
 | **Automation** | Webhook values and notifications, MQTT, Home Assistant controls and dashboards, and rules that react to activity on the computer |
+
+The phone can also be a microphone for a Windows or Linux computer, over USB or Wi-Fi ADB, with Android 11 or later
+([Phone mic](docs/GUIDE.md#phone-mic)).
 
 No Android phone at hand? Turn on the **browser panel** and open the panel in Safari on an iPhone or iPad, an old
 tablet or any computer's browser over Wi-Fi or Tailscale, then add it to the home screen
@@ -105,7 +114,7 @@ terminal, or use the setup script below, which offers to install it. **Wi-Fi** w
 The installer does not install the phone app either: with the phone connected over USB, choose
 **General → Install the phone app** in the settings.
 
-#### Setup script
+#### Windows setup script
 
 **Windows 10/11 x64 or Windows 11 ARM64** — paste into a normal PowerShell window:
 
@@ -113,11 +122,33 @@ The installer does not install the phone app either: with the phone connected ov
 irm https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.ps1 | iex
 ```
 
-**Linux or macOS** — run as your own user:
+#### Linux
+
+For **x64 and ARM64** with glibc. Paste into a terminal, as your own user and without `sudo`:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.sh | bash
 ```
+
+Or install the `.deb` (Debian, Ubuntu) or `.rpm` (Fedora, openSUSE) from the
+[latest release](https://github.com/ersinkoc/phonebox/releases/latest) with your package manager, then turn PhoneBox on for
+yourself with `systemctl --user enable --now phonebox`. See [Linux packages](docs/GUIDE.md#linux-packages-deb-and-rpm).
+
+#### macOS
+
+For **Apple silicon and Intel**. Paste into Terminal, as your own user and without `sudo`:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.sh | bash
+```
+
+Or use the app: download `PhoneBox-<version>-osx-arm64.dmg` (Apple silicon) or `PhoneBox-<version>-osx-x64.dmg` (Intel)
+from the [latest release](https://github.com/ersinkoc/phonebox/releases/latest) and drag `PhoneBox.app` to Applications. It
+is not notarized, so macOS blocks its first start: open it once, then allow it under *System Settings › Privacy &
+Security › Open Anyway*. The app does not include adb, which a **USB** connection needs; [Homebrew](#other-ways) installs both.
+If the setup script has already installed PhoneBox, [stop that agent first](docs/SETUP.md#other-ways-to-install).
+
+#### What the setup script does
 
 The script downloads the latest release, checks its SHA-256 checksum, offers missing dependencies and start-at-login,
 and opens the settings at <http://127.0.0.1:8765>. It can also install the Android app over USB.
@@ -154,6 +185,8 @@ For automatic USB/Wi-Fi fallback, enable Wi-Fi and connect the phone over USB on
 Open <http://127.0.0.1:8765> (or double-click the Windows tray icon). Under **Pages**, choose a template, drag and
 resize widgets, then **Save**. Use **Live preview** to see unsaved edits with live data.
 Swipe, tap the page dots or use the phone's volume keys to move between pages.
+
+<a id="other-ways"></a>
 
 <details>
 <summary><b>Other installation methods</b></summary>
@@ -285,7 +318,8 @@ optional iOS app is SwiftUI + `WKWebView` and reuses the Android panel assets; s
 [ios/PhoneBox/README.md](ios/PhoneBox/README.md).
 For Android builds, install **JDK 17** and **Android SDK Platform 36** (the SDK the app is built with; the app itself
 runs on Android 5.0, API 21, and later).
-Preview the panel and editor from source with Python 3, using simulated data:
+Preview the panel and editor from source with Python 3, using simulated data (where there is no `python` command, as on
+macOS and Debian, it is `python3`):
 
 ```sh
 python tools/demo-server.py

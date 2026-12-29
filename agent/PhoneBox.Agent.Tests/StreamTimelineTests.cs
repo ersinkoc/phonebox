@@ -208,4 +208,174 @@ public sealed class StreamTimelineTests
         Assert.Equal((5_000L, 200_000L), t.Apply("Other", ("x", null), 5_000, 200_000, true));
         Assert.Equal(0, t.Base);
     }
+
+    [Fact]
+    public void AZeroDurationPlayerWithAdvancingPositionMarksPositionKnown()
+    {
+        var t = new StreamTimeline();
+        const string player = "BitChord.exe";
+        long[] samples = [73_713, 74_717, 75_723, 76_727, 77_729];
+
+        // first sample cannot distinguish live playback from a frozen value yet
+        Assert.Equal((samples[0], 0L), t.Apply(player, ("Track", "Artist"), samples[0], 0, true));
+        Assert.False(t.PositionKnown);
+        Assert.False(t.IsSession);
+        Assert.Equal(0, t.Base);
+
+        for (var i = 1; i < samples.Length; i++)
+        {
+            Assert.Equal((samples[i], 0L), t.Apply(player, ("Track", "Artist"), samples[i], 0, true));
+            Assert.True(t.PositionKnown);
+            Assert.False(t.IsSession);
+            Assert.Equal(0, t.Base);
+        }
+    }
+
+    [Fact]
+    public void AZeroDurationPlayerStartingAtZeroMarksPositionKnownOnceItMoves()
+    {
+        var t = new StreamTimeline();
+        Assert.Equal((0L, 0L), t.Apply("BitChord.exe", ("Track", "Artist"), 0, 0, true));
+        Assert.False(t.PositionKnown);
+        Assert.Equal((1_000L, 0L), t.Apply("BitChord.exe", ("Track", "Artist"), 1_000, 0, true));
+        Assert.True(t.PositionKnown);
+        Assert.Equal((2_000L, 0L), t.Apply("BitChord.exe", ("Track", "Artist"), 2_000, 0, true));
+        Assert.True(t.PositionKnown);
+    }
+
+    [Fact]
+    public void AZeroDurationPlayerStuckAtZeroOrConstantPositionNeverMarksPositionKnown()
+    {
+        var stuckZero = new StreamTimeline();
+        for (var i = 0; i < 10; i++)
+        {
+            Assert.Equal((0L, 0L), stuckZero.Apply("NoTimeline.exe", ("Track", "Artist"), 0, 0, true));
+            Assert.False(stuckZero.PositionKnown);
+        }
+
+        var stuckConst = new StreamTimeline();
+        for (var i = 0; i < 10; i++)
+        {
+            Assert.Equal((45_000L, 0L), stuckConst.Apply("Frozen.exe", ("Track", "Artist"), 45_000, 0, true));
+            Assert.False(stuckConst.PositionKnown);
+        }
+    }
+
+    [Fact]
+    public void AZeroDurationPlayerKeepsPositionKnownAcrossPauseAndSeekAndClearsWhenDurationArrivesOrTrackChanges()
+    {
+        var t = new StreamTimeline();
+        const string player = "BitChord.exe";
+        t.Apply(player, ("One", "Artist"), 73_713, 0, true);
+        t.Apply(player, ("One", "Artist"), 74_717, 0, true);
+        Assert.True(t.PositionKnown);
+
+        // pausing keeps the confirmed position known so lyrics stay on the paused line
+        Assert.Equal((74_717L, 0L), t.Apply(player, ("One", "Artist"), 74_717, 0, false));
+        Assert.True(t.PositionKnown);
+
+        // seeking back while playing keeps the confirmed position known
+        Assert.Equal((20_000L, 0L), t.Apply(player, ("One", "Artist"), 20_000, 0, true));
+        Assert.True(t.PositionKnown);
+
+        // once a real duration arrives, PosKnown is no longer needed
+        Assert.Equal((21_000L, 210_000L), t.Apply(player, ("One", "Artist"), 21_000, 210_000, true));
+        Assert.False(t.PositionKnown);
+
+        // dropping back to durMs == 0 with a frozen position does not falsely reuse earlier motion
+        Assert.Equal((21_000L, 0L), t.Apply(player, ("One", "Artist"), 21_000, 0, true));
+        Assert.False(t.PositionKnown);
+        Assert.Equal((21_000L, 0L), t.Apply(player, ("One", "Artist"), 21_000, 0, true));
+        Assert.False(t.PositionKnown);
+
+        // resuming movement confirms again, then drops if the player gets stuck at 0
+        Assert.Equal((22_000L, 0L), t.Apply(player, ("One", "Artist"), 22_000, 0, true));
+        Assert.True(t.PositionKnown);
+        t.Apply(player, ("One", "Artist"), 0, 0, true);
+        t.Apply(player, ("One", "Artist"), 0, 0, true);
+        Assert.False(t.PositionKnown);
+
+        // moving again confirms, then a track change resets until the next track moves
+        t.Apply(player, ("One", "Artist"), 1_000, 0, true);
+        Assert.True(t.PositionKnown);
+        t.Apply(player, ("Two", "Artist"), 0, 0, true);
+        Assert.False(t.PositionKnown);
+        t.Apply(player, ("Two", "Artist"), 0, 0, true);
+        Assert.False(t.PositionKnown);
+    }
+
+    [Fact]
+    public void StreamTimelinesReportsLiveZeroDurationWithoutOffsetAndKeepsStuckZeroUnknown()
+    {
+        var all = new StreamTimelines();
+        Assert.Equal(new(73_713, 0, false), all.Read("BitChord.exe", "Song", "Artist", 73_713, 0, true, 1_000));
+        Assert.Equal(new(74_717, 0, true), all.Read("BitChord.exe", "Song", "Artist", 74_717, 0, true, 2_000));
+        Assert.Equal(0, all.StartOf("BitChord.exe"));
+
+        Assert.Equal(new(0, 0, false), all.Read("Radio.exe", "Station", "", 0, 0, true, 1_000));
+        Assert.Equal(new(0, 0, false), all.Read("Radio.exe", "Station", "", 0, 0, true, 2_000));
+    }
+
+    [Fact]
+    public void APositionCountedOnForAFrozenPlayerIsNotLive()
+    {
+        var t = new StreamTimeline();
+        // the player said 40 s once; the agent counts on from there
+        for (var i = 0; i < 20; i++) t.Apply("Frozen.exe", ("Track", "Artist"), 40_000 + i * 1_000, 0, true, rawMs: 40_000);
+        Assert.False(t.PositionKnown);
+        // one that updates every ten seconds is live with its next update
+        t.Apply("Frozen.exe", ("Track", "Artist"), 60_200, 0, true, rawMs: 60_000);
+        Assert.True(t.PositionKnown);
+    }
+
+    [Fact]
+    public void ARadiosClockSaysNothingAboutTheNextTitle()
+    {
+        var t = new StreamTimeline();
+        for (var s = 0; s <= 90; s++) t.Apply("Radio.exe", ("One", null), s * 1_000, 0, true);
+        for (var s = 91; s <= 120; s++)
+        {
+            t.Apply("Radio.exe", ("Two", null), s * 1_000, 0, true);
+            Assert.False(t.PositionKnown);
+        }
+    }
+
+    [Fact]
+    public void ATitleThatComesBeforeTheClockStartsAgainIsFollowed()
+    {
+        var t = new StreamTimeline();
+        for (var s = 100; s <= 200; s++) t.Apply("BitChord.exe", ("One", "Artist"), s * 1_000, 0, true);
+        t.Apply("BitChord.exe", ("Two", "Artist"), 201_000, 0, true);
+        Assert.False(t.PositionKnown);
+        t.Apply("BitChord.exe", ("Two", "Artist"), 500, 0, true);
+        t.Apply("BitChord.exe", ("Two", "Artist"), 1_500, 0, true);
+        Assert.True(t.PositionKnown);
+    }
+
+    [Fact]
+    public void AClockThatStartsAgainHasToMoveBeforeItIsTrusted()
+    {
+        var t = new StreamTimeline();
+        t.Apply("BitChord.exe", ("One", "Artist"), 200_000, 0, true);
+        t.Apply("BitChord.exe", ("Two", "Artist"), 201_000, 0, true);
+        t.Apply("BitChord.exe", ("Two", "Artist"), 202_000, 0, true); // still the clock from before
+        for (var i = 0; i < 3; i++)
+        {
+            t.Apply("BitChord.exe", ("Two", "Artist"), 500, 0, true);
+            Assert.False(t.PositionKnown);
+        }
+        t.Apply("BitChord.exe", ("Two", "Artist"), 1_500, 0, true);
+        Assert.True(t.PositionKnown);
+    }
+
+    [Fact]
+    public void AnEstimateThatRanAheadIsNoRestartOfTheClock()
+    {
+        var t = new StreamTimeline();
+        t.Apply("Radio.exe", ("One", null), 200_000, 0, true, rawMs: 200_000);
+        t.Apply("Radio.exe", ("One", null), 221_000, 0, true, rawMs: 201_000);
+        t.Apply("Radio.exe", ("Two", null), 202_000, 0, true, rawMs: 202_000);
+        t.Apply("Radio.exe", ("Two", null), 203_000, 0, true, rawMs: 203_000);
+        Assert.False(t.PositionKnown);
+    }
 }

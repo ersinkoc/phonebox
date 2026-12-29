@@ -76,7 +76,7 @@
 
 #### برنامج الإعداد النصي
 
-في Windows 10 أو 11 بمعمارية x64، نفّذ الأمر التالي في PowerShell.
+في Windows 10 أو 11 بمعمارية x64، أو Windows 11 بمعمارية ARM64، نفّذ الأمر التالي في PowerShell.
 
 ```powershell
 irm https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.ps1 | iex
@@ -89,6 +89,8 @@ curl -fsSL https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.sh | b
 ```
 
 يتحقّق برنامج الإعداد من المجموع الاختباري للإصدار ويفتح الإعدادات. يمكنه أيضًا تثبيت تطبيق الهاتف عبر USB. شغّله مجددًا للتحديث أو الإصلاح مع الاحتفاظ بالإعدادات والأجهزة المقترنة.
+
+> **التنزيلات الرسمية فقط:** PhoneBox مجاني ولا يُنشر إلا في [صفحة الإصدارات](https://github.com/ersinkoc/phonebox/releases) الخاصة بهذا المستودع. وليس له أي موقع آخر. وقد عرض موقع مقلَّد نسخة معدَّلة من «PhoneBox». إذا شغّلت وكيلًا من مصدر آخر، فاقرأ [SECURITY.md](../SECURITY.md#official-downloads).
 
 ### 2. توصيل الهاتف
 

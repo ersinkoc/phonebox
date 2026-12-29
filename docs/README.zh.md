@@ -52,7 +52,7 @@
 <p align="center"><img src="hero-0.6.png" width="900" alt="三部手机上的 PhoneBox 示例"><br>
 <sub>使用演示数据的示例布局。</sub></p>
 
-PhoneBox 将全屏 **Android 应用**与轻量级**桌面代理**配对。通过浏览器可视化编辑器打造专属面板：**140+ 个小组件**、**31 个模板**、多页面以及实时预览。
+PhoneBox 将全屏 **Android 应用**与轻量级**桌面代理**配对。通过浏览器可视化编辑器打造专属面板：**170+ 个小组件**、**35+ 个模板**、多页面以及实时预览。
 
 ## 主要功能
 
@@ -86,7 +86,7 @@ PhoneBox 将全屏 **Android 应用**与轻量级**桌面代理**配对。通过
 
 #### 安装脚本
 
-**Windows 10/11 x64**（PowerShell）：
+**Windows 10/11 x64 或 Windows 11 ARM64**（PowerShell）：
 
 ```powershell
 irm https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.ps1 | iex
@@ -99,6 +99,8 @@ curl -fsSL https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.sh | b
 ```
 
 安装完成后会自动打开设置页面 <http://127.0.0.1:8765>。详见[安装指南](SETUP.md)。
+
+> **仅限官方下载：** PhoneBox 免费，且只在本仓库的[发布页面](https://github.com/ersinkoc/phonebox/releases)发布，没有其他网站。曾有仿冒网站提供被篡改的“PhoneBox”下载。如果您运行过从其他地方获取的代理程序，请阅读 [SECURITY.md](../SECURITY.md#official-downloads)。
 
 ### 2. 连接手机
 

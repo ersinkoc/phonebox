@@ -1881,6 +1881,10 @@ codex</pre>
         <label class="check"><input type="checkbox" data-bind="workBuddy.phoneApprovals"> <span data-i18n="s.claude.askOnPhone">Ask on the phone</span></label>
         <label class="check"><input type="checkbox" data-bind="workBuddy.answerElicitations"> <span data-i18n="s.workbuddy.answerElicitations">Answer WorkBuddy's forms on the phone</span></label>
         <p class="hint" style="margin:-4px 0 0 28px" data-i18n="s.workbuddy.answerElicitationsHint">Both switches must be on; the hook is added to settings.json by hand.</p>
+        <div style="margin:4px 0 0 28px">
+          <div class="row" style="gap:8px"><button class="btn sm" id="workbuddyFormSnippetBtn" data-i18n="s.workbuddy.formSnippet">Show form hook</button><button class="btn sm" id="workbuddyFormCheckBtn" data-i18n="s.workbuddy.formCheck">Check form hook</button><span class="hint" id="workbuddyFormCheckState"></span></div>
+          <pre id="workbuddyFormSnippetText" hidden style="margin:6px 0 0;padding:8px;background:var(--bg-2);border:1px solid var(--line);border-radius:6px;font-size:11px;overflow:auto;max-height:220px;white-space:pre"></pre>
+        </div>
         <label class="check"><input type="checkbox" data-bind="workBuddy.onlyWhenAway"> <span data-i18n="s.claude.onlyWhenAway">Only when I am away from the PC (no keyboard or mouse for a minute)</span></label>
         <div class="field" style="max-width:260px;margin-top:12px"><label for="workBuddyTimeout" data-i18n="s.claude.timeout">Seconds to answer before the terminal takes over</label><input id="workBuddyTimeout" type="number" min="10" max="3600" data-bind="workBuddy.timeoutSec" data-type="int"></div>
         <p class="hint" data-i18n="s.claude.timeoutReinstall">Each hook keeps the seconds it was installed with: after changing them, remove the hook and install it again.</p>
@@ -2430,6 +2434,7 @@ codex</pre>
 <script src="../panel/locale-zz-clock-card.js"></script>
 <script src="../panel/locale-zz-notify-sound-key.js"></script>
 <script src="../panel/locale-zz-eink-contrast.js"></script>
+<script src="../panel/locale-zz-github-wall.js"></script>
 <script src="../panel/locale-zz-open-on-pc.js"></script>
 <script src="../panel/locale-zz-calendar-open.js"></script>
 <script src="../panel/locale-zz-quota-active-hours.js"></script>
@@ -2437,6 +2442,7 @@ codex</pre>
 <script src="../panel/locale-zz-jira.js"></script>
 <script src="../panel/locale-zz-linear.js"></script>
 <script src="../panel/locale-zz-steelseries.js"></script>
+<script src="../panel/locale-zz-stock-rotation.js"></script>
 <script src="../panel/locale-zz-stock-source.js"></script>
 <script src="../panel/locale-zz-liquid-glass.js"></script>
 <script src="../panel/i18n.js"></script>
@@ -11075,6 +11081,28 @@ async function loadInfo() {
       btn.dataset.installed = hk.installed ? '1' : '';
     }
     $('codexHookTrust').style.display = codexHook.installed ? '' : 'none';
+    // WorkBuddy form-hook snippet: show/hide the JSON to paste, and check whether it is in place
+    $('workbuddyFormSnippetBtn').onclick = async () => {
+      const box = $('workbuddyFormSnippetText');
+      if (!box.hidden) { box.hidden = true; return; }
+      try {
+        const r = await fetch('/api/workbuddy/form-snippet');
+        if (!r.ok) throw new Error(r.status);
+        box.textContent = (await r.json()).snippet;
+        box.hidden = false;
+      } catch { $('workbuddyFormCheckState').textContent = t('s.js.agentGone'); }
+    };
+    $('workbuddyFormCheckBtn').onclick = async () => {
+      const state = $('workbuddyFormCheckState');
+      state.textContent = '';
+      try {
+        const res = await fetch('/api/workbuddy/form-snippet/check', { method: 'POST' });
+        if (!res.ok) throw new Error(res.status);
+        const r = await res.json();
+        state.textContent = tc(r.found == null ? "WorkBuddy's settings file could not be read." : !r.found ? 'No form hook was found.'
+          : !r.shapeOk ? 'The form hook is not a command hook.' : !r.portMatches ? 'The form hook posts to another port.' : 'The form hook is in place.');
+      } catch { state.textContent = t('s.js.agentGone'); }
+    };
     $('info').replaceChildren(
       h('dt', { id: 'advancedVersionLabel' }, tc('Version')), h('dd', {}, i.version),
       h('dt', {}, t('s.adv.settingsFile')), h('dd', {}, h('code', {}, i.configPath)),

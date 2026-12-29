@@ -34,6 +34,9 @@ public sealed record GhCounters
     public int? Mentions { get; init; }
 }
 
+/// <summary>One day of the contributions calendar: its date (yyyy-MM-dd) and the number of contributions.</summary>
+public sealed record GhContribDay(string Date, int Count);
+
 public sealed record GhSnapshot(string? User, int Notifications, IReadOnlyList<GhPr> ReviewRequests, IReadOnlyList<GhPr> MyPrs,
     long? UpdatedAt, string? Error)
 {
@@ -48,6 +51,14 @@ public sealed record GhSnapshot(string? User, int Notifications, IReadOnlyList<G
     /// <summary>Counter values for the GitHub widget. Null when no counter option is enabled — and not serialized at all then, so an all-off payload is exactly today's.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public GhCounters? Counters { get; init; }
+
+    /// <summary>
+    /// The signed-in user's contribution calendar ("green wall"): one entry per day. Null unless a GitHub widget on
+    /// an enabled page shows it (its layout option is "contributions") — and not serialized at all then, so a payload
+    /// without the calendar is exactly today's.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<GhContribDay>? Contributions { get; init; }
 }
 
 /// <summary>Collects a pull request and notification summary through the GitHub CLI (gh) every 3 minutes, while something shows or watches it.</summary>
@@ -84,6 +95,12 @@ public sealed class GitHubMonitor(ILogger<GitHubMonitor> log, ConfigStore? confi
     private readonly GitHubHosts _hosts = hosts ?? new();
     private readonly Lock _snapshotLock = config?.GitHubSelectionLock ?? new();
     private readonly Dictionary<string, HostState> _states = new(StringComparer.Ordinal);
+    // The contributions calendar changes slowly, and only a widget that shows it asks for it: one request every
+    // 15 minutes, through gh's own sign-in. A failed one keeps the last answer of the same host.
+    private sealed record Calendar(string Host, IReadOnlyList<GhContribDay> List);
+    private Calendar? _calendar;
+    private (string Host, int Days, long Until)? _calendarWait;
+    private static readonly TimeSpan CalendarEvery = TimeSpan.FromMinutes(15);
 
     private sealed class HostDeselectedException : Exception;
 
@@ -128,6 +145,8 @@ public sealed class GitHubMonitor(ILogger<GitHubMonitor> log, ConfigStore? confi
             s = s with { NotificationItems = [] };
         if (s.Counters != null && !CountersWanted)
             s = s with { Counters = null };
+        if (s.Contributions != null && ContribWindowBy(config?.Get()) == 0)
+            s = s with { Contributions = null };
         return s;
     }
 
@@ -160,6 +179,16 @@ public sealed class GitHubMonitor(ILogger<GitHubMonitor> log, ConfigStore? confi
              w.Bool("countNeedsMe") == true || w.Bool("countCiFailed") == true ||
              w.Bool("countMentions") == true)) == true;
 
+    /// <summary>GitHub answers for one year at most.</summary>
+    internal const int MaxCalendarDays = 365;
+
+    /// <summary>The largest contributions window (days) a GitHub widget on an enabled page shows, or 0 when none shows the calendar.</summary>
+    internal static int ContribWindowBy(AgentConfig? c)
+    {
+        var wanted = c?.Widgets(enabledPagesOnly: true).Where(w => w.Type == "github" && w.Str("layout") == "contributions").ToArray() ?? [];
+        return wanted.Length == 0 ? 0 : Math.Min(wanted.Max(w => w.Int("days") is > 0 and var days ? days : MaxCalendarDays), MaxCalendarDays);
+    }
+
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
         await Task.Delay(StartDelay, ct);
@@ -174,6 +203,7 @@ public sealed class GitHubMonitor(ILogger<GitHubMonitor> log, ConfigStore? confi
                     _states.Clear();
                     _publishedDiscovery = null;
                     _publishedSelected = null;
+                    (_calendar, _calendarWait) = (null, null);
                 }
                 await Task.Delay(DemandCheck, ct); // a widget or a rule added later is filled within seconds
                 continue;
@@ -221,6 +251,8 @@ public sealed class GitHubMonitor(ILogger<GitHubMonitor> log, ConfigStore? confi
 
         bool withNotes, withCounters;
         HostState[] states;
+        string? contribHost = null;
+        var contribDays = 0;
         lock (_snapshotLock)
         lock (_hosts.DiscoveryLock)
         {
@@ -243,12 +275,17 @@ public sealed class GitHubMonitor(ILogger<GitHubMonitor> log, ConfigStore? confi
             var targets = GitHubHosts.Targets(discovery, cfg);
             withNotes = NotesWantedBy(cfg);
             withCounters = CountersWantedBy(cfg);
+            contribDays = ContribWindowBy(cfg);
+            if (contribDays > 0) contribHost = targets.FirstOrDefault(target => target.SignedIn)?.Host;
+            if (_calendar?.Host != contribHost) _calendar = null; // not shown any more, or another account's
+            if (contribHost is null) _calendarWait = null; // a layout chosen again is filled at once
             ApplyTargets(targets);
             states = targets.Where(target => target.SignedIn)
                 .Select(target => _states[target.Host]).ToArray();
         }
 
-        await Task.WhenAll(states.Select(PollHostAsync));
+        var contribFetch = contribHost is not null ? FetchContributionsAsync(contribHost, contribDays, RunSelectedHostApi, ct) : Task.CompletedTask;
+        await Task.WhenAll(contribFetch, Task.WhenAll(states.Select(PollHostAsync)));
 
         Task<string> RunSelectedHostApi(string host, string[] apiArgs, CancellationToken token)
         {
@@ -333,6 +370,7 @@ public sealed class GitHubMonitor(ILogger<GitHubMonitor> log, ConfigStore? confi
         }
 
         _snap = BuildSnapshot(targets.Select(target => _states[target.Host]).ToArray());
+        PublishCalendar(targets);
         _publishedDiscovery = _hosts.Latest;
         _publishedSelected = targetNames;
     }
@@ -357,6 +395,56 @@ public sealed class GitHubMonitor(ILogger<GitHubMonitor> log, ConfigStore? confi
             NotificationItems = successes.SelectMany(s => s.NotificationItems).OrderByDescending(note => note.Updated).ToArray(),
             Counters = MergeCounters(successes)
         };
+    }
+
+    private const string ContribQuery = """
+        query($from: DateTime!) { viewer { contributionsCollection(from: $from) {
+          contributionCalendar { weeks { contributionDays { date contributionCount } } }
+        } } }
+        """;
+
+    // Called with both locks held: the calendar goes out only while its host is still chosen and signed in.
+    private void PublishCalendar(IReadOnlyList<GitHubHostTarget> targets)
+    {
+        var shown = _calendar is { } c && targets.Any(target => target.SignedIn && target.Host == c.Host) ? c.List : null;
+        if (_snap is { } snap && !ReferenceEquals(snap.Contributions, shown)) _snap = snap with { Contributions = shown };
+    }
+
+    private async Task FetchContributionsAsync(string host, int days, Func<string, string[], CancellationToken, Task<string>> run, CancellationToken ct)
+    {
+        var now = DateTimeOffset.UtcNow;
+        lock (_snapshotLock)
+        {
+            if (_calendarWait is { } w && w.Host == host && w.Days == days && now.ToUnixTimeMilliseconds() < w.Until) return;
+            _calendarWait = (host, days, now.Add(CalendarEvery).ToUnixTimeMilliseconds());
+        }
+        try
+        {
+            var from = now.AddDays(-days).ToString("yyyy-MM-ddTHH:mm:ssZ", System.Globalization.CultureInfo.InvariantCulture);
+            using var doc = JsonDocument.Parse(await run(host, ["graphql", "-f", "query=" + ContribQuery, "-f", "from=" + from], ct));
+            var list = ParseContributions(doc.RootElement);
+            lock (_snapshotLock)
+            lock (_hosts.DiscoveryLock)
+            {
+                _calendar = new Calendar(host, list);
+                PublishCalendar(CurrentTargets()); // shown now, not with the next reading
+            }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (HostDeselectedException) { }
+        catch (Exception ex) { log.LogDebug("github contributions: {Error}", ex.GetType().Name); }
+    }
+
+    internal static IReadOnlyList<GhContribDay> ParseContributions(JsonElement root)
+    {
+        var list = new List<GhContribDay>();
+        var weeks = root.GetProperty("data").GetProperty("viewer").GetProperty("contributionsCollection")
+            .GetProperty("contributionCalendar").GetProperty("weeks");
+        foreach (var week in weeks.EnumerateArray())
+        foreach (var day in week.GetProperty("contributionDays").EnumerateArray())
+            if (Str(day, "date") is { } date)
+                list.Add(new GhContribDay(date, day.TryGetProperty("contributionCount", out var c) && c.TryGetInt32(out var n) ? n : 0));
+        return list;
     }
 
     private static GhCounters? MergeCounters(GhSnapshot[] successes)

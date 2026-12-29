@@ -52,7 +52,7 @@ Windows, Linux en macOS. Geen root, geen PhoneBox-account en geen clouddienst no
 <p align="center"><img src="hero-0.6.png" width="900" alt="PhoneBox op drie telefoons"><br>
 <sub>Voorbeeldindelingen met demogegevens.</sub></p>
 
-PhoneBox koppelt een schermvullende **Android-app** aan een lichte **desktop-agent**. Ontwerp je paneel in de visuele editor in je browser: **140+ widgets**, **31 sjablonen**, meerdere pagina's en een live voorbeeld.
+PhoneBox koppelt een schermvullende **Android-app** aan een lichte **desktop-agent**. Ontwerp je paneel in de visuele editor in je browser: **170+ widgets**, **35+ sjablonen**, meerdere pagina's en een live voorbeeld.
 
 ## Wat je kunt doen
 
@@ -86,7 +86,7 @@ Het installatieprogramma installeert ook de telefoon-app niet: kies met de telef
 
 #### Installatiescript
 
-**Windows 10/11 x64** (PowerShell):
+**Windows 10/11 x64 of Windows 11 ARM64** (PowerShell):
 
 ```powershell
 irm https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.ps1 | iex
@@ -99,6 +99,8 @@ curl -fsSL https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.sh | b
 ```
 
 De instellingen openen op <http://127.0.0.1:8765>. Zie de [installatiehandleiding](SETUP.md).
+
+> **Alleen officiële downloads:** PhoneBox is gratis en verschijnt alleen op de [releasepagina](https://github.com/ersinkoc/phonebox/releases) van deze repository. Er is geen andere website. Een namaaksite heeft een gewijzigde "PhoneBox"-download aangeboden. Heb je een agent van ergens anders gestart, lees dan [SECURITY.md](../SECURITY.md#official-downloads).
 
 ### 2. Telefoon verbinden
 

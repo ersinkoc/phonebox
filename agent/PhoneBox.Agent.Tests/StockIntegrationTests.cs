@@ -301,7 +301,7 @@ public sealed class StockIntegrationTests : IDisposable
         var stocks = new StockService(store, NullLogger<StockService>.Instance, http);
         var result = await stocks.MinutesAsync("tw2330");
         Assert.Equal("no chart", result.Error);
-        Assert.Null(result.Points);
+        Assert.Empty(result.Points!); // an answer, not a failure
         Assert.Empty(asked);
     }
 
