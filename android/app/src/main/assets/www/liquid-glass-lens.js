@@ -301,6 +301,9 @@ function watch() {
   }
 }
 
+/** Whether the theme's lens is switched on, also before it has drawn anything. */
+export const lensOn = () => pager !== null;
+
 export function setLiquidGlassLens(on) {
   if (on === (pager !== null)) { if (on) plan(); return; }
   if (on) {

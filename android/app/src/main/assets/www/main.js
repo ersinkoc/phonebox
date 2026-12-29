@@ -7,7 +7,7 @@ import './appearance.js';
 import { depthMotion } from './theme-depth.js';
 import { setLiquidGlassMotion } from './theme-liquid-glass.js';
 import { setLiquidGlassScene } from './liquid-glass-scene.js';
-import { plan as planLens, setLiquidGlassLens } from './liquid-glass-lens.js';
+import { lensOn, plan as planLens, setLiquidGlassLens } from './liquid-glass-lens.js';
 import { refreshAccess, startBrowserPanel } from './browser.js';
 import { cardEditActive, cardEditCheck, cardEditRebuilt, exitCardEdit, startCardEdit } from './card-edit.js';
 import './tones.js';
@@ -3749,6 +3749,7 @@ function updateWidgets(next, viewport, designed, theme) {
   mounted = mounted.filter((m) => kept.has(m));
   for (const m of gone) {
     try { m.inst.destroy?.(); } catch (_) {}
+    gliding.delete(m.ctx.box);
     m.ctx.box.remove();
   }
   plan.forEach(({ layout, want, touched }, pi) => {
@@ -3799,29 +3800,49 @@ function takeInLater() {
 // resized here, can be followed with the eye. Only on the page on screen, and only the cards that moved.
 const GLIDE = { duration: 420, easing: 'cubic-bezier(.16, 1, .3, 1)' };
 let glideScreen = '';
+const gliding = new Map(); // card -> its running glide
 const placeOf = (box) => [box.offsetLeft, box.offsetTop, box.offsetWidth, box.offsetHeight]; // in the grid, whatever the page's scroll
 const cardsOn = (i) => (grids[i] ? [...grids[i].children].filter((box) => box.dataset.wid) : []);
 
-/** Where the cards are before a new layout; null when they should not glide: after a rotation or another screen size,
- *  with less motion asked for, on e-ink, and over the glass of a page, whose picture stands still. */
+/** Where a card is on screen: on its way when it is still gliding (offsets leave a transform out). */
+function seenAt(box) {
+  const [x, y, w, h] = placeOf(box);
+  if (!gliding.has(box)) return [x, y, w, h];
+  const m = new DOMMatrix(getComputedStyle(box).transform);
+  return [x + m.e, y + m.f, w * m.a, h * m.d];
+}
+
+/** The cards of the page on screen before a new layout. Read before anything of the new one, its rows and columns
+ *  included, is on the page. Null after a rotation or another screen size. */
 function cardPlaces() {
   const screen = `${window.innerWidth}x${window.innerHeight}`, same = screen === glideScreen;
   glideScreen = screen;
-  if (!same || document.hidden || scrollBehavior() === 'auto' || pager.querySelector('.lg-lens')) return null;
-  return { page: pages[curPage]?.id, at: new Map(cardsOn(curPage).map((box) => [box.dataset.wid, placeOf(box)])) };
+  if (!same) return null;
+  return { page: pages[curPage]?.id, at: new Map(cardsOn(curPage).map((box) => [box.dataset.wid, { box, layout: placeOf(box), seen: seenAt(box) }])) };
 }
 
 function glideCards(before) {
-  if (!before || pages[curPage]?.id !== before.page) return;
+  // not with less motion asked for or on e-ink (the new settings: applyDisplay comes later), and not in Liquid Glass: its
+  // lens is drawn once from where the cards stand
+  if (!before || document.hidden || scrollBehavior() === 'auto' || cfg.display?.eInk === true || lensOn() || pages[curPage]?.id !== before.page) {
+    for (const g of [...gliding.values()]) g.cancel();
+    return;
+  }
   // all places first, then the animations: reading in between would lay the page out again for every card
   const moves = cardsOn(curPage).map((box) => [box, before.at.get(box.dataset.wid), placeOf(box)]);
   const glides = [];
-  for (const [box, from, to] of moves) {
-    if (!from || !to[2] || !to[3] || from.every((v, i) => v === to[i])) continue;
-    const [x, y, w, h] = from;
-    glides.push(box.animate([
+  for (const [box, was, to] of moves) {
+    if (!was || !to[2] || !to[3]) continue;
+    if (was.box === box && was.layout.every((v, i) => v === to[i])) continue; // it stays, or is on its way there already
+    const [x, y, w, h] = was.seen;
+    if (was.seen.every((v, i) => v === to[i])) continue;
+    gliding.get(box)?.cancel();
+    const g = box.animate([
       { transformOrigin: '0 0', transform: `translate(${x - to[0]}px, ${y - to[1]}px) scale(${w / to[2]}, ${h / to[3]})` },
-      { transformOrigin: '0 0', transform: 'none' }], GLIDE));
+      { transformOrigin: '0 0', transform: 'none' }], GLIDE);
+    gliding.set(box, g);
+    g.onfinish = g.oncancel = () => { if (gliding.get(box) === g) gliding.delete(box); };
+    glides.push(g);
   }
   // the first frame of a new layout takes a slow phone 150 ms, most of the way: the cards wait at their old places for it
   for (const g of glides) g.pause();
@@ -3829,6 +3850,7 @@ function glideCards(before) {
 }
 
 export function buildLayout() {
+  const before = cardPlaces();
   const theme = applyTheme();
   const enabled = (cfg.pages || []).filter((p) => p.enabled !== false && Array.isArray(p.widgets));
   const ordered = orderPages(enabled.length ? enabled : FALLBACK_PAGES);
@@ -3849,7 +3871,6 @@ export function buildLayout() {
   const sameFrame = !!layoutKey && frame === frameKey;
   layoutKey = key;
   frameKey = frame;
-  const before = cardPlaces();
   if (sameFrame && !cardEditActive()) {
     try {
       if (updateWidgets(next, viewport, designed, theme)) { glideCards(before); return; }
@@ -3867,6 +3888,7 @@ export function buildLayout() {
   parkedFullscreenFrames.clear();
   closeSheet();
   pager.replaceChildren();
+  gliding.clear();
   grids = [];
   ringShift = 0; // the new pages start in their own order
   // the old layout's backgrounds are gone: release their pictures and stop their requests
