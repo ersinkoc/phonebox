@@ -3796,20 +3796,21 @@ function takeInLater() {
   }, 1500);
 }
 
-// A card with a new place in a new layout glides there from its old one, so a change made on the computer, or a card
-// resized here, can be followed with the eye. Only on the page on screen, and only the cards that moved.
+// A card with a new place in a new layout glides there from its old one, so a change made on the computer can be followed
+// with the eye. Only on the page on screen, and only the cards that moved. A new size is there at once: a card scaled on its
+// way would give widgets that measure themselves with getBoundingClientRect (the clock, the lyrics) the wrong size.
 const GLIDE = { duration: 420, easing: 'cubic-bezier(.16, 1, .3, 1)' };
 let glideScreen = '';
 const gliding = new Map(); // card -> its running glide
-const placeOf = (box) => [box.offsetLeft, box.offsetTop, box.offsetWidth, box.offsetHeight]; // in the grid, whatever the page's scroll
+const placeOf = (box) => [box.offsetLeft, box.offsetTop]; // in the grid, whatever the page's scroll
 const cardsOn = (i) => (grids[i] ? [...grids[i].children].filter((box) => box.dataset.wid) : []);
 
 /** Where a card is on screen: on its way when it is still gliding (offsets leave a transform out). */
 function seenAt(box) {
-  const [x, y, w, h] = placeOf(box);
-  if (!gliding.has(box)) return [x, y, w, h];
+  const [x, y] = placeOf(box);
+  if (!gliding.has(box)) return [x, y];
   const m = new DOMMatrix(getComputedStyle(box).transform);
-  return [x + m.e, y + m.f, w * m.a, h * m.d];
+  return [x + m.e, y + m.f];
 }
 
 /** The cards of the page on screen before a new layout. Read before anything of the new one, its rows and columns
@@ -3832,14 +3833,12 @@ function glideCards(before) {
   const moves = cardsOn(curPage).map((box) => [box, before.at.get(box.dataset.wid), placeOf(box)]);
   const glides = [];
   for (const [box, was, to] of moves) {
-    if (!was || !to[2] || !to[3]) continue;
+    if (!was || !box.offsetWidth) continue; // new, or hidden
     if (was.box === box && was.layout.every((v, i) => v === to[i])) continue; // it stays, or is on its way there already
-    const [x, y, w, h] = was.seen;
+    const [x, y] = was.seen;
     if (was.seen.every((v, i) => v === to[i])) continue;
     gliding.get(box)?.cancel();
-    const g = box.animate([
-      { transformOrigin: '0 0', transform: `translate(${x - to[0]}px, ${y - to[1]}px) scale(${w / to[2]}, ${h / to[3]})` },
-      { transformOrigin: '0 0', transform: 'none' }], GLIDE);
+    const g = box.animate([{ transform: `translate(${x - to[0]}px, ${y - to[1]}px)` }, { transform: 'none' }], GLIDE);
     gliding.set(box, g);
     g.onfinish = g.oncancel = () => { if (gliding.get(box) === g) gliding.delete(box); };
     glides.push(g);
