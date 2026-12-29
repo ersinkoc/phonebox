@@ -5422,6 +5422,7 @@ function openTemplates(index) {
     selWidget = -1;
     closeModal(); renderPages(); changed();
   };
+  runModalClose(); // displaced dialog cleanup runs before replacing the modal body (#1656 review note)
   $('modalBody').replaceChildren(
     h('h3', {}, index == null ? tc('New page') : tc('Replace the widgets of "{title}"').replace('{title}', () => cfg.pages[index].title)),
     h('div', { class: 'tpl-grid' },
@@ -5430,10 +5431,13 @@ function openTemplates(index) {
   $('modal').hidden = false;
 }
 let onModalClose = null; // a dialog that has to clean up (the pairing code) sets this
-function closeModal() {
-  $('modal').hidden = true;
+function runModalClose() {
   const done = onModalClose; onModalClose = null;
   done?.();
+}
+function closeModal() {
+  $('modal').hidden = true;
+  runModalClose();
 }
 
 // ---------------------------------------------------------------- pairing over Wi-Fi (no USB)
@@ -5454,6 +5458,7 @@ async function pairOverWifi() {
     h('b', {}, t('s.wifi.step2')),
     h('img', { src: svg(r.qr), alt: t('s.pair.qr') }),
     h('small', { class: 'hint' }, t('s.wifi.step2Hint'), h('b', {}, r.check), '. ', left));
+  runModalClose(); // displaced dialog cleanup runs before replacing the modal body (#1656 review note)
   $('modalBody').replaceChildren(
     h('h3', {}, t('s.pair.title', { pc: r.pc })),
     h('p', { class: 'hint', style: 'margin:0' }, t('s.wifi.noCableHint')),
@@ -5468,20 +5473,32 @@ async function pairOverWifi() {
       : t('s.pair.noHosts')),
     h('div', { class: 'row', style: 'margin-top:8px' },
       h('button', { class: 'btn sm', onclick: () => { navigator.clipboard?.writeText(r.link); toast(t('s.js.pairLinkCopied')); } }, t('s.pair.copy'))));
-  const tick = async () => {
+  // expiry runs on its own clock so a slow status request cannot freeze it or poll past expiry, and at most one
+  // status request is in flight at a time (#1656 / #1699 review notes)
+  let stopped = false, polling = false;
+  let clock = 0, pollTimer = 0;
+  const stop = () => { stopped = true; clearInterval(clock); clearInterval(pollTimer); };
+  const checkExpiry = () => {
+    if (stopped || mine !== pairAttempt) { stop(); return true; }
+    const ms = r.expiresAt - Date.now();
+    if (ms <= 0) { left.textContent = t('s.pair.expired'); pairBox.classList.add('expired'); stop(); return true; }
+    left.textContent = t('s.pair.expires', { time: `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}` });
+    return false;
+  };
+  const poll = async () => {
+    if (polling || checkExpiry()) return;
+    polling = true;
     try {
       const s = await (await fetch('/api/pair/status')).json();
-      if (mine !== pairAttempt) return; // this dialog was closed (and maybe a new one opened) while waiting
-      if (s.claims > r.claims) { onModalClose = () => { pairAttempt++; clearInterval(timer); }; closeModal(); toast(t('s.js.pairedWifi')); return; }
+      if (stopped || mine !== pairAttempt) return; // this dialog was closed (and maybe a new one opened) while waiting
+      if (s.claims > r.claims) { onModalClose = () => { pairAttempt++; stop(); }; closeModal(); toast(t('s.js.pairedWifi')); }
     } catch (_) { }
-    if (mine !== pairAttempt) return;
-    const ms = r.expiresAt - Date.now();
-    if (ms <= 0) { left.textContent = t('s.pair.expired'); pairBox.classList.add('expired'); clearInterval(timer); return; }
-    left.textContent = t('s.pair.expires', { time: `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}` });
+    finally { polling = false; }
   };
-  const timer = setInterval(tick, 1000);
-  tick();
-  onModalClose = () => { pairAttempt++; clearInterval(timer); cancel(); };
+  clock = setInterval(checkExpiry, 1000);
+  pollTimer = setInterval(poll, 1000);
+  poll();
+  onModalClose = () => { pairAttempt++; stop(); cancel(); };
   $('modal').hidden = false;
 }
 
