@@ -1,4 +1,4 @@
-import { API, roomLux, torchOn, PREVIEW, PANEL_HEADERS, api, applyState, bridge, buzz, curPage, D, dimmed, eInk, emojiIcon, evSeq, fmtTime, h, en, haptic, icon, idle, invalidatePhoneAudio, online, phoneAudio, phoneVolume, loadPanelPicture, nightOn, pages, setVolDragging, toast, store, scrollBehavior, t, tp, tpv, volDragging, clockNow } from '../main.js';
+import { API, roomLux, torchOn, PREVIEW, PANEL_HEADERS, api, applyState, bridge, buzz, curPage, D, dimmed, eInk, emojiIcon, evSeq, fmtTime, h, en, haptic, icon, idle, invalidatePhoneAudio, online, phoneAudio, phoneVolume, loadPanelPicture, nightOn, pages, toast, store, scrollBehavior, t, tp, tpv, clockNow } from '../main.js';
 import { W } from '../registry.js';
 import { wholeTitle } from './helpers.js';
 import { roomFollower, roomLevel } from './room-light.js';
@@ -718,6 +718,58 @@ function mediaView(box, options, mode, heading) {
   let seek = null, shuffle = null, repeat = null, playPause = null;
   const progress = mode === 'remote' && (options.showProgress === true || options.layout === 'strip')
     ? remoteProgress(box, controls, call) : null;
+  // The YouTube-style scrub preview: while the thumb is dragged, a card floats above it — the time
+  // under the thumb, and the track's cover, the closest a music session has to a video frame. The
+  // listeners sit on the row, not the input: a track change rebuilds the row's children.
+  let stripCover = null;
+  if (strip && progress) {
+    const preview = h('div', 'remote-strip-preview');
+    preview.hidden = true;
+    preview.setAttribute('aria-hidden', 'true');
+    const cover = h('img', '');
+    cover.alt = '';
+    cover.hidden = true;
+    const time = h('span', '');
+    preview.append(cover, time);
+    box.append(preview);
+    const rowEl = box.querySelector('.deck-progress');
+    let hideAt = 0;
+    const place = () => {
+      const input = rowEl?.querySelector('input');
+      if (!input) return;
+      const r = input.getBoundingClientRect(), br = box.getBoundingClientRect();
+      const max = +input.max || 1;
+      const pct = Math.min(1, Math.max(0, (+input.value || 0) / max));
+      const x = Math.min(br.width - 10, Math.max(10, r.left - br.left + pct * r.width));
+      preview.style.left = x + 'px';
+      // a strip at the top of the page has no room above it: the card drops below the bar instead
+      const above = br.top > 96;
+      preview.style.bottom = above ? 'calc(100% + 8px)' : 'auto';
+      preview.style.top = above ? 'auto' : 'calc(100% + 8px)';
+      time.textContent = fmtTime(+input.value || 0);
+    };
+    const show = () => { place(); preview.hidden = false; box.classList.add('previewing'); clearTimeout(hideAt); };
+    const hide = () => { hideAt = setTimeout(() => { preview.hidden = true; box.classList.remove('previewing'); }, 700); };
+    rowEl?.addEventListener('input', show);
+    rowEl?.addEventListener('change', hide);
+    rowEl?.addEventListener('pointerup', hide);
+    rowEl?.addEventListener('pointercancel', hide);
+    let artKey = '';
+    stripCover = player => {
+      const id = player?.artworkId;
+      const next = typeof id === 'string' && /^[a-f0-9]{32}$/.test(id) ? id : '';
+      if (next === artKey) return;
+      artKey = next;
+      if (!next) { cover.hidden = true; cover.removeAttribute('src'); return; }
+      cover.hidden = true;
+      cover.dataset.key = next;
+      // the demo swaps art addresses for a made-up cover, so the loaded src is not the asked-for id:
+      // the guard watches what was asked, not what arrived
+      cover.onload = () => { if (cover.dataset.key === next) cover.hidden = false; };
+      cover.onerror = () => { cover.hidden = true; };
+      cover.src = API + '/art?remote=' + next;
+    };
+  }
   if (strip) box.classList.add('remote-strip-mode');
   if (mode === 'seek') {
     // Playback keeps advancing after a seek. Only an active drag should hold the thumb in place.
@@ -736,20 +788,27 @@ function mediaView(box, options, mode, heading) {
   }
   // The strip's one new part: the computer's master volume, as the media widget's row sets it.
   const vol = strip ? slider(tp('Volume'), value => api('/volume?level=' + value, 'POST'), 100) : null;
+  // The thumb follows the computer whenever a drag is not holding it: focus alone does not freeze
+  // it. A held pointer freezes the thumb; the moment it lifts the thumb follows again, and a
+  // keyboard step gives the computer's answer 300 ms to arrive before the thumb may move back.
+  let volHeld = false, volKeyboardUntil = 0, volPointerDown = 0;
   if (vol) {
     box.append(vol.input);
-    // while a drag is on the slider, the state read must not pull the thumb back; a short pause
-    // after the lift lets the computer's answer land first (the media widget's row does the same)
-    vol.input.addEventListener('input', () => setVolDragging(vol.input, true));
-    const releaseVolumeDrag = () => setTimeout(() => setVolDragging(vol.input, false), 600);
-    vol.input.addEventListener('change', releaseVolumeDrag);
-    vol.input.addEventListener('pointerup', releaseVolumeDrag);
+    const syncVol = () => { const a = D.state?.audio; vol.set(a?.volume ?? 0); };
+    vol.input.addEventListener('pointerdown', () => { volPointerDown = performance.now(); volHeld = true; });
+    const release = () => { if (!volHeld) return; volHeld = false; syncVol(); };
+    vol.input.addEventListener('pointerup', release);
+    vol.input.addEventListener('pointercancel', release);
+    // a drag that ends outside the slider still has to release
+    window.addEventListener('pointerup', () => { if (volHeld) { volHeld = false; syncVol(); } });
+    vol.input.addEventListener('input', () => { if (performance.now() - volPointerDown > 250) volKeyboardUntil = performance.now() + 300; });
   }
   const render = data => {
     latest = data;
     current = selectedPlayer(data, options);
     renderSources?.(data.media || [], current);
     progress?.(current);
+    stripCover?.(current);
     if (playPause && playPause.dataset.playing !== String(!!current?.playing)) {
       playPause.dataset.playing = String(!!current?.playing);
       playPause.replaceChildren(icon(current?.playing ? 'pause' : 'play'));
@@ -760,8 +819,8 @@ function mediaView(box, options, mode, heading) {
     if (vol) {
       const audio = D.state?.audio;
       vol.input.disabled = !audio || audio.canControl === false;
-      // the thumb follows the computer except while a drag holds it
-      if (volDragging !== vol.input) vol.set(audio?.volume ?? 0);
+      // the thumb follows the computer except while a drag holds it or a keyboard step just landed
+      if (!volHeld && performance.now() >= volKeyboardUntil) vol.set(audio?.volume ?? 0);
     }
     if (seek) { seek.input.max = Math.max(1, current?.duration || 1); seek.set(current?.position || 0); updateTime(seek.input, seek.number);
       // a player that gives no length: its position alone

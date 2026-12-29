@@ -39,3 +39,16 @@ test('the default tile layout is unchanged', async ({ page }) => {
   await expect(page.locator('.w-media-remote > .deck-track')).toBeVisible();
   await expect(page.locator('.deck-progress')).toHaveCount(0);
 });
+
+test('a 2×1 strip keeps its transport and gives the rest its room back', async ({ page }) => {
+  await show(page, { layout: 'strip' }, { w: 2, h: 1 });
+  const strip = page.locator('.remote-strip-mode');
+  await expect(strip.locator('.deck-toolbar > button')).toHaveCount(3);
+  // at two units wide the volume, the readout and the position slider have dropped out in order:
+  // they stay in the DOM but give up their room, so the row never overflows its tile
+  const ranges = strip.locator('input[type=range]');
+  await expect(ranges).toHaveCount(2);
+  await expect(ranges.first()).toBeHidden();
+  await expect(ranges.nth(1)).toBeHidden();
+  await expect(strip.locator('.deck-progress .deck-value')).toBeHidden();
+});
