@@ -106,6 +106,23 @@ public sealed partial class StockService(ConfigStore config, ILogger<StockServic
         };
     }
 
+    /// <summary>
+    /// The quote page a watchlist code opens on this computer: Yahoo's page where Yahoo has one, and
+    /// Tencent's web quote where only Tencent's feed covers the code (the A-share boards and a five-digit
+    /// HK counter). Null when the code is not a watchlist code, so the endpoint refuses rather than
+    /// opening an address the phone invented.
+    /// </summary>
+    internal static Uri? QuotePage(string? code)
+    {
+        var n = NormalizeCode(code);
+        if (n is null) return null;
+        var yahoo = YahooSymbol(n);
+        var address = yahoo is null
+            ? "https://gu.qq.com/" + n // Tencent's web quote: the A-share code is its own address there
+            : "https://finance.yahoo.com/quote/" + Uri.EscapeDataString(yahoo) + "/";
+        return Uri.TryCreate(address, UriKind.Absolute, out var uri) ? uri : null;
+    }
+
     /// <summary>Quotes for the watchlist saved on the agent.</summary>
     public (List<StockQuote> Quotes, long Updated, string? Error) Snapshot()
     {

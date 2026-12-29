@@ -264,6 +264,15 @@ public sealed class StockIntegrationTests : IDisposable
     [InlineData("sh000001", null)]
     public void AYahooSymbolIsTheSameListing(string code, string? symbol) => Assert.Equal(symbol, StockService.YahooSymbol(code));
 
+    [Theory]
+    [InlineData("usAAPL", "https://finance.yahoo.com/quote/AAPL/")]
+    [InlineData("hk00700", "https://finance.yahoo.com/quote/0700.HK/")]
+    [InlineData("kr005930", "https://finance.yahoo.com/quote/005930.KS/")]
+    [InlineData("sh000001", "https://gu.qq.com/sh000001")] // Yahoo has no A-share page; Tencent's does
+    [InlineData("hk80700", "https://gu.qq.com/hk80700")]   // and none for the five-digit HK counter
+    [InlineData("not-a-code", null)]                       // a code that is not a watchlist code opens nothing
+    public void AQuotePageIsOneOfTwoFixedPages(string code, string? page) => Assert.Equal(page, StockService.QuotePage(code)?.AbsoluteUri);
+
     [Fact]
     public async Task AnotherSourceDoesNotGetTheFirstOnesChart()
     {
