@@ -21,6 +21,7 @@ const CARDS = '.w.card:not([data-widget-surface="flat"]):not([data-widget-surfac
 
 let pager = null, back = null, backKey = '', timer = 0, run = 0, movedAt = 0;
 let pageWatch = null, sizeWatch = null, rootWatch = null;
+let sized = new WeakSet(); // the cards sizeWatch follows
 const drawn = new Map(); // page -> what its canvas was drawn from
 
 const canvasOf = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
@@ -257,8 +258,8 @@ async function draw() {
   }
 }
 
-/** Draws what changed once nothing has moved for a moment. */
-function plan() {
+/** Draws what changed once nothing has moved for a moment. main.js calls it when it moves or adds cards. */
+export function plan() {
   if (!pager) return;
   clearTimeout(timer);
   timer = setTimeout(() => {
@@ -276,11 +277,12 @@ const onScroll = () => { movedAt = performance.now(); run++; plan(); };
 
 /** Follows the pages there are now: their turn to be drawn, a sub page opening, cards that change size or go away. */
 function watch() {
+  // once each: observing a card again reports it again, and that would plan the next look
+  if (sizeWatch) for (const el of pager.querySelectorAll('.w')) if (!sized.has(el)) { sized.add(el); sizeWatch.observe(el); }
   for (const page of pager.children) {
     if (page.lgWatched) continue;
     page.lgWatched = true;
     pageWatch.observe(page, { attributes: true, attributeFilter: ['class'] });
-    if (sizeWatch) for (const el of page.querySelectorAll('.w')) sizeWatch.observe(el);
   }
 }
 
@@ -309,6 +311,7 @@ export function setLiquidGlassLens(on) {
   window.removeEventListener('resize', plan);
   pageWatch.disconnect(); rootWatch.disconnect();
   if (sizeWatch) sizeWatch.disconnect();
+  sized = new WeakSet();
   for (const p of [...drawn.keys()]) clear(p);
   for (const p of pager.children) p.lgWatched = false;
   pager = back = pageWatch = sizeWatch = rootWatch = null;
