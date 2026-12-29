@@ -175,7 +175,7 @@ curl -fsSL https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.sh | b
 | Διεπαφή πράκτορα | Εικονίδιο στην περιοχή ειδοποιήσεων + ρυθμίσεις στον browser | Ρυθμίσεις στον browser | Ρυθμίσεις στον browser |
 
 Τα widgets εξαρτώνται από το υλικό του υπολογιστή, τα εγκατεστημένα εργαλεία και τα δικαιώματα. Οι προηγμένες λειτουργίες του Control Deck έχουν
-[τις δικές τους απαιτήσεις πλατφόρμας](CONTROL-DECK.md). Για Windows ARM και Linux με musl (όπως το Alpine) δεν υπάρχουν
+[τις δικές τους απαιτήσεις πλατφόρμας](CONTROL-DECK.md). Τα Windows σε ARM απαιτούν Windows 11. Για Linux με musl (όπως το Alpine) δεν υπάρχουν
 εκδόσεις. Δείτε τον [πλήρη πίνακα συμβατότητας](SETUP.md#what-works-where).
 
 ## Τεκμηρίωση
