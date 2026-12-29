@@ -28,7 +28,7 @@ test('Wi-Fi pairing expiry stops polling even when /api/pair/status is slow (#16
         return Promise.resolve(new Response(JSON.stringify({
           enabled: true, pc: 'Desk', qr: '<svg></svg>', appQr: '<svg></svg>', check: '42',
           hosts: ['192.0.2.1'], port: 8767, link: 'phonebox://pair', attempt: 1, claims: 0,
-          expiresAt: Date.now() + 900,
+          expiresAt: Date.now() + 2500,
         }), { headers: { 'Content-Type': 'application/json' } }));
       }
       if (u === '/api/pair/status') {
@@ -39,8 +39,44 @@ test('Wi-Fi pairing expiry stops polling even when /api/pair/status is slow (#16
     };
     pairOverWifi();
   });
+  await page.waitForTimeout(1500); // the code is still good, and a second poll was due
+  expect(await page.evaluate(() => window.__statusCalls)).toBe(1);
   await expect(page.locator('.pair-qr.expired')).toBeVisible({ timeout: 4000 });
   await page.waitForTimeout(1200);
   // only the single initial poll ever ran: no overlapping requests while hung, and none after expiry
   expect(await page.evaluate(() => window.__statusCalls)).toBe(1);
+});
+
+/** The agent's side of a pairing: a code good for `ms`, claimed (or not) shortly before it ends. */
+const pairing = (page, ms, claimed) => page.evaluate(([ms, claimed]) => {
+  const json = (o) => Promise.resolve(new Response(JSON.stringify(o), { headers: { 'Content-Type': 'application/json' } }));
+  const real = window.fetch.bind(window), expiresAt = Date.now() + ms;
+  let attempt = 0;
+  window.__cancelled = [];
+  window.fetch = (url, init) => {
+    const u = String(url);
+    if (u === '/api/pair/start') return json({ enabled: true, pc: 'Desk', qr: '<svg></svg>', appQr: '<svg></svg>', check: '42', hosts: ['192.0.2.1'], port: 8767, link: 'phonebox://pair', attempt: ++attempt, claims: 0, expiresAt });
+    if (u === '/api/pair/status') return json({ claims: claimed && Date.now() > expiresAt - 200 ? 1 : 0 });
+    if (u.startsWith('/api/pair/cancel')) { window.__cancelled.push(u.split('=')[1]); return json({}); }
+    return real(url, init);
+  };
+}, [ms, claimed]);
+
+test('a second pairing over an open one keeps its countdown, and the first is cancelled', async ({ page }) => {
+  await open(page);
+  await pairing(page, 60000, false);
+  await page.evaluate(async () => { await pairOverWifi(); await pairOverWifi(); });
+  const left = page.locator('.pair-qr small b').last();
+  await expect(left).toContainText(/0:\d\d/);
+  const first = await left.textContent();
+  await expect.poll(() => left.textContent(), { timeout: 4000 }).not.toBe(first);
+  expect(await page.evaluate(() => window.__cancelled)).toEqual(['1']);
+});
+
+test('a phone that takes the code in its last second is still seen', async ({ page }) => {
+  await open(page);
+  await pairing(page, 1500, true);
+  await page.evaluate(() => pairOverWifi());
+  await expect(page.locator('#modal')).toBeVisible();
+  await expect(page.locator('#modal')).toBeHidden({ timeout: 5000 });
 });
