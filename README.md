@@ -285,7 +285,8 @@ optional iOS app is SwiftUI + `WKWebView` and reuses the Android panel assets; s
 [ios/PhoneBox/README.md](ios/PhoneBox/README.md).
 For Android builds, install **JDK 17** and **Android SDK Platform 36** (the SDK the app is built with; the app itself
 runs on Android 5.0, API 21, and later).
-Preview the panel and editor from source with Python 3, using simulated data:
+Preview the panel and editor from source with Python 3, using simulated data (where there is no `python` command, as on
+macOS and Debian, it is `python3`):
 
 ```sh
 python tools/demo-server.py
