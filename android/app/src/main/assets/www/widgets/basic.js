@@ -2634,6 +2634,7 @@ W.github = {
       });
       const end = h('i'); end.style.left = base + weeks.size * (side + gap) - gap - 1 + 'px'; // as wide as the weeks, to scroll with them
       calMonths.replaceChildren(...labels, end);
+      calGrid.classList.toggle('scrolls', calGrid.scrollWidth > calGrid.clientWidth + 1); // its swipes are its own then (main.js)
       calGrid.scrollLeft = calGrid.scrollWidth;
       calMonths.scrollLeft = calGrid.scrollLeft;
     };

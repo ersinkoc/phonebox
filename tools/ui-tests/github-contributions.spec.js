@@ -29,6 +29,7 @@ test('a small card scrolls and starts at the newest weeks, with the months above
   const at = () => page.evaluate(() => { const g = document.querySelector('.gh-grid'), m = document.querySelector('.gh-months');
     return { rest: Math.round(g.scrollWidth - g.clientWidth - g.scrollLeft), scrolled: g.scrollLeft > 0, months: Math.abs(m.scrollLeft - g.scrollLeft) <= 2 }; });
   await expect.poll(at).toEqual({ rest: 0, scrolled: true, months: true });
+  await expect(page.locator('.gh-grid')).toHaveClass(/scrolls/);
   // the same data again draws nothing: the place someone scrolled to stays
   await page.evaluate(() => { document.querySelector('.gh-grid').scrollLeft = 40; document.querySelector('.gh-day').dataset.mark = '1'; });
   await page.waitForTimeout(3000);
@@ -38,6 +39,7 @@ test('a small card scrolls and starts at the newest weeks, with the months above
 test('fewer days, and the accent colour', async ({ page }) => {
   await open(page, { layout: 'contributions', days: 60, ghColors: 'accent' });
   await expect(page.locator('.gh-day:not(.none)')).toHaveCount(60);
-  expect((await page.locator('.gh-daycol span').allTextContents()).filter(Boolean)).toEqual(['Mon', 'Wed', 'Fri']);
+  await expect(page.locator('.gh-daycol span')).toHaveText(['', 'Mon', '', 'Wed', '', 'Fri', '']);
+  await expect(page.locator('.gh-grid')).not.toHaveClass(/scrolls/); // nothing to scroll: a swipe turns the page
   await expect(page.locator('.gh-contrib')).toHaveClass(/accent/);
 });
