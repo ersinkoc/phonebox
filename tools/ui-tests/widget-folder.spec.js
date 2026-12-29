@@ -17,6 +17,7 @@ async function styles(page, theme) {
   await page.reload();
   await expect(page.locator('.w.np')).toHaveCount(2);
   await expect(page.locator(`body[data-theme="${theme}"], body[data-palette="${theme}"]`)).toHaveCount(1); // a quiet theme is a palette of another
+  if (theme === 'liquid-glass') await expect(page.locator('#pager > .page').first()).toHaveClass(/lg-lens-on/); // the lens takes over the cards' fill a moment later
   await page.addStyleTag({ content: '*, *::before, *::after { transition: none !important; animation: none !important; }' });
   const read = () => page.evaluate(() => [...document.querySelectorAll('.w.np, .w.np *')].flatMap((el) => [null, '::before', '::after'].map((pseudo) => {
     const s = getComputedStyle(el, pseudo);
