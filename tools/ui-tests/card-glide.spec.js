@@ -53,12 +53,80 @@ test('nothing glides with reduced motion or on e-ink', async ({ page }) => {
   expect((await change(page, { a: { x: 1, y: 3 } })).moving).toEqual([]);
 });
 
+/** Counts the glides that are started from now on. */
+const count = (page) => page.evaluate(() => {
+  window.glides = 0;
+  const animate = Element.prototype.animate;
+  Element.prototype.animate = function (frames, timing) { if (timing?.duration === 420) window.glides++; return animate.call(this, frames, timing); };
+});
+
 test('nothing glides after a rotation', async ({ page }) => {
   await page.setViewportSize({ width: 900, height: 420 });
   await open(page);
+  const wide = await page.locator('[data-wid="a"]').boundingBox();
+  await count(page);
   await page.setViewportSize({ width: 420, height: 900 });
+  await expect.poll(async () => (await page.locator('[data-wid="a"]').boundingBox()).width).not.toBe(wide.width);
   await page.waitForTimeout(600);
-  expect(await page.evaluate(() => document.querySelector('[data-wid="a"]').getAnimations().length)).toBe(0);
+  expect(await page.evaluate(() => window.glides)).toBe(0);
+});
+
+test('a card that moves again on its way goes on from where it is', async ({ page }) => {
+  await open(page);
+  const { seen, next } = await page.evaluate(async () => {
+    const { cfg, buildLayout } = await import('/panel/main.js');
+    const box = () => document.querySelector('[data-wid="a"]'), at = () => { const r = box().getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; };
+    const move = (to) => { cfg.pages[0].widgets = cfg.pages[0].widgets.map((w) => (w.id === 'a' ? { ...w, ...to } : w)); buildLayout(); };
+    move({ y: 3, w: 6 });
+    const g = box().getAnimations()[0]; g.pause(); g.currentTime = 60;
+    const seen = at();
+    move({ y: 2, x: 2 });
+    return { seen, next: at() };
+  });
+  next.forEach((v, i) => expect(Math.abs(v - seen[i])).toBeLessThanOrEqual(1));
+});
+
+test('a change elsewhere leaves a glide alone', async ({ page }) => {
+  await open(page);
+  expect(await page.evaluate(async () => {
+    const { cfg, buildLayout } = await import('/panel/main.js');
+    const edit = (id, to) => { cfg.pages[0].widgets = cfg.pages[0].widgets.map((w) => (w.id === id ? { ...w, ...to } : w)); buildLayout(); };
+    const running = () => document.querySelector('[data-wid="a"]').getAnimations();
+    edit('a', { y: 3 });
+    const g = running()[0];
+    edit('b', { options: { text: 'Other' } });
+    return running().length === 1 && running()[0] === g;
+  })).toBe(true);
+});
+
+for (const [name, display] of [['e-ink', { eInk: true }], ['Liquid Glass', { theme: 'liquid-glass' }]]) {
+  test(`nothing glides when the same change switches to ${name}`, async ({ page }) => {
+    await open(page);
+    expect(await page.evaluate(async (display) => {
+      const { cfg, buildLayout } = await import('/panel/main.js');
+      Object.assign(cfg.display, display);
+      cfg.pages[0].widgets = cfg.pages[0].widgets.map((w) => (w.id === 'a' ? { ...w, y: 3 } : w));
+      buildLayout();
+      return document.querySelector('[data-wid="a"]').getAnimations().filter((x) => x.effect.getTiming().duration === 420).length;
+    }, display)).toBe(0);
+  });
+}
+
+test('the cards glide when the page gets more rows', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await open(page);
+  const { before, first, last } = await page.evaluate(async () => {
+    const { cfg, buildLayout } = await import('/panel/main.js');
+    const box = () => document.querySelector('[data-wid="a"]'), tall = () => box().getBoundingClientRect().height;
+    const before = tall();
+    cfg.display.tabletRows = true;
+    buildLayout();
+    const first = tall();
+    box().getAnimations().forEach((x) => x.finish());
+    return { before, first, last: tall() };
+  });
+  expect(last).toBeLessThan(before - 20);
+  expect(Math.abs(first - before)).toBeLessThanOrEqual(1);
 });
 
 test('a moved card arrives, and leaves nothing behind', async ({ page }) => {
