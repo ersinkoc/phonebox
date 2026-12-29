@@ -356,6 +356,21 @@ app.MapGet("/api/controls/radio-logo", async (string? id, ControlDeck deck, Http
 app.MapGet("/api/controls/spotify/state", async (SpotifyControl spotify, CancellationToken ct) => Results.Json(await spotify.Snapshot(ct)));
 app.MapGet("/api/controls/spotify/library", async (string? view, string? id, int? page, SpotifyControl spotify, CancellationToken ct) =>
     Results.Json(await spotify.Library(view, id, page ?? 0, ct)));
+// Optional Free-account search opens Spotify's web page through the computer's default URL handler.
+app.MapPost("/api/controls/spotify/open/search", (string? query, ConfigStore cfg) =>
+{
+    var widget = cfg.Get().Widgets(enabledPagesOnly: true).Any(w => w.Type == "spotify-library" && w.Bool("search") == true);
+    if (!widget) return Results.Ok(new { ok = false, error = "Enable Spotify web search in a Spotify library widget on an enabled page" });
+    if (string.IsNullOrWhiteSpace(query) || query.Length > 160) return Results.Ok(new { ok = false, error = "Enter a search up to 160 characters" });
+    var target = new Uri("https://open.spotify.com/search/" + Uri.EscapeDataString(query.Trim()));
+    try
+    {
+        FeedMonitor.OpenInBrowser(target);
+        return Results.Ok(new { ok = true, requested = true });
+    }
+    catch (Exception ex) when (ex is IOException or InvalidOperationException or System.ComponentModel.Win32Exception or UnauthorizedAccessException)
+    { return Results.Ok(new { ok = false, error = "Could not send the Spotify link to this computer" }); }
+});
 app.MapPost("/api/controls/spotify/action/{action}", async (string action, string? id, string? playlist, SpotifyControl spotify, ControlDeck deck, CancellationToken ct) =>
 {
     var focus = action is "play-queued" or "playlist" or "play-playlist" or "play-track" or "play" or "next" or "prev";

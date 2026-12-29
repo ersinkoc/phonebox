@@ -1153,6 +1153,42 @@ test('Spotify library opens a playlist, plays a track inside it, and lists liked
   await expect(page.getByRole('button',{name:'Play playlist',exact:true})).toHaveCount(0);
 });
 
+test('Spotify web search is an option, opens the web page on the computer, and works without the connection',async({page})=>{
+  await show(page,'spotify-library',{},{w:6,h:6});
+  await expect(page.locator('.spl-tabs')).toBeVisible();
+  await expect(page.locator('.spl-search')).toHaveCount(0);
+  await show(page,'spotify-library',{search:true},{w:6,h:6});
+  // the demo answers fetch inside the page, so the two answers of this test go in front of it there
+  await page.evaluate(()=>{window.opened=[];const demo=window.fetch.bind(window);window.fetch=(url,init)=>{const u=new URL(url,location.href);
+    const json=o=>Promise.resolve(new Response(JSON.stringify(o),{headers:{'Content-Type':'application/json'}}));
+    if(u.pathname.endsWith('/controls/spotify/library')){window.asked=(window.asked||0)+1;return json({connected:false,error:window.libraryError||'Connect Spotify in desktop settings'});}
+    if(u.pathname.endsWith('/controls/spotify/open/search')){window.opened.push([init?.method,u.searchParams.get('query')]);return json({ok:true,requested:true});}
+    return demo(url,init);};});
+  // another tab reads the library again: disconnected now, without a note under the search
+  await page.getByRole('button',{name:'Liked songs',exact:true}).click();
+  await expect.poll(()=>page.evaluate(()=>window.asked)).toBe(1);
+  await expect(page.locator('.sq-item')).toHaveCount(0);
+  await expect(page.locator('.w-spotify-library')).not.toContainText('Connect Spotify');
+  // any other refusal is still told
+  await page.evaluate(()=>{window.libraryError='Spotify is unavailable';});
+  await page.getByRole('button',{name:'Playlists',exact:true}).click();
+  await expect(page.locator('.w-spotify-library')).toContainText('Spotify is unavailable');
+  const field=page.getByRole('searchbox',{name:'Search songs, albums, artists, playlists'}),go=page.getByRole('button',{name:'Search Spotify',exact:true});
+  await go.click(); // nothing typed: nothing asked
+  await field.fill('  paper & lanterns ');
+  await go.click();
+  await expect.poll(()=>page.evaluate(()=>window.opened)).toEqual([['POST','paper & lanterns']]);
+  await expect(page.locator('#toast')).toContainText('Spotify');
+});
+
+test('Spotify search labels use the selected panel language',async({page})=>{
+  await show(page,'spotify-library',{search:true},{w:6,h:6});
+  await page.evaluate(()=>{const c=JSON.parse(localStorage.getItem('pb-demo-config'));c.display={language:'de'};localStorage.setItem('pb-demo-config',JSON.stringify(c));});
+  await page.reload();
+  await expect(page.getByRole('searchbox',{name:'Songs, Alben, Künstler und Playlists suchen'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Auf Spotify suchen',exact:true})).toBeVisible();
+});
+
 test('Spotify library asks to reconnect when the account has not allowed playlists, in the panel language',async({page})=>{
   const reconnect=async()=>{
     await page.evaluate(()=>{const orig=window.fetch.bind(window);window.fetch=(url,init)=>String(url).includes('/controls/spotify/library')

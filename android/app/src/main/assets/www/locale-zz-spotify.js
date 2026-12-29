@@ -7,6 +7,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.spl.playlists": "Playlists",
       "w.spl.liked": "Liked songs",
       "w.spl.back": "Back",
+      "w.spl.search": "Search Spotify",
+      "w.spl.searchPlaceholder": "Search songs, albums, artists, playlists",
+      "w.spl.sent": "Spotify search opens Spotify's web page. Playlist browsing needs a Spotify connection.",
       "w.spl.playAll": "Play playlist",
       "w.spl.more": "Load more",
       "w.spl.empty": "Nothing here",
@@ -17,12 +20,18 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.cd.spotifyLibraryReconnect": "The Spotify library widget needs to read your playlists and liked songs. Press Connect Spotify once more to allow it.",
       "w.sq.like": "Add to liked songs",
       "w.sq.unlike": "Remove from liked songs"
+    },
+    "catalog": {
+      "Show Spotify web search (opens Spotify's web page)": "Show Spotify web search (opens Spotify's web page)"
     }
   },
   "tr": {
     "strings": {
       "w.spl.playlists": "Çalma listeleri",
       "w.spl.liked": "Beğenilen şarkılar",
+      "w.spl.search": "Spotify’da ara",
+      "w.spl.searchPlaceholder": "Şarkı, albüm, sanatçı veya çalma listesi ara",
+      "w.spl.sent": "Spotify araması Spotify web sayfasını açar. Listelere göz atmak için Spotify bağlantısı gerekir.",
       "w.spl.back": "Geri",
       "w.spl.playAll": "Çalma listesini çal",
       "w.spl.more": "Daha fazla yükle",
@@ -38,7 +47,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "catalog": {
       "Spotify library": "Spotify kitaplığı",
       "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "Spotify çalma listeleriniz ve beğenilen şarkılarınız; bir şarkıya dokunun, kendi çalma listesinin içinde çalsın. Ekledikten sonra Spotify'ı bir kez yeniden bağlayın.",
-      "Player buttons": "Oynatıcı düğmeleri"
+      "Player buttons": "Oynatıcı düğmeleri",
+      "Show Spotify web search (opens Spotify's web page)": "Spotify web aramasını göster (Spotify web sayfasını açar)"
     },
     "panel": {
       "Spotify library": "Spotify kitaplığı"
@@ -49,6 +59,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.spl.playlists": "Playlists",
       "w.spl.liked": "Lieblingssongs",
       "w.spl.back": "Zurück",
+      "w.spl.search": "Auf Spotify suchen",
+      "w.spl.searchPlaceholder": "Songs, Alben, Künstler und Playlists suchen",
+      "w.spl.sent": "Die Spotify-Suche öffnet die Spotify-Webseite. Für Playlists ist eine Spotify-Verbindung nötig.",
       "w.spl.playAll": "Playlist abspielen",
       "w.spl.more": "Mehr laden",
       "w.spl.empty": "Nichts hier",
@@ -63,7 +76,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "catalog": {
       "Spotify library": "Spotify-Bibliothek",
       "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "Deine Spotify-Playlists und Lieblingssongs; tippe auf einen Titel, um ihn in seiner Playlist abzuspielen. Verbinde Spotify nach dem Hinzufügen einmal neu.",
-      "Player buttons": "Player-Tasten"
+      "Player buttons": "Player-Tasten",
+      "Show Spotify web search (opens Spotify's web page)": "Spotify-Websuche anzeigen (öffnet die Spotify-Webseite)"
     },
     "panel": {
       "Spotify library": "Spotify-Bibliothek"
@@ -73,6 +87,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "strings": {
       "w.spl.playlists": "Playlists",
       "w.spl.liked": "Titres likés",
+      "w.spl.search": "Rechercher sur Spotify",
+      "w.spl.searchPlaceholder": "Titres, albums, artistes, playlists",
+      "w.spl.sent": "La recherche ouvre la page web Spotify. Parcourir les playlists nécessite une connexion Spotify.",
       "w.spl.back": "Retour",
       "w.spl.playAll": "Lire la playlist",
       "w.spl.more": "Charger plus",
@@ -88,7 +105,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "catalog": {
       "Spotify library": "Bibliothèque Spotify",
       "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "Vos playlists et titres likés Spotify ; touchez un titre pour le lire dans sa playlist. Reconnectez Spotify une fois après l'ajout.",
-      "Player buttons": "Boutons du lecteur"
+      "Player buttons": "Boutons du lecteur",
+      "Show Spotify web search (opens Spotify's web page)": "Afficher la recherche web Spotify (ouvre la page web Spotify)"
     },
     "panel": {
       "Spotify library": "Bibliothèque Spotify"
@@ -98,6 +116,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "strings": {
       "w.spl.playlists": "Listas",
       "w.spl.liked": "Canciones que te gustan",
+      "w.spl.search": "Buscar en Spotify",
+      "w.spl.searchPlaceholder": "Canciones, álbumes, artistas y listas",
+      "w.spl.sent": "La búsqueda abre la página web de Spotify. Para explorar listas hace falta conectar Spotify.",
       "w.spl.back": "Atrás",
       "w.spl.playAll": "Reproducir lista",
       "w.spl.more": "Cargar más",
@@ -113,7 +134,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "catalog": {
       "Spotify library": "Biblioteca de Spotify",
       "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "Tus listas y canciones que te gustan de Spotify; toca una canción para reproducirla dentro de su lista. Vuelve a conectar Spotify una vez después de añadirlo.",
-      "Player buttons": "Botones del reproductor"
+      "Player buttons": "Botones del reproductor",
+      "Show Spotify web search (opens Spotify's web page)": "Mostrar búsqueda web de Spotify (abre la página web de Spotify)"
     },
     "panel": {
       "Spotify library": "Biblioteca de Spotify"
@@ -123,6 +145,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "strings": {
       "w.spl.playlists": "Playlist",
       "w.spl.liked": "Brani che ti piacciono",
+      "w.spl.search": "Cerca su Spotify",
+      "w.spl.searchPlaceholder": "Brani, album, artisti e playlist",
+      "w.spl.sent": "La ricerca apre la pagina web di Spotify. Per sfogliare le playlist serve una connessione Spotify.",
       "w.spl.back": "Indietro",
       "w.spl.playAll": "Riproduci playlist",
       "w.spl.more": "Carica altri",
@@ -138,7 +163,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "catalog": {
       "Spotify library": "Libreria Spotify",
       "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "Le tue playlist e i brani che ti piacciono su Spotify; tocca un brano per riprodurlo nella sua playlist. Ricollega Spotify una volta dopo averlo aggiunto.",
-      "Player buttons": "Pulsanti del lettore"
+      "Player buttons": "Pulsanti del lettore",
+      "Show Spotify web search (opens Spotify's web page)": "Mostra la ricerca web Spotify (apre la pagina web Spotify)"
     },
     "panel": {
       "Spotify library": "Libreria Spotify"
@@ -148,6 +174,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "strings": {
       "w.spl.playlists": "Playlists",
       "w.spl.liked": "Músicas favoritas",
+      "w.spl.search": "Pesquisar no Spotify",
+      "w.spl.searchPlaceholder": "Músicas, álbuns, artistas e playlists",
+      "w.spl.sent": "A pesquisa abre a página web do Spotify. Para ver playlists é necessária uma ligação ao Spotify.",
       "w.spl.back": "Voltar",
       "w.spl.playAll": "Reproduzir playlist",
       "w.spl.more": "Carregar mais",
@@ -163,7 +192,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "catalog": {
       "Spotify library": "Biblioteca do Spotify",
       "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "As suas playlists e músicas favoritas do Spotify; toque numa faixa para a reproduzir dentro da playlist. Volte a ligar o Spotify uma vez depois de o adicionar.",
-      "Player buttons": "Botões do leitor"
+      "Player buttons": "Botões do leitor",
+      "Show Spotify web search (opens Spotify's web page)": "Mostrar pesquisa web do Spotify (abre a página web do Spotify)"
     },
     "panel": {
       "Spotify library": "Biblioteca do Spotify"
@@ -173,6 +203,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "strings": {
       "w.spl.playlists": "Playlists",
       "w.spl.liked": "Músicas curtidas",
+      "w.spl.search": "Buscar no Spotify",
+      "w.spl.searchPlaceholder": "Músicas, álbuns, artistas e playlists",
+      "w.spl.sent": "A busca abre a página web do Spotify. Para navegar pelas playlists, conecte o Spotify.",
       "w.spl.back": "Voltar",
       "w.spl.playAll": "Tocar playlist",
       "w.spl.more": "Carregar mais",
@@ -188,7 +221,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "catalog": {
       "Spotify library": "Biblioteca do Spotify",
       "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "Suas playlists e músicas curtidas do Spotify; toque numa faixa para tocá-la dentro da playlist. Reconecte o Spotify uma vez depois de adicioná-lo.",
-      "Player buttons": "Botões do player"
+      "Player buttons": "Botões do player",
+      "Show Spotify web search (opens Spotify's web page)": "Mostrar busca na web do Spotify (abre a página do Spotify)"
     },
     "panel": {
       "Spotify library": "Biblioteca do Spotify"
@@ -198,6 +232,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "strings": {
       "w.spl.playlists": "Playlisturi",
       "w.spl.liked": "Melodii apreciate",
+      "w.spl.search": "Caută pe Spotify",
+      "w.spl.searchPlaceholder": "Melodii, albume, artiști și playlisturi",
+      "w.spl.sent": "Căutarea deschide pagina web Spotify. Pentru playlisturi este necesară conectarea Spotify.",
       "w.spl.back": "Înapoi",
       "w.spl.playAll": "Redă playlistul",
       "w.spl.more": "Încarcă mai multe",
@@ -213,7 +250,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "catalog": {
       "Spotify library": "Bibliotecă Spotify",
       "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "Playlisturile și melodiile tale apreciate din Spotify; atinge o melodie ca să o redai în playlistul ei. Reconectează Spotify o dată după ce îl adaugi.",
-      "Player buttons": "Butoane player"
+      "Player buttons": "Butoane player",
+      "Show Spotify web search (opens Spotify's web page)": "Afișează căutarea Spotify pe web (deschide pagina Spotify)"
     },
     "panel": {
       "Spotify library": "Bibliotecă Spotify"
@@ -223,6 +261,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "strings": {
       "w.spl.playlists": "Afspeellijsten",
       "w.spl.liked": "Gelikete nummers",
+      "w.spl.search": "Zoeken op Spotify",
+      "w.spl.searchPlaceholder": "Nummers, albums, artiesten en afspeellijsten",
+      "w.spl.sent": "Zoeken opent de Spotify-webpagina. Voor afspeellijsten is een Spotify-verbinding nodig.",
       "w.spl.back": "Terug",
       "w.spl.playAll": "Afspeellijst afspelen",
       "w.spl.more": "Meer laden",
@@ -238,7 +279,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "catalog": {
       "Spotify library": "Spotify-bibliotheek",
       "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "Je Spotify-afspeellijsten en gelikete nummers; tik op een nummer om het in zijn afspeellijst af te spelen. Verbind Spotify na het toevoegen één keer opnieuw.",
-      "Player buttons": "Spelerknoppen"
+      "Player buttons": "Spelerknoppen",
+      "Show Spotify web search (opens Spotify's web page)": "Spotify-webzoekopdracht tonen (opent de Spotify-webpagina)"
     },
     "panel": {
       "Spotify library": "Spotify-bibliotheek"
@@ -248,6 +290,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "strings": {
       "w.spl.playlists": "Playlisty",
       "w.spl.liked": "Polubione utwory",
+      "w.spl.search": "Szukaj w Spotify",
+      "w.spl.searchPlaceholder": "Utworów, albumów, wykonawców i playlist",
+      "w.spl.sent": "Wyszukiwanie otwiera stronę Spotify. Przeglądanie playlist wymaga połączenia ze Spotify.",
       "w.spl.back": "Wstecz",
       "w.spl.playAll": "Odtwórz playlistę",
       "w.spl.more": "Wczytaj więcej",
@@ -263,7 +308,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "catalog": {
       "Spotify library": "Biblioteka Spotify",
       "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "Twoje playlisty i polubione utwory ze Spotify; dotknij utworu, aby odtworzyć go w jego playliście. Po dodaniu połącz Spotify ponownie jeden raz.",
-      "Player buttons": "Przyciski odtwarzacza"
+      "Player buttons": "Przyciski odtwarzacza",
+      "Show Spotify web search (opens Spotify's web page)": "Pokaż wyszukiwanie Spotify w internecie (otwiera stronę Spotify)"
     },
     "panel": {
       "Spotify library": "Biblioteka Spotify"
@@ -273,6 +319,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "strings": {
       "w.spl.playlists": "Плейлисты",
       "w.spl.liked": "Любимые треки",
+      "w.spl.search": "Искать в Spotify",
+      "w.spl.searchPlaceholder": "Песни, альбомы, исполнители и плейлисты",
+      "w.spl.sent": "Поиск открывает веб-страницу Spotify. Для просмотра плейлистов нужно подключить Spotify.",
       "w.spl.back": "Назад",
       "w.spl.playAll": "Воспроизвести плейлист",
       "w.spl.more": "Загрузить ещё",
@@ -288,7 +337,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "catalog": {
       "Spotify library": "Библиотека Spotify",
       "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "Ваши плейлисты и любимые треки Spotify; нажмите на трек, чтобы включить его внутри плейлиста. После добавления переподключите Spotify один раз.",
-      "Player buttons": "Кнопки плеера"
+      "Player buttons": "Кнопки плеера",
+      "Show Spotify web search (opens Spotify's web page)": "Показывать поиск Spotify в интернете (открывает веб-страницу Spotify)"
     },
     "panel": {
       "Spotify library": "Библиотека Spotify"
@@ -298,6 +348,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "strings": {
       "w.spl.playlists": "Λίστες",
       "w.spl.liked": "Αγαπημένα τραγούδια",
+      "w.spl.search": "Αναζήτηση στο Spotify",
+      "w.spl.searchPlaceholder": "Τραγούδια, άλμπουμ, καλλιτέχνες και λίστες",
+      "w.spl.sent": "Η αναζήτηση ανοίγει την ιστοσελίδα του Spotify. Για τις λίστες απαιτείται σύνδεση Spotify.",
       "w.spl.back": "Πίσω",
       "w.spl.playAll": "Αναπαραγωγή λίστας",
       "w.spl.more": "Φόρτωση περισσότερων",
@@ -313,7 +366,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "catalog": {
       "Spotify library": "Βιβλιοθήκη Spotify",
       "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "Οι λίστες και τα αγαπημένα σου τραγούδια στο Spotify· πάτησε ένα τραγούδι για να παίξει μέσα στη λίστα του. Σύνδεσε ξανά το Spotify μία φορά αφού το προσθέσεις.",
-      "Player buttons": "Κουμπιά αναπαραγωγής"
+      "Player buttons": "Κουμπιά αναπαραγωγής",
+      "Show Spotify web search (opens Spotify's web page)": "Εμφάνιση αναζήτησης Spotify στον ιστό (ανοίγει την ιστοσελίδα Spotify)"
     },
     "panel": {
       "Spotify library": "Βιβλιοθήκη Spotify"
@@ -323,6 +377,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "strings": {
       "w.spl.playlists": "Danh sách phát",
       "w.spl.liked": "Bài hát đã thích",
+      "w.spl.search": "Tìm trên Spotify",
+      "w.spl.searchPlaceholder": "Bài hát, album, nghệ sĩ, danh sách phát",
+      "w.spl.sent": "Tìm kiếm mở trang web Spotify. Cần kết nối Spotify để duyệt danh sách phát.",
       "w.spl.back": "Quay lại",
       "w.spl.playAll": "Phát danh sách",
       "w.spl.more": "Tải thêm",
@@ -338,7 +395,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "catalog": {
       "Spotify library": "Thư viện Spotify",
       "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "Danh sách phát và bài hát đã thích trên Spotify; chạm vào một bài để phát trong danh sách của nó. Kết nối lại Spotify một lần sau khi thêm.",
-      "Player buttons": "Nút trình phát"
+      "Player buttons": "Nút trình phát",
+      "Show Spotify web search (opens Spotify's web page)": "Hiện tìm kiếm Spotify trên web (mở trang web Spotify)"
     },
     "panel": {
       "Spotify library": "Thư viện Spotify"
@@ -348,6 +406,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "strings": {
       "w.spl.playlists": "歌单",
       "w.spl.liked": "已点赞的歌曲",
+      "w.spl.search": "搜索 Spotify",
+      "w.spl.searchPlaceholder": "搜索歌曲、专辑、艺人和播放列表",
+      "w.spl.sent": "搜索会打开 Spotify 网页。浏览播放列表需要连接 Spotify。",
       "w.spl.back": "返回",
       "w.spl.playAll": "播放歌单",
       "w.spl.more": "加载更多",
@@ -363,7 +424,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "catalog": {
       "Spotify library": "Spotify 音乐库",
       "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "你的 Spotify 歌单和已点赞的歌曲；点按一首歌即可在其歌单中播放。添加后请重新连接一次 Spotify。",
-      "Player buttons": "播放器按钮"
+      "Player buttons": "播放器按钮",
+      "Show Spotify web search (opens Spotify's web page)": "显示 Spotify 网页搜索（打开 Spotify 网页）"
     },
     "panel": {
       "Spotify library": "Spotify 音乐库"
@@ -373,6 +435,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "strings": {
       "w.spl.playlists": "播放清單",
       "w.spl.liked": "已按讚的歌曲",
+      "w.spl.search": "搜尋 Spotify",
+      "w.spl.searchPlaceholder": "搜尋歌曲、專輯、藝人和播放清單",
+      "w.spl.sent": "搜尋會開啟 Spotify 網頁。瀏覽播放清單需要連結 Spotify。",
       "w.spl.back": "返回",
       "w.spl.playAll": "播放播放清單",
       "w.spl.more": "載入更多",
@@ -388,7 +453,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "catalog": {
       "Spotify library": "Spotify 音樂庫",
       "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "你的 Spotify 播放清單和已按讚的歌曲；點一下歌曲即可在其播放清單中播放。新增後請重新連結一次 Spotify。",
-      "Player buttons": "播放器按鈕"
+      "Player buttons": "播放器按鈕",
+      "Show Spotify web search (opens Spotify's web page)": "顯示 Spotify 網頁搜尋（開啟 Spotify 網頁）"
     },
     "panel": {
       "Spotify library": "Spotify 音樂庫"
@@ -398,6 +464,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "strings": {
       "w.spl.playlists": "プレイリスト",
       "w.spl.liked": "お気に入りの曲",
+      "w.spl.search": "Spotifyを検索",
+      "w.spl.searchPlaceholder": "曲、アルバム、アーティスト、プレイリストを検索",
+      "w.spl.sent": "検索するとSpotifyのウェブページが開きます。プレイリストの閲覧にはSpotify接続が必要です。",
       "w.spl.back": "戻る",
       "w.spl.playAll": "プレイリストを再生",
       "w.spl.more": "さらに読み込む",
@@ -413,7 +482,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "catalog": {
       "Spotify library": "Spotify ライブラリ",
       "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "Spotify のプレイリストとお気に入りの曲。曲をタップすると、そのプレイリストの中で再生します。追加後に Spotify を一度再接続してください。",
-      "Player buttons": "プレーヤーボタン"
+      "Player buttons": "プレーヤーボタン",
+      "Show Spotify web search (opens Spotify's web page)": "Spotifyウェブ検索を表示（Spotifyのウェブページを開く）"
     },
     "panel": {
       "Spotify library": "Spotify ライブラリ"
@@ -423,6 +493,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "strings": {
       "w.spl.playlists": "플레이리스트",
       "w.spl.liked": "좋아요 표시한 곡",
+      "w.spl.search": "Spotify 검색",
+      "w.spl.searchPlaceholder": "노래, 앨범, 아티스트, 플레이리스트 검색",
+      "w.spl.sent": "검색하면 Spotify 웹 페이지가 열립니다. 플레이리스트를 보려면 Spotify 연결이 필요합니다.",
       "w.spl.back": "뒤로",
       "w.spl.playAll": "플레이리스트 재생",
       "w.spl.more": "더 불러오기",
@@ -438,7 +511,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "catalog": {
       "Spotify library": "Spotify 보관함",
       "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "Spotify 플레이리스트와 좋아요 표시한 곡. 곡을 탭하면 해당 플레이리스트 안에서 재생합니다. 추가한 뒤 Spotify를 한 번 다시 연결하세요.",
-      "Player buttons": "플레이어 버튼"
+      "Player buttons": "플레이어 버튼",
+      "Show Spotify web search (opens Spotify's web page)": "Spotify 웹 검색 표시 (Spotify 웹 페이지 열기)"
     },
     "panel": {
       "Spotify library": "Spotify 보관함"
@@ -448,6 +522,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "strings": {
       "w.spl.playlists": "Daftar putar",
       "w.spl.liked": "Lagu yang disukai",
+      "w.spl.search": "Cari di Spotify",
+      "w.spl.searchPlaceholder": "Cari lagu, album, artis, dan playlist",
+      "w.spl.sent": "Pencarian membuka halaman web Spotify. Playlist perlu koneksi Spotify.",
       "w.spl.back": "Kembali",
       "w.spl.playAll": "Putar daftar putar",
       "w.spl.more": "Muat lagi",
@@ -463,7 +540,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "catalog": {
       "Spotify library": "Pustaka Spotify",
       "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "Daftar putar dan lagu yang Anda sukai di Spotify; ketuk lagu untuk memutarnya di dalam daftar putarnya. Hubungkan ulang Spotify sekali setelah menambahkannya.",
-      "Player buttons": "Tombol pemutar"
+      "Player buttons": "Tombol pemutar",
+      "Show Spotify web search (opens Spotify's web page)": "Tampilkan pencarian web Spotify (membuka halaman Spotify)"
     },
     "panel": {
       "Spotify library": "Pustaka Spotify"
@@ -473,6 +551,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "strings": {
       "w.spl.playlists": "เพลย์ลิสต์",
       "w.spl.liked": "เพลงที่ชอบ",
+      "w.spl.search": "ค้นหา Spotify",
+      "w.spl.searchPlaceholder": "ค้นหาเพลง อัลบั้ม ศิลปิน และเพลย์ลิสต์",
+      "w.spl.sent": "การค้นหาจะเปิดหน้าเว็บ Spotify การเรียกดูเพลย์ลิสต์ต้องเชื่อมต่อ Spotify",
       "w.spl.back": "กลับ",
       "w.spl.playAll": "เล่นเพลย์ลิสต์",
       "w.spl.more": "โหลดเพิ่ม",
@@ -488,7 +569,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "catalog": {
       "Spotify library": "คลังเพลง Spotify",
       "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "เพลย์ลิสต์และเพลงที่ชอบใน Spotify แตะเพลงเพื่อเล่นภายในเพลย์ลิสต์ของมัน หลังเพิ่มแล้วให้เชื่อมต่อ Spotify ใหม่หนึ่งครั้ง",
-      "Player buttons": "ปุ่มเครื่องเล่น"
+      "Player buttons": "ปุ่มเครื่องเล่น",
+      "Show Spotify web search (opens Spotify's web page)": "แสดงการค้นหา Spotify บนเว็บ (เปิดหน้าเว็บ Spotify)"
     },
     "panel": {
       "Spotify library": "คลังเพลง Spotify"
@@ -498,6 +580,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "strings": {
       "w.spl.playlists": "Плейлисти",
       "w.spl.liked": "Улюблені треки",
+      "w.spl.search": "Шукати у Spotify",
+      "w.spl.searchPlaceholder": "Пісні, альбоми, виконавці та плейлисти",
+      "w.spl.sent": "Пошук відкриває вебсторінку Spotify. Для перегляду плейлистів потрібне підключення Spotify.",
       "w.spl.back": "Назад",
       "w.spl.playAll": "Відтворити плейлист",
       "w.spl.more": "Завантажити ще",
@@ -513,7 +598,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "catalog": {
       "Spotify library": "Бібліотека Spotify",
       "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "Ваші плейлисти й улюблені треки Spotify; торкніться треку, щоб увімкнути його в межах плейлиста. Після додавання перепідключіть Spotify один раз.",
-      "Player buttons": "Кнопки плеєра"
+      "Player buttons": "Кнопки плеєра",
+      "Show Spotify web search (opens Spotify's web page)": "Показувати вебпошук Spotify (відкриває вебсторінку Spotify)"
     },
     "panel": {
       "Spotify library": "Бібліотека Spotify"
@@ -523,6 +609,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "strings": {
       "w.spl.playlists": "प्लेलिस्ट",
       "w.spl.liked": "पसंद किए गए गाने",
+      "w.spl.search": "Spotify पर खोजें",
+      "w.spl.searchPlaceholder": "गाने, एल्बम, कलाकार और प्लेलिस्ट खोजें",
+      "w.spl.sent": "खोज Spotify का वेब पेज खोलती है। प्लेलिस्ट देखने के लिए Spotify कनेक्शन चाहिए।",
       "w.spl.back": "वापस",
       "w.spl.playAll": "प्लेलिस्ट चलाएँ",
       "w.spl.more": "और लोड करें",
@@ -538,7 +627,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "catalog": {
       "Spotify library": "Spotify लाइब्रेरी",
       "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "आपकी Spotify प्लेलिस्ट और पसंद किए गए गाने; किसी गाने पर टैप करें ताकि वह अपनी प्लेलिस्ट में चले। जोड़ने के बाद Spotify को एक बार फिर से कनेक्ट करें।",
-      "Player buttons": "प्लेयर बटन"
+      "Player buttons": "प्लेयर बटन",
+      "Show Spotify web search (opens Spotify's web page)": "Spotify वेब खोज दिखाएँ (Spotify वेब पेज खोलता है)"
     },
     "panel": {
       "Spotify library": "Spotify लाइब्रेरी"
@@ -548,6 +638,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "strings": {
       "w.spl.playlists": "Playlisty",
       "w.spl.liked": "Oblíbené skladby",
+      "w.spl.search": "Hledat na Spotify",
+      "w.spl.searchPlaceholder": "Skladby, alba, interprety a playlisty",
+      "w.spl.sent": "Hledání otevře web Spotify. Procházení playlistů vyžaduje připojení ke Spotify.",
       "w.spl.back": "Zpět",
       "w.spl.playAll": "Přehrát playlist",
       "w.spl.more": "Načíst další",
@@ -563,7 +656,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "catalog": {
       "Spotify library": "Knihovna Spotify",
       "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "Vaše playlisty a oblíbené skladby ze Spotify; klepnutím na skladbu ji přehrajete v jejím playlistu. Po přidání jednou znovu připojte Spotify.",
-      "Player buttons": "Tlačítka přehrávače"
+      "Player buttons": "Tlačítka přehrávače",
+      "Show Spotify web search (opens Spotify's web page)": "Zobrazit webové hledání Spotify (otevře web Spotify)"
     },
     "panel": {
       "Spotify library": "Knihovna Spotify"
@@ -573,6 +667,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "strings": {
       "w.spl.playlists": "قوائم التشغيل",
       "w.spl.liked": "الأغاني التي أعجبتك",
+      "w.spl.search": "ابحث في Spotify",
+      "w.spl.searchPlaceholder": "ابحث عن الأغاني والألبومات والفنانين وقوائم التشغيل",
+      "w.spl.sent": "يفتح البحث صفحة Spotify على الويب. يتطلب تصفح القوائم ربط Spotify.",
       "w.spl.back": "رجوع",
       "w.spl.playAll": "تشغيل القائمة",
       "w.spl.more": "تحميل المزيد",
@@ -588,7 +685,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "catalog": {
       "Spotify library": "مكتبة Spotify",
       "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "قوائم تشغيل Spotify والأغاني التي أعجبتك؛ اضغط على أغنية لتشغيلها داخل قائمتها. أعد ربط Spotify مرة واحدة بعد إضافتها.",
-      "Player buttons": "أزرار المشغل"
+      "Player buttons": "أزرار المشغل",
+      "Show Spotify web search (opens Spotify's web page)": "إظهار بحث Spotify على الويب (يفتح صفحة Spotify)"
     },
     "panel": {
       "Spotify library": "مكتبة Spotify"
@@ -598,6 +696,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "strings": {
       "w.spl.playlists": "فهرست‌های پخش",
       "w.spl.liked": "آهنگ‌های پسندیده",
+      "w.spl.search": "جستجو در Spotify",
+      "w.spl.searchPlaceholder": "جستجوی آهنگ، آلبوم، هنرمند و فهرست پخش",
+      "w.spl.sent": "جستجو صفحه وب Spotify را باز می‌کند. مرور فهرست‌ها به اتصال Spotify نیاز دارد.",
       "w.spl.back": "بازگشت",
       "w.spl.playAll": "پخش فهرست",
       "w.spl.more": "بارگذاری بیشتر",
@@ -610,7 +711,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     },
     "catalog": {
       "Spotify library": "کتابخانه Spotify",
-      "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "فهرست‌های پخش و آهنگ‌های پسندیده Spotify شما؛ برای پخش یک قطعه درون فهرستش روی آن بزنید. پس از افزودن، یک بار Spotify را دوباره متصل کنید."
+      "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "فهرست‌های پخش و آهنگ‌های پسندیده Spotify شما؛ برای پخش یک قطعه درون فهرستش روی آن بزنید. پس از افزودن، یک بار Spotify را دوباره متصل کنید.",
+      "Show Spotify web search (opens Spotify's web page)": "نمایش جستجوی وب Spotify (صفحه وب Spotify را باز می‌کند)"
     },
     "panel": {
       "Spotify library": "کتابخانه Spotify"

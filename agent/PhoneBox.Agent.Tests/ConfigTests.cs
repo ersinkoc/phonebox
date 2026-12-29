@@ -1595,6 +1595,8 @@ public class LanTests
     [InlineData("/api/ha/test", false)]
     [InlineData("/api/phones", false)]
     [InlineData("/api/rules/test", false)]
+    [InlineData("/api/controls/spotify/open/search", true)]
+    [InlineData("/api/controls/spotify/open/track", false)]
     [InlineData("/api/computer-time", true)]
     [InlineData("/api/computer-time/apps", false)]
     [InlineData("/api/computer-time/clear", false)]
