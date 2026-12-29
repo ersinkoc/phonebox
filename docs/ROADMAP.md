@@ -223,6 +223,9 @@ people who proposed or prototyped something are credited in the [changelog](../C
 - **One theme registry and role tokens** ([#1372](https://github.com/ersinkoc/phonebox/issues/1372)): one list instead of the hand-kept ones is done ([#2762](https://github.com/ersinkoc/phonebox/pull/2762)); next, CSS
   role tokens for control surfaces with screenshot checks, then Neumorphism moved onto them. The Depth theme
   ([#1453](https://github.com/ersinkoc/phonebox/pull/1453), merged) is migrated with the rest. No user-supplied themes.
+- **More looks for Now playing** ([#2783](https://github.com/ersinkoc/phonebox/issues/2783), offered by @sammyyakk, after the Tiles keys): choices of the
+  **Look** option that is there: first the vinyl record, the progress ring and the cassette, then the blurred cover and the ticket. Small cards fall
+  back to *Classic*, and a player without a position gets a neutral state.
 - **Tiles theme** ([#2758](https://github.com/ersinkoc/phonebox/issues/2758), offered by @sammyyakk): a flat theme worked out from the accent colour, with a dark and
   a light side. Its colours, cards and light side are in ([#2779](https://github.com/ersinkoc/phonebox/pull/2779)); the keys come next, then a pause for feedback; its sliders are the ones of **Thick sliders**, and
   the page bar stays as it is.
