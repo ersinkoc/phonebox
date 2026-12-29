@@ -6,7 +6,7 @@ import { W, widgetDef, typeClass } from './registry.js';
 import './appearance.js';
 import { depthMotion } from './theme-depth.js';
 import { setLiquidGlassMotion } from './theme-liquid-glass.js';
-import { TILES_ACCENT, sunIsUp, tilesPalette, wearPalette } from './theme-engine.js';
+import { TILES_ACCENT, sunIsUp, tileInk, tilesPalette, wearPalette } from './theme-engine.js';
 import { setLiquidGlassScene } from './liquid-glass-scene.js';
 import { lensOn, plan as planLens, setLiquidGlassLens } from './liquid-glass-lens.js';
 import { refreshAccess, startBrowserPanel } from './browser.js';
@@ -1759,6 +1759,7 @@ export function keyButton(s, { cover = false, label = true, mark = null } = {}) 
   const glyph = keyGlyph(s);
   const icon = h('span', 'k-icon', glyph);
   const b = h('button', 'key' + (isTile(glyph) ? ' k-tile' : '') + (s.toggle ? ' toggle' : '') + (s.cycle ? ' cycle' : '') + (label ? '' : ' k-nolabel'), icon, h('span', 'k-label', s.label));
+  dressKey(b, s);
   // The agent accepts a blank label, and a filled key hides its icon, so the id keeps the button named when no text
   // is shown; visible text names it otherwise.
   const name = String(s.label || '').trim();
@@ -1774,8 +1775,8 @@ export function keyButton(s, { cover = false, label = true, mark = null } = {}) 
   if (isFolder(s)) { // a tap opens it, and holding it does nothing
     b.setAttribute('aria-haspopup', 'dialog');
     holdToRun(b, () => { haptic(); openFolder(s, b); }, () => {});
-  } else if (s.subPage) holdToRun(b, tap, () => { haptic(); open(); });
-  else if (s.hold) holdToRun(b, tap, () => runShortcut(mark || b, s.id, true));
+  } else if (s.subPage) { b.prepend(h('span', 'k-hold')); holdToRun(b, tap, () => { haptic(); open(); }); }
+  else if (s.hold) { b.prepend(h('span', 'k-hold')); holdToRun(b, tap, () => runShortcut(mark || b, s.id, true)); }
   else b.addEventListener('click', tap);
   // Only an upload fills the key: a program's own icon is 32 px on Windows, 64 px on macOS, and on Linux whatever logo
   // the icon theme has, none of them a picture the user chose for the button. The agent says which is which, since the
@@ -1785,17 +1786,24 @@ export function keyButton(s, { cover = false, label = true, mark = null } = {}) 
   return b;
 }
 
+/** What the Tiles theme needs to know of a key: its colour as an icon colour, and whether it has an icon at all. */
+function dressKey(b, s) {
+  b.classList.toggle('k-noicon', !s.icon && s.iconRev == null && !isFolder(s));
+  if (tilesWorn) b.style.setProperty('--k-ink', tileInk(s.color, tilesWorn)); else b.style.removeProperty('--k-ink');
+}
+
 const HOLD_MS = 500, HOLD_SLOP = 12;
 /** A key with a long press: a tap runs `tap`, holding it for half a second runs `hold` instead (and the tap that ends
  *  the hold does nothing). Moving the finger more than a few pixels turns it into a scroll, not a hold.
  *  Only the pointer that started the press counts (a second finger, or a mouse's right button, never starts or ends one). */
 function holdToRun(b, tap, hold) {
   let timer = 0, held = false, owner = null, x0 = 0, y0 = 0;
-  const cancel = () => { clearTimeout(timer); timer = 0; };
+  const cancel = () => { clearTimeout(timer); timer = 0; b.classList.remove('holding'); };
   b.addEventListener('pointerdown', (e) => {
     if (owner !== null || (e.pointerType === 'mouse' && e.button !== 0)) return;
     owner = e.pointerId; held = false; x0 = e.clientX; y0 = e.clientY; cancel();
-    timer = setTimeout(() => { timer = 0; held = true; hold(); }, HOLD_MS);
+    b.classList.add('holding'); // the Tiles theme fills the key while it is held
+    timer = setTimeout(() => { cancel(); held = true; hold(); }, HOLD_MS);
   });
   b.addEventListener('pointermove', (e) => { if (timer && e.pointerId === owner && Math.hypot(e.clientX - x0, e.clientY - y0) > HOLD_SLOP) cancel(); });
   // the press is over when its own pointer lifts or is taken over (a scroll); `held` stays set until the click that follows
@@ -1818,6 +1826,7 @@ export function setKeyFace(b, s, cover = false) {
   b.classList.toggle('k-tile', isTile(glyph));
   icon.replaceChildren(glyph);
   b.querySelector('.k-label').textContent = s.label;
+  dressKey(b, s);
   // a key that had no visible name is named by its id; the name follows the face
   if (b.hasAttribute('aria-label')) b.setAttribute('aria-label', String(s.label || '').trim() || s.id);
   if (s.iconRev != null) applyShortcutIcon(b, icon, s.id, s.iconRev, cover && s.iconUpload === true, s.iconUpload === true);
@@ -6333,6 +6342,10 @@ function repaintWidgets(theme) {
     try { m.inst.theme?.(); } catch (e) { console.warn(m.ctx.w.type, e); }
     m.dirty = true; // pages out of view redraw when they come into view
   }
+  document.querySelectorAll('.key[data-id]').forEach((b) => { // their icon colours are fitted to the surface
+    const s = (cfg.shortcuts || []).find((x) => x.id === (b.dataset.face || b.dataset.id));
+    if (s) dressKey(b, s);
+  });
   setActive();
 }
 function systemThemeChanged() {

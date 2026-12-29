@@ -1501,6 +1501,8 @@ html.beat-3 .sess.busy .st, html.beat-4 .sess.shell .st, html.beat-2 .sess.waiti
 .folder-panel h2 { flex: 1; margin: 0; font-size: 17px; color: var(--text); -webkit-line-clamp: 1; }
 .folder-panel .deck-grid { height: auto; margin-top: 6px; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); grid-auto-rows: 84px; }
 .folder-panel .empty { padding: 18px 0; }
+/* what a long press fills while it is held; only the Tiles theme shows it */
+.k-hold { display: none; }
 /* a dark ring keeps the toggle dot visible on a light picture */
 .key.k-cover.toggle::before { box-shadow: 0 0 0 2px rgba(0, 0, 0, .55); }
 .key.k-cover.toggle.on::before { box-shadow: 0 0 0 2px rgba(0, 0, 0, .55), 0 0 9px #4ade80; }
