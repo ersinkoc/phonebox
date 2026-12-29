@@ -195,19 +195,15 @@ jobs:
           dotnet-version: 10.0.x
           cache: true
           cache-dependency-path: agent/**/*.csproj
-      # Only win-x64 runs Android coverage. The Python bridge tests that follow also need
-      # the Kotlin compiler from this Gradle cache. Keep test outputs out of the cache.
-      - name: Cache Android coverage dependencies
+      # Only win-x64 runs Android coverage. Cache just the Gradle distribution: a release
+      # changes the app version, but only a wrapper change needs another download.
+      - name: Cache Gradle distribution for Android coverage
         if: matrix.rid == 'win-x64'
         id: coverage-gradle
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: |
-            ~/.gradle/wrapper/dists
-            ~/.gradle/caches/modules-2
-            ~/.m2/repository/org/robolectric
-          key: coverage-gradle-${{ runner.os }}-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle.properties', 'android/gradle/wrapper/gradle-wrapper.properties') }}
-          restore-keys: coverage-gradle-${{ runner.os }}-
+          path: ~/.gradle/wrapper/dists
+          key: coverage-wrapper-${{ runner.os }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties') }}
       # Bootstrap only the wrapper on a cache miss. A broken connection here used to
       # fail both Android and Python. Never retry a test or a coverage failure.
       - name: Prepare Gradle for Android coverage
