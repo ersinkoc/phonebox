@@ -97,7 +97,7 @@ public sealed partial class BatteryMonitor(ILogger<BatteryMonitor> log, ConfigSt
         if (individual) return _individualDevices;
 #else
         if (OperatingSystem.IsLinux() && LinuxReceiversEnabled() && _linuxDevices is { Count: > 0 } receivers)
-            return SortDevices(_devices.Concat(receivers));
+            return SortDevices(MergeLinuxReadings(_devices, receivers));
 #endif
         return _devices;
     }
@@ -401,6 +401,26 @@ public sealed partial class BatteryMonitor(ILogger<BatteryMonitor> log, ConfigSt
             return new DeviceBattery(name, d.Level, KindOf(d.Name), null)
                 .IdentifiedBy("bluetooth", (d.Address.Length > 0 ? d.Address : d.Id).ToUpperInvariant());
         }).ToList();
+    }
+
+    /// <summary>The UPower readings plus the Linux receiver readings, with the same device counted once: a receiver
+    /// the direct reader asked can also be the one UPower reports (#2025 follow-up). Neither reading carries a key
+    /// the other shares (the receiver names are fixed by model), so a receiver is dropped only while an unmatched
+    /// UPower reading with the same name and kind is still there to take its place: two receivers of one model
+    /// with one UPower row keep the second receiver's row.
+    /// </summary>
+    internal static List<DeviceBattery> MergeLinuxReadings(IReadOnlyList<DeviceBattery> upower, IReadOnlyList<DeviceBattery> receivers)
+    {
+        var unmatched = new List<DeviceBattery>(upower);
+        var merged = new List<DeviceBattery>(upower);
+        foreach (var receiver in receivers)
+        {
+            var match = unmatched.FindIndex(d => d.Kind == receiver.Kind
+                && string.Equals(d.Name, receiver.Name, StringComparison.OrdinalIgnoreCase));
+            if (match >= 0) unmatched.RemoveAt(match);
+            else merged.Add(receiver);
+        }
+        return merged;
     }
 
 #if WINDOWS
