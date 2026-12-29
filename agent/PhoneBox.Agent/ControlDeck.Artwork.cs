@@ -21,19 +21,21 @@ internal sealed class RemoteCovers
     {
         lock (_gate)
         {
-            // The phone and Settings can poll concurrently. A slower poll must not revoke newer ids.
-            if (sequence <= _published) return players;
-            _published = sequence;
+            // A slower phone or Settings poll may reuse matching ids, but never publish over a newer poll.
+            var publish = sequence > _published;
+            if (publish) _published = sequence;
             if (!players.Any(p => p.Cover is not null))
             {
-                _current.Clear();
+                if (publish) _current.Clear();
                 return players;
             }
-            var next = new Dictionary<Track, (Guid Id, DeckCover Cover)>();
+            var next = publish ? new Dictionary<Track, (Guid Id, DeckCover Cover)>() : null;
             var result = players.Select(p =>
             {
                 if (p.Cover is not { } cover || !Allowed(config, p.Id)) return p;
                 var track = new Track(p.Id, p.Name, p.Title, cover.Artist, cover.Album, cover.Revision);
+                if (next is null)
+                    return _current.TryGetValue(track, out var match) ? p with { ArtworkId = match.Id.ToString("N") } : p;
                 if (!next.TryGetValue(track, out var entry))
                 {
                     var id = _current.TryGetValue(track, out var previous) ? previous.Id : Guid.NewGuid();
@@ -41,7 +43,7 @@ internal sealed class RemoteCovers
                 }
                 return p with { ArtworkId = entry.Id.ToString("N") };
             }).ToArray();
-            _current = next;
+            if (next is not null) _current = next;
             return result;
         }
     }

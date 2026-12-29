@@ -536,8 +536,21 @@ test('Media remote recovers after two artwork failures on the same track', async
 });
 
 test('Media remote skips artwork by default, when pinned elsewhere and on compact tiles', async ({ page }) => {
-  const requests = [];
-  page.on('request', req => { if (req.url().includes('/art?remote=')) requests.push(req.url()); });
+  // Observe src synchronously before the demo swaps it for an inline image.
+  await page.addInitScript(() => {
+    window.coverRequests = 0;
+    const src = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src');
+    Object.defineProperty(HTMLImageElement.prototype, 'src', {
+      ...src,
+      set(url) {
+        if (String(url).includes('/art?remote=')) window.coverRequests++;
+        src.set.call(this, url);
+      },
+    });
+  });
+  await show(page, 'media-remote', { showArtwork: true }, { w: 6, h: 4 });
+  await expect(page.locator('.deck-cover-row img')).toBeVisible();
+  expect(await page.evaluate(() => window.coverRequests)).toBe(1);
   for (const [options, w, h, title] of [
     [{}, 6, 4, 'Midnight Circuit'],
     [{ showArtwork: true, player: 'browser' }, 6, 4, 'Engineering session'],
@@ -545,9 +558,11 @@ test('Media remote skips artwork by default, when pinned elsewhere and on compac
   ]) {
     await show(page, 'media-remote', options, { w, h });
     await expect(page.locator('.deck-track')).toHaveText(title);
+    // Playback is enabled at the end of render, after the artwork decision.
+    await expect(page.getByRole('button', { name: 'Play or pause' })).toBeEnabled();
+    expect(await page.evaluate(() => window.coverRequests)).toBe(0);
     await expect(page.locator('.deck-cover-row')).toHaveCount(0);
   }
-  expect(requests).toEqual([]);
 });
 
 test('inline media sources keep focus, cache icons and fall back to initials', async ({ page }) => {

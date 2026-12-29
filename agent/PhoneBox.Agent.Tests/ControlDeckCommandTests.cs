@@ -224,6 +224,24 @@ public sealed class ControlDeckCommandTests
     }
 
     [Fact]
+    public async Task LateMatchingPollReusesTheIdWithoutReplacingTheNewerReader()
+    {
+        var config = Pages("""[{"type":"media-remote","options":{"showArtwork":true}}]""");
+        var covers = new RemoteCovers();
+        var player = new DeckMedia("A", "Player", "Song", true, 0, 0, false, false, false, false, "None")
+        { Cover = new("", "", _ => Task.FromResult<byte[]?>([255, 216, 255])) };
+        var late = covers.BeginRead();
+        var disabled = covers.BeginRead();
+        var latest = covers.Publish(covers.BeginRead(), [player], config)[0];
+        var older = player with { Position = 10, Cover = new("", "", _ => Task.FromResult<byte[]?>(null)) };
+        Assert.Null(covers.Publish(disabled, [older], Pages("[]"))[0].ArtworkId);
+        var response = covers.Publish(late, [older, older with { Id = "B" }], config);
+        Assert.Equal(latest.ArtworkId, response[0].ArtworkId);
+        Assert.Null(response[1].ArtworkId);
+        Assert.NotNull(await covers.Read(Guid.Parse(latest.ArtworkId!), () => config, default));
+    }
+
+    [Fact]
     public async Task OlderMediaCompletionCannotEvictRevisedCoverForTheSameTrack()
     {
         var config = Pages("""[{"type":"media-remote","options":{"showArtwork":true}}]""");
