@@ -125,6 +125,19 @@ Or install the `.deb` (Debian, Ubuntu) or `.rpm` (Fedora, openSUSE) from the
 [latest release](https://github.com/ersinkoc/phonebox/releases/latest) with your package manager, then turn PhoneBox on for
 yourself with `systemctl --user enable --now phonebox`. See [Linux packages](docs/GUIDE.md#linux-packages-deb-and-rpm).
 
+#### macOS
+
+For **Apple silicon and Intel**. Paste into Terminal, as your own user and without `sudo`:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.sh | bash
+```
+
+Or use the app: download `PhoneBox-<version>-osx-arm64.dmg` (Apple silicon) or `PhoneBox-<version>-osx-x64.dmg` (Intel)
+from the [latest release](https://github.com/ersinkoc/phonebox/releases/latest) and drag `PhoneBox.app` to Applications. It
+is not notarized, so macOS blocks its first start: open it once, then allow it under *System Settings › Privacy &
+Security › Open Anyway*. The app does not include adb, which a **USB** connection needs; [Homebrew](#other-ways) installs both.
+
 #### What the setup script does
 
 The script downloads the latest release, checks its SHA-256 checksum, offers missing dependencies and start-at-login,
@@ -162,6 +175,8 @@ For automatic USB/Wi-Fi fallback, enable Wi-Fi and connect the phone over USB on
 Open <http://127.0.0.1:8765> (or double-click the Windows tray icon). Under **Pages**, choose a template, drag and
 resize widgets, then **Save**. Use **Live preview** to see unsaved edits with live data.
 Swipe, tap the page dots or use the phone's volume keys to move between pages.
+
+<a id="other-ways"></a>
 
 <details>
 <summary><b>Other installation methods</b></summary>
