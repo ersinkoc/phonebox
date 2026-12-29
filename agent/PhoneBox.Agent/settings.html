@@ -5502,7 +5502,8 @@ async function setBrowserAccess(e, id, viewOnly) {
 async function loadBrowsers() {
   const seq = ++browserListSeq;
   let r;
-  try { r = await (await fetch('/api/browsers')).json(); } catch (_) { return null; }
+  const giveUp = new AbortController(), timer = setTimeout(() => giveUp.abort(), 5000); // an answer that never comes must not hold up the next
+  try { r = await (await fetch('/api/browsers', { signal: giveUp.signal })).json(); } catch (_) { return null; } finally { clearTimeout(timer); }
   // drop a slower earlier answer so it cannot overwrite a newer list (#1656 review note)
   if (seq !== browserListSeq) return null;
   browserClaims = r.claims || 0;
@@ -5557,27 +5558,29 @@ async function addBrowser() {
     h('p', { class: 'hint', style: 'margin:0' }, t('s.browser.cert', { check: r.check })));
   // expiry runs on its own clock so a slow list request cannot freeze it or keep polling past expiry, and at most one
   // list request is in flight at a time (#1656 review notes)
-  let stopped = false, polling = false;
+  let stopped = false, polling = false, again = false;
   let clock = 0, pollTimer = 0;
   const stop = () => { stopped = true; clearInterval(clock); clearInterval(pollTimer); };
   const checkExpiry = () => {
     if (stopped || mine !== browserAttempt) { stop(); return true; }
     const ms = r.expiresAt - Date.now();
-    if (ms <= 0) { left.textContent = t('s.browser.expired'); codeBox.classList.add('expired'); stop(); return true; }
+    if (ms <= 0) { left.textContent = t('s.browser.expired'); codeBox.classList.add('expired'); stop(); poll(true); return true; }
     left.textContent = t('s.browser.expires', { time: `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}` });
     return false;
   };
-  const poll = async () => {
-    if (polling || checkExpiry()) return;
+  // last: once more after the expiry, for a browser that took the code in the final second
+  const poll = async (last = false) => {
+    if (polling) { again = again || last; return; }
+    if (mine !== browserAttempt || (!last && checkExpiry())) return;
     polling = true;
     try {
       const s = await loadBrowsers();
-      if (stopped || mine !== browserAttempt) return;
+      if (mine !== browserAttempt) return;
       if (s && s.claims > r.claims) { onModalClose = () => { browserAttempt++; stop(); }; closeModal(); toast(t('s.browser.paired')); }
-    } finally { polling = false; }
+    } finally { polling = false; if (again) { again = false; poll(true); } }
   };
   clock = setInterval(checkExpiry, 1000);
-  pollTimer = setInterval(poll, 1000);
+  pollTimer = setInterval(() => poll(), 1000);
   poll();
   onModalClose = () => { browserAttempt++; stop(); cancel(); };
   $('modal').hidden = false;

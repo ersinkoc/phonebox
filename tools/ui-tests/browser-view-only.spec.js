@@ -169,7 +169,7 @@ test('pairing expiry stops polling even when the list request is slow (#1656 rev
       const u = String(url);
       if (u.startsWith('/api/browsers/start')) {
         return Promise.resolve(new Response(JSON.stringify({
-          enabled: true, code: 'WXYZ-5678', expiresAt: Date.now() + 900, attempt: 9, claims: 0,
+          enabled: true, code: 'WXYZ-5678', expiresAt: Date.now() + 2500, attempt: 9, claims: 0,
           urls: ['https://192.0.2.1:8767/panel/'], qr: null, check: '00'
         }), { headers: { 'Content-Type': 'application/json' } }));
       }
@@ -182,8 +182,27 @@ test('pairing expiry stops polling even when the list request is slow (#1656 rev
   });
   await page.locator('#browserAdd').click();
   await expect(page.locator('#browserCode')).toHaveText('WXYZ-5678');
+  await page.waitForTimeout(1500); // the code is still good, and a second poll was due
+  expect(await page.evaluate(() => window.__listCalls)).toBe(1);
   await expect(page.locator('.pair-qr.expired')).toBeVisible({ timeout: 4000 });
   // only the single initial poll ever ran: no overlapping requests while hung, and none after expiry
   await page.waitForTimeout(1200);
   expect(await page.evaluate(() => window.__listCalls)).toBe(1);
+});
+
+test('a browser that takes the code in its last second is still seen', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => {
+    const real = window.fetch, json = (o) => Promise.resolve(new Response(JSON.stringify(o), { headers: { 'Content-Type': 'application/json' } }));
+    const expiresAt = Date.now() + 1500;
+    window.fetch = (url, init) => {
+      const u = String(url);
+      if (u.startsWith('/api/browsers/start')) return json({ enabled: true, code: 'WXYZ-5678', expiresAt, attempt: 9, claims: 0, urls: ['https://192.0.2.1:8767/panel/'], qr: null, check: '00' });
+      if (u === '/api/browsers') return json({ claims: Date.now() > expiresAt - 200 ? 1 : 0, browsers: [] }); // after the last poll, before the expiry
+      return real(url, init);
+    };
+  });
+  await page.locator('#browserAdd').click();
+  await expect(page.locator('#browserCode')).toBeVisible();
+  await expect(page.locator('#modal')).toBeHidden({ timeout: 5000 });
 });
