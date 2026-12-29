@@ -124,15 +124,19 @@ const round = (g, x, y, w, h, r) => {
 /** Draws one card's glass, shadow and rim. Exported for the test. */
 export async function drawCard(g, b, card, turn) {
   // ox, oy: where the page starts on the screen, as the picture behind it is the screen's (a docked page bar moves the pages)
-  const { x, y, w, h, r, ox = 0, oy = 0, shadow = true } = card, k = b.k, tint = tintFor(b, x + ox, y + oy, w, h);
+  const { x, y, w, h, r, ox = 0, oy = 0, shadow = true, fill = 1 } = card, k = b.k, tint = tintFor(b, x + ox, y + oy, w, h);
   // the shadow it casts, the frosted middle and its tint
   g.setTransform(k, 0, 0, k, 0, 0);
   g.save();
   if (shadow) { g.shadowColor = 'rgba(0, 0, 0, .42)'; g.shadowBlur = 16 * k; g.shadowOffsetY = 5 * k; }
   g.fillStyle = '#0a0e1a'; round(g, x + 0.5, y + 0.5, w - 1, h - 1, r); g.fill();
   g.restore();
+  if (fill < 1) { // seen through: nothing of the shadow's own shape may stay under the glass
+    g.save(); g.globalCompositeOperation = 'destination-out'; round(g, x, y, w, h, r); g.fill(); g.restore();
+  }
   g.save();
   round(g, x, y, w, h, r); g.clip();
+  g.globalAlpha = fill;
   g.imageSmoothingQuality = 'high';
   g.drawImage(b.small, -ox, -oy, b.w, b.h);
   g.fillStyle = `rgba(${TINT.join()}, ${tint})`; g.fillRect(x, y, w, h);
@@ -198,8 +202,9 @@ function cardsOf(page) {
   for (const el of page.querySelectorAll(CARDS)) {
     const b = el.getBoundingClientRect();
     if (b.width < 24 || b.height < 24) continue;
-    const r = Math.min(parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0, b.width / 2, b.height / 2);
-    out.push({ el, x: b.left - o.left, y: b.top - o.top, w: b.width, h: b.height, r: Math.max(1, r), ox, oy, shadow: el.dataset.widgetShadow !== 'false' });
+    const s = getComputedStyle(el), fill = parseFloat(s.getPropertyValue('--tile-fill'));
+    const r = Math.min(parseFloat(s.borderTopLeftRadius) || 0, b.width / 2, b.height / 2);
+    out.push({ el, x: b.left - o.left, y: b.top - o.top, w: b.width, h: b.height, r: Math.max(1, r), ox, oy, shadow: el.dataset.widgetShadow !== 'false', fill: Number.isFinite(fill) ? Math.min(1, Math.max(0, fill)) : 1 });
   }
   return out;
 }
@@ -228,7 +233,7 @@ async function draw() {
   if (!b) { for (const p of [...drawn.keys()]) clear(p); return; }
   for (const page of near()) {
     const cards = cardsOf(page);
-    const key = b.key + cards.map((c) => [c.x, c.y, c.w, c.h, c.r, c.ox, c.oy, +c.shadow].map((v) => Math.round(v * 2)).join()).join(';');
+    const key = b.key + cards.map((c) => [c.x, c.y, c.w, c.h, c.r, c.ox, c.oy, +c.shadow, c.fill * 100].map((v) => Math.round(v * 2)).join()).join(';');
     if (drawn.get(page) === key) continue;
     const next = canvasOf(Math.round(b.w * b.k), Math.round(b.h * b.k)), g = next.getContext('2d');
     if (!g) return;
