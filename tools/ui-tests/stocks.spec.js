@@ -118,7 +118,7 @@ async function stocksConfig(page, widgets) {
 }
 
 test('the stocks list groups the rows by market and keeps each group together', async ({ page }) => {
-  await stocksConfig(page, [{ id: 'list', type: 'stocks', x: 0, y: 0, w: 6, h: 4, options: { mode: 'list' } }]);
+  await stocksConfig(page, [{ id: 'list', type: 'stocks', x: 0, y: 0, w: 12, h: 5, options: { mode: 'list' } }]);
   const heads = await page.locator('.w-stocks .sc-gh').allTextContents();
   // the demo's watchlist in first-seen market order
   expect(heads).toEqual(['CN', 'HK', 'US']);
@@ -137,12 +137,13 @@ test('the stocks list groups the rows by market and keeps each group together', 
 });
 
 test('a watchlist of one market has no heading, and a narrow list no time', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-01-01T12:00:00Z') });
   await stocksConfig(page, [{ id: 'list', type: 'stocks', x: 0, y: 0, w: 3, h: 4, options: { mode: 'list' } }]);
   await expect(page.locator('.w-stocks .sc-gh')).toHaveCount(3);
   await expect(page.locator('.w-stocks .fx-t').first()).toBeHidden();
   await page.evaluate(() => { const demo = window.fetch; window.fetch = (u, i) => String(u).endsWith('/stocks')
     ? Promise.resolve(new Response(JSON.stringify({ quotes: [{ code: 'usaapl', name: 'Apple', market: 'US', price: 1, change: 0, changePct: 0 }, { code: 'usmsft', name: 'Microsoft', market: 'US', price: 2, change: 0, changePct: 0 }], updated: 1 }), { headers: { 'Content-Type': 'application/json' } })) : demo(u, i); });
-  await page.evaluate(async () => (await import('/panel/main.js')).buildLayout());
+  await page.clock.fastForward(31_000);
   await expect(page.locator('.w-stocks .fx-i')).toHaveCount(2);
   await expect(page.locator('.w-stocks .sc-gh')).toHaveCount(0);
 });
