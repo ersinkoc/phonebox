@@ -253,6 +253,7 @@ async function draw() {
       return mine === run && pager !== null;
     };
     for (const card of cards) if (!(await drawCard(g, b, card, turn)) || !(await turn())) return;
+    if (shifting()) { plan(); return; } // it began while this was drawn
     const old = page.querySelector(':scope > .lg-lens');
     if (old) old.replaceWith(next); else page.prepend(next);
     drawn.set(page, key);
