@@ -6,6 +6,7 @@ import { W, widgetDef, typeClass } from './registry.js';
 import './appearance.js';
 import { depthMotion } from './theme-depth.js';
 import { setLiquidGlassMotion } from './theme-liquid-glass.js';
+import { setLiquidGlassScene } from './liquid-glass-scene.js';
 import { refreshAccess, startBrowserPanel } from './browser.js';
 import { cardEditActive, cardEditCheck, cardEditRebuilt, exitCardEdit, startCardEdit } from './card-edit.js';
 import './tones.js';
@@ -6294,6 +6295,7 @@ function applyTheme() {
   cssVars.clear(); // widgets built right after this read the new colours; the observers tell only later
   depthMotion(name === 'depth');
   setLiquidGlassMotion(name === 'liquid-glass');
+  setLiquidGlassScene(name === 'liquid-glass');
   return name;
 }
 
