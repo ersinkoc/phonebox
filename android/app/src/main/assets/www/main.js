@@ -1793,16 +1793,19 @@ function dressKey(b, s) {
   if (tilesWorn) b.style.setProperty('--k-ink', tileInk(s.color, tilesWorn)); else b.style.removeProperty('--k-ink');
 }
 
-const TWICE_MS = 280;
-/** The tap of a key with a double tap: the first one waits a moment for a second. `keysettled` says that it is decided, for
- *  a folder, which would otherwise close under the second tap. */
+const TWICE_MS = 280, TWICE_PRESS_MS = 480;
+/** The tap of a key with a double tap: the first one waits a moment for a second press to start, which then has the time of
+ *  a tap to end (less than a long press, so a tap and then a long press run both). `keysettled` says that it is decided,
+ *  for a folder, which would otherwise close under the second tap. */
 function onceOrTwice(b, once, twice) {
   let timer = 0;
-  const settle = (run) => { timer = 0; delete b.dataset.waiting; run(); b.dispatchEvent(new CustomEvent('keysettled', { bubbles: true })); };
+  const settle = (run) => { clearTimeout(timer); timer = 0; delete b.dataset.waiting; run(); b.dispatchEvent(new CustomEvent('keysettled', { bubbles: true })); };
+  const wait = (ms) => { clearTimeout(timer); timer = setTimeout(() => settle(once), ms); };
+  b.addEventListener('pointerdown', () => { if (timer) wait(TWICE_PRESS_MS); });
   return () => {
-    if (timer) { clearTimeout(timer); settle(twice); return; }
+    if (timer) { settle(twice); return; }
     b.dataset.waiting = '';
-    timer = setTimeout(() => settle(once), TWICE_MS);
+    wait(TWICE_MS);
   };
 }
 

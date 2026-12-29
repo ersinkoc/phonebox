@@ -41,6 +41,27 @@ test('two quick taps run only the double tap', async ({ page }) => {
   await expect(on(page, 'tap')).not.toHaveClass(/\bon\b/);
 });
 
+test('a second tap that starts in time may end later', async ({ page }) => {
+  await open(page);
+  await on(page, 'tap').click();
+  await page.waitForTimeout(80);
+  await on(page, 'tap').click({ delay: 300 });
+  await expect.poll(() => runs(page)).toEqual(['tap?twice=true']);
+});
+
+test('a tap and then a long press run both', async ({ page }) => {
+  await open(page);
+  await on(page, 'tap').click();
+  await on(page, 'tap').click({ delay: 700 });
+  await expect.poll(() => runs(page)).toEqual(['tap', 'tap?hold=true']);
+});
+
+test('the browser keeps its own double tap (zoom) off the keys', async ({ page }) => {
+  await open(page);
+  // with it, a phone sends no click at all for two quick taps
+  await expect(on(page, 'tap')).toHaveCSS('touch-action', 'manipulation');
+});
+
 test('two slow taps run the key twice', async ({ page }) => {
   await open(page);
   await on(page, 'tap').click();
