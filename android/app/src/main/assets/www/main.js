@@ -6300,7 +6300,6 @@ function applyTheme() {
   cssVars.clear(); // widgets built right after this read the new colours; the observers tell only later
   depthMotion(name === 'depth');
   setLiquidGlassMotion(name === 'liquid-glass');
-  setLiquidGlassScene(name === 'liquid-glass');
   return name;
 }
 
@@ -6340,6 +6339,7 @@ export function applyDisplay() {
   if (before !== DEFAULT_AMBIENT || beforeTint !== artTint || !artTint) setAmbient(artTint ? currentArtColor : null);
   setAlbumArt(currentArtImg); // the level or the theme (its text colour) may have changed
   applyWallpaper(d.wallpaper);
+  setLiquidGlassScene(theme === 'liquid-glass'); // after the e-ink, wallpaper and album art classes that take its place
   applyCustomFont();
   const fill = d.widgetFill ?? 100;
   document.body.style.setProperty('--global-tile-fill', String(Math.max(0, Math.min(100, fill)) / 100));
