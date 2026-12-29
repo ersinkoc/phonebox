@@ -167,6 +167,14 @@ Swipe, tap the page dots or use the phone's volume keys to move between pages.
   scoop install main/adb phonebox/phonebox
   ```
 
+- **Homebrew (macOS):** the same `PhoneBox.app` as the `.dmg`; see the
+  [installation guide](docs/SETUP.md#other-ways-to-install) for its first start.
+
+  ```bash
+  brew tap ersinkoc/phonebox https://github.com/ersinkoc/phonebox
+  brew install --cask ersinkoc/phonebox/phonebox android-platform-tools
+  ```
+
 - **Linux packages:** a `.deb` (Debian, Ubuntu) and an `.rpm` (Fedora, openSUSE) for x64 and ARM64, and a `.tar.gz`
   that keeps the run bit, on every [release](https://github.com/ersinkoc/phonebox/releases/latest); see
   [Linux packages](docs/GUIDE.md#linux-packages-deb-and-rpm).

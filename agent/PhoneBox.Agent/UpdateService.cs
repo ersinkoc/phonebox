@@ -47,8 +47,19 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
     public static volatile string? PlayAppVersion;
     private static volatile string? _appVersionPhone; // the phone AppVersion came from
 
+    // what each phone with the APK from GitHub reported last: one phone's version says nothing about the others (#2714)
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (string Version, DateTime At)> _phoneApps = new();
+    // a phone that was not here for this long no longer keeps the update offered
+    internal static readonly TimeSpan PhoneAppKept = TimeSpan.FromDays(1);
+    internal static void ForgetPhoneApps() => _phoneApps.Clear();
+
     internal static void AppReported(string version, string? phone, bool fromPlay)
     {
+        if (phone is not null)
+        {
+            if (fromPlay) _phoneApps.TryRemove(phone, out _);
+            else _phoneApps[phone] = (version, DateTime.UtcNow);
+        }
         if (!fromPlay)
         {
             _appVersionPhone = phone;
@@ -123,6 +134,15 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
             _lastCheck, _state, _error, playVersion is not null);
     }
 
+    /// <summary>
+    /// Whether any phone here has an older app than the latest release, whichever phone spoke last. For the phones' own
+    /// notice (each decides by its own version) and for getting the APK ready; <see cref="Status"/> stays about the last
+    /// phone, and an install over ADB asks each phone itself.
+    /// </summary>
+    public bool AnyAppUpdate => Status().AppUpdate
+        || _latest is { Apk: not null } latest
+            && _phoneApps.Values.Any(p => Clock() - p.At < PhoneAppKept && Newer(latest.Version, p.Version));
+
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
         _http.DefaultRequestHeaders.UserAgent.ParseAdd("PhoneBox/" + AppPaths.Version);
@@ -149,7 +169,7 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
             // an automatic agent update goes first: an APK download holds the same gate for minutes and must not
             // hold up the agent's own update when no phone is waiting on it (#1274)
             if (cfg.Get().Updates.Auto) await ApplyAsync(ct, automatic: true);
-            if (Status().AppUpdate) await PrefetchPhoneApkAsync(ct);
+            if (AnyAppUpdate) await PrefetchPhoneApkAsync(ct);
             await Task.Delay(TimeSpan.FromMinutes(1), ct);
         }
     }
