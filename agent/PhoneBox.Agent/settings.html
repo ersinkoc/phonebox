@@ -10540,6 +10540,7 @@ function bindForm() {
     else if (p === 'display.pixelShiftDistance') el.value = v === 4 || v === 8 ? v : 2;
     else if (p === 'display.sensorTemperatureUnit') el.value = v === 'celsius' || v === 'fahrenheit' ? v : 'weather';
     else if (p === 'display.networkSpeedUnit') el.value = v === 'bits' ? 'bits' : 'bytes';
+    else if (p === 'display.themeMode') el.value = ['light', 'system', 'sun'].includes(v) ? v : 'dark';
     else if (type === 'hex-opt') el.value = v || TOAST_THEME_COLOURS[p];
     else el.value = v ?? (p === 'display.widgetFill' || PERCENT_OUTPUTS[p] ? 100 : '');
     if (p === 'display.widgetFill') $('widgetFillValue').textContent = el.value + '%';
