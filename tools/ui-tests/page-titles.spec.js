@@ -39,3 +39,20 @@ test('typing a title through the Settings field clears the template marker', asy
   expect(typed).toBeTruthy(); // the field's page is among the config's pages
   expect(typed[1]).toBe(false); // typing cleared the marker: the title stays as typed from now on
 });
+
+test('a page added from a template is stored in English and shown in the language of Settings', async ({ page }) => {
+  await page.goto('/settings/');
+  await page.waitForFunction(() => typeof cfg === 'object' && cfg?.pages?.length && catalogRaw?.templates?.length);
+  // a template whose name has a Turkish translation, picked from the list as a user does
+  const tpl = await page.evaluate(() => {
+    window.PhoneBoxI18n.setLang('tr'); localizeCatalog();
+    const raw = catalogRaw.templates.find((x) => tc(x.title) !== x.title);
+    openTemplates(null);
+    [...document.querySelectorAll('.tpl')].find((b) => b.querySelector('b')?.textContent.includes(tc(raw.title))).click();
+    return { title: raw.title, shown: tc(raw.title) };
+  });
+  const added = await page.evaluate(() => cfg.pages[cfg.pages.length - 1]);
+  expect([added.title, added.titleFromTemplate]).toEqual([tpl.title, true]);
+  await expect(page.locator('.pt-name').last()).toHaveText(tpl.shown);
+  await expect(page.locator('.pe-card .pe-bar input[type="text"]:not(.icon-input)')).toHaveValue(tpl.shown);
+});
