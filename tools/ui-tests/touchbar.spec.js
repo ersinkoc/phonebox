@@ -1,31 +1,41 @@
 const { test, expect } = require('@playwright/test');
 
-// The Touch Bar: one slim strip — transport, position, volume — with no tile chrome around it.
-async function show(page) {
+// The Media remote's Slim strip layout: one row — transport, position, volume — with no tile chrome.
+async function show(page, options = {}, { w = 12, h = 1 } = {}) {
   await page.goto('/panel/style.css');
-  await page.evaluate(() => {
+  await page.evaluate(({ options, w, h }) => {
     localStorage.clear();
-    localStorage.setItem('pb-demo-config', JSON.stringify({ night: { enabled: false }, shortcuts: [], display: { language: 'en' },
-      pages: [{ id: 's', title: 'Touch', widgets: [{ id: 'tb', type: 'touchbar', x: 0, y: 0, w: 12, h: 1, options: {} }] }] }));
-  });
+    localStorage.setItem('pb-demo-config', JSON.stringify({ night: { enabled: false }, shortcuts: [],
+      pages: [{ id: 'strip', title: 'Strip', widgets: [{ id: 'remote', type: 'media-remote', x: 0, y: 0, w, h, options }] }] }));
+  }, { options, w, h });
   await page.goto('/panel/');
 }
 
-test('the strip holds transport, position and volume in one row', async ({ page }) => {
-  await show(page);
-  const row = page.locator('.tb-row');
-  await expect(row).toBeVisible();
-  await expect(row.locator('button')).toHaveCount(3);
-  await expect(row.locator('input[type=range]')).toHaveCount(2);
-  // the position reads as time even before anything plays
-  await expect(row.locator('output')).toHaveText(/^\d+:\d{2} \/ \d+:\d{2}$/);
-  // one row, no title, no tile list around it
-  await expect(page.locator('.w-title')).toHaveCount(0);
+test('the strip layout holds transport, position and volume in one row', async ({ page }) => {
+  await show(page, { layout: 'strip' });
+  const strip = page.locator('.remote-strip-mode');
+  await expect(strip).toBeVisible();
+  await expect(strip.locator('.deck-toolbar > button')).toHaveCount(3);
+  // the position slider and the volume slider, and nothing else
+  await expect(strip.locator('input[type=range]')).toHaveCount(2);
+  // the position reads as time even in the demo's paused player
+  await expect(strip.locator('.deck-progress output')).toHaveText(/^\d+:\d{2} \/ \d+:\d{2}$/);
+  // one row: no title, no caption
+  await expect(strip.locator('.deck-track')).toBeHidden();
+  await expect(strip.locator('.deck-caption')).toBeHidden();
 });
 
 test('the strip stays slim in a one-unit tile', async ({ page }) => {
-  await show(page);
-  const box = page.locator('.touchbar');
+  await show(page, { layout: 'strip' });
+  const box = page.locator('.remote-strip-mode');
   const height = await box.evaluate((el) => el.clientHeight);
   expect(height).toBeLessThan(96); // a tile of several rows would be far taller
+});
+
+test('the default tile layout is unchanged', async ({ page }) => {
+  await show(page, {}, { h: 4 });
+  await expect(page.locator('.remote-strip-mode')).toHaveCount(0);
+  // the tile keeps its title and shows the progress row only when asked
+  await expect(page.locator('.w-media-remote > .deck-track')).toBeVisible();
+  await expect(page.locator('.deck-progress')).toHaveCount(0);
 });

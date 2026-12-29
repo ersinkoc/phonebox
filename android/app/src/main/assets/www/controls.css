@@ -127,6 +127,13 @@ input.deck-mic-big-slider::-moz-range-track{width:8px}input.deck-mic-big-slider:
 }
 @container (max-width:180px){.deck-progress>.deck-value{display:none}}
 @container (max-height:95px){.with-progress>.deck-progress{display:none}}
+/* Slim strip layout: one row — transport, position, volume — no tile chrome, no title. */
+.remote-strip-mode{flex-direction:row;align-items:center;gap:8px;padding:4px 10px}
+.remote-strip-mode>.deck-track,.remote-strip-mode>.deck-caption{display:none}
+.remote-strip-mode>.deck-toolbar{flex:none;gap:2px;order:0}
+.remote-strip-mode>.deck-toolbar>.deck-button{min-height:30px;padding:4px 6px;background:transparent;border-color:transparent}
+.remote-strip-mode.with-progress>.deck-progress{display:flex;flex:1;min-width:80px;order:1}
+.remote-strip-mode>.deck-slider{flex:none;width:96px;order:2}
 @container (max-width:150px){
   .deck-media-header>.w-title{display:none}
   .deck-inline-sources>.deck-button{min-width:30px;min-height:24px}
@@ -180,11 +187,3 @@ html[data-theme="neumorphism"] .dev-servers .dev-card,html[data-theme="neumorphi
   .listen-volume>.ico{display:none}
 }
 
-/* Touch bar: one slim strip — transport, position, volume — like the bar above the keys. The
-   buttons sit flat on the strip instead of standing in boxes, the way the real bar's do. */
-.control-deck.touchbar{padding:5px 10px;overflow:hidden}
-.tb-row{display:flex;align-items:center;gap:8px;min-width:0;flex:1}
-.tb-row>.deck-button{background:transparent;border:none;min-height:30px;padding:2px 7px;opacity:.8}
-.tb-row>.deck-button:active{opacity:1;background:#ffffff14}
-.tb-row>.deck-slider{flex:1;min-width:40px;height:22px;margin:0}
-.tb-row>.deck-value{flex:none;font-size:11px;opacity:.75;white-space:nowrap}

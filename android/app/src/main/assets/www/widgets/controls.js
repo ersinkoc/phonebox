@@ -714,7 +714,10 @@ function mediaView(box, options, mode, heading) {
   const call = (op, value) => current ? deckCommand('media', { id: current.id, op, value }) : Promise.reject(new Error(t('w.noMediaSelected')));
   const controls = h('div', 'deck-toolbar'); box.append(controls);
   let seek = null, shuffle = null, repeat = null, playPause = null;
-  const progress = mode === 'remote' && options.showProgress === true ? remoteProgress(box, controls, call) : null;
+  const progress = mode === 'remote' && (options.showProgress === true || options.layout === 'strip')
+    ? remoteProgress(box, controls, call) : null;
+  const strip = mode === 'remote' && options.layout === 'strip';
+  if (strip) box.classList.add('remote-strip-mode');
   if (mode === 'seek') {
     // Playback keeps advancing after a seek. Only an active drag should hold the thumb in place.
     seek = slider(tp('Playback position'), value => call('seek', value), 100, true);
@@ -730,6 +733,9 @@ function mediaView(box, options, mode, heading) {
     controls.append(button(icon('skip-back'), () => call('prev'), tp('Previous track')), playPause,
       button(icon('skip-forward'), () => call('next'), tp('Next track')));
   }
+  // The strip's one new part: the computer's master volume, as the media widget's row sets it.
+  const vol = strip ? slider(tp('Volume'), value => api('/volume?level=' + value, 'POST'), 100) : null;
+  if (vol) box.append(vol.input);
   const render = data => {
     latest = data;
     current = selectedPlayer(data, options);
@@ -742,6 +748,11 @@ function mediaView(box, options, mode, heading) {
     artwork?.(current);
     showTitle(current?.title || t('w.noMediaSelected')); source.textContent = current?.name || tp('Choose a source in Media sources');
     controls.querySelectorAll('button').forEach(b => b.disabled = !current);
+    if (vol) {
+      const audio = D.state?.audio;
+      vol.input.disabled = !audio || audio.canControl === false;
+      vol.set(audio?.volume ?? 0);
+    }
     if (seek) { seek.input.max = Math.max(1, current?.duration || 1); seek.set(current?.position || 0); updateTime(seek.input, seek.number);
       // a player that gives no length: its position alone
       if (current && !(current.duration > 0)) { const at = fmtTime(current.position || 0); seek.number.textContent = at; seek.input.setAttribute('aria-valuetext', at); }
@@ -1492,7 +1503,7 @@ export function registerDeckWidget(type, title, mode = type) {
     create(box, { o, page, w, at }) {
       box.classList.add('control-deck');
       const heading = h('div', 'w-title', o.title || en(title));
-      heading.hidden = mode === 'remote' && o.hideTitle === true;
+      heading.hidden = (mode === 'remote' && o.hideTitle === true) || (mode === 'remote' && o.layout === 'strip');
       box.append(heading);
       const meterView = METER_TYPES.has(type) ? { box, page } : null;
       if (meterView) meterViews.add(meterView);
@@ -1582,50 +1593,6 @@ export function registerDeckWidget(type, title, mode = type) {
     },
   };
 }
-
-// Touch bar: the panel's own strip above the keys — transport, position and volume in a single
-// slim row, no tile chrome around it. The commands are the deck's media ones; the position reads
-// as time (m:ss / m:ss, live during a drag) and the volume follows the computer's master volume.
-W.touchbar = {
-  needs: ['tick'],
-  create(box, { o }) {
-    box.classList.add('control-deck', 'touchbar');
-    let alive = true, current = null;
-    const call = (op, value) => current?.id
-      ? deckCommand('media', { id: current.id, op, value })
-      : Promise.reject(new Error(t('w.noMediaSelected')));
-    const prev = button(icon('skip-back'), () => call('prev'), tp('Previous track'));
-    const playPause = button(icon('play'), () => call('playpause'), tp('Play or pause'));
-    const next = button(icon('skip-forward'), () => call('next'), tp('Next track'));
-    const seek = slider(tp('Playback position'), value => call('seek', value), 100, true);
-    const readout = () => { seek.number.textContent = fmtTime(+seek.input.value) + ' / ' + fmtTime(+seek.input.max); };
-    seek.input.addEventListener('input', readout);
-    const vol = slider(tp('Volume'), value => api('/volume?level=' + value, 'POST'), 100);
-    box.append(h('div', 'tb-row', prev, playPause, next, seek.input, seek.number, vol.input));
-    const render = data => {
-      if (!alive) return;
-      current = selectedPlayer(data, {}) || null;
-      for (const b of [prev, playPause, next]) b.disabled = !current;
-      seek.input.disabled = !current?.canSeek;
-      if (playPause.dataset.playing !== String(!!current?.playing)) {
-        playPause.dataset.playing = String(!!current?.playing);
-        playPause.replaceChildren(icon(current?.playing ? 'pause' : 'play'));
-      }
-      seek.input.max = Math.max(1, current?.duration || 1);
-      seek.set(current?.position || 0);
-      readout();
-      const audio = D.state?.audio;
-      vol.input.disabled = !audio || audio.canControl === false;
-      vol.set(audio?.volume ?? 0);
-    };
-    const load = async () => {
-      try { const data = await deckState(); if (alive) { render(data); box.classList.remove('deck-offline'); } }
-      catch (_) { if (alive) box.classList.add('deck-offline'); }
-    };
-    load();
-    return { update() { load(); }, destroy() { alive = false; } };
-  },
-};
 
 for (const [type, title, mode] of [
   ['audio-mixer', 'Application mixer', 'apps'], ['app-volume', 'Application volume', 'app'],
