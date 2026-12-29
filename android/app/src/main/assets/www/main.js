@@ -3166,7 +3166,8 @@ export function renderApproval() {
     stopAlwaysCountdown();
     return;
   }
-  if (approvalShown !== a.id) {
+  const next = approvalShown !== a.id;
+  if (next) {
     approvalShown = a.id;
     // a high-risk card opens with the full command on screen: the
     // truncated text is exactly where a dangerous tail would hide
@@ -3254,6 +3255,7 @@ export function renderApproval() {
     ? detail.split('\n').slice(0, 6).join('\n').slice(0, CLAMP_CHARS) + '…' : detail;
   $('apDetail').textContent = shown;
   $('apDetail').hidden = !a.detail;
+  box.classList.toggle('with-detail', !!a.detail); // a long description leaves the command its room
   const toggle = $('apDetailToggle');
   toggle.hidden = !longDetail;
   if (!toggle.hidden) toggle.textContent = detailExpanded ? t('panel.showLess') : t('panel.showMore');
@@ -3262,6 +3264,8 @@ export function renderApproval() {
   $('apPattern').textContent = pattern;
   $('apPattern').hidden = !pattern;
   box.hidden = false;
+  // where the card before was scrolled to is not this one's place (after the box shows: a hidden one ignores it)
+  if (next) $('apDesc').scrollTop = $('apDetail').scrollTop = 0;
   fitApproval();
   requestAnimationFrame(fitApproval); // the panel's own layout (docked bars) settles a frame later
   tickApproval();
@@ -3272,7 +3276,7 @@ export function renderApproval() {
 // shows the whole card. 100 % removes the variable.
 let approvalScale = 1;
 function fitApproval() {
-  const box = $('approval'), card = box.querySelector('.ap-card'), detail = $('apDetail');
+  const box = $('approval'), card = box.querySelector('.ap-card');
   let s = approvalScale;
   const set = () => (s === 1 ? box.style.removeProperty('--approval-scale') : box.style.setProperty('--approval-scale', String(s)));
   set();
@@ -3292,14 +3296,15 @@ function fitApproval() {
       return r && (r.top < c.top - 1 || r.bottom > c.bottom + 1 || r.left < left - 1 || r.right > right + 1);
     });
   };
-  // the command keeps two whole lines inside its padding, or all of it when it is shorter: a one-line question shows whole
-  const detailCut = () => {
-    if (detail.hidden || detail.scrollHeight <= detail.clientHeight + 1) return false;
-    const cs = getComputedStyle(detail);
+  // the command and the description each keep two whole lines inside their padding, or all of it when shorter: a one-line
+  // question shows whole
+  const cut = (el) => {
+    if (el.hidden || el.scrollHeight <= el.clientHeight + 1) return false;
+    const cs = getComputedStyle(el);
     const line = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.45;
-    return detail.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) + 1 < line * 2;
+    return el.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) + 1 < line * 2;
   };
-  const cramped = () => card.scrollHeight > card.clientHeight + 1 || choicesCut() || footOut() || detailCut();
+  const cramped = () => card.scrollHeight > card.clientHeight + 1 || choicesCut() || footOut() || cut($('apDetail')) || cut($('apDesc'));
   while (s > 1 && cramped()) { s = Math.max(1, Math.round(s * 10 - 1) / 10); set(); }
 }
 window.addEventListener('resize', fitApproval);

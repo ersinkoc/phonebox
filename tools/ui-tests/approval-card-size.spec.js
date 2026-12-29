@@ -223,3 +223,17 @@ for (const size of [null, 200]) {
     expect(await page.locator('#approval .ap-card').evaluate((el) => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
   });
 }
+
+test('a long description leaves the command its room, and the next card starts at the top', async ({ page }) => {
+  const description = 'A reason long enough to need its own scroll. '.repeat(150);
+  const detail = Array.from({ length: 40 }, (_, i) => `line ${i}`).join('\n');
+  await show(page, null, { width: 900, height: 500, card: { ...CARD, highRisk: true, detail, description } });
+  const h = await page.evaluate(() => ({ desc: document.getElementById('apDesc').clientHeight, detail: document.getElementById('apDetail').clientHeight }));
+  expect(h.desc).toBeGreaterThan(40);
+  expect(h.detail).toBeGreaterThan(h.desc);
+  await page.evaluate(() => { for (const id of ['apDesc', 'apDetail']) document.getElementById(id).scrollTop = 200; });
+  await page.evaluate((c) => window.PhoneBoxDemo.ask(c), { ...CARD, highRisk: true, detail, description: 'Second. ' + description });
+  await page.locator('#apDeny').click();
+  await expect(page.locator('#apDesc')).toContainText('Second.');
+  expect(await page.evaluate(() => ['apDesc', 'apDetail'].map((id) => document.getElementById(id).scrollTop))).toEqual([0, 0]);
+});
