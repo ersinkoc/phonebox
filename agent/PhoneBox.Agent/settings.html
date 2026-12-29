@@ -3182,10 +3182,17 @@ const pageNumber = (i) => (cfg.pages[i].subPage ? '↳' : String(cfg.pages.slice
 const lastMainPage = (p) => !p.subPage && p.enabled !== false && cfg.pages.filter((x) => !x.subPage && x.enabled !== false).length === 1;
 
 let subPagesChoice = null; // 'open' or 'closed' once the user has folded or opened the Sub pages group
+let pageTabsScroll = 0; // kept while another section hides #pages, where clientHeight is 0 and scrollTop reads 0 (#1725)
+function restorePageTabsScroll() {
+  const box = $('pageTabs').querySelector('.ptab-list');
+  if (box && box.clientHeight > 0) box.scrollTop = pageTabsScroll;
+}
 function renderPages() {
   if (selPage >= cfg.pages.length) selPage = Math.max(0, cfg.pages.length - 1);
   const list = $('pageTabs');
-  const keepScroll = list.querySelector('.ptab-list')?.scrollTop || 0; // the tabs scroll in their own box, which is rebuilt here
+  const prevBox = list.querySelector('.ptab-list');
+  if (prevBox && prevBox.clientHeight > 0) pageTabsScroll = prevBox.scrollTop; // the tabs scroll in their own box, which is rebuilt here
+  const keepScroll = pageTabsScroll;
   const rows = cfg.pages.map((p, i) => {
     const name = h('span', { class: 'pt-name' }, pageTitle(p) || '(untitled)');
     const row = h('div', { class: 'ptab' + (p.subPage ? ' sub' : '') + (i === selPage ? ' on' : '') + (p.enabled === false ? ' off' : ''), draggable: 'true', 'data-i': i,
@@ -3210,7 +3217,8 @@ function renderPages() {
       $('pageTabs').querySelector('.pt-fold').focus();
     } },
     h('span', { class: 'pt-chev', 'aria-hidden': 'true' }, '▸'), h('span', { class: 'pt-name' }, t('s.js.subPages')), h('span', { class: 'pt-n' }, String(subs.length))) : null;
-  const tabBox = h('div', { class: 'ptab-list', role: 'group', tabindex: '0', 'aria-label': t('s.nav.pages') },
+  const tabBox = h('div', { class: 'ptab-list', role: 'group', tabindex: '0', 'aria-label': t('s.nav.pages'),
+    onscroll: () => { if (tabBox.clientHeight > 0) pageTabsScroll = tabBox.scrollTop; } },
     ...rows.filter((_, i) => !cfg.pages[i].subPage), fold,
     fold ? h('div', { class: 'pt-subs', id: 'subPageRows' }, ...subs.filter((i) => open || i === selPage).map((i) => rows[i])) : null);
   list.replaceChildren(tabBox, h('button', { class: 'btn', style: { width: '100%', marginTop: '8px' }, onclick: () => openTemplates(null) }, t('s.js.newPage')),
@@ -3219,11 +3227,14 @@ function renderPages() {
       h('button', { class: 'btn sm', style: { flex: '1' }, title: t('s.js.loadPages'), onclick: importPages }, icon('upload', 'm'), t('s.js.import'))));
   fillSubKeys();
   // keep the scroll position, then bring the selected tab into the box (the box only: scrollIntoView would move the page too)
-  tabBox.scrollTop = keepScroll;
-  const on = tabBox.querySelector('.ptab.on');
-  if (on) {
-    if (on.offsetTop < tabBox.scrollTop) tabBox.scrollTop = on.offsetTop;
-    else if (on.offsetTop + on.offsetHeight > tabBox.scrollTop + tabBox.clientHeight) tabBox.scrollTop = on.offsetTop + on.offsetHeight - tabBox.clientHeight;
+  if (tabBox.clientHeight > 0) {
+    tabBox.scrollTop = keepScroll;
+    const on = tabBox.querySelector('.ptab.on');
+    if (on) {
+      if (on.offsetTop < tabBox.scrollTop) tabBox.scrollTop = on.offsetTop;
+      else if (on.offsetTop + on.offsetHeight > tabBox.scrollTop + tabBox.clientHeight) tabBox.scrollTop = on.offsetTop + on.offsetHeight - tabBox.clientHeight;
+    }
+    pageTabsScroll = tabBox.scrollTop;
   }
   renderPageEditor();
   refreshGuide(); // every change of the page list (a load, a Revert, a look) ends here
@@ -13580,7 +13591,7 @@ function route({ keepView = false } = {}) {
   applyFocus(focused ? r : null, keepView);
   markIndex({ reveal: !keepView });
   if (id === 'webhooks') loadPushed();
-  if (id === 'pages') fillSubKeys();
+  if (id === 'pages') { fillSubKeys(); restorePageTabsScroll(); }
   if (focused && !keepView) window.scrollTo(0, 0);
   fitLeads();
   // a section link from the index lands below the header (see the click handler in bindIndex)

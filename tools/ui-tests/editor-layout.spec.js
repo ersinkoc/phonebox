@@ -209,3 +209,16 @@ test('the new strings are translated and the page tabs box has a name', async ({
   await expect(page.locator('#pageSettingsBtn')).toHaveText('إعدادات الصفحة');
   await expect(page.locator('#pageSettingsBtn')).toHaveAttribute('title', /\S/);
 });
+
+test('page tabs keep their scroll position across another section and a rebuild (#1725 follow-up)', async ({ page }) => {
+  await open(page, { n: 24, height: 700 });
+  const boxEl = page.locator('#pageTabs .ptab-list');
+  await expect(boxEl).toBeVisible();
+  const scrolled = await boxEl.evaluate((el) => { el.scrollTop = 180; el.dispatchEvent(new Event('scroll')); return el.scrollTop; });
+  expect(scrolled).toBeGreaterThan(0);
+  // switching to another section hides #pages; rebuilding the list there must not lose the saved scroll position
+  await page.evaluate(() => { location.hash = '#general'; route(); renderPages(); });
+  await page.evaluate(() => { location.hash = '#pages'; route(); });
+  await expect(boxEl).toBeVisible();
+  expect(await boxEl.evaluate((el) => el.scrollTop)).toBe(scrolled);
+});
