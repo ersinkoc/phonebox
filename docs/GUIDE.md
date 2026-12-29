@@ -619,8 +619,8 @@ the tab. Where an engine cannot keep a plugin inside its frame (checked when the
 too.
 
 **Safe mode.** If the panel has to be started three times in a row with a plugin still marked as running when the
-previous run ended (a hang, a crashed renderer or a kill counts; a panel put in the background does not, and a run
-that lived a minute clears the count), it starts once with every plugin off, so the panel itself stays usable while
+previous run ended (a hang, a crashed renderer or a kill counts, however long the plugin had run; a panel put in the
+background does not, and a plugin stopped normally after a minute or more clears the count), it starts once with every plugin off, so the panel itself stays usable while
 you sort the plugin out. Closing and reopening the panel is the way out: that start is clean, so the next one runs
 plugins again. What stops the loop is fixing the plugin in **Settings › General › Plugins** — switching it off,
 removing it, or installing its update; a plugin that was running at two unclean starts in a row stays paused on
