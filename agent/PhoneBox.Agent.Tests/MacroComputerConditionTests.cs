@@ -354,6 +354,7 @@ public sealed class MacroComputerConditionTests : IDisposable
         { """[{"id":"w","type":"button","options":{"id":"m"}}]""", "[]", true },
         { """[{"id":"w","type":"button","options":{"id":"folder"}}]""", "[]", true },
         { """[{"id":"w","type":"button","options":{"id":"hold"}}]""", "[]", true },
+        { """[{"id":"w","type":"button","options":{"id":"twice"}}]""", "[]", true },
         { """[{"id":"w","type":"button","options":{"id":"outer"}}]""", "[]", true }, // a macro that runs it
         { """[{"id":"w","type":"macro-pad","options":{"ids":["shortcut:m"]}}]""", "[]", true },
         { """[{"id":"w","type":"macro-pad"}]""", "[]", true }, // every macro
@@ -432,7 +433,7 @@ public sealed class MacroComputerConditionTests : IDisposable
         AgentConfig Config(bool page) => JsonSerializer.Deserialize<AgentConfig>($$"""
             {"pages":[{"id":"p","enabled":{{(page ? "true" : "false")}},"widgets":{{widgets}}}],"rules":{{rules}},"shortcuts":[
               {"id":"other","label":"o","cmd":"x"},{"id":"m","label":"m","cmd":"builtin:macro","steps":["if:!mic","keys:a","endif"]},
-              {"id":"folder","label":"f","folder":["m"]},{"id":"hold","label":"h","cmd":"x","longPress":"m"},
+              {"id":"folder","label":"f","folder":["m"]},{"id":"hold","label":"h","cmd":"x","longPress":"m"},{"id":"twice","label":"t","cmd":"x","doubleTap":"m"},
               {"id":"outer","label":"u","cmd":"builtin:macro","steps":["shortcut:m"]},
               {"id":"broken","label":"b","cmd":"builtin:macro","steps":["if:camera","shortcut:m"]},
               {"id":"cycle","label":"c","cmd":"builtin:cycle","cycle":["m","other"]}]}

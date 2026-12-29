@@ -440,6 +440,14 @@ public sealed class ShortcutValueTests : IDisposable
     }
 
     [Fact]
+    public void ADoubleTapTakesNoValue()
+    {
+        var sc = Seek();
+        var r = Program.RunShortcutForPhone(new AgentConfig { Shortcuts = [sc] }, sc.Id, NullLogger.Instance, _push, _audio, value: "5", gate: new ValueRateGate(), twice: true);
+        Assert.Equal(400, Status(r));
+    }
+
+    [Fact]
     public void AnUnknownKeyWithAValueGetsTheUsualGenericError()
     {
         Assert.Equal(500, Status(Program.RunShortcutForPhone(new AgentConfig(), "nope", NullLogger.Instance, _push, _audio, value: "5")));

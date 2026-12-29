@@ -2426,6 +2426,7 @@ for (const { id, label } of window.PhoneBoxThemes.slice(1)) {
 <script src="../panel/locale-zz-toast-look.js"></script>
 <script src="../panel/locale-zz-clock-layout.js"></script>
 <script src="../panel/locale-zz-media-look.js"></script>
+<script src="../panel/locale-zz-double-tap.js"></script>
 <script src="../panel/locale-zz-usb-reconnect.js"></script>
 <script src="../panel/locale-zz-usb-trust.js"></script>
 <script src="../panel/locale-zz-processes-group.js"></script>
@@ -9687,12 +9688,15 @@ function clearForKind(s, k) {
   if (k !== 'folder') { delete s.folder; delete s.folderKeepOpen; return; }
   if (s.folder) return;
   s.folder = [];
-  s.longPress = null;
+  s.longPress = s.doubleTap = null;
   delete s.stateKey; delete s.offCmd; delete s.offArgs;
   if (s.icon === '⭐') s.icon = ''; // a new key's icon: without one the phone shows the keys inside
   // a folder runs nothing, so no other key can hold it, cycle through it or run it when held
   forgetKey(s.id);
-  for (const o of cfg.shortcuts) if (s.id && o.longPress === s.id) o.longPress = null;
+  for (const o of cfg.shortcuts) {
+    if (s.id && o.longPress === s.id) o.longPress = null;
+    if (s.id && o.doubleTap === s.id) o.doubleTap = null;
+  }
 }
 /** Takes a key out of the lists of the keys that cycle through it or hold it as a folder. */
 function forgetKey(id) {
@@ -9795,19 +9799,24 @@ function actionFields(s, upd, text, cmdIn, preset) {
       // a page that is gone (a new layout, an import) stays shown until the key gets another page or None
       s.subPage && !subPages.some((p) => p.id === s.subPage) ? h('option', { value: s.subPage, selected: true }, `⚠ ${s.subPage}`) : null),
     h('span', { class: 'hint' }, t('s.k.subPageHint'))));
+  // holding the key on the phone, or tapping it twice, runs another key (a key that was never saved has no id to point at yet)
+  const others = cfg.shortcuts.filter((o) => o !== s && o.id && !o.folder);
+  const doubleTap = h('div', { class: 'field' }, h('label', { for: 'keyDoubleTap' }, t('s.k.doubleTap')),
+    h('select', { id: 'keyDoubleTap', onchange: (e) => { s.doubleTap = e.target.value || null; changed(); } },
+      h('option', { value: '' }, t('s.k.doubleTapNone')),
+      ...others.map((o) => h('option', { value: o.id, selected: o.id === s.doubleTap }, o.label || o.id))),
+    h('span', { class: 'hint' }, t('s.k.doubleTapHint')));
   if (s.subPage) {
     fields.push(h('label', { class: 'check', style: { marginTop: '4px' } },
       h('input', { type: 'checkbox', checked: !!s.subPageHold, onchange: (e) => { s.subPageHold = e.target.checked; changed(); } }),
-      t('s.k.subPageHold')));
+      t('s.k.subPageHold')), doubleTap);
     return fields;
   }
-  // holding the key on the phone runs another key (a key that was never saved has no id to point at yet)
-  const others = cfg.shortcuts.filter((o) => o !== s && o.id && !o.folder);
   fields.push(h('div', { class: 'field' }, h('label', {}, t('s.k.longPress')),
     h('select', { onchange: (e) => { s.longPress = e.target.value || null; changed(); } },
       h('option', { value: '' }, t('s.k.longPressNone')),
       ...others.map((o) => h('option', { value: o.id, selected: o.id === s.longPress }, o.label || o.id))),
-    h('span', { class: 'hint' }, t('s.k.longPressHint'))));
+    h('span', { class: 'hint' }, t('s.k.longPressHint'))), doubleTap);
   return fields;
 }
 

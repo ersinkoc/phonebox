@@ -341,7 +341,7 @@ public sealed class AgentConfig
         shortcuts = Shortcuts.Select(s =>
         {
             var pic = shortcutIcon?.Invoke(s);
-            return new { s.Id, s.Label, s.Icon, s.Color, iconSize = s.IconSize, iconStyle = s.IconStyle, toggle = s.Toggle || PhoneBox.Agent.Shortcuts.HasOwnState(s.Cmd), hold = s.LongPress is not null,
+            return new { s.Id, s.Label, s.Icon, s.Color, iconSize = s.IconSize, iconStyle = s.IconStyle, toggle = s.Toggle || PhoneBox.Agent.Shortcuts.HasOwnState(s.Cmd), hold = s.LongPress is not null, twice = s.DoubleTap is not null,
                 // the sub page the key opens, only while this phone has it: otherwise the key is an ordinary one
                 subPage = s.SubPage is not null && PagesFor(deviceId).Any(p => p.Id == s.SubPage && p.Enabled) ? s.SubPage : null, s.SubPageHold,
                 s.Folder, s.FolderKeepOpen,
@@ -2361,6 +2361,9 @@ public sealed class Shortcut
     public string? OffArgs { get; set; }
     /// <summary>Id of another shortcut that a long press on this key runs instead (the phone only says "held"; the id is looked up here).</summary>
     public string? LongPress { get; set; }
+    /// <summary>Id of another shortcut that a double tap on this key runs instead (the phone only says "tapped twice"; the id is
+    /// looked up here). The phone waits a moment after the first tap of such a key.</summary>
+    public string? DoubleTap { get; set; }
     /// <summary>Id of the page this key opens on the phone: a tap runs the key and opens the page, a long press only opens
     /// the page (so it takes the place of <see cref="LongPress"/>). The phone switches by itself; no other phone does.</summary>
     public string? SubPage { get; set; }
@@ -3256,7 +3259,7 @@ public sealed partial class ConfigStore(string path)
         {
             if (s.Folder is null) { s.FolderKeepOpen = false; continue; }
             s.Cmd = "";
-            s.Args = s.Cwd = s.StateKey = s.OffCmd = s.OffArgs = s.LongPress = s.SubPage = null;
+            s.Args = s.Cwd = s.StateKey = s.OffCmd = s.OffArgs = s.LongPress = s.DoubleTap = s.SubPage = null;
             s.Steps = null;
             s.Toggle = false;
         }
@@ -3273,11 +3276,13 @@ public sealed partial class ConfigStore(string path)
             s.LongPress = null;
             s.Cmd ??= ""; // a key may open its page and do nothing else
         }
-        // a long press runs another key: drop a blank, self-referencing or dangling target, or a folder (it runs nothing), so the phone never offers a hold that does nothing
+        // a long press or a double tap runs another key: drop a blank, self-referencing or dangling target, or a folder (it runs nothing), so the phone never offers one that does nothing
         foreach (var s in c.Shortcuts)
         {
             s.LongPress = s.LongPress?.Trim();
             if (string.IsNullOrEmpty(s.LongPress) || s.LongPress == s.Id || !folderKeys.Contains(s.LongPress)) s.LongPress = null;
+            s.DoubleTap = s.DoubleTap?.Trim();
+            if (string.IsNullOrEmpty(s.DoubleTap) || s.DoubleTap == s.Id || !folderKeys.Contains(s.DoubleTap)) s.DoubleTap = null;
         }
         // a cycle key: the keys it runs must exist (a deleted or renamed one drops out), and none of them is the cycle itself or a folder
         foreach (var s in c.Shortcuts)
