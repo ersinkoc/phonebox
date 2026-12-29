@@ -1802,6 +1802,7 @@ function onceOrTwice(b, once, twice) {
   const settle = (run) => { clearTimeout(timer); timer = 0; delete b.dataset.waiting; run(); b.dispatchEvent(new CustomEvent('keysettled', { bubbles: true })); };
   const wait = (ms) => { clearTimeout(timer); timer = setTimeout(() => settle(once), ms); };
   b.addEventListener('pointerdown', () => { if (timer) wait(TWICE_PRESS_MS); });
+  b.addEventListener('keydown', (e) => { if (e.repeat && e.key === 'Enter') e.preventDefault(); }); // Enter held down is one press
   return () => {
     if (timer) { settle(twice); return; }
     b.dataset.waiting = '';
