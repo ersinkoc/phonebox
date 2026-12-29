@@ -123,3 +123,67 @@ test('the choice is translated', async ({ page }) => {
   await expect(page.locator('#browserAccess option').nth(1)).toHaveText('Nur ansehen');
   await expect(page.locator('#browserList .row').first()).toContainText('Nur ansehen');
 });
+
+test('a slower earlier browser list cannot overwrite a newer one (#1656 review note)', async ({ page }) => {
+  await open(page);
+  await page.evaluate(async () => {
+    let call = 0;
+    let releaseFirst;
+    window.fetch = (url) => {
+      if (String(url) !== '/api/browsers') return Promise.resolve(new Response('', { status: 404 }));
+      call++;
+      if (call === 1) return new Promise((resolve) => { releaseFirst = resolve; });
+      return Promise.resolve(new Response(JSON.stringify({ claims: 0, browsers: [{ id: 'n1', name: 'New browser', created: Date.now(), lastSeen: Date.now(), viewOnly: false }] }), { headers: { 'Content-Type': 'application/json' } }));
+    };
+    const first = loadBrowsers();
+    await loadBrowsers();
+    releaseFirst(new Response(JSON.stringify({ claims: 0, browsers: [{ id: 'o1', name: 'Old browser', created: Date.now(), lastSeen: Date.now(), viewOnly: false }] }), { headers: { 'Content-Type': 'application/json' } }));
+    await first;
+  });
+  await expect(page.locator('#browserList')).toContainText('New browser');
+  await expect(page.locator('#browserList')).not.toContainText('Old browser');
+});
+
+test('Revoke is enabled again when the request and refresh fail (#1656 review note)', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => {
+    window.confirm = () => true;
+    const real = window.fetch;
+    window.fetch = (url, init) => {
+      const u = String(url);
+      if (u.endsWith('/revoke') || u === '/api/browsers') return Promise.reject(new Error('offline'));
+      return real(url, init);
+    };
+  });
+  const btn = page.locator('#browserList .row', { hasText: 'Desk laptop' }).getByRole('button', { name: 'Revoke' });
+  await btn.click();
+  await expect(btn).toBeEnabled();
+});
+
+test('pairing expiry stops polling even when the list request is slow (#1656 review note)', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => {
+    window.__listCalls = 0;
+    const real = window.fetch;
+    window.fetch = (url, init) => {
+      const u = String(url);
+      if (u.startsWith('/api/browsers/start')) {
+        return Promise.resolve(new Response(JSON.stringify({
+          enabled: true, code: 'WXYZ-5678', expiresAt: Date.now() + 900, attempt: 9, claims: 0,
+          urls: ['https://192.0.2.1:8767/panel/'], qr: null, check: '00'
+        }), { headers: { 'Content-Type': 'application/json' } }));
+      }
+      if (u === '/api/browsers') {
+        window.__listCalls++;
+        return new Promise(() => {}); // hang longer than the pairing code lives
+      }
+      return real(url, init);
+    };
+  });
+  await page.locator('#browserAdd').click();
+  await expect(page.locator('#browserCode')).toHaveText('WXYZ-5678');
+  await expect(page.locator('.pair-qr.expired')).toBeVisible({ timeout: 4000 });
+  // only the single initial poll ever ran: no overlapping requests while hung, and none after expiry
+  await page.waitForTimeout(1200);
+  expect(await page.evaluate(() => window.__listCalls)).toBe(1);
+});

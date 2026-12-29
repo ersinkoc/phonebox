@@ -5490,6 +5490,7 @@ async function pairOverWifi() {
 // key of its own (a cookie). The paired browsers live in browsers.json, not in the settings, so Save never touches them.
 let browserAttempt = 0;
 let browserClaims = 0;
+let browserListSeq = 0;
 async function setBrowserAccess(e, id, viewOnly) {
   e.currentTarget.disabled = true;
   try {
@@ -5499,8 +5500,11 @@ async function setBrowserAccess(e, id, viewOnly) {
   loadBrowsers();
 }
 async function loadBrowsers() {
+  const seq = ++browserListSeq;
   let r;
   try { r = await (await fetch('/api/browsers')).json(); } catch (_) { return null; }
+  // drop a slower earlier answer so it cannot overwrite a newer list (#1656 review note)
+  if (seq !== browserListSeq) return null;
   browserClaims = r.claims || 0;
   const list = r.browsers || [];
   const ago = (ms) => { const s = (Date.now() - ms) / 1000; return s < 60 ? tc('connected now') : s < 3600 ? tcv('seen {n} min ago', { n: Math.round(s / 60) }) : tcv('seen {n} h ago', { n: Math.round(s / 3600) }); };
@@ -5513,9 +5517,12 @@ async function loadBrowsers() {
       t(b.viewOnly ? 's.browser.allowControl' : 's.browser.makeViewOnly')),
     h('button', { type: 'button', class: 'btn sm', onclick: async (e) => {
       if (!confirm(t('s.browser.revokeConfirm'))) return;
-      e.currentTarget.disabled = true;
-      try { await fetch(`/api/browsers/${encodeURIComponent(b.id)}/revoke`, { method: 'POST' }); } catch (_) { }
-      loadBrowsers();
+      const btn = e.currentTarget;
+      btn.disabled = true;
+      let ok = false;
+      try { ok = (await fetch(`/api/browsers/${encodeURIComponent(b.id)}/revoke`, { method: 'POST' })).ok; } catch (_) { }
+      const refreshed = await loadBrowsers();
+      if ((!ok || !refreshed) && btn.isConnected) btn.disabled = false;
     } }, t('s.browser.revoke'))))
     : [h('p', { class: 'hint', 'data-i18n': 's.browser.none' }, t('s.browser.none'))]));
   return r;
@@ -5548,18 +5555,31 @@ async function addBrowser() {
       r.qr ? h('div', { class: 'pair-qr' }, h('img', { src: svg(r.qr), alt: r.urls[0] })) : null,
       codeBox),
     h('p', { class: 'hint', style: 'margin:0' }, t('s.browser.cert', { check: r.check })));
-  const tick = async () => {
-    if (mine !== browserAttempt) return;
-    const s = await loadBrowsers();
-    if (mine !== browserAttempt) return;
-    if (s && s.claims > r.claims) { onModalClose = () => { browserAttempt++; clearInterval(timer); }; closeModal(); toast(t('s.browser.paired')); return; }
+  // expiry runs on its own clock so a slow list request cannot freeze it or keep polling past expiry, and at most one
+  // list request is in flight at a time (#1656 review notes)
+  let stopped = false, polling = false;
+  let clock = 0, pollTimer = 0;
+  const stop = () => { stopped = true; clearInterval(clock); clearInterval(pollTimer); };
+  const checkExpiry = () => {
+    if (stopped || mine !== browserAttempt) { stop(); return true; }
     const ms = r.expiresAt - Date.now();
-    if (ms <= 0) { left.textContent = t('s.browser.expired'); codeBox.classList.add('expired'); clearInterval(timer); return; }
+    if (ms <= 0) { left.textContent = t('s.browser.expired'); codeBox.classList.add('expired'); stop(); return true; }
     left.textContent = t('s.browser.expires', { time: `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}` });
+    return false;
   };
-  const timer = setInterval(tick, 1000);
-  tick();
-  onModalClose = () => { browserAttempt++; clearInterval(timer); cancel(); };
+  const poll = async () => {
+    if (polling || checkExpiry()) return;
+    polling = true;
+    try {
+      const s = await loadBrowsers();
+      if (stopped || mine !== browserAttempt) return;
+      if (s && s.claims > r.claims) { onModalClose = () => { browserAttempt++; stop(); }; closeModal(); toast(t('s.browser.paired')); }
+    } finally { polling = false; }
+  };
+  clock = setInterval(checkExpiry, 1000);
+  pollTimer = setInterval(poll, 1000);
+  poll();
+  onModalClose = () => { browserAttempt++; stop(); cancel(); };
   $('modal').hidden = false;
   add.disabled = false;
 }
