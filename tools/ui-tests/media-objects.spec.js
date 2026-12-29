@@ -97,13 +97,16 @@ for (const theme of ['default', 'white', 'instrument', 'terminal', 'neumorphism'
     return { radius: s.borderRadius, border: s.borderTopWidth, blend: s.mixBlendMode, image: s.backgroundImage, top: parseFloat(s.top) / box.height };
   }, pseudo);
   const vinyl = await open(page, 'vinyl', 6, 3, { display: { theme } });
+  await expect(vinyl).toHaveClass(/media-look-vinyl/); // the look goes on once the card has been measured
   expect(await read(vinyl)).toMatchObject({ radius: '50%', border: '0px' });
   const grooves = await read(vinyl, '::after');
   expect(grooves).toMatchObject({ blend: 'normal', top: 0 });
   expect(grooves.image).toContain('repeating-radial-gradient');
   const ring = await open(page, 'ring', 6, 3, { display: { theme } });
+  await expect(ring).toHaveClass(/media-look-ring/);
   expect(await read(ring)).toMatchObject({ radius: '50%', border: '0px' });
   const cassette = await open(page, 'cassette', 6, 3, { display: { theme } });
+  await expect(cassette).toHaveClass(/media-look-cassette/);
   expect(await read(cassette)).toMatchObject({ radius: '8px', border: '0px' });
   const foot = await read(cassette, '::after');
   expect(foot.blend).toBe('normal');
