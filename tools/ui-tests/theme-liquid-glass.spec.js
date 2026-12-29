@@ -144,7 +144,9 @@ test('renders GPU-free layered translucent specular glass surfaces and static lu
   expect(await style(dots, 'boxShadow')).toContain('inset');
   expect(['none', '']).toContain(await backdropOf(dots));
 
-  // static Tier 0 ambient mesh canvas on body::before (no scroll transform or will-change churn)
+  // static Tier 0 ambient mesh on body::before where the drawn backdrop isn't (no scroll transform or will-change churn)
+  await page.evaluate(() => document.documentElement.classList.add('safe-gfx'));
+  await expect(page.locator('#lgScene')).toHaveCount(0);
   const mesh = await page.evaluate(() => {
     const s = getComputedStyle(document.body, '::before');
     return {
@@ -160,6 +162,7 @@ test('renders GPU-free layered translucent specular glass surfaces and static lu
   expect(mesh.bgImage).toContain('radial-gradient');
   expect(mesh.transform).toBe('none');
   expect(mesh.willChange).toBe('auto');
+  await page.evaluate(() => document.documentElement.classList.remove('safe-gfx'));
 
   // modal overlay (.ap-card) gets Tier 3 frosted glass sheen + specular rim (+ desktop-only modest blur)
   await page.evaluate(() => window.PhoneBoxDemo.ask({
