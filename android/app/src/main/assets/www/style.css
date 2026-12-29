@@ -3207,7 +3207,7 @@ body[data-theme="white"] .cpt-bar { background: var(--line); }
 .fx-sp { width: 100%; height: 22px; }
 @container (max-width: 260px) { .fx-i { grid-template-columns: var(--fx-name, 3.4em) minmax(0, 1fr) auto; } .fx-sp { display: none; } }
 /* stocks: the list's and the charts' own edges, like the exchange rates' */
-.w-stocks { padding: 9px 12px; display: flex; flex-direction: column; gap: 4px; }
+.w-stocks { padding: 9px 8px; display: flex; flex-direction: column; gap: 4px; }
 .w-stocks .sc-grid { flex: 1; min-height: 0; }
 .sc-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex: none; }
 .sc-bar .sc-dots { position: static; margin-inline-start: auto; }
