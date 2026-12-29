@@ -1,4 +1,4 @@
-import { API, roomLux, torchOn, PREVIEW, PANEL_HEADERS, api, applyState, bridge, buzz, curPage, D, dimmed, eInk, emojiIcon, evSeq, fmtTime, h, en, haptic, icon, idle, invalidatePhoneAudio, online, phoneAudio, phoneVolume, loadPanelPicture, nightOn, pages, toast, store, scrollBehavior, t, tp, tpv, clockNow } from '../main.js';
+import { API, roomLux, torchOn, PREVIEW, PANEL_HEADERS, api, applyState, bridge, buzz, curPage, D, dimmed, eInk, emojiIcon, evSeq, fmtTime, h, en, haptic, icon, idle, invalidatePhoneAudio, online, phoneAudio, phoneVolume, loadPanelPicture, nightOn, pages, setVolDragging, toast, store, scrollBehavior, t, tp, tpv, volDragging, clockNow } from '../main.js';
 import { W } from '../registry.js';
 import { wholeTitle } from './helpers.js';
 import { roomFollower, roomLevel } from './room-light.js';
@@ -709,14 +709,15 @@ function mediaView(box, options, mode, heading) {
     }) : null;
   const title = h('div', 'deck-track'), source = h('div', 'deck-caption'); box.append(title, source);
   const showTitle = wholeTitle(title, box);
-  const artwork = mode === 'remote' && options.showArtwork === true ? remoteArtwork(box, title, source) : null;
+  const strip = mode === 'remote' && options.layout === 'strip';
+  // the strip has no title row, so no cover row either: artwork would put the track's text back
+  const artwork = mode === 'remote' && options.showArtwork === true && !strip ? remoteArtwork(box, title, source) : null;
   let current = null;
   const call = (op, value) => current ? deckCommand('media', { id: current.id, op, value }) : Promise.reject(new Error(t('w.noMediaSelected')));
   const controls = h('div', 'deck-toolbar'); box.append(controls);
   let seek = null, shuffle = null, repeat = null, playPause = null;
   const progress = mode === 'remote' && (options.showProgress === true || options.layout === 'strip')
     ? remoteProgress(box, controls, call) : null;
-  const strip = mode === 'remote' && options.layout === 'strip';
   if (strip) box.classList.add('remote-strip-mode');
   if (mode === 'seek') {
     // Playback keeps advancing after a seek. Only an active drag should hold the thumb in place.
@@ -735,7 +736,15 @@ function mediaView(box, options, mode, heading) {
   }
   // The strip's one new part: the computer's master volume, as the media widget's row sets it.
   const vol = strip ? slider(tp('Volume'), value => api('/volume?level=' + value, 'POST'), 100) : null;
-  if (vol) box.append(vol.input);
+  if (vol) {
+    box.append(vol.input);
+    // while a drag is on the slider, the state read must not pull the thumb back; a short pause
+    // after the lift lets the computer's answer land first (the media widget's row does the same)
+    vol.input.addEventListener('input', () => setVolDragging(vol.input, true));
+    const releaseVolumeDrag = () => setTimeout(() => setVolDragging(vol.input, false), 600);
+    vol.input.addEventListener('change', releaseVolumeDrag);
+    vol.input.addEventListener('pointerup', releaseVolumeDrag);
+  }
   const render = data => {
     latest = data;
     current = selectedPlayer(data, options);
@@ -751,7 +760,8 @@ function mediaView(box, options, mode, heading) {
     if (vol) {
       const audio = D.state?.audio;
       vol.input.disabled = !audio || audio.canControl === false;
-      vol.set(audio?.volume ?? 0);
+      // the thumb follows the computer except while a drag holds it
+      if (volDragging !== vol.input) vol.set(audio?.volume ?? 0);
     }
     if (seek) { seek.input.max = Math.max(1, current?.duration || 1); seek.set(current?.position || 0); updateTime(seek.input, seek.number);
       // a player that gives no length: its position alone

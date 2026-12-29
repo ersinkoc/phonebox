@@ -134,6 +134,11 @@ input.deck-mic-big-slider::-moz-range-track{width:8px}input.deck-mic-big-slider:
 .remote-strip-mode>.deck-toolbar>.deck-button{min-height:30px;padding:4px 6px;background:transparent;border-color:transparent}
 .remote-strip-mode.with-progress>.deck-progress{display:flex;flex:1;min-width:80px;order:1}
 .remote-strip-mode>.deck-slider{flex:none;width:96px;order:2}
+/* At the widths the widget allows, the strip gives up parts in order — volume, then the readout,
+   then the position slider — so transport always fits what the tile permits. */
+@container (max-width:340px){.remote-strip-mode>.deck-slider{display:none}}
+@container (max-width:280px){.remote-strip-mode>.deck-progress>.deck-value{display:none}}
+@container (max-width:230px){.remote-strip-mode>.deck-progress{display:none}}
 @container (max-width:150px){
   .deck-media-header>.w-title{display:none}
   .deck-inline-sources>.deck-button{min-width:30px;min-height:24px}
