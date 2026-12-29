@@ -1423,6 +1423,8 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
             <select data-bind="display.language" id="displayLangSel"></select></div>
           <div class="field" style="margin:0"><label data-i18n="s.display.theme">Theme</label>
             <select data-bind="display.theme"><option value="default" data-i18n="s.display.theme.default">Default</option><option value="system" data-i18n="lang.auto">Follow system</option></select></div>
+          <div class="field" id="themeModeField" style="margin:0"><label for="themeMode" data-i18n="s.display.themeMode">Light or dark</label>
+            <select id="themeMode" data-bind="display.themeMode"><option value="dark" data-i18n="s.colorScheme.dark">Dark</option><option value="light" data-i18n="s.colorScheme.light">Light</option><option value="system" data-i18n="lang.auto">Follow system</option><option value="sun" data-i18n="s.display.themeMode.sun">Light while the sun is up (weather location)</option></select></div>
           <div class="field" style="margin:0"><label data-i18n="s.display.font">Font</label>
             <select data-bind="display.fontStyle"><option value="system" data-i18n="s.display.font.system">System</option><option value="rounded" data-i18n="s.display.font.rounded">Rounded</option><option value="serif" data-i18n="s.display.font.serif">Serif</option><option value="mono" data-i18n="s.display.font.mono">Mono</option></select></div>
           <div class="field" style="margin:0"><label data-i18n="s.display.accent">Accent colour</label><input type="color" data-bind="display.accent" style="width:56px;height:36px;padding:2px"></div>
@@ -2456,6 +2458,7 @@ for (const { id, label } of window.PhoneBoxThemes.slice(1)) {
 <script src="../panel/locale-zz-stock-rotation.js"></script>
 <script src="../panel/locale-zz-stock-source.js"></script>
 <script src="../panel/locale-zz-liquid-glass.js"></script>
+<script src="../panel/locale-zz-theme-tiles.js"></script>
 <script src="../panel/i18n.js"></script>
 <script src="../panel/translation-notes.js"></script>
 <script src="../panel/appearance.js"></script>
@@ -10511,9 +10514,12 @@ function checkLyricsFolder(wait = 0) {
 function drawEInkContrast() {
   $('eInkContrast').disabled = !cfg.display?.eInk;
 }
+// Only the Tiles theme has a light and a dark side.
+function drawThemeMode() { $('themeModeField').hidden = !window.PhoneBoxThemes.find(t => t.id === cfg.display?.theme)?.lightSide; }
 
 function bindForm() {
   drawEInkContrast();
+  drawThemeMode();
   checkLyricsFolder(); checkLyricsServer();
   drawWallpaperCrop();
   drawToastColorsReset();
@@ -10558,6 +10564,7 @@ function bindForm() {
       if (PERCENT_OUTPUTS[p]) $(PERCENT_OUTPUTS[p]).textContent = val + '%';
       if (type === 'hex-opt') drawToastColorsReset();
       if (p === 'display.eInk') drawEInkContrast();
+      if (p === 'display.theme') drawThemeMode();
       if (p === 'libreHardwareMonitorPort') renderLhmSetup();
       if (p === 'display.rotationSec') rotationPlaceholders();
       $('nbv').textContent = Math.round(cfg.night.brightness * 100) + '%';

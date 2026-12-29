@@ -5,6 +5,7 @@
 //   css          its own style sheets, linked in index.html
 //   accent       its accent colour while the one in Settings is left at the stock teal
 //   base         it is drawn with the rules of that theme; data-palette then carries its own id
+//   lightSide    it has a dark and a light side, chosen with display.themeMode
 //   pagerFadeMs  how long its CSS fades the pages, where that is not 320 ms
 window.PhoneBoxThemes = [
   { "id": "default", "label": "s.display.theme.default" },
@@ -20,5 +21,6 @@ window.PhoneBoxThemes = [
   { "id": "liquid-glass", "label": "s.display.theme.liquidGlass", "css": ["theme-liquid-glass.css", "theme-liquid-glass-scene.css", "theme-liquid-glass-lens.css"], "accent": "56, 152, 255" },
   { "id": "umber", "label": "s.display.theme.umber", "accent": "214, 160, 110" },
   { "id": "slate", "label": "s.display.theme.slate", "accent": "122, 162, 196" },
-  { "id": "paper", "label": "s.display.theme.paper", "base": "white", "accent": "15, 118, 110" }
+  { "id": "paper", "label": "s.display.theme.paper", "base": "white", "accent": "15, 118, 110" },
+  { "id": "tiles", "label": "s.display.theme.tiles", "css": ["theme-tiles.css"], "lightSide": true }
 ];
