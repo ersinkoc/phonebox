@@ -165,6 +165,9 @@ test('the stocks charts rotate only when the widget asks for it, and the lock ho
   });
   await page.reload();
   await expect(page.locator('.w-stocks .q-dots')).toHaveCount(1);
+  // the dots have a line of their own: no chart lies under them
+  const free = await page.evaluate(() => document.querySelector('.sc-dots').getBoundingClientRect().bottom <= document.querySelector('.sc-tile').getBoundingClientRect().top + 1);
+  expect(free).toBe(true);
   const first = await page.locator('.w-stocks .sc-name').first().textContent();
   await page.clock.fastForward(3_000);
   await expect(page.locator('.w-stocks .sc-name').first()).not.toHaveText(first || '');

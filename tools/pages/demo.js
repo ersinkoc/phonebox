@@ -2298,6 +2298,14 @@
         points: [['0930', 412], ['0935', 411.25], ['0940', 411.4], ['0945', 410.8]],
         prevClose: 412, updated: now(),
       });
+      if (q.get('code') === 'usaapl') return json({
+        points: [['0930', 188.9], ['0935', 189.4], ['0940', 189.2], ['0945', 190.1]],
+        prevClose: 188.9, updated: now(),
+      });
+      if (q.get('code') === 'sh600000') return json({
+        points: [['0930', 7.05], ['0935', 7.08], ['0940', 7.07], ['0945', 7.1]],
+        prevClose: 7.05, updated: now(),
+      });
       return json({ error: 'code not in watchlist' }, 404);
     }
     if (path === '/api/workbuddy/hook') return json({ installed: false, path: '~/.workbuddy/settings.json', paths: [{ label: null, path: '~/.workbuddy/settings.json', exists: true, installed: false }, { label: 'Global', path: '~/.workbuddy-ai/settings.json', exists: true, installed: false }] });

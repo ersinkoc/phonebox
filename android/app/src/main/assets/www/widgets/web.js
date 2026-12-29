@@ -534,7 +534,6 @@ W.stocks = {
       grid.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
       grid.style.gridTemplateRows = `repeat(${rows}, 1fr)`;
       grid.style.gap = '6px';
-      grid.style.height = '100%';
       grid.style.alignContent = 'stretch';
       const drawTile = (tile, q) => {
         const [ctx, w, hh, dpr] = sizeCanvas(tile.canvas);
@@ -547,7 +546,7 @@ W.stocks = {
           ctx.fillStyle = '#888';
           ctx.font = '11px sans-serif';
           ctx.textAlign = 'center';
-          ctx.fillText(q.err ? t('w.offline') : pts.length ? t('w.ratesUnavailable') : t('w.loading'), W2 / 2, H2 / 2);
+          ctx.fillText(q.err ? t('w.offline') : pts.length || q.none ? t('w.ratesUnavailable') : t('w.loading'), W2 / 2, H2 / 2);
           return;
         }
         const prices = pts.map((p) => p[1]);
@@ -621,7 +620,9 @@ W.stocks = {
         ctx.textAlign = 'right';
         ctx.fillText(String(Math.round(last * 100) / 100), W2 - 2, pad - 1);
       };
-      box.append(status, grid);
+      // the status and, where the symbols rotate, the dots: a line of its own, so nothing lies over a chart
+      const bar = h('div', 'sc-bar', status);
+      box.append(bar, grid);
       let lastKey = '';
       let all = [];
       let offset = 0;
@@ -634,7 +635,7 @@ W.stocks = {
       let paused = false;
       let pauseBtn = null;
       const syncPauseUi = () => {
-        const dots = grid.querySelector('.q-dots');
+        const dots = bar.querySelector('.q-dots');
         if (dots) dots.classList.toggle('paused', paused);
         if (pauseBtn) {
           pauseBtn.classList.toggle('on', paused);
@@ -658,15 +659,14 @@ W.stocks = {
         ? Array.from({ length: count }, (_, i) => all[(offset + i) % all.length])
         : all;
       const dotsEl = () => {
-        const dots = h('div', 'q-dots q-dots-flow');
+        const dots = h('div', 'q-dots sc-dots');
         const pages = Math.ceil(all.length / count);
         for (let i = 0; i < pages; i++) {
           const dot = h('span', 'q-dot' + (Math.floor(offset / count) === i ? ' active' : ''));
           dot.onclick = (e) => { e.stopPropagation(); offset = i * count; lastRotate = Date.now(); renderTiles(); loadMinutes(); haptic(); };
           dots.appendChild(dot);
         }
-        // the Smart Stack's lockable rotation, on the same control: a pause/play button in the dots,
-        // and a long-press on the dots bar toggles the same state
+        // the Smart Stack's lockable rotation, on the same control: a pause/play button beside the dots
         pauseBtn = h('button', 'stack-pause');
         pauseBtn.type = 'button';
         pauseBtn.setAttribute('aria-label', t('w.stackPause'));
@@ -675,31 +675,12 @@ W.stocks = {
           '<svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
         pauseBtn.addEventListener('click', (e) => { e.stopPropagation(); togglePaused(); });
         dots.appendChild(pauseBtn);
-        let holdTimer = 0, holdStart = null, heldDots = false;
-        dots.addEventListener('pointerdown', (e) => {
-          heldDots = false;
-          if (holdTimer) { clearTimeout(holdTimer); holdTimer = 0; }
-          if (e.pointerType === 'mouse' && e.button !== 0) return;
-          if (e.target.closest('.stack-pause')) return;
-          holdStart = [e.clientX, e.clientY];
-          holdTimer = setTimeout(() => { holdTimer = 0; holdStart = null; heldDots = true; togglePaused(); }, 450);
-        });
-        dots.addEventListener('pointermove', (e) => {
-          if (holdStart && Math.hypot(e.clientX - holdStart[0], e.clientY - holdStart[1]) > 10) {
-            if (holdTimer) { clearTimeout(holdTimer); holdTimer = 0; }
-            holdStart = null;
-          }
-        });
-        const clearHold = () => {
-          if (holdTimer) { clearTimeout(holdTimer); holdTimer = 0; }
-          holdStart = null;
-        };
-        dots.addEventListener('pointerup', clearHold);
-        dots.addEventListener('pointercancel', clearHold);
-        syncPauseUi();
         return dots;
       };
-      const makeTile = (q) => {
+      const makeTile = (quote) => {
+        // the series that is here is shown until a newer one comes, however old it is
+        const seen = minuteCache.get(quote.code);
+        const q = seen ? { ...quote, points: seen.points, prevClose: seen.prevClose } : quote;
         const cell = h('div', 'sc-tile');
         cell.style.cssText = 'display:flex;flex-direction:column;min-height:0;border:1px solid var(--border,#333);border-radius:8px;overflow:hidden;background:var(--card-bg,transparent)';
         // where the symbols rotate, a tap shows the next one at once
@@ -722,7 +703,8 @@ W.stocks = {
       };
       const renderTiles = () => {
         const quotes = windowQuotes();
-        const key = quotes.map(q => q.code).join(',');
+        const paged = rotateOn() && all.length > count;
+        const key = quotes.map(q => q.code).join(',') + (paged ? '|' + all.length + '|' + offset : '');
         if (key === lastKey) {
           quotes.forEach((q, i) => {
             const tile = tiles[i];
@@ -731,11 +713,14 @@ W.stocks = {
             tile.pct.textContent = quotePercent(q.changePct);
             tile.pct.style.color = quoteColor(q.changePct);
           });
+          updateStatus();
           return;
         }
         lastKey = key;
         tiles.length = 0;
-        grid.replaceChildren(...quotes.map(makeTile), ...(rotateOn() && all.length > count ? [dotsEl()] : []));
+        grid.replaceChildren(...quotes.map(makeTile));
+        bar.replaceChildren(status, ...(paged ? [dotsEl()] : []));
+        syncPauseUi();
         // paint what the cache already holds before any fetch: a rotated-back tile shows its series
         // at once instead of a blank canvas until the network answers
         for (const tile of tiles) drawTile(tile, tile.q);
@@ -757,6 +742,7 @@ W.stocks = {
             offset = 0;
             tiles.length = 0;
             updateStatus();
+            bar.replaceChildren(status);
             grid.replaceChildren(h('div', 'empty', t('w.ratesUnavailable')));
             return false;
           }
@@ -782,6 +768,7 @@ W.stocks = {
           }
           api('/stocks/minutes?code=' + encodeURIComponent(tile.q.code), 'GET', 8000)
             .then(m => {
+              if (m.error === 'no chart') { tile.q = { ...tile.q, points: [], none: true, err: false }; return; } // the source has none for this symbol
               if (!Array.isArray(m.points)) { tile.q.err = true; return; }
               minuteCache.set(tile.q.code, { points: m.points, prevClose: Number(m.prevClose) || 0, err: Boolean(m.error), at: Date.now() });
               tile.q = { ...tile.q, points: m.points, prevClose: Number(m.prevClose) || 0, err: Boolean(m.error) };
