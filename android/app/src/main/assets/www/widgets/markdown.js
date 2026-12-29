@@ -3,9 +3,13 @@ const el = (tag, ...kids) => { const e = document.createElement(tag); e.append(.
 
 function inline(text) {
   const out = [];
-  const re = /`([^`\n]+)`|\*\*(.+?)\*\*|(?<![\w*])\*([^*\s](?:[^*\n]*[^*\s])?)\*(?![\w*])|\[([^\]\n]+)\]\(([^)\s]+)\)/g;
+  const re = /`([^`\n]+)`|\*\*(.+?)\*\*|\*([^*\s](?:[^*\n]*[^*\s])?)\*|\[([^\]\n]+)\]\(([^)\s]+)\)/g;
   let at = 0;
   for (const m of text.matchAll(re)) {
+    if (m[3] != null) {
+      const before = text[m.index - 1] || '', after = text[m.index + m[0].length] || '';
+      if (/[\w*]/.test(before) || /[\w*]/.test(after)) continue;
+    }
     if (m.index > at) out.push(text.slice(at, m.index));
     if (m[1] != null) out.push(el('code', m[1]));
     else if (m[2] != null) out.push(el('strong', ...inline(m[2])));
