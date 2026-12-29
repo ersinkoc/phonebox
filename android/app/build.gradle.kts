@@ -29,8 +29,8 @@ android {
         applicationId = "net.oxog.phonebox.deskpanel"
         minSdk = 21 // Android 5.0; see CONTRIBUTING.md before changing it
         targetSdk = 36
-        versionCode = 91
-        versionName = "0.13.6"
+        versionCode = 92
+        versionName = "0.13.7"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
