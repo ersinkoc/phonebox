@@ -3851,8 +3851,9 @@ function glideCards(before) {
   }));
 }
 
-export function buildLayout() {
-  const before = cardPlaces();
+/** still: the first settings of a computer, which replace the cached ones, put the cards in place without gliding. */
+export function buildLayout(still = false) {
+  const places = cardPlaces(), before = still ? null : places;
   const theme = applyTheme();
   const enabled = (cfg.pages || []).filter((p) => p.enabled !== false && Array.isArray(p.widgets));
   const ordered = orderPages(enabled.length ? enabled : FALLBACK_PAGES);
@@ -6470,7 +6471,7 @@ export async function loadConfig() {
       if (JSON.stringify(previousCharge) !== JSON.stringify(cfg.charge)) refreshBatteryReminder?.();
       if (changed) {
         nightBeforeBuild();
-        buildLayout();
+        buildLayout(first);
         // the card's first ask: at setOnline nothing was mounted yet to gate on (this config is what mounts
         // the widgets), so a page showing the widget asks from here instead of waiting for the 30 s tick
         if (anyNeeds('llamaswap')) loadLlamaSwap();
