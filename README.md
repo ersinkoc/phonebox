@@ -142,6 +142,7 @@ Or use the app: download `PhoneBox-<version>-osx-arm64.dmg` (Apple silicon) or `
 from the [latest release](https://github.com/ersinkoc/phonebox/releases/latest) and drag `PhoneBox.app` to Applications. It
 is not notarized, so macOS blocks its first start: open it once, then allow it under *System Settings › Privacy &
 Security › Open Anyway*. The app does not include adb, which a **USB** connection needs; [Homebrew](#other-ways) installs both.
+If the setup script has already installed PhoneBox, [stop that agent first](docs/SETUP.md#other-ways-to-install).
 
 #### What the setup script does
 
