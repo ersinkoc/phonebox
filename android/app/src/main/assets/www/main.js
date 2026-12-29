@@ -7,6 +7,7 @@ import './appearance.js';
 import { depthMotion } from './theme-depth.js';
 import { setLiquidGlassMotion } from './theme-liquid-glass.js';
 import { setLiquidGlassScene } from './liquid-glass-scene.js';
+import { setLiquidGlassLens } from './liquid-glass-lens.js';
 import { refreshAccess, startBrowserPanel } from './browser.js';
 import { cardEditActive, cardEditCheck, cardEditRebuilt, exitCardEdit, startCardEdit } from './card-edit.js';
 import './tones.js';
@@ -6296,6 +6297,7 @@ function applyTheme() {
   depthMotion(name === 'depth');
   setLiquidGlassMotion(name === 'liquid-glass');
   setLiquidGlassScene(name === 'liquid-glass');
+  setLiquidGlassLens(name === 'liquid-glass');
   return name;
 }
 

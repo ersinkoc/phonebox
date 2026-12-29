@@ -1,0 +1,8 @@
+/* The Liquid Glass theme's lens (liquid-glass-lens.js): one canvas behind the cards of a page, and the
+   cards on it, which leave their fill, edge and shadow to it. Chromium 80 like theme-liquid-glass.css. */
+.lg-lens { position: absolute; top: 0; left: 0; width: 100vw; height: 100vh; z-index: 0; pointer-events: none; }
+html[data-theme="liquid-glass"]:not(.safe-gfx) body:not(.e-ink):not(.no-shadows) .page.lg-lens-on .w.card:not([data-widget-surface="flat"]):not([data-widget-surface="borderless"]):not([data-widget-surface="glass"]):not(.w-shortcuts):not(.w-processes):not(.w-quotas):not(.w-note):not(.w-image):not(.w-discord-bar):not(.bare-html) {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
