@@ -1,3 +1,10 @@
 /* The Liquid Glass theme's backdrop (liquid-glass-scene.js), behind the pages in the place of the theme's glow */
 #lgScene { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
 html[data-theme="liquid-glass"] body.lg-scene::before { display: none; }
+/* The backdrop is brighter than the glow in places, so the cards add less white of their own over it: small text keeps
+   4.5:1. The two lit lines of the edge stay as they are. */
+html[data-theme="liquid-glass"]:not(.safe-gfx) body.lg-scene:not(.e-ink) {
+  --card-alpha: .04;
+  --lg-near-alpha: .045;
+  --lg-sheen: linear-gradient(180deg, rgba(255, 255, 255, .20) 0px, rgba(255, 255, 255, .02) 4px, rgba(255, 255, 255, 0) 12px, rgba(255, 255, 255, 0) calc(100% - 12px), rgba(255, 255, 255, .02) calc(100% - 4px), rgba(255, 255, 255, .18) 100%);
+}
