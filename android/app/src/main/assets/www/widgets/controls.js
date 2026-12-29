@@ -115,6 +115,18 @@ function updateTime(input, number) {
   input.setAttribute('aria-valuetext', text);
 }
 
+// The shared slider works in milliseconds. Move five seconds per arrow key instead.
+function seekByKeys(input) {
+  input.addEventListener('keydown', event => {
+    if (input.disabled || !['ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp'].includes(event.key)) return;
+    event.preventDefault();
+    const delta = event.key === 'ArrowRight' || event.key === 'ArrowUp' ? 5000 : -5000;
+    input.value = String(+input.value + delta);
+    input.dispatchEvent(new Event('input'));
+    input.dispatchEvent(new Event('change'));
+  });
+}
+
 // A meter reads in dB, as mixers and the computer's own meters do: -60 dBFS is empty, 0 dBFS full. Ordinary music
 // around -20 dBFS (a linear peak of 0.1) then fills two thirds of the bar instead of a tenth.
 export const meterLevel = peak => { const p = Number(peak) || 0; return p > 0 ? Math.max(0, Math.min(1, 1 + 20 * Math.log10(p) / 60)) : 0; };
@@ -677,15 +689,7 @@ function remoteProgress(box, controls, call) {
       }, duration, true);
       const { input, number } = seek;
       input.disabled = player.canSeek !== true;
-      // The shared slider works in milliseconds. Move five seconds per arrow key instead.
-      input.addEventListener('keydown', event => {
-        if (input.disabled || !['ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp'].includes(event.key)) return;
-        event.preventDefault();
-        const delta = event.key === 'ArrowRight' || event.key === 'ArrowUp' ? 5000 : -5000;
-        input.value = String(+input.value + delta);
-        input.dispatchEvent(new Event('input'));
-        input.dispatchEvent(new Event('change'));
-      });
+      seekByKeys(input);
       input.addEventListener('input', () => updateTime(input, number));
       row.append(input, number);
     }
@@ -714,6 +718,7 @@ function mediaView(box, options, mode, heading) {
     // Playback keeps advancing after a seek. Only an active drag should hold the thumb in place.
     seek = slider(tp('Playback position'), value => call('seek', value), 100, true);
     box.append(seek.input, seek.number);
+    seekByKeys(seek.input);
     seek.input.addEventListener('input', () => updateTime(seek.input, seek.number));
   } else if (mode === 'modes') {
     shuffle = button(tp('Shuffle'), () => call('shuffle', current.shuffle ? 0 : 1));
@@ -736,7 +741,10 @@ function mediaView(box, options, mode, heading) {
     artwork?.(current);
     showTitle(current?.title || t('w.noMediaSelected')); source.textContent = current?.name || tp('Choose a source in Media sources');
     controls.querySelectorAll('button').forEach(b => b.disabled = !current);
-    if (seek) { seek.input.max = Math.max(1, current?.duration || 1); seek.set(current?.position || 0); updateTime(seek.input, seek.number); seek.input.disabled = !current?.canSeek; }
+    if (seek) { seek.input.max = Math.max(1, current?.duration || 1); seek.set(current?.position || 0); updateTime(seek.input, seek.number);
+      // a player that gives no length: its position alone
+      if (current && !(current.duration > 0)) { const at = fmtTime(current.position || 0); seek.number.textContent = at; seek.input.setAttribute('aria-valuetext', at); }
+      seek.input.disabled = !current?.canSeek; }
     if (shuffle) { shuffle.disabled = !current?.canShuffle; shuffle.setAttribute('aria-pressed', String(!!current?.shuffle)); }
     if (repeat) { repeat.disabled = !current?.canRepeat; repeat.textContent = tp('Repeat: ') + tp(current?.repeat || 'None'); }
   };
