@@ -744,7 +744,7 @@ function mediaView(box, options, mode, heading) {
     if (seek) { seek.input.max = Math.max(1, current?.duration || 1); seek.set(current?.position || 0); updateTime(seek.input, seek.number);
       // a player that gives no length: its position alone
       if (current && !(current.duration > 0)) { const at = fmtTime(current.position || 0); seek.number.textContent = at; seek.input.setAttribute('aria-valuetext', at); }
-      seek.input.disabled = !current?.canSeek; }
+      seek.input.disabled = !current?.canSeek || !(current.duration > 0); }
     if (shuffle) { shuffle.disabled = !current?.canShuffle; shuffle.setAttribute('aria-pressed', String(!!current?.shuffle)); }
     if (repeat) { repeat.disabled = !current?.canRepeat; repeat.textContent = tp('Repeat: ') + tp(current?.repeat || 'None'); }
   };
