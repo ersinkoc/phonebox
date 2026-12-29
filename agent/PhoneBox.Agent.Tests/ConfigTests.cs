@@ -2128,6 +2128,33 @@ public class PageSwipeConfigTests
     }
 }
 
+public class PageDirectionConfigTests
+{
+    [Theory]
+    [InlineData("{}", "sideways")]
+    [InlineData("""{"display":{"pageDirection":"sideways"}}""", "sideways")]
+    [InlineData("""{"display":{"pageDirection":"vertical"}}""", "vertical")]
+    [InlineData("""{"display":{"pageDirection":"diagonal"}}""", "sideways")]
+    [InlineData("""{"display":{"pageDirection":null}}""", "sideways")]
+    [InlineData("""{"display":{"pageDirection":2}}""", "sideways")]
+    public void APageDirectionThePanelDoesNotKnowIsSavedAsSideways(string inputJson, string direction)
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"phonebox-pagedirection-{Guid.NewGuid():N}.json");
+        try
+        {
+            File.WriteAllText(path, "{}");
+            var store = new ConfigStore(path);
+            Assert.Null(store.Save(inputJson));
+            Assert.Equal(direction, store.Get().Display.PageDirection);
+        }
+        finally
+        {
+            File.Delete(path);
+            File.Delete(path + ".bak");
+        }
+    }
+}
+
 public class DisplayThemeConfigTests
 {
     private static DisplayConfig SavedDisplay(string input)
