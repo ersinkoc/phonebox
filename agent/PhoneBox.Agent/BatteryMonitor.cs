@@ -97,7 +97,8 @@ public sealed partial class BatteryMonitor(ILogger<BatteryMonitor> log, ConfigSt
         if (individual) return _individualDevices;
 #else
         if (OperatingSystem.IsLinux() && LinuxReceiversEnabled() && _linuxDevices is { Count: > 0 } receivers)
-            return SortDevices(MergeLinuxReadings(_devices, receivers));
+            // a gauge asks for the individual readings and finds its own by id, so both sources stay there
+            return SortDevices(individual ? [.. _devices, .. receivers] : MergeLinuxReadings(_devices, receivers));
 #endif
         return _devices;
     }
