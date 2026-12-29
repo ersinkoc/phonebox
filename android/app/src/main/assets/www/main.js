@@ -5856,6 +5856,7 @@ function nightBeforeBuild() { if ((aodOn || isNight(wallNow())) && Date.now() > 
 // Room light (lux) and proximity come from the Android shell. Brightness can follow the room, the night screen can
 // come on when the room goes dark, and a hand near the phone wakes the night screen.
 export let lux = null;
+export let roomLux = null; // the last reading without the phone's own flashlight
 export let darkSince = 0;
 export let darkRoom = false;
 export let lastBrightness = null;
@@ -5877,6 +5878,7 @@ export function applyBrightness(force = false) {
 window.onAndroidSensor = (kind, value) => {
   if (kind === 'light') {
     lux = +value;
+    if (!torchOn) roomLux = lux;
     // dark room: below 3 lux for 30 s; light again above 15 lux
     if (lux < 3) { darkSince = darkSince || Date.now(); } else darkSince = 0;
     // the flashlight's own light is not the room's: it must not end the dark room's night screen it lights

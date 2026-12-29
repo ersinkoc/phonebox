@@ -1,4 +1,4 @@
-import { API, lux, torchOn, PREVIEW, PANEL_HEADERS, api, applyState, bridge, buzz, curPage, D, dimmed, eInk, emojiIcon, evSeq, fmtTime, h, en, haptic, icon, idle, invalidatePhoneAudio, online, phoneAudio, phoneVolume, loadPanelPicture, nightOn, pages, toast, store, scrollBehavior, t, tp, tpv, clockNow } from '../main.js';
+import { API, roomLux, PREVIEW, PANEL_HEADERS, api, applyState, bridge, buzz, curPage, D, dimmed, eInk, emojiIcon, evSeq, fmtTime, h, en, haptic, icon, idle, invalidatePhoneAudio, online, phoneAudio, phoneVolume, loadPanelPicture, nightOn, pages, toast, store, scrollBehavior, t, tp, tpv, clockNow } from '../main.js';
 import { W } from '../registry.js';
 import { wholeTitle } from './helpers.js';
 import { roomFollower, roomLevel } from './room-light.js';
@@ -1413,7 +1413,7 @@ function equalizerView(box, options) {
 // One follower for each monitor, whichever pages show it; of two widgets for the same monitor the first one leads.
 const followers = new Map();
 function followRoom(monitors, o, owner) {
-  if (lux === null || torchOn) return; // the phone's own flashlight is not the room's light
+  if (roomLux === null) return;
   const now = performance.now(), low = Number(o.lightMin ?? 20), high = Number(o.lightMax ?? 100);
   for (const m of monitors) {
     if (m.brightness == null) continue;
@@ -1424,7 +1424,7 @@ function followRoom(monitors, o, owner) {
       f.owner = owner; // the other widget is gone; what is known about the monitor stays
     }
     f.seen = now;
-    const value = f.next(roomLevel(lux, low, high), m.brightness, now);
+    const value = f.next(roomLevel(roomLux, low, high), m.brightness, now);
     if (value !== null) deckCommand('brightness', { id: m.id, value }).catch(() => f.failed());
   }
 }
@@ -1498,8 +1498,8 @@ export function registerDeckWidget(type, title, mode = type) {
         const list = h('div', 'deck-list'); box.append(list); const rows = new Map();
         render = data => {
           const items = (data.monitors || []).filter(m => !o.device || m.id === o.device);
-          if (note) note.textContent = lux === null ? tp('This phone gives no light reading') : tp("Follows the room's light");
-          if (note) note.hidden = lux !== null && at.h <= 2; // a low widget keeps the room for the level
+          if (note) note.textContent = roomLux === null ? tp('This phone gives no light reading') : tp("Follows the room's light");
+          if (note) note.hidden = roomLux !== null && at.h <= 2; // a low widget keeps the room for the level
           if (!items.length) { empty(list, t('w.noMonitors')); return; }
           if (follow) followRoom(items, o, box);
           reconcile(list, items.map(m => { if (!rows.has(m.id)) { const s = slider(tpv('{name} brightness', { name: m.name }), value => deckCommand('brightness', { id: m.id, value }));
