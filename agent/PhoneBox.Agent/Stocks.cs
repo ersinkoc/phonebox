@@ -10,12 +10,11 @@ public sealed record StockQuote(
     double Change, double ChangePct, string Market, string Time, string? EnglishName = null,
     string? NativeName = null, string? Currency = null);
 
-/// <summary>Live quotes for the Stocks widget, for the watchlist in Config.Stocks. The Quote source
-/// setting (Config.StockSource) chooses the feed: "auto" and "tencent" keep today's behaviour —
-/// Tencent's qt.gtimg.cn for the codes it covers and TWSE for the tw codes, no request to Yahoo on
-/// its own; "yahoo" leads with Yahoo for the codes it covers (US, KR, TW, HK) and keeps Tencent for
-/// the A-share markets. A code whose lead source fails falls back to the other one. Quotes are fetched
-/// on demand and cached for ~15 s; a failed fetch serves the last good answer with a flag.</summary>
+/// <summary>Live quotes for the Stocks widget, for the watchlist in Config.Stocks. The Quote source setting
+/// (Config.StockSource) chooses the feed: "tencent" asks Tencent, and TWSE for the tw codes, and never Yahoo;
+/// "yahoo" asks Yahoo first for the codes it covers (US, KR, TW, HK) and keeps Tencent for the A-share markets.
+/// A code Yahoo has no answer for falls back to the other feed. Quotes are fetched on demand and cached for
+/// ~15 s; a failed fetch serves the last good answer with a flag.</summary>
 public sealed partial class StockService(ConfigStore config, ILogger<StockService> log)
 {
     private const int TimeoutMs = 6000;
@@ -31,12 +30,13 @@ public sealed partial class StockService(ConfigStore config, ILogger<StockServic
     private string _symbolsKey = "";
     // One warning when a source starts failing, not one per refresh: the flag says the source's last
     // attempt threw; a success clears it, so the next failure warns again
-    private readonly HashSet<string> _failingSources = new(StringComparer.Ordinal);
+    // (concurrent: the feeds are asked side by side)
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> _failingSources = new(StringComparer.Ordinal);
     private void NoteSourceFailure(string source, Exception? ex)
     {
-        if (_failingSources.Add(source)) log.LogWarning(ex, "{0} fetch failed", source);
+        if (_failingSources.TryAdd(source, true)) log.LogWarning(ex, "stocks: {Source} fetch failed", source);
     }
-    private void NoteSourceSuccess(string source) => _failingSources.Remove(source);
+    private void NoteSourceSuccess(string source) => _failingSources.TryRemove(source, out _);
 
     private static readonly HttpClient Http = CreateHttp();
 
@@ -131,7 +131,7 @@ public sealed partial class StockService(ConfigStore config, ILogger<StockServic
     {
         var next = new Dictionary<string, StockQuote>();
         // The stock source is a setting (stockSource): "yahoo" leads with Yahoo for the codes it covers and keeps
-        // Tencent for the A-share markets; "auto" and "tencent" stay on Tencent and TWSE and never ask Yahoo.
+        // Tencent for the A-share markets; "tencent" stays on Tencent and TWSE and never asks Yahoo.
         // A code whose first source fails falls back to the other one.
         var source = config.Get().StockSource;
         var yahoo = source == "yahoo" ? symbols.Where(s => YahooSymbol(s) is not null).ToArray() : [];
@@ -287,7 +287,8 @@ public sealed partial class StockService(ConfigStore config, ILogger<StockServic
     {
         var c = item.TryGetProperty("c", out var cp) && cp.ValueKind == JsonValueKind.String ? cp.GetString() : null;
         if (c is null || !wanted.Contains(c)) return null;
-        var local = c;
+        // the watchlist's own spelling: TWSE answers 00631L for tw00631l, and the quotes are looked up by the saved code
+        var code = "tw" + c.ToLowerInvariant();
         var price = ParseJsonD(item, "z");
         if (price <= 0) price = ParseJsonD(item, "pz");
         if (price <= 0) return null;
@@ -299,8 +300,8 @@ public sealed partial class StockService(ConfigStore config, ILogger<StockServic
         var time = item.TryGetProperty("%", out var tp) && tp.ValueKind == JsonValueKind.String ? tp.GetString() ?? "" : "";
         var date = item.TryGetProperty("d", out var dp) && dp.ValueKind == JsonValueKind.String ? dp.GetString() ?? "" : "";
         // the market comes from the code's prefix (tw → TW), not from TWSE's exchange field
-        return new StockQuote("tw" + local, string.IsNullOrWhiteSpace(name) ? "tw" + local : name, price, prev, change, pct,
-            MarketOf("tw" + local), string.IsNullOrEmpty(date) ? time : $"{date} {time}");
+        return new StockQuote(code, string.IsNullOrWhiteSpace(name) ? code : name, price, prev, change, pct,
+            MarketOf(code), string.IsNullOrEmpty(date) ? time : $"{date} {time}");
     }
 
     private static double ParseJsonD(JsonElement obj, string key)
@@ -349,11 +350,9 @@ public sealed partial class StockService(ConfigStore config, ILogger<StockServic
     // the last good series per code: a failed fetch serves it flagged stale instead of blanking the tile
     private readonly Dictionary<string, MinuteResult> _lastGood = [];
 
-    /// <summary>The trend graph follows the configured stock source the same way the quotes do: "yahoo" leads
-    /// every code Yahoo covers and falls back to Tencent when Yahoo fails; "auto" and "tencent" stay on Tencent
-    /// and never ask Yahoo, so choosing neither is also choosing away from it. Tencent has no TW minute series
-    /// and keeps only the last minute for some markets, so under those settings the graph is as empty as the
-    /// feeds allow.</summary>
+    /// <summary>The trend graph follows the quote source the same way the quotes do: "yahoo" asks Yahoo first and
+    /// falls back to Tencent; "tencent" never asks Yahoo. Tencent has no TW minute series and keeps only the last
+    /// minute for some markets, so there the graph is as empty as the feed.</summary>
     private async Task<MinuteResult> FetchMinutesAsync(string code, long now)
     {
         var lead = config.Get().StockSource == "yahoo" ? "yahoo" : "tencent";

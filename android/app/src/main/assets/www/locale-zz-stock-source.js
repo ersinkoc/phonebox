@@ -4,226 +4,176 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   "en": {
     "strings": {
       "s.stocks.source": "Quote source",
-      "s.stocks.srcAuto": "Auto",
-      "s.stocks.srcYahoo": "Yahoo",
-      "s.stocks.srcTencent": "Tencent",
-      "s.stocks.srcHint": "Where the watchlist quotes come from: auto and tencent stay on Tencent and TWSE; yahoo leads with Yahoo. A code whose first source fails falls back to the other one."
+      "s.stocks.srcHint": "Tencent and TWSE cover every market here. With Yahoo, the us, hk, kr and tw symbols are asked from Yahoo first; mainland China stays with Tencent. A symbol the first source has no answer for is asked from the other one.",
+      "s.stocks.codesMore": "For South Korea use kr (kr005930), for Taiwan tw (tw2330)."
     }
   },
   "tr": {
     "strings": {
       "s.stocks.source": "Fiyat kaynağı",
-      "s.stocks.srcAuto": "Otomatik",
-      "s.stocks.srcYahoo": "Yahoo",
-      "s.stocks.srcTencent": "Tencent",
-      "s.stocks.srcHint": "İzleme listesinin fiyatlarının kaynağı: auto ve tencent Tencent ve TWSE’de kalır; yahoo Yahoo ile başlar. İlk kaynak yanıt vermezse kod diğerine düşer."
+      "s.stocks.srcHint": "Tencent ve TWSE buradaki tüm piyasaları kapsar. Yahoo seçiliyken us, hk, kr ve tw sembolleri önce Yahoo'ya sorulur; Çin anakarası Tencent'te kalır. İlk kaynağın yanıt vermediği sembol diğerine sorulur.",
+      "s.stocks.codesMore": "Güney Kore için kr (kr005930), Tayvan için tw (tw2330) kullanın."
     }
   },
   "de": {
     "strings": {
-      "s.stocks.source": "Quote-Quelle",
-      "s.stocks.srcAuto": "Auto",
-      "s.stocks.srcYahoo": "Yahoo",
-      "s.stocks.srcTencent": "Tencent",
-      "s.stocks.srcHint": "Woher die Kurse der Beobachtungsliste kommen: auto und tencent bleiben bei Tencent und TWSE; yahoo führt mit Yahoo. Ein Code, dessen erste Quelle nicht antwortet, fällt auf die andere zurück."
+      "s.stocks.source": "Kursquelle",
+      "s.stocks.srcHint": "Tencent und TWSE decken alle Märkte hier ab. Mit Yahoo werden die Symbole mit us, hk, kr und tw zuerst bei Yahoo abgefragt; Festlandchina bleibt bei Tencent. Hat die erste Quelle keine Antwort, wird die andere gefragt.",
+      "s.stocks.codesMore": "Für Südkorea kr verwenden (kr005930), für Taiwan tw (tw2330)."
     }
   },
   "fr": {
     "strings": {
-      "s.stocks.source": "Source des cotations",
-      "s.stocks.srcAuto": "Auto",
-      "s.stocks.srcYahoo": "Yahoo",
-      "s.stocks.srcTencent": "Tencent",
-      "s.stocks.srcHint": "D’où viennent les cotations de la liste de suivi : auto et tencent restent sur Tencent et TWSE ; yahoo mène avec Yahoo. Un code dont la première source ne répond pas bascule sur l’autre."
+      "s.stocks.source": "Source des cours",
+      "s.stocks.srcHint": "Tencent et TWSE couvrent tous les marchés d’ici. Avec Yahoo, les symboles us, hk, kr et tw sont d’abord demandés à Yahoo ; la Chine continentale reste chez Tencent. Un symbole sans réponse de la première source est demandé à l’autre.",
+      "s.stocks.codesMore": "Pour la Corée du Sud, utilisez kr (kr005930) ; pour Taïwan, tw (tw2330)."
     }
   },
   "es": {
     "strings": {
       "s.stocks.source": "Fuente de cotizaciones",
-      "s.stocks.srcAuto": "Auto",
-      "s.stocks.srcYahoo": "Yahoo",
-      "s.stocks.srcTencent": "Tencent",
-      "s.stocks.srcHint": "De dónde vienen las cotizaciones de la lista de seguimiento: auto y tencent se quedan en Tencent y TWSE; yahoo lidera con Yahoo. Un código cuya primera fuente no responde pasa a la otra."
+      "s.stocks.srcHint": "Tencent y TWSE cubren todos estos mercados. Con Yahoo, los símbolos us, hk, kr y tw se piden primero a Yahoo; China continental sigue con Tencent. Si la primera fuente no responde para un símbolo, se pide a la otra.",
+      "s.stocks.codesMore": "Para Corea del Sur usa kr (kr005930) y para Taiwán tw (tw2330)."
     }
   },
   "it": {
     "strings": {
-      "s.stocks.source": "Origine delle quotazioni",
-      "s.stocks.srcAuto": "Auto",
-      "s.stocks.srcYahoo": "Yahoo",
-      "s.stocks.srcTencent": "Tencent",
-      "s.stocks.srcHint": "Da provengono le quotazioni della lista di monitoraggio: auto e tencent restano su Tencent e TWSE; yahoo guida con Yahoo. Un codice la cui prima fonte non risponde passa all’altra."
+      "s.stocks.source": "Fonte delle quotazioni",
+      "s.stocks.srcHint": "Tencent e TWSE coprono tutti questi mercati. Con Yahoo, i simboli us, hk, kr e tw vengono chiesti prima a Yahoo; la Cina continentale resta con Tencent. Se la prima fonte non risponde per un simbolo, viene chiesto all’altra.",
+      "s.stocks.codesMore": "Per la Corea del Sud usa kr (kr005930), per Taiwan tw (tw2330)."
     }
   },
   "pt": {
     "strings": {
       "s.stocks.source": "Fonte das cotações",
-      "s.stocks.srcAuto": "Auto",
-      "s.stocks.srcYahoo": "Yahoo",
-      "s.stocks.srcTencent": "Tencent",
-      "s.stocks.srcHint": "De onde vêm as cotações da lista de acompanhamento: auto e tencent ficam no Tencent e no TWSE; yahoo lidera com Yahoo. Um código cuja primeira fonte não responde passa para a outra."
+      "s.stocks.srcHint": "A Tencent e a TWSE cobrem todos estes mercados. Com o Yahoo, os símbolos us, hk, kr e tw são pedidos primeiro ao Yahoo; a China continental fica com a Tencent. Um símbolo sem resposta da primeira fonte é pedido à outra.",
+      "s.stocks.codesMore": "Para a Coreia do Sul use kr (kr005930), para Taiwan tw (tw2330)."
     }
   },
   "pt-BR": {
     "strings": {
       "s.stocks.source": "Fonte das cotações",
-      "s.stocks.srcAuto": "Auto",
-      "s.stocks.srcYahoo": "Yahoo",
-      "s.stocks.srcTencent": "Tencent",
-      "s.stocks.srcHint": "De onde vêm as cotações da lista de acompanhamento: auto e tencent ficam no Tencent e no TWSE; yahoo lidera com Yahoo. Um código cuja primeira fonte não responde passa para a outra."
+      "s.stocks.srcHint": "A Tencent e a TWSE cobrem todos estes mercados. Com o Yahoo, os símbolos us, hk, kr e tw são consultados primeiro no Yahoo; a China continental continua na Tencent. Um símbolo sem resposta da primeira fonte é consultado na outra.",
+      "s.stocks.codesMore": "Para a Coreia do Sul use kr (kr005930); para Taiwan, tw (tw2330)."
     }
   },
   "ro": {
     "strings": {
-      "s.stocks.source": "Sursa cotării",
-      "s.stocks.srcAuto": "Auto",
-      "s.stocks.srcYahoo": "Yahoo",
-      "s.stocks.srcTencent": "Tencent",
-      "s.stocks.srcHint": "De unde vin cotările listei de urmărire: auto și tencent rămân pe Tencent și TWSE; yahoo conduce cu Yahoo. Un cod a cărui primă sursă nu răspunde trece pe cealaltă."
+      "s.stocks.source": "Sursa cotațiilor",
+      "s.stocks.srcHint": "Tencent și TWSE acoperă toate piețele de aici. Cu Yahoo, simbolurile us, hk, kr și tw sunt cerute întâi de la Yahoo; China continentală rămâne la Tencent. Un simbol fără răspuns de la prima sursă este cerut de la cealaltă.",
+      "s.stocks.codesMore": "Pentru Coreea de Sud folosiți kr (kr005930), pentru Taiwan tw (tw2330)."
     }
   },
   "nl": {
     "strings": {
       "s.stocks.source": "Koersbron",
-      "s.stocks.srcAuto": "Auto",
-      "s.stocks.srcYahoo": "Yahoo",
-      "s.stocks.srcTencent": "Tencent",
-      "s.stocks.srcHint": "Waar de koersen van de volglijst vandaan komen: auto en tencent blijven bij Tencent en TWSE; yahoo leidt met Yahoo. Een code waarvan de eerste bron niet antwoordt, valt terug op de andere."
+      "s.stocks.srcHint": "Tencent en TWSE dekken alle markten hier. Met Yahoo worden de symbolen met us, hk, kr en tw eerst bij Yahoo opgevraagd; het vasteland van China blijft bij Tencent. Heeft de eerste bron geen antwoord voor een symbool, dan wordt de andere gevraagd.",
+      "s.stocks.codesMore": "Gebruik kr voor Zuid-Korea (kr005930) en tw voor Taiwan (tw2330)."
     }
   },
   "pl": {
     "strings": {
       "s.stocks.source": "Źródło notowań",
-      "s.stocks.srcAuto": "Auto",
-      "s.stocks.srcYahoo": "Yahoo",
-      "s.stocks.srcTencent": "Tencent",
-      "s.stocks.srcHint": "Skąd pochodzą notowania z listy obserwowanej: auto i tencent zostają przy Tencent i TWSE; yahoo prowadzi z Yahoo. Kod, którego pierwsze źródło nie odpowiada, przechodzi na drugie."
+      "s.stocks.srcHint": "Tencent i TWSE obejmują wszystkie te rynki. Przy Yahoo symbole us, hk, kr i tw są najpierw pobierane z Yahoo; Chiny kontynentalne pozostają przy Tencent. Symbol bez odpowiedzi z pierwszego źródła jest pobierany z drugiego.",
+      "s.stocks.codesMore": "Dla Korei Południowej użyj kr (kr005930), dla Tajwanu tw (tw2330)."
     }
   },
   "ru": {
     "strings": {
       "s.stocks.source": "Источник котировок",
-      "s.stocks.srcAuto": "Авто",
-      "s.stocks.srcYahoo": "Yahoo",
-      "s.stocks.srcTencent": "Tencent",
-      "s.stocks.srcHint": "Откуда берутся котировки списка наблюдения: auto и tencent остаются на Tencent и TWSE; yahoo ведёт с Yahoo. Код, чей первый источник не отвечает, переходит ко второму."
+      "s.stocks.srcHint": "Tencent и TWSE охватывают все эти рынки. С Yahoo символы us, hk, kr и tw сначала запрашиваются у Yahoo; материковый Китай остаётся за Tencent. Если первый источник не ответил по символу, запрашивается другой.",
+      "s.stocks.codesMore": "Для Южной Кореи используйте kr (kr005930), для Тайваня — tw (tw2330)."
     }
   },
   "el": {
     "strings": {
       "s.stocks.source": "Πηγή τιμών",
-      "s.stocks.srcAuto": "Αυτόματο",
-      "s.stocks.srcYahoo": "Yahoo",
-      "s.stocks.srcTencent": "Tencent",
-      "s.stocks.srcHint": "Από που έρχονται οι τιμές της λίστας παρακολούθησης: το auto και το tencent μένουν σε Tencent και TWSE· το yahoo ηγείται με Yahoo. Κωδικός του οποίου η πρώτη πηγή δεν αποκρίνεται περνά στην άλλη."
+      "s.stocks.srcHint": "Το Tencent και το TWSE καλύπτουν όλες αυτές τις αγορές. Με το Yahoo, τα σύμβολα us, hk, kr και tw ζητούνται πρώτα από το Yahoo· η ηπειρωτική Κίνα μένει στο Tencent. Σύμβολο χωρίς απάντηση από την πρώτη πηγή ζητείται από την άλλη.",
+      "s.stocks.codesMore": "Για τη Νότια Κορέα χρησιμοποιήστε kr (kr005930), για την Ταϊβάν tw (tw2330)."
     }
   },
   "vi": {
     "strings": {
       "s.stocks.source": "Nguồn giá",
-      "s.stocks.srcAuto": "Tự động",
-      "s.stocks.srcYahoo": "Yahoo",
-      "s.stocks.srcTencent": "Tencent",
-      "s.stocks.srcHint": "Nguồn giá của danh sách theo dõi: auto và tencent ở lại Tencent và TWSE; yahoo dẫn đầu với Yahoo. Mã mà nguồn đầu tiên không trả lời sẽ chuyển sang nguồn kia."
+      "s.stocks.srcHint": "Tencent và TWSE có đủ mọi thị trường ở đây. Với Yahoo, các mã us, hk, kr và tw được hỏi Yahoo trước; Trung Quốc đại lục vẫn dùng Tencent. Mã nào nguồn đầu không trả lời thì được hỏi ở nguồn kia.",
+      "s.stocks.codesMore": "Dùng kr cho Hàn Quốc (kr005930), tw cho Đài Loan (tw2330)."
     }
   },
   "zh": {
     "strings": {
       "s.stocks.source": "行情来源",
-      "s.stocks.srcAuto": "自动",
-      "s.stocks.srcYahoo": "Yahoo",
-      "s.stocks.srcTencent": "Tencent",
-      "s.stocks.srcHint": "观察列表行情来源：auto 和 tencent 留在 Tencent 和 TWSE；yahoo 以 Yahoo 领先。首选源无响应的代码会回退到另一源。"
+      "s.stocks.srcHint": "腾讯和台湾证交所（TWSE）覆盖这里的所有市场。选择 Yahoo 时，us、hk、kr 和 tw 代码先向 Yahoo 查询，中国内地仍使用腾讯。第一个来源没有结果的代码会向另一个来源查询。",
+      "s.stocks.codesMore": "韩国使用 kr（kr005930），台湾使用 tw（tw2330）。"
     }
   },
   "ja": {
     "strings": {
-      "s.stocks.source": "株価ソース",
-      "s.stocks.srcAuto": "自動",
-      "s.stocks.srcYahoo": "Yahoo",
-      "s.stocks.srcTencent": "Tencent",
-      "s.stocks.srcHint": "ウォッチリストの株価のソース：auto と tencent は Tencent と TWSE に留まり、yahoo は Yahoo で始まります。最初のソースが無応答のコードはもう一方にフォールバックします。"
+      "s.stocks.source": "株価の取得元",
+      "s.stocks.srcHint": "Tencent と TWSE はここにあるすべての市場に対応します。Yahoo を選ぶと、us・hk・kr・tw の銘柄は先に Yahoo に問い合わせ、中国本土は Tencent のままです。最初の取得元が答えなかった銘柄は、もう一方に問い合わせます。",
+      "s.stocks.codesMore": "韓国は kr（kr005930）、台湾は tw（tw2330）を使います。"
     }
   },
   "ko": {
     "strings": {
-      "s.stocks.source": "시세 소스",
-      "s.stocks.srcAuto": "자동",
-      "s.stocks.srcYahoo": "Yahoo",
-      "s.stocks.srcTencent": "Tencent",
-      "s.stocks.srcHint": "관심 목록 시세의 소스: auto와 tencent은 Tencent와 TWSE에 머물고, yahoo는 Yahoo로 시작합니다. 첫 소스가 무응답이면 코드는 다른 소스로 대체됩니다."
+      "s.stocks.source": "시세 출처",
+      "s.stocks.srcHint": "Tencent와 TWSE는 여기의 모든 시장을 지원합니다. Yahoo를 선택하면 us, hk, kr, tw 종목은 Yahoo에 먼저 요청하고 중국 본토는 Tencent를 그대로 사용합니다. 첫 출처가 답하지 않은 종목은 다른 출처에 요청합니다.",
+      "s.stocks.codesMore": "한국은 kr(kr005930), 대만은 tw(tw2330)를 사용하세요."
     }
   },
   "id": {
     "strings": {
-      "s.stocks.source": "Sumber kutipan",
-      "s.stocks.srcAuto": "Otomatis",
-      "s.stocks.srcYahoo": "Yahoo",
-      "s.stocks.srcTencent": "Tencent",
-      "s.stocks.srcHint": "Sumber kutipan daftar pantau: auto dan tencent tetap di Tencent dan TWSE; yahoo memimpin dengan Yahoo. Kode yang sumber pertamanya tidak menjawab beralih ke sumber lain."
+      "s.stocks.source": "Sumber harga",
+      "s.stocks.srcHint": "Tencent dan TWSE mencakup semua pasar di sini. Dengan Yahoo, simbol us, hk, kr, dan tw diminta ke Yahoo lebih dulu; Tiongkok daratan tetap di Tencent. Simbol yang tidak dijawab sumber pertama diminta ke sumber lainnya.",
+      "s.stocks.codesMore": "Untuk Korea Selatan gunakan kr (kr005930), untuk Taiwan tw (tw2330)."
     }
   },
   "th": {
     "strings": {
-      "s.stocks.source": "แหล่งที่มาของราคา",
-      "s.stocks.srcAuto": "อัตโนมัติ",
-      "s.stocks.srcYahoo": "Yahoo",
-      "s.stocks.srcTencent": "Tencent",
-      "s.stocks.srcHint": "แหล่งที่มาของราคาในรายการติดตาม: auto และ tencent คงอยู่บน Tencent และ TWSE; yahoo นำด้วย Yahoo. รหัสที่แหล่งแรกไม่ตอบจะเปลี่ยนไปใช้แหล่งอื่น"
+      "s.stocks.source": "แหล่งราคา",
+      "s.stocks.srcHint": "Tencent และ TWSE ครอบคลุมทุกตลาดที่นี่ เมื่อเลือก Yahoo สัญลักษณ์ us, hk, kr และ tw จะถามจาก Yahoo ก่อน ส่วนจีนแผ่นดินใหญ่ยังใช้ Tencent สัญลักษณ์ที่แหล่งแรกไม่ตอบจะถามจากอีกแหล่ง",
+      "s.stocks.codesMore": "เกาหลีใต้ใช้ kr (kr005930) ไต้หวันใช้ tw (tw2330)"
     }
   },
   "uk": {
     "strings": {
-      "s.stocks.source": "Джерело котувань",
-      "s.stocks.srcAuto": "Авто",
-      "s.stocks.srcYahoo": "Yahoo",
-      "s.stocks.srcTencent": "Tencent",
-      "s.stocks.srcHint": "Звідки надходять котування списку спостереження: auto і tencent залишаються на Tencent і TWSE; yahoo веде з Yahoo. Код, перше джерело якого не відповідає, переходить до другого."
+      "s.stocks.source": "Джерело котирувань",
+      "s.stocks.srcHint": "Tencent і TWSE охоплюють усі ці ринки. З Yahoo символи us, hk, kr і tw спершу запитуються в Yahoo; материковий Китай залишається за Tencent. Якщо перше джерело не відповіло щодо символу, запитується інше.",
+      "s.stocks.codesMore": "Для Південної Кореї використовуйте kr (kr005930), для Тайваню — tw (tw2330)."
     }
   },
   "hi": {
     "strings": {
-      "s.stocks.source": "कोट स्रोत",
-      "s.stocks.srcAuto": "ऑटो",
-      "s.stocks.srcYahoo": "Yahoo",
-      "s.stocks.srcTencent": "Tencent",
-      "s.stocks.srcHint": "वॉचलिस्ट कोट का स्रोत: auto और tencent Tencent और TWSE पर रहते हैं; yahoo Yahoo से शुरू होता है। जिस कोट का पहला स्रोत उत्तर न दे, वह दूसरे पर जाता है।"
+      "s.stocks.source": "भाव का स्रोत",
+      "s.stocks.srcHint": "Tencent और TWSE यहाँ के सभी बाज़ारों के भाव देते हैं। Yahoo चुनने पर us, hk, kr और tw सिंबल पहले Yahoo से पूछे जाते हैं; मुख्यभूमि चीन Tencent पर ही रहता है। जिस सिंबल का जवाब पहला स्रोत न दे, उसे दूसरे से पूछा जाता है।",
+      "s.stocks.codesMore": "दक्षिण कोरिया के लिए kr (kr005930) और ताइवान के लिए tw (tw2330) लिखें।"
     }
   },
   "cs": {
     "strings": {
-      "s.stocks.source": "Zdroj cen",
-      "s.stocks.srcAuto": "Auto",
-      "s.stocks.srcYahoo": "Yahoo",
-      "s.stocks.srcTencent": "Tencent",
-      "s.stocks.srcHint": "Odkud pocházejí ceny ze sledovaného listu: auto a tencent zůstávají u Tencent a TWSE; yahoo vede s Yahoo. Kód, jehož první zdroj neodpovídá, přechází na druhý."
+      "s.stocks.source": "Zdroj kurzů",
+      "s.stocks.srcHint": "Tencent a TWSE pokrývají všechny zdejší trhy. S Yahoo se symboly us, hk, kr a tw nejprve zjišťují u Yahoo; pevninská Čína zůstává u Tencentu. Symbol, na který první zdroj neodpoví, se zjistí u druhého.",
+      "s.stocks.codesMore": "Pro Jižní Koreu použijte kr (kr005930), pro Tchaj-wan tw (tw2330)."
     }
   },
   "ar": {
     "strings": {
       "s.stocks.source": "مصدر الأسعار",
-      "s.stocks.srcAuto": "تلقائي",
-      "s.stocks.srcYahoo": "Yahoo",
-      "s.stocks.srcTencent": "Tencent",
-      "s.stocks.srcHint": "من أين تأتي أسعار قائمة المتابعة: auto و tencent يبقيان على Tencent و TWSE؛ يقود yahoo مع Yahoo. الرمز الذي لا يستجيب مصدره الأول ينتقل إلى المصدر الآخر."
+      "s.stocks.srcHint": "يغطي Tencent وTWSE جميع الأسواق هنا. مع Yahoo تُطلب رموز us وhk وkr وtw من Yahoo أولاً، ويبقى البر الصيني الرئيسي مع Tencent. الرمز الذي لا يجيب عنه المصدر الأول يُطلب من الآخر.",
+      "s.stocks.codesMore": "لكوريا الجنوبية استخدم kr (kr005930)، ولتايوان tw (tw2330)."
     }
   },
   "fa": {
     "strings": {
-      "s.stocks.source": "منبع قیمت",
-      "s.stocks.srcAuto": "خودکار",
-      "s.stocks.srcYahoo": "Yahoo",
-      "s.stocks.srcTencent": "Tencent",
-      "s.stocks.srcHint": "منبع قیمت’های فهرست پیگیری: auto و tencent روی Tencent و TWSE می’مانند؛ yahoo با Yahoo پیشرو است. کدی که منبع نخستش پاسخ ندهد به منبع دیگر می’رود."
+      "s.stocks.source": "منبع قیمت‌ها",
+      "s.stocks.srcHint": "Tencent و TWSE همهٔ بازارهای اینجا را پوشش می‌دهند. با Yahoo، نمادهای us، hk، kr و tw ابتدا از Yahoo پرسیده می‌شوند؛ سرزمین اصلی چین با Tencent می‌ماند. نمادی که منبع اول پاسخی برایش ندارد از منبع دیگر پرسیده می‌شود.",
+      "s.stocks.codesMore": "برای کرهٔ جنوبی از kr (kr005930) و برای تایوان از tw (tw2330) استفاده کنید."
     }
   },
   "zh-Hant": {
     "strings": {
       "s.stocks.source": "報價來源",
-      "s.stocks.srcAuto": "自動",
-      "s.stocks.srcYahoo": "Yahoo",
-      "s.stocks.srcTencent": "Tencent",
-      "s.stocks.srcHint": "觀察清單報價來源：auto 與 tencent 留在 Tencent 與 TWSE；yahoo 以 Yahoo 領先。首選來源無回應的代碼會回退到另一來源。"
+      "s.stocks.srcHint": "騰訊與臺灣證交所（TWSE）涵蓋這裡的所有市場。選擇 Yahoo 時，us、hk、kr 和 tw 代號會先向 Yahoo 查詢，中國大陸仍使用騰訊。第一個來源沒有結果的代號會向另一個來源查詢。",
+      "s.stocks.codesMore": "韓國使用 kr（kr005930），臺灣使用 tw（tw2330）。"
     }
   }
 }));

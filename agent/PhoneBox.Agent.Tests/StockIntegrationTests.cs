@@ -172,11 +172,11 @@ public sealed class StockIntegrationTests : IDisposable
     }
 
     [Fact]
-    public void StockSourceAutoKeepsTheTencentFeedForUsCodes()
+    public void StockSourceDefaultKeepsTheTencentFeedForUsCodes()
     {
-        // auto is the default and keeps today's behaviour: no request to a new service on its own
+        // the default keeps today's behaviour: no request to a new service on its own
         var store = new ConfigStore(Path.Combine(_root, "config.json"));
-        Assert.Null(store.Save("""{"stocks":["usnvda"],"stockSource":"auto"}"""));
+        Assert.Null(store.Save("""{"stocks":["usnvda"]}"""));
         var asked = new List<string>();
         using var feed = new QuoteFeed
         {
@@ -216,11 +216,11 @@ public sealed class StockIntegrationTests : IDisposable
     }
 
     [Fact]
-    public async Task StockSourceAutoKeepsYahooOutOfTheMinutes()
+    public async Task StockSourceDefaultKeepsYahooOutOfTheMinutes()
     {
-        // the chart follows the setting the same way the quotes do: auto never asks Yahoo
+        // the chart follows the setting the same way the quotes do: the default never asks Yahoo
         var store = new ConfigStore(Path.Combine(_root, "config.json"));
-        Assert.Null(store.Save("""{"stocks":["usnvda"],"stockSource":"auto"}"""));
+        Assert.Null(store.Save("""{"stocks":["usnvda"]}"""));
         var asked = new List<string>();
         using var feed = new QuoteFeed { Reply = uri => { asked.Add(uri.Host); return Quote("usNVDA", "130.10", "NVDA"); } };
         using var http = new HttpClient(feed);
@@ -231,11 +231,11 @@ public sealed class StockIntegrationTests : IDisposable
     }
 
     [Fact]
-    public void StockSourceAutoAsksTwseOnceForSeveralTaiwanCodes()
+    public void StockSourceDefaultAsksTwseOnceForSeveralTaiwanCodes()
     {
         // one batched TWSE request, not one per code: a blocked host holds one request, not a minute per code
         var store = new ConfigStore(Path.Combine(_root, "config.json"));
-        Assert.Null(store.Save("""{"stocks":["tw2330","tw2317"],"stockSource":"auto"}"""));
+        Assert.Null(store.Save("""{"stocks":["tw2330","tw2317"]}"""));
         var twse = new List<string>();
         using var feed = new QuoteFeed
         {
@@ -258,11 +258,23 @@ public sealed class StockIntegrationTests : IDisposable
     }
 
     [Fact]
-    public async Task StockSourceAutoAnswersNoChartForTwCodesWithoutARequest()
+    public void ATaiwanCodeWithALetterKeepsTheWatchlistsSpelling()
     {
-        // Tencent has no TW minute series: under auto the chart is answered "no chart" without asking
         var store = new ConfigStore(Path.Combine(_root, "config.json"));
-        Assert.Null(store.Save("""{"stocks":["tw2330"],"stockSource":"auto"}"""));
+        Assert.Null(store.Save("""{"stocks":["TW00631L"]}"""));
+        using var feed = new QuoteFeed { Body = """{"msgArray":[{"c":"00631L","z":"200","y":"190","n":"ETF","ex":"tse"}]}""" };
+        using var http = new HttpClient(feed);
+        var snap = new StockService(store, NullLogger<StockService>.Instance, http).Snapshot();
+        Assert.Equal("tw00631l", Assert.Single(snap.Quotes).Code);
+        Assert.Null(snap.Error);
+    }
+
+    [Fact]
+    public async Task StockSourceDefaultAnswersNoChartForTwCodesWithoutARequest()
+    {
+        // Tencent has no TW minute series: by default the chart is answered "no chart" without asking
+        var store = new ConfigStore(Path.Combine(_root, "config.json"));
+        Assert.Null(store.Save("""{"stocks":["tw2330"]}"""));
         var asked = new List<string>();
         using var feed = new QuoteFeed { Reply = uri => { asked.Add(uri.Host); return Quote("tw2330", "100"); } };
         using var http = new HttpClient(feed);
@@ -274,13 +286,13 @@ public sealed class StockIntegrationTests : IDisposable
     }
 
     [Fact]
-    public void StockSourceNormalizesGarbageToAuto()
+    public void StockSourceNormalizesGarbageToTencent()
     {
         var store = new ConfigStore(Path.Combine(_root, "config.json"));
         Assert.Null(store.Save("""{"stocks":[],"stockSource":"garbage"}"""));
-        Assert.Equal("auto", store.Get().StockSource);
+        Assert.Equal("tencent", store.Get().StockSource);
         Assert.Null(store.Save("""{"stocks":[],"stockSource":"YAHOO"}"""));
-        Assert.Equal("auto", store.Get().StockSource);
+        Assert.Equal("tencent", store.Get().StockSource);
         Assert.Null(store.Save("""{"stocks":[],"stockSource":"yahoo"}"""));
         Assert.Equal("yahoo", store.Get().StockSource);
     }
