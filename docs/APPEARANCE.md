@@ -11,7 +11,7 @@ Open **General → Appearance** for global defaults. Choose a surface preset, th
 |---|---|---|
 | Font | Original / sans / rounded / condensed / serif / mono / custom | Global, page, widget |
 | Font size | 50–200% | Global, page, widget |
-| Corner radius | 0–32 CSS pixels | Global, page, widget |
+| Corner radius | 0–32 CSS pixels; with an inner padding set, keys and rows at the edge of a card follow it | Global, page, widget |
 | Widget spacing | 0–24 CSS pixels | Global, page |
 | Widget inner padding | 0–24 CSS pixels | Global, page, widget |
 | Page edge padding | 0–32 CSS pixels | Global, page |
