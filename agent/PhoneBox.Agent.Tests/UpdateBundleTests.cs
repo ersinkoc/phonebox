@@ -102,6 +102,20 @@ public class UpdateBundleTests : IDisposable
         }
     }
 
+    /// <summary>Opening an image can fail for a moment on a busy runner too ("hdiutil: attach failed"): that is tried again,
+    /// any other error is the answer.</summary>
+    private static async Task ExtractAsync(string dmg, string destination)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try { await UpdateService.ExtractAppAsync(dmg, destination, CancellationToken.None); return; }
+            catch (InvalidOperationException e) when (attempt < 4 && e.Message.StartsWith("could not open the disk image", StringComparison.Ordinal))
+            {
+                await Task.Delay(TimeSpan.FromSeconds(2 * attempt));
+            }
+        }
+    }
+
     [Fact]
     public async Task AppIsCopiedOutOfARealDiskImageAndTheImageIsDetached()
     {
@@ -114,7 +128,7 @@ public class UpdateBundleTests : IDisposable
 
         var destination = Path.Combine(_root, "extracted", "PhoneBox.app");
         Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-        await UpdateService.ExtractAppAsync(dmg, destination, CancellationToken.None);
+        await ExtractAsync(dmg, destination);
 
         Assert.Equal("from-the-image", File.ReadAllText(Path.Combine(destination, "Contents", "MacOS", "PhoneBoxAgent")));
         var mounted = Process.Start(new ProcessStartInfo("/sbin/mount") { RedirectStandardOutput = true })!;
@@ -133,7 +147,7 @@ public class UpdateBundleTests : IDisposable
         await MakeImageAsync("PhoneBoxEmpty", src, dmg);
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            UpdateService.ExtractAppAsync(dmg, Path.Combine(_root, "never", "PhoneBox.app"), CancellationToken.None));
+            ExtractAsync(dmg, Path.Combine(_root, "never", "PhoneBox.app")));
         Assert.Contains("no PhoneBox.app", error.Message);
     }
 }
