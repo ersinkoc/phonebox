@@ -301,6 +301,15 @@ async function draw() {
   }
 }
 
+/** Whether a pixel shift is under way. A canvas put in now would start where the cards only arrive two seconds later. */
+function shifting() {
+  const grid = document.body.classList.contains('shifted-grid') && pager.querySelector(':scope > .page > .grid');
+  if (!grid) return false;
+  const now = getComputedStyle(grid).transform, at = now === 'none' ? { e: 0, f: 0 } : new DOMMatrix(now);
+  const to = (name) => parseFloat(document.documentElement.style.getPropertyValue(name)) || 0;
+  return Math.abs(at.e - to('--shift-x')) > 0.05 || Math.abs(at.f - to('--shift-y')) > 0.05;
+}
+
 /** Draws what changed once nothing has moved for a moment. main.js calls it when it moves or adds cards. */
 export function plan() {
   if (!pager) return;
@@ -308,6 +317,7 @@ export function plan() {
   timer = setTimeout(() => {
     if (!pager) return;
     if (performance.now() - movedAt < 200) { plan(); return; }
+    if (shifting()) { run++; plan(); return; }
     watch();
     if (usable()) { draw(); return; }
     run++;

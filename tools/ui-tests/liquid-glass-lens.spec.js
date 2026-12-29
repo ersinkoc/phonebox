@@ -257,6 +257,31 @@ test('a pixel shift moves the glass with the cards and draws nothing again', asy
   expect(await page.evaluate(() => document.querySelector('.lg-lens').kept)).toBe(true);
 });
 
+test('a card that changes during a pixel shift gets its glass once the shift is over', async ({ page }) => {
+  await show(page, { pixelShift: true, pixelShiftDistance: 8 });
+  await lit(page);
+  await page.waitForTimeout(2300);
+  // every frame: is the canvas a new one, and how far is it from the grid
+  const seen = await page.evaluate(() => new Promise((done) => {
+    const at = (s) => { const m = new DOMMatrix(getComputedStyle(document.querySelector('#pager > .page > ' + s)).transform); return [m.e, m.f]; };
+    const old = document.querySelector('.lg-lens'), was = at('.grid').join();
+    const now = Date.now.bind(Date); Date.now = () => now() + 120000; // the next step
+    let changed = false, off = 0;
+    const look = async () => {
+      if (!changed && at('.grid').join() !== was) {
+        changed = true;
+        document.querySelector('.w-stat').style.gridArea = '1 / 9 / span 3 / span 4';
+        (await import('/panel/liquid-glass-lens.js')).plan();
+      }
+      const c = document.querySelector('.lg-lens');
+      if (changed) { const [g, l] = [at('.grid'), at('.lg-lens')]; off = Math.max(off, Math.hypot(g[0] - l[0], g[1] - l[1])); }
+      if (c !== old) done({ off }); else requestAnimationFrame(look);
+    };
+    look();
+  }));
+  expect(seen.off).toBeLessThan(0.5);
+});
+
 test('less transparency asked for by the device takes the lens away at once', async ({ page }) => {
   await page.addInitScript(() => {
     const real = window.matchMedia.bind(window), heard = [];
