@@ -40,6 +40,7 @@ test('the banner stays the default: a finished session shows the toast and no ca
 test('Full-screen card shows a finished session in place of the banner, for the chosen time', async ({ page }) => {
   await page.clock.install();
   await load(page, { finishStyle: 'card', finishToastSec: 5 });
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 10_000)); // otherwise it also goes on by itself, too far on a slow machine
   await run(page, ['busy', 'idle']);
   expect(await cardUp(page)).toBe(true);
   expect(await toastOn(page), 'EXPECTED: the card takes the banner\'s place').toBe(false);
@@ -52,9 +53,9 @@ test('Full-screen card shows a finished session in place of the banner, for the 
   await expect(page.locator('#finishCardStatus')).toHaveText('Build finished');
   await expect(page.locator('#finishCardStatus')).toHaveAttribute('role', 'status');
   expect(await card(page).getAttribute('aria-live')).toBeNull();
-  await page.clock.runFor(2_500); // the page's clock also goes on by itself: a slow machine needs the room
-  expect(await cardUp(page), 'EXPECTED: a 5 s card still up after 2.5 s').toBe(true);
-  await page.clock.runFor(3_000);
+  await page.clock.runFor(4_500);
+  expect(await cardUp(page), 'EXPECTED: a 5 s card still up at 4.5 s').toBe(true);
+  await page.clock.runFor(1_000);
   expect(await cardUp(page)).toBe(false);
   await page.clock.runFor(500);
   await expect(card(page)).toBeHidden();
