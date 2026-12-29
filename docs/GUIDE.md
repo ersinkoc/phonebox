@@ -1112,6 +1112,9 @@ section.
   A key that runs a program or opens an address can also **take a number** (a seek position, a volume, a page): tick
   *Takes a number from a Custom HTML page or a script* and give the lowest and highest number and the step. See
   [Numbers for a shortcut](#numbers-for-a-shortcut).
+  A key can run another key on a **long press**, and one more on a **double tap**: pick them under *Long press runs* and
+  *Double tap runs*. A key with a double tap waits about a quarter of a second after a tap to see if a second one comes;
+  keys without it run at once.
   A key can also **open a sub page**, a page with the controls of its app: make a page, turn on **Sub page** for it under
   **Page settings** in **Pages** and save, then pick it under *Opens sub page* on the key. A tap runs the key and opens the page; holding the
   key only opens the page (or tick *Only when held*, so a tap just runs the key). A key with no command only opens its
@@ -1127,7 +1130,7 @@ section.
   order they should appear. A tap opens them in a window over the page, on that phone only; a tap on one runs it and closes
   the window (tick *Keep the folder open after a tap* for keys you use several times in a row, like volume). Tapping
   outside, Back and Escape close it without running anything, and so do a page change and standby. The keys work as they do
-  outside: on / off state, picture and long press. With its icon left empty, the folder shows small icons of the first four keys.
+  outside: on / off state, picture, long press and double tap. With its icon left empty, the folder shows small icons of the first four keys.
   A key opens a folder or a sub page, not both, and a folder can't hold another folder. Holding a folder does nothing: to
   run several keys at once, make a macro key with `shortcut:<id>` steps. In `config.json` the key has
   `"folder": ["terminal", "browser"]` and, to keep it open, `"folderKeepOpen": true`.
