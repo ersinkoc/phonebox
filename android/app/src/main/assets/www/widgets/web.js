@@ -486,7 +486,21 @@ W.crypto = {
 
 const stockText = source => I18n?.tc(source) ?? source;
 const quotePercent = n => (n > 0 ? '+' : '') + (n || 0).toFixed(2) + '%';
-const stockName = q => ((I18n?.getLang?.() || 'en').startsWith('zh') ? q.name : q.englishName || q.name) || q.code;
+// Today's rule: a stock's name follows the panel's language — a Chinese panel shows the
+// feed's name, any other panel the English name when the feed provides one. With the
+// widget's market-names option on (off by default) a stock shows in the language of its
+// listing market instead: the feed's own name for that listing (its native name when the
+// source sends one, else the feed's name field). Names come from the feed's payload only —
+// no per-stock, per-market or per-language table lives here.
+const stockName = (q, o) => o?.marketNames === true
+  ? (q.nativeName || q.name || q.englishName || q.code)
+  : (((I18n?.getLang?.() || 'en').startsWith('zh') ? q.name : q.englishName || q.name) || q.code);
+// the heading of a market's rows: the agent says A for the mainland boards
+const marketTag = q => { const m = (q.market || '').toUpperCase(); return m === 'A' ? 'CN' : m; };
+// the feeds write the time each in their own way (20260102150003, 2026-01-02 16:00:01, 2026/01/02 16:08:00)
+const quoteTime = q => { const m = /(\d{2}):?(\d{2}):?\d{2}$/.exec(q.time || ''); return m ? m[1] + ':' + m[2] : ''; };
+// the quotes with each market's together, markets in the order they first come in the watchlist
+const byMarket = quotes => { const seen = [...new Set(quotes.map(marketTag))]; return seen.map(tag => ({ tag, rows: quotes.filter(q => marketTag(q) === tag) })); };
 
 W.stocks = {
   needs: ['tick'],
@@ -520,7 +534,6 @@ W.stocks = {
       grid.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
       grid.style.gridTemplateRows = `repeat(${rows}, 1fr)`;
       grid.style.gap = '6px';
-      grid.style.height = '100%';
       grid.style.alignContent = 'stretch';
       const drawTile = (tile, q) => {
         const [ctx, w, hh, dpr] = sizeCanvas(tile.canvas);
@@ -533,7 +546,7 @@ W.stocks = {
           ctx.fillStyle = '#888';
           ctx.font = '11px sans-serif';
           ctx.textAlign = 'center';
-          ctx.fillText(q.err ? t('w.offline') : pts.length ? t('w.ratesUnavailable') : t('w.loading'), W2 / 2, H2 / 2);
+          ctx.fillText(q.err ? t('w.offline') : pts.length || q.none ? t('w.ratesUnavailable') : t('w.loading'), W2 / 2, H2 / 2);
           return;
         }
         const prices = pts.map((p) => p[1]);
@@ -607,52 +620,135 @@ W.stocks = {
         ctx.textAlign = 'right';
         ctx.fillText(String(Math.round(last * 100) / 100), W2 - 2, pad - 1);
       };
-      box.append(status, grid);
+      // the status and, where the symbols rotate, the dots: a line of its own, so nothing lies over a chart
+      const bar = h('div', 'sc-bar', status);
+      box.append(bar, grid);
       let lastKey = '';
+      let all = [];
+      let offset = 0;
+      let lastRotate = Date.now();
+      // minute series per code, kept across rotations for a TTL: a window that comes back draws its
+      // cache instead of flashing loading while the feed is asked again; past the TTL it refetches,
+      // so the widget still refreshes on its own schedule
+      const minuteCache = new Map();
+      const CACHE_TTL = 30_000;
+      let paused = false;
+      let pauseBtn = null;
+      const syncPauseUi = () => {
+        const dots = bar.querySelector('.q-dots');
+        if (dots) dots.classList.toggle('paused', paused);
+        if (pauseBtn) {
+          pauseBtn.classList.toggle('on', paused);
+          pauseBtn.setAttribute('aria-pressed', String(paused));
+          pauseBtn.title = paused ? t('w.stackPaused') : t('w.stackPause');
+        }
+        if (paused) box.dataset.stocksPaused = '1'; else delete box.dataset.stocksPaused;
+      };
+      const togglePaused = () => {
+        if (all.length <= count) return;
+        paused = !paused;
+        lastRotate = Date.now();
+        syncPauseUi();
+        haptic();
+      };
+      const rotateOn = () => o.rotate === true;
+      const rotateSec = () => { const n = +o.rotateInterval; return Number.isFinite(n) && n > 0 ? n : 8; };
+      // the window of symbols on screen; with more symbols than the grid holds it steps every
+      // rotateInterval seconds, like the AI-quotas grid, and the dots jump straight to a page
+      const windowQuotes = () => all.length > count
+        ? Array.from({ length: count }, (_, i) => all[(offset + i) % all.length])
+        : all;
+      const dotsEl = () => {
+        const dots = h('div', 'q-dots sc-dots');
+        const pages = Math.ceil(all.length / count);
+        for (let i = 0; i < pages; i++) {
+          const dot = h('span', 'q-dot' + (Math.floor(offset / count) === i ? ' active' : ''));
+          dot.onclick = (e) => { e.stopPropagation(); offset = i * count; lastRotate = Date.now(); renderTiles(); loadMinutes(); haptic(); };
+          dots.appendChild(dot);
+        }
+        // the Smart Stack's lockable rotation, on the same control: a pause/play button beside the dots
+        pauseBtn = h('button', 'stack-pause');
+        pauseBtn.type = 'button';
+        pauseBtn.setAttribute('aria-label', t('w.stackPause'));
+        pauseBtn.innerHTML =
+          '<svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>' +
+          '<svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
+        pauseBtn.addEventListener('click', (e) => { e.stopPropagation(); togglePaused(); });
+        dots.appendChild(pauseBtn);
+        return dots;
+      };
+      const makeTile = (quote) => {
+        // the series that is here is shown until a newer one comes, however old it is
+        const seen = minuteCache.get(quote.code);
+        const q = seen ? { ...quote, points: seen.points, prevClose: seen.prevClose } : quote;
+        const cell = h('div', 'sc-tile');
+        cell.style.cssText = 'display:flex;flex-direction:column;min-height:0;border:1px solid var(--border,#333);border-radius:8px;overflow:hidden;background:var(--card-bg,transparent)';
+        // where the symbols rotate, a tap shows the next one at once
+        if (rotateOn() && all.length > count) {
+          cell.classList.add('link');
+          cell.onclick = () => { haptic(); offset = (offset + 1) % all.length; lastRotate = Date.now(); renderTiles(); loadMinutes(); };
+        }
+        const head = h('div', 'sc-h');
+        head.style.cssText = 'display:flex;justify-content:space-between;gap:6px;padding:4px 6px 0;font-size:11px;white-space:nowrap;overflow:hidden';
+        const canvas = h('canvas');
+        canvas.style.cssText = 'flex:1;width:100%;height:100%;min-height:0;display:block';
+        const name = h('b', 'sc-name', stockName(q, o));
+        name.style.cssText = 'overflow:hidden;text-overflow:ellipsis;min-width:0';
+        const pct = h('span', 'sc-pct', quotePercent(q.changePct));
+        pct.style.color = quoteColor(q.changePct);
+        head.append(name, pct);
+        cell.append(head, canvas);
+        tiles.push({ canvas, pct, q });
+        return cell;
+      };
+      const renderTiles = () => {
+        const quotes = windowQuotes();
+        const paged = rotateOn() && all.length > count;
+        const key = quotes.map(q => q.code).join(',') + (paged ? '|' + all.length + '|' + offset : '');
+        if (key === lastKey) {
+          quotes.forEach((q, i) => {
+            const tile = tiles[i];
+            if (!tile) return;
+            tile.q = { ...tile.q, ...q };
+            tile.pct.textContent = quotePercent(q.changePct);
+            tile.pct.style.color = quoteColor(q.changePct);
+          });
+          updateStatus();
+          return;
+        }
+        lastKey = key;
+        tiles.length = 0;
+        grid.replaceChildren(...quotes.map(makeTile));
+        bar.replaceChildren(status, ...(paged ? [dotsEl()] : []));
+        syncPauseUi();
+        // paint what the cache already holds before any fetch: a rotated-back tile shows its series
+        // at once instead of a blank canvas until the network answers
+        for (const tile of tiles) drawTile(tile, tile.q);
+        updateStatus();
+      };
+      const maybeRotate = () => {
+        if (paused || !rotateOn() || all.length <= count) return;
+        if (Date.now() - lastRotate >= rotateSec() * 1000) { offset = (offset + 1) % all.length; lastRotate = Date.now(); renderTiles(); loadMinutes(); }
+      };
       const load = every(60_000, async () => {
         try {
           const d = await api('/stocks', 'GET', 6000);
-          const quotes = (d.quotes || []).slice(0, count);
-          quoteError = Boolean(d.error && quotes.length);
-          if (!quotes.length) {
+          // a rotating grid keeps each market's symbols together; a still one shows the watchlist's first ones, as saved
+          all = rotateOn() ? byMarket(d.quotes || []).flatMap((g) => g.rows) : (d.quotes || []).slice(0, count);
+          if (offset >= all.length) offset = 0;
+          quoteError = Boolean(d.error && all.length);
+          if (!all.length) {
             lastKey = '';
+            offset = 0;
             tiles.length = 0;
             updateStatus();
+            bar.replaceChildren(status);
             grid.replaceChildren(h('div', 'empty', t('w.ratesUnavailable')));
             return false;
           }
-          const key = quotes.map(q => q.code).join(',');
-          if (key === lastKey) {
-            quotes.forEach((q, i) => {
-              const tile = tiles[i];
-              tile.q = { ...tile.q, ...q };
-              tile.pct.textContent = quotePercent(q.changePct);
-              tile.pct.style.color = quoteColor(q.changePct);
-            });
-            updateStatus();
-            loadMinutes();
-            return;
-          }
-          lastKey = key;
-          tiles.length = 0;
-          grid.replaceChildren(...quotes.map((q) => {
-            const cell = h('div', 'sc-tile');
-            cell.style.cssText = 'display:flex;flex-direction:column;min-height:0;border:1px solid var(--border,#333);border-radius:8px;overflow:hidden;background:var(--card-bg,transparent)';
-            const head = h('div', 'sc-h');
-            head.style.cssText = 'display:flex;justify-content:space-between;padding:4px 6px 0;font-size:11px;white-space:nowrap;overflow:hidden';
-            const canvas = h('canvas');
-            canvas.style.cssText = 'flex:1;width:100%;height:100%;min-height:0;display:block';
-            const name = h('b', 'sc-name', stockName(q));
-            name.style.cssText = 'overflow:hidden;text-overflow:ellipsis';
-            const pct = h('span', 'sc-pct', quotePercent(q.changePct));
-            pct.style.color = quoteColor(q.changePct);
-            head.append(name, pct);
-            cell.append(head, canvas);
-            tiles.push({ canvas, pct, q });
-            return cell;
-          }));
-          updateStatus();
+          renderTiles();
           loadMinutes();
+          return true;
         } catch (_) {
           quoteError = Boolean(lastKey);
           updateStatus();
@@ -661,10 +757,20 @@ W.stocks = {
         }
       });
       const loadMinutes = () => {
+        const now = Date.now();
         for (const tile of tiles) {
+          const hit = minuteCache.get(tile.q.code);
+          if (hit && now - hit.at < CACHE_TTL) {
+            tile.q = { ...tile.q, points: hit.points, prevClose: hit.prevClose, err: hit.err };
+            drawTile(tile, tile.q);
+            updateStatus();
+            continue;
+          }
           api('/stocks/minutes?code=' + encodeURIComponent(tile.q.code), 'GET', 8000)
             .then(m => {
+              if (m.error === 'no chart') { tile.q = { ...tile.q, points: [], none: true, err: false }; return; } // the source has none for this symbol
               if (!Array.isArray(m.points)) { tile.q.err = true; return; }
+              minuteCache.set(tile.q.code, { points: m.points, prevClose: Number(m.prevClose) || 0, err: Boolean(m.error), at: Date.now() });
               tile.q = { ...tile.q, points: m.points, prevClose: Number(m.prevClose) || 0, err: Boolean(m.error) };
             })
             .catch(() => { tile.q.err = true; })
@@ -680,7 +786,7 @@ W.stocks = {
         for (const tile of tiles) drawTile(tile, tile.q);
       });
       ro.observe(grid);
-      return { update: load, destroy() { ro.disconnect(); tiles.length = 0; } };
+      return { update() { maybeRotate(); load(); }, destroy() { ro.disconnect(); tiles.length = 0; } };
     }
     // ---- list mode ----
     const list = h('div', 'fx-list', h('div', 'empty', t('w.loading')));
@@ -688,6 +794,19 @@ W.stocks = {
     status.setAttribute('aria-live', 'polite');
     box.append(h('div', 'w-title', stockText('Stocks'), status), list);
     const price = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 8 });
+    // the feed carries the currency code with each Yahoo quote; ICU supplies the localized
+    // symbol for it, so the list shows US$/NT$/₩/HK$ without a symbol table of our own
+    const moneyFmt = new Map();
+    const money = (q) => {
+      // the currency code comes from the feed: a non-ISO-4217 string would throw in Intl, so gate on the shape first
+      if (!q.currency || !/^[A-Za-z]{3}$/.test(q.currency)) return price.format(q.price);
+      let f = moneyFmt.get(q.currency);
+      if (!f) {
+        f = new Intl.NumberFormat(LOCALE, { style: 'currency', currency: q.currency, minimumFractionDigits: 0, maximumFractionDigits: 8 });
+        moneyFmt.set(q.currency, f);
+      }
+      return f.format(q.price);
+    };
     let last = '';
     // The shared .fx-i grid fixes the name track at 3.6em, room for about two CJK characters plus
     // an ellipsis, so A-share names (上证指数, 深证成指) show truncated. --fx-name widens that one
@@ -703,7 +822,6 @@ W.stocks = {
       const first = rows[0];
       const cs = getComputedStyle(first);
       const cols = cs.gridTemplateColumns.trim().split(/\s+/);
-      const narrow = cols.length < 4; // ≤260px widget: the container query drops the change column
       if (!trackDefault) trackDefault = parseFloat(cols[0]) || 0;
       measurer.style.fontSize = cs.fontSize;
       measurer.style.fontFamily = cs.fontFamily;
@@ -720,9 +838,9 @@ W.stocks = {
       measurer.remove();
       const font = parseFloat(cs.fontSize) || 13;
       const gap = parseFloat(cs.columnGap) || 8;
-      const fixed = (narrow ? gap * 2 : gap * 3) + first.children[2].offsetWidth
-        + (narrow ? 0 : first.children[3].offsetWidth) + pricePx; // pct, change and price keep their room
-      const cap = Math.max(list.clientWidth - fixed - 4, font * 2); // never below today's ~2-character fallback
+      // the price and every column after it that this width shows (percent, change, time) keep their room
+      const fixed = gap * (cols.length - 1) + pricePx + [...first.children].slice(2, cols.length).reduce((sum, c) => sum + c.offsetWidth, 0);
+      const cap = Math.max(list.clientWidth - fixed - 4, font * 1.25); // a name keeps its first character; a long price comes before the rest of it
       const nameCol = Math.min(Math.max(namePx + 2, Math.min(trackDefault || font * 3.6, cap)), cap);
       list.style.setProperty('--fx-name', `${Math.max(0, Math.round(nameCol))}px`);
     };
@@ -733,21 +851,27 @@ W.stocks = {
         const updated = d.updated ? new Date(d.updated).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' }) : '';
         status.textContent = quotes.length ? (d.error ? staleText : updated) : '';
         if (!quotes.length) { last = ''; list.replaceChildren(h('div', 'empty', t('w.ratesUnavailable'))); return false; }
-        const key = JSON.stringify(quotes.map((q) => [q.code, q.price, q.changePct, quoteColor(q.changePct)]));
+        const key = JSON.stringify(quotes.map((q) => [q.code, q.price, q.changePct, quoteTime(q), quoteColor(q.changePct)]));
         if (key === last) return;
         last = key;
-        list.replaceChildren(...quotes.map((q) => {
-          // up = red, down = green, flat = dim (A-share colours); the whole row takes the colour
-          const col = quoteColor(q.changePct);
-          const name = h('b', null, stockName(q));
-          name.style.cssText = 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
-          const pct = h('span', null, quotePercent(q.changePct));
-          pct.style.cssText = 'font-weight:600;min-width:56px;text-align:right';
-          const row = h('div', 'fx-i', name, h('span', 'fx-v', price.format(q.price)), pct,
-            h('span', 'fx-c', (q.change > 0 ? '+' : '') + (q.change || 0).toFixed(2)));
-          row.style.color = col;
-          return row;
-        }));
+        const groups = byMarket(quotes);
+        const els = [];
+        for (const g of groups) {
+          if (groups.length > 1 && g.tag) els.push(h('div', 'sc-gh', g.tag)); // one market needs no heading
+          for (const q of g.rows) {
+            // up = red, down = green, flat = dim (A-share colours); the whole row takes the colour
+            const col = quoteColor(q.changePct);
+            const name = h('b', null, stockName(q, o));
+            name.style.cssText = 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0';
+            const pct = h('span', 'fx-p', quotePercent(q.changePct));
+            pct.style.cssText = 'font-weight:600;min-width:56px;text-align:right';
+            const row = h('div', 'fx-i', name, h('span', 'fx-v', money(q)), pct,
+              h('span', 'fx-c', (q.change > 0 ? '+' : '') + (q.change || 0).toFixed(2)), h('span', 'fx-t', quoteTime(q)));
+            row.style.color = col;
+            els.push(row);
+          }
+        }
+        list.replaceChildren(...els);
         fitNameColumn();
       } catch (_) {
         status.textContent = last ? staleText : '';

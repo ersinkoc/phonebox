@@ -76,7 +76,7 @@ USB या Wi-Fi से जुड़कर PC की स्थिति, AI क�
 
 #### सेटअप स्क्रिप्ट
 
-Windows 10/11 x64 पर यह कमांड PowerShell में चलाएँ।
+Windows 10/11 x64 या Windows 11 ARM64 पर यह कमांड PowerShell में चलाएँ।
 
 ```powershell
 irm https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.ps1 | iex
@@ -89,6 +89,8 @@ curl -fsSL https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.sh | b
 ```
 
 सेटअप रिलीज़ का चेकसम जाँचता है और सेटिंग पेज खोलता है। यह फ़ोन ऐप को USB से इंस्टॉल भी कर सकता है। सेटिंग और पेयरिंग बनाए रखते हुए अपडेट या मरम्मत के लिए इसे फिर चलाएँ।
+
+> **सिर्फ़ आधिकारिक डाउनलोड:** PhoneBox मुफ़्त है और सिर्फ़ इस रिपॉज़िटरी के [रिलीज़ पेज](https://github.com/ersinkoc/phonebox/releases) पर मिलता है। इसकी कोई दूसरी वेबसाइट नहीं है। एक नकली साइट ने बदला हुआ "PhoneBox" डाउनलोड दिया था। अगर आपने कहीं और से लिया एजेंट चलाया है, तो [SECURITY.md](../SECURITY.md#official-downloads) पढ़ें।
 
 ### 2. फोन को जोड़ें
 

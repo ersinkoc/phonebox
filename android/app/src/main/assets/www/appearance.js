@@ -98,6 +98,16 @@
     }
     return { ...result, ...palette };
   }
+  // The corner of a key or a row that sits in the card's own corner, so that the gap between the two is as wide there as
+  // along the sides: the card's radius less the distance, but at least half of it. Further in than the radius it goes
+  // back to the usual corner of a control, which it has again at twice the radius.
+  function innerRadius(radius, distance) {
+    const usual = Math.min(radius, 12);
+    if (distance <= radius) return Math.max(radius - distance, radius / 2);
+    if (distance >= 2 * radius) return usual;
+    return radius / 2 + (usual - radius / 2) * (distance - radius) / radius;
+  }
+
   function widget(element, appearance = {}, own = {}) {
     own = own || {};
     scalePanelSheets();
@@ -117,6 +127,10 @@
       if (active) element.style.setProperty('--widget-' + key, appearance[key] + 'px');
       else element.style.removeProperty('--widget-' + key);
     }
+    if (appearance.radius != null && appearance.padding != null) {
+      const inner = innerRadius(appearance.radius, appearance.padding + (appearance.border === false ? 0 : 1));
+      element.style.setProperty('--widget-inner-radius', Math.round(inner * 10) / 10 + 'px');
+    } else element.style.removeProperty('--widget-inner-radius');
     for (const key of ['border', 'shadow']) {
       if (appearance[key] != null) element.dataset['widget' + key[0].toUpperCase() + key.slice(1)] = String(appearance[key]);
       else delete element.dataset['widget' + key[0].toUpperCase() + key.slice(1)];

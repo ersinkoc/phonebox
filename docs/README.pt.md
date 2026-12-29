@@ -52,7 +52,7 @@ Windows, Linux e macOS. Sem root, sem conta PhoneBox e sem serviço na nuvem.</p
 <p align="center"><img src="hero-0.6.png" width="900" alt="PhoneBox em três telemóveis"><br>
 <sub>Esquemas de exemplo com dados de demonstração.</sub></p>
 
-O PhoneBox combina uma **aplicação Android** em ecrã inteiro com um pequeno **agente de ambiente de trabalho**. Crie o seu painel no editor visual no navegador: **140+ widgets**, **31 modelos**, várias páginas e pré-visualização ao vivo.
+O PhoneBox combina uma **aplicação Android** em ecrã inteiro com um pequeno **agente de ambiente de trabalho**. Crie o seu painel no editor visual no navegador: **170+ widgets**, **35+ modelos**, várias páginas e pré-visualização ao vivo.
 
 ## O que pode fazer
 
@@ -86,7 +86,7 @@ O instalador também não instala a app no telefone: com o telefone ligado por U
 
 #### Script de instalação
 
-**Windows 10/11 x64** (PowerShell):
+**Windows 10/11 x64 ou Windows 11 ARM64** (PowerShell):
 
 ```powershell
 irm https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.ps1 | iex
@@ -99,6 +99,8 @@ curl -fsSL https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.sh | b
 ```
 
 As definições abrem em <http://127.0.0.1:8765>. Consulte o [guia de instalação](SETUP.md).
+
+> **Apenas transferências oficiais:** O PhoneBox é gratuito e só é publicado na [página de versões](https://github.com/ersinkoc/phonebox/releases) deste repositório. Não tem outro site. Um site imitador ofereceu uma transferência modificada do «PhoneBox». Se executou um agente de outra origem, consulte [SECURITY.md](../SECURITY.md#official-downloads).
 
 ### 2. Ligar o telemóvel
 

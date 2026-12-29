@@ -76,7 +76,7 @@
 
 #### اسکریپت نصب
 
-در Windows 10 یا 11 نسخه x64، این دستور را در PowerShell اجرا کنید.
+در Windows 10 یا 11 نسخه x64، یا Windows 11 نسخه ARM64، این دستور را در PowerShell اجرا کنید.
 
 ```powershell
 irm https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.ps1 | iex
@@ -89,6 +89,8 @@ curl -fsSL https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.sh | b
 ```
 
 نصب‌کننده چک‌سام نسخه را بررسی کرده و صفحه تنظیمات را باز می‌کند. همچنین می‌تواند برنامه گوشی را از طریق USB نصب کند. برای به‌روزرسانی یا تعمیر با حفظ تنظیمات و دستگاه‌های جفت‌شده، دوباره اجرا کنید.
+
+> **فقط دانلودهای رسمی:** PhoneBox رایگان است و فقط در [صفحه انتشار](https://github.com/ersinkoc/phonebox/releases) همین مخزن منتشر می‌شود و وب‌سایت دیگری ندارد. یک سایت تقلبی نسخه‌ای دستکاری‌شده از «PhoneBox» عرضه کرده است. اگر ایجنتی را از جای دیگری اجرا کرده‌اید، [SECURITY.md](../SECURITY.md#official-downloads) را بخوانید.
 
 ### ۲. اتصال گوشی
 

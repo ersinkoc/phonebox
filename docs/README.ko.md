@@ -76,7 +76,7 @@ Android 5.0 이상의 전화(Android 6 이상이 권장됨)와 지원되는 컴�
 
 #### 설치 스크립트
 
-Windows 10/11 x64에서는 PowerShell에서 다음 명령을 실행합니다.
+Windows 10/11 x64 또는 Windows 11 ARM64에서는 PowerShell에서 다음 명령을 실행합니다.
 
 ```powershell
 irm https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.ps1 | iex
@@ -89,6 +89,8 @@ curl -fsSL https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.sh | b
 ```
 
 설치 스크립트는 릴리스 체크섬을 확인하고 설정 페이지를 엽니다. USB로 휴대전화 앱을 설치할 수도 있습니다. 설정과 페어링을 유지하면서 업데이트하거나 복구하려면 스크립트를 다시 실행하세요.
+
+> **공식 다운로드만 사용하세요:** PhoneBox는 무료이며 이 저장소의 [릴리스 페이지](https://github.com/ersinkoc/phonebox/releases)에서만 배포됩니다. 다른 웹사이트는 없습니다. 모방 사이트가 변조된 "PhoneBox" 파일을 제공한 적이 있습니다. 다른 곳에서 받은 에이전트를 실행했다면 [SECURITY.md](../SECURITY.md#official-downloads)를 읽어 보세요.
 
 ### 2. 휴대폰 연결
 

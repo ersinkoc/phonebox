@@ -3,7 +3,7 @@ const { test, expect } = require('@playwright/test');
 // A widget folder's styles (widgets/<folder>/widget.css) load after style.css, where they used to be in the middle of it
 // (#2261). They must win and lose against the same rules as before: each theme is drawn once as shipped and once with the
 // rules put back where they were, and every computed style has to match.
-const THEMES = ['default', 'amoled', 'midnight', 'warm', 'graphite', 'white', 'instrument', 'terminal', 'neumorphism', 'depth', 'umber', 'slate', 'paper'];
+const THEMES = ['default', 'amoled', 'midnight', 'warm', 'graphite', 'white', 'instrument', 'terminal', 'neumorphism', 'depth', 'liquid-glass', 'umber', 'slate', 'paper'];
 const NEXT_RULE = '/* dictation: a big microphone button'; // what followed the Numpad's rules in style.css
 
 async function styles(page, theme) {

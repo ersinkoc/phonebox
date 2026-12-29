@@ -368,7 +368,7 @@ public sealed partial class StockService(ConfigStore config, ILogger<StockServic
         var lead = config.Get().StockSource == "yahoo" ? "yahoo" : "tencent";
         // Tencent has no TW minute series: under the settings that lead with it, a TW code's chart is
         // answered "no chart" without a request, instead of one that can only come back empty
-        if (lead == "tencent" && IsTaiwan(code)) return new MinuteResult(null, 0, "", 0, "no chart");
+        if (lead == "tencent" && IsTaiwan(code)) return new MinuteResult([], 0, "", 0, "no chart");
         var yahooOk = YahooSymbol(code) is not null;
         if (lead == "yahoo" && yahooOk)
         {

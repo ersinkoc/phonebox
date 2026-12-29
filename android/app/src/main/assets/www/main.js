@@ -5,6 +5,7 @@ import { designGrid, gridForViewport, hasUprightLayout, landscapePlace, placeWid
 import { W, widgetDef, typeClass } from './registry.js';
 import './appearance.js';
 import { depthMotion } from './theme-depth.js';
+import { setLiquidGlassMotion } from './theme-liquid-glass.js';
 import { refreshAccess, startBrowserPanel } from './browser.js';
 import { cardEditActive, cardEditCheck, cardEditRebuilt, exitCardEdit, startCardEdit } from './card-edit.js';
 import './tones.js';
@@ -3166,7 +3167,8 @@ export function renderApproval() {
     stopAlwaysCountdown();
     return;
   }
-  if (approvalShown !== a.id) {
+  const next = approvalShown !== a.id;
+  if (next) {
     approvalShown = a.id;
     // a high-risk card opens with the full command on screen: the
     // truncated text is exactly where a dangerous tail would hide
@@ -3254,6 +3256,7 @@ export function renderApproval() {
     ? detail.split('\n').slice(0, 6).join('\n').slice(0, CLAMP_CHARS) + '…' : detail;
   $('apDetail').textContent = shown;
   $('apDetail').hidden = !a.detail;
+  box.classList.toggle('with-detail', !!a.detail); // a long description leaves the command its room
   const toggle = $('apDetailToggle');
   toggle.hidden = !longDetail;
   if (!toggle.hidden) toggle.textContent = detailExpanded ? t('panel.showLess') : t('panel.showMore');
@@ -3262,6 +3265,8 @@ export function renderApproval() {
   $('apPattern').textContent = pattern;
   $('apPattern').hidden = !pattern;
   box.hidden = false;
+  // where the card before was scrolled to is not this one's place (after the box shows: a hidden one ignores it)
+  if (next) $('apDesc').scrollTop = $('apDetail').scrollTop = 0;
   fitApproval();
   requestAnimationFrame(fitApproval); // the panel's own layout (docked bars) settles a frame later
   tickApproval();
@@ -3272,7 +3277,7 @@ export function renderApproval() {
 // shows the whole card. 100 % removes the variable.
 let approvalScale = 1;
 function fitApproval() {
-  const box = $('approval'), card = box.querySelector('.ap-card'), detail = $('apDetail');
+  const box = $('approval'), card = box.querySelector('.ap-card');
   let s = approvalScale;
   const set = () => (s === 1 ? box.style.removeProperty('--approval-scale') : box.style.setProperty('--approval-scale', String(s)));
   set();
@@ -3292,14 +3297,15 @@ function fitApproval() {
       return r && (r.top < c.top - 1 || r.bottom > c.bottom + 1 || r.left < left - 1 || r.right > right + 1);
     });
   };
-  // the command keeps two whole lines inside its padding, or all of it when it is shorter: a one-line question shows whole
-  const detailCut = () => {
-    if (detail.hidden || detail.scrollHeight <= detail.clientHeight + 1) return false;
-    const cs = getComputedStyle(detail);
+  // the command and the description each keep two whole lines inside their padding, or all of it when shorter: a one-line
+  // question shows whole
+  const cut = (el) => {
+    if (el.hidden || el.scrollHeight <= el.clientHeight + 1) return false;
+    const cs = getComputedStyle(el);
     const line = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.45;
-    return detail.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) + 1 < line * 2;
+    return el.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) + 1 < line * 2;
   };
-  const cramped = () => card.scrollHeight > card.clientHeight + 1 || choicesCut() || footOut() || detailCut();
+  const cramped = () => card.scrollHeight > card.clientHeight + 1 || choicesCut() || footOut() || cut($('apDetail')) || cut($('apDesc'));
   while (s > 1 && cramped()) { s = Math.max(1, Math.round(s * 10 - 1) / 10); set(); }
 }
 window.addEventListener('resize', fitApproval);
@@ -5272,7 +5278,7 @@ function swipeTurnsPage(el) {
 
 /** Whether a sideways move that starts on el belongs to el (a slider, the volume bar, a list, the station carousel), not to the pager. */
 function swipeOwnedByTarget(el) {
-  return !!el.closest?.('input, textarea, select, [contenteditable], .s-list, .vb, .radio-carousel-track, .ac-dial') || !swipeTurnsPage(el);
+  return !!el.closest?.('input, textarea, select, [contenteditable], .s-list, .vb, .radio-carousel-track, .ac-dial, .gh-grid.scrolls') || !swipeTurnsPage(el);
 }
 
 /**
@@ -6275,7 +6281,7 @@ if (lightQuery?.addEventListener) lightQuery.addEventListener('change', systemTh
 function applyTheme() {
   const chosen = cfg.display?.theme;
   const theme = chosen === 'system' ? (systemIsLight() ? 'white' : 'default') : chosen;
-  const name = ['amoled', 'midnight', 'warm', 'graphite', 'white', 'instrument', 'terminal', 'neumorphism', 'depth', 'umber', 'slate', 'paper'].includes(theme) ? theme : 'default';
+  const name = ['amoled', 'midnight', 'warm', 'graphite', 'white', 'instrument', 'terminal', 'neumorphism', 'depth', 'liquid-glass', 'umber', 'slate', 'paper'].includes(theme) ? theme : 'default';
   // Paper is the White theme's light rules with its own colours (style.css, body[data-palette="paper"])
   const paper = name === 'paper';
   for (const el of [document.body, document.documentElement]) {
@@ -6292,6 +6298,7 @@ function applyTheme() {
   }
   cssVars.clear(); // widgets built right after this read the new colours; the observers tell only later
   depthMotion(name === 'depth');
+  setLiquidGlassMotion(name === 'liquid-glass');
   return name;
 }
 
@@ -6317,14 +6324,13 @@ export function applyDisplay() {
   applyEInk(d.eInk === true);
   applyNightText();
   // the default teal accent was picked for the default look; the instrument theme keeps its signal orange unless the
-  // user chose a colour of their own (#1260)
-  // and the terminal theme its phosphor green
+  // user chose a colour of their own (#1260), the terminal theme its phosphor green, and liquid glass its luminous blue
   const stock = !d.accent || d.accent.toLowerCase() === '#2dd4bf';
   const quietAccent = { umber: '214, 160, 110', slate: '122, 162, 196', paper: '15, 118, 110' }[theme];
-  const accent = (theme === 'instrument' || theme === 'terminal' || quietAccent) && stock ? null : hexToRgb(d.accent);
+  const accent = (theme === 'instrument' || theme === 'terminal' || theme === 'liquid-glass' || quietAccent) && stock ? null : hexToRgb(d.accent);
   const before = DEFAULT_AMBIENT;
   const beforeTint = artTint;
-  DEFAULT_AMBIENT = accent || (theme === 'instrument' ? '255, 106, 43' : theme === 'terminal' ? '51, 255, 102' : quietAccent || '45, 212, 191');
+  DEFAULT_AMBIENT = accent || (theme === 'instrument' ? '255, 106, 43' : theme === 'terminal' ? '51, 255, 102' : theme === 'liquid-glass' ? '56, 152, 255' : quietAccent || '45, 212, 191');
   document.documentElement.style.setProperty('--accent', `rgb(${DEFAULT_AMBIENT})`);
   displayTint = tintLevel(d.artTint);
   tintBoundsOf = null; // the theme may have changed its text colours: read them again

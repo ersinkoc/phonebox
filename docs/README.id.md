@@ -76,7 +76,7 @@ Penginstal juga tidak memasang aplikasi ponsel: setelah ponsel tersambung melalu
 
 #### Skrip pemasangan
 
-Di Windows 10/11 x64, jalankan perintah berikut di PowerShell.
+Di Windows 10/11 x64 atau Windows 11 ARM64, jalankan perintah berikut di PowerShell.
 
 ```powershell
 irm https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.ps1 | iex
@@ -89,6 +89,8 @@ curl -fsSL https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.sh | b
 ```
 
 Skrip pemasangan memeriksa checksum rilis dan membuka halaman pengaturan. Skrip juga dapat memasang aplikasi ponsel melalui USB. Jalankan lagi untuk memperbarui atau memperbaiki pemasangan sambil mempertahankan pengaturan dan perangkat yang tersanding.
+
+> **Hanya unduhan resmi:** PhoneBox gratis dan hanya diterbitkan di [halaman rilis](https://github.com/ersinkoc/phonebox/releases) repositori ini. Tidak ada situs web lain. Sebuah situs tiruan pernah menawarkan unduhan "PhoneBox" yang sudah diubah. Jika Anda menjalankan agen dari tempat lain, baca [SECURITY.md](../SECURITY.md#official-downloads).
 
 ### 2. Sambungkan telepon
 

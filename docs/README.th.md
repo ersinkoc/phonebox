@@ -76,7 +76,7 @@
 
 #### สคริปต์ติดตั้ง
 
-สำหรับ Windows 10/11 x64 ให้รันคำสั่งต่อไปนี้ใน PowerShell
+สำหรับ Windows 10/11 x64 หรือ Windows 11 ARM64 ให้รันคำสั่งต่อไปนี้ใน PowerShell
 
 ```powershell
 irm https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.ps1 | iex
@@ -89,6 +89,8 @@ curl -fsSL https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.sh | b
 ```
 
 สคริปต์ติดตั้งตรวจสอบเช็กซัมของรุ่นที่ดาวน์โหลดแล้วเปิดหน้าการตั้งค่า คุณยังติดตั้งแอปบนโทรศัพท์ผ่าน USB ได้ด้วย รันสคริปต์ซ้ำเพื่ออัปเดตหรือซ่อมแซมโดยเก็บการตั้งค่าและการจับคู่ไว้
+
+> **ดาวน์โหลดจากแหล่งทางการเท่านั้น:** PhoneBox ใช้ฟรีและเผยแพร่เฉพาะใน[หน้ารุ่นที่เผยแพร่](https://github.com/ersinkoc/phonebox/releases)ของที่เก็บนี้เท่านั้น ไม่มีเว็บไซต์อื่น เคยมีเว็บไซต์เลียนแบบแจกไฟล์ "PhoneBox" ที่ถูกดัดแปลง หากคุณเคยเรียกใช้เอเจนต์จากที่อื่น โปรดอ่าน [SECURITY.md](../SECURITY.md#official-downloads)
 
 ### 2. เชื่อมโทรศัพท์
 

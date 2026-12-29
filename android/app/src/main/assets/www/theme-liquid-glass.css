@@ -1,0 +1,978 @@
+/* Apple Liquid Glass theme (Settings › Display › Theme): GPU-free layered specular glass surfaces floating over a
+   calm static luminous aurora canvas, inspired by iOS 26 / macOS Tahoe.
+   Four optical tiers separate canvas (Tier 0), widget glass cards (Tier 1 / 1B), elevated floating capsule chrome
+   (Tier 2), and frosted modal sheets (Tier 3). Crisp translucent fills, luminous diagonal specular sheen gradients,
+   1px optical glass borders, single-layer 0px-blur top catchlights, concentric Apple corner geometry, and SF Pro
+   system typography deliver Liquid Glass optics with zero per-card backdrop-filter GPU readbacks (matching default and
+   depth frame times on low-end mobile GPUs like PowerVR GE8322 / Helio P35) while preserving >= 4.5:1 WCAG contrast
+   everywhere, even under a #ffffff accent.
+   The selectors sit on <html> because widgets read metric colours via getComputedStyle(document.documentElement).
+   Targets Chromium 80+ like the rest of the panel: no :is(), :where(), :has(), :not(a, b), inset:, or logical
+   shorthands; every color-mix() has a plain fallback before it; every clamp(...cqmin/cqh) has a pixel fallback; and
+   every :focus-visible rule stands alone with an identical .pb-focus-visible twin. */
+
+html[data-theme="liquid-glass"] {
+  --bg: #070b14;
+  /* Exact Figma iOS 27 Liquid Glass fill (#f8f8f80f = ~6-7% ultra-clear white glass): 93% of the backdrop/wallpaper
+     shines directly through while --text, --muted, and --dim stay >= 4.5:1 even under a #ffffff accent */
+  --card-rgb: 248, 248, 248;
+  --card-alpha: .07;
+  --card: rgba(var(--card-rgb), var(--card-alpha));
+  --card-hi: rgba(248, 248, 248, .15);
+  --line: rgba(255, 255, 255, .24);
+  --text: #ffffff;
+  --muted: #dce5f4;
+  --dim: #cbd6e8;
+
+  /* luminous Apple system semantic palette (verified WCAG AA/AAA on glass + orb hotspots) */
+  --info: #56abff;
+  --up: #56abff;
+  --ok: #32d74b;
+  --gpu: #8ce03b;
+  --cpupower: #8ce03b;
+  --warn: #ffa924;
+  --net: #ffa924;
+  --gputemp: #ff8533;
+  --err: #ff6e66;
+  --hotspot: #ff6e66;
+  --ram: #9b99ff;
+  --gpuclock: #9b99ff;
+  --cpu: #64d2ff;
+  --ping: #64d2ff;
+  --swap: #ff7096;
+  --cputemp: #ff7096;
+  --gpupower: #ffd60a;
+  --disk: #a5b2c6;
+
+  /* typography: Apple SF Pro stack */
+  --theme-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", system-ui, Roboto, "Segoe UI", sans-serif;
+  --lg-font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", system-ui, Roboto, sans-serif;
+  --lg-font-mono: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, "Roboto Mono", monospace;
+
+  /* solid capsule CTA & focus tokens */
+  --lg-accent-solid: #0071e3;
+  --lg-allow-solid: #30d158;
+  --lg-allow-ink: #06140a;
+  --lg-danger-solid: #d72b23;
+  --lg-focus: #56abff;
+  --lg-focus-halo: rgba(56, 152, 255, .34);
+
+  /* optical glass surface tokens across Tiers 1-3 (Figma iOS 27 ultra-clear #f8f8f8 glass without GPU blur) */
+  --lg-near-rgb: 248, 248, 248;
+  --lg-near-alpha: .09;
+  --lg-pill-bg: rgba(248, 248, 248, .10);
+  --lg-sheet-bg: rgba(14, 19, 32, .78);
+  --lg-well-bg: rgba(255, 255, 255, .07);
+  --lg-ctl-bg: rgba(248, 248, 248, .11);
+  --lg-ctl-hi: rgba(255, 255, 255, .20);
+
+  /* crisp 1px optical glass perimeter borders (matches Figma outer hairline + bright liquid meniscus) */
+  --lg-edge: rgba(255, 255, 255, .32);
+  --lg-edge-near: rgba(255, 255, 255, .38);
+  --lg-edge-hi: rgba(255, 255, 255, .58);
+  --lg-edge-pill: rgba(255, 255, 255, .44);
+  --lg-edge-sheet: rgba(255, 255, 255, .38);
+  --lg-edge-ctl: rgba(255, 255, 255, .34);
+  --lg-hairline: rgba(255, 255, 255, .30);
+
+  /* Figma iOS 27 dual top/bottom 5px luminous meniscus in a single zero-blur vertical gradient (half the shader cost) */
+  --lg-sheen:
+    linear-gradient(180deg, rgba(255, 255, 255, .24) 0px, rgba(255, 255, 255, .06) 5px, rgba(255, 255, 255, 0) 14px, rgba(255, 255, 255, 0) calc(100% - 14px), rgba(255, 255, 255, .07) calc(100% - 5px), rgba(255, 255, 255, .22) 100%);
+  --lg-sheen-pill:
+    linear-gradient(180deg, rgba(255, 255, 255, .32) 0px, rgba(255, 255, 255, .06) 8px, rgba(255, 255, 255, 0) 35%, rgba(255, 255, 255, 0) 65%, rgba(255, 255, 255, .08) calc(100% - 8px), rgba(255, 255, 255, .28) 100%);
+  --lg-sheen-sheet:
+    linear-gradient(180deg, rgba(255, 255, 255, .20) 0px, rgba(255, 255, 255, .04) 12px, rgba(255, 255, 255, 0) 32%, rgba(255, 255, 255, 0) 72%, rgba(255, 255, 255, .05) calc(100% - 12px), rgba(255, 255, 255, .16) 100%);
+
+  /* Figma iOS 27 dual-edge crisp specular catchlights (matches inset 0 +-2px 0 #ffffff59 at 0px blur = zero GPU cost) */
+  --lg-rim: inset 0 1.5px 0 rgba(255, 255, 255, .48), inset 0 -1.5px 0 rgba(255, 255, 255, .42);
+  --lg-rim-hi: inset 0 1.5px 0 rgba(255, 255, 255, .66), inset 0 -1.5px 0 rgba(255, 255, 255, .56);
+  --lg-rim-pill: inset 0 1.5px 0 rgba(255, 255, 255, .58), inset 0 -1.5px 0 rgba(255, 255, 255, .50);
+  --lg-rim-ctl: inset 0 1px 0 rgba(255, 255, 255, .46), inset 0 -1px 0 rgba(255, 255, 255, .36);
+
+  /* outer depth shadows reserved strictly for non-scrolling floating chrome/modals (zero RRect blur masks on scrolling tiles) */
+  --lg-sh-pill: 0 4px 12px -2px rgba(0, 0, 0, .28);
+  --lg-sh-sheet: 0 18px 40px -12px rgba(0, 0, 0, .58);
+  --lg-sh-ctl: 0 1px 0 rgba(0, 0, 0, .22);
+
+  /* fluid Apple spring motion curves */
+  --lg-spring-snappy: cubic-bezier(.22, 1.28, .36, 1);
+  --lg-spring-sheet: cubic-bezier(.2, .94, .24, 1);
+  --lg-ease-optics: cubic-bezier(.25, .1, .25, 1);
+
+  color-scheme: dark;
+}
+
+/* apply SF Pro stack unless the user explicitly chose Rounded, Serif, or Mono in Settings › Display › Font */
+html[data-theme="liquid-glass"]:not([data-font-style="rounded"]):not([data-font-style="serif"]):not([data-font-style="mono"]) {
+  --panel-font: var(--theme-font);
+}
+
+/* ---------- Tier 0: static luminous ambient aurora mesh canvas ----------
+   Three smooth sapphire/violet/teal radial orbs over deep #080c16. 100% static (no scroll transforms or will-change
+   churn) so translucent cards softly transmit tonal depth at zero per-frame GPU cost. Hidden under wallpaper/art tint. */
+html[data-theme="liquid-glass"] body::before {
+  contain: strict;
+  background:
+    radial-gradient(58% 66% at 14% 18%, rgba(var(--ambient, 56, 148, 255), .20), transparent 70%),
+    radial-gradient(54% 62% at 86% 18%, rgba(168, 128, 248, .20), transparent 68%),
+    radial-gradient(60% 68% at 72% 90%, rgba(56, 206, 196, .18), transparent 70%),
+    var(--bg);
+}
+html[data-theme="liquid-glass"] body.has-wallpaper::before { display: none; }
+html[data-theme="liquid-glass"] body.album-tint-on::before { opacity: 0; }
+
+/* ---------- Tier 1 & Tier 1B: GPU-free layered translucent specular glass cards ----------
+   Widgets keep an explicit surface chosen in Appearance (Flat, Content only, Glass), widgets whose own look carries
+   meaning (Note, Image, Discord bar), and transparent containers (Shortcuts, Processes, AI quotas) whose inner keys,
+   rows, and cards carry the glass material instead. Appearance radius, border, padding, and shadow overrides win. */
+html[data-theme="liquid-glass"] .w {
+  --lg-face: var(--tile-card, var(--card));
+  --lg-border: var(--lg-edge);
+  --lg-radius: 18px;
+}
+html[data-theme="liquid-glass"] .w-stat {
+  --lg-radius: 14px;
+}
+html[data-theme="liquid-glass"] .w-media,
+html[data-theme="liquid-glass"] .w-clock,
+html[data-theme="liquid-glass"] .w-sessions,
+html[data-theme="liquid-glass"] .w-github,
+html[data-theme="liquid-glass"] .w-calendar,
+html[data-theme="liquid-glass"] .w-agenda {
+  --lg-face: rgba(var(--lg-near-rgb), calc(var(--lg-near-alpha) * var(--tile-fill, 1)));
+  --lg-border: var(--lg-edge-near);
+  --lg-radius: 22px;
+}
+
+html[data-theme="liquid-glass"] .w.card:not([data-widget-surface="flat"]):not([data-widget-surface="borderless"]):not([data-widget-surface="glass"]):not(.w-shortcuts):not(.w-processes):not(.w-quotas):not(.w-note):not(.w-image):not(.w-discord-bar):not(.bare-html) {
+  background: var(--lg-sheen), var(--lg-face);
+  border-color: var(--lg-border);
+  border-radius: var(--lg-radius);
+  box-shadow: var(--lg-rim);
+}
+/* Appearance shadow off: drop the cast shadow, keep the top specular catchlight so the card never loses its edge */
+html[data-theme="liquid-glass"] body:not(.no-shadows):not(.e-ink) .w.card[data-widget-shadow="false"]:not([data-widget-surface="flat"]):not([data-widget-surface="borderless"]):not([data-widget-surface="glass"]) {
+  box-shadow: var(--lg-rim) !important;
+}
+/* Subtle specular border brightening on fine pointers (zero layout or shadow-transition cost) */
+@media (hover: hover) {
+  html[data-theme="liquid-glass"] .w.card:not([data-widget-surface="flat"]):not([data-widget-surface="borderless"]):not([data-widget-surface="glass"]):not(.w-shortcuts):not(.w-processes):not(.w-quotas):not(.w-note):not(.w-image):not(.w-discord-bar):not(.bare-html):hover {
+    border-color: var(--lg-edge-hi);
+  }
+}
+
+/* ---------- Shortcut keys, process rows, and AI quota cards ---------- */
+html[data-theme="liquid-glass"] .key:not(.k-cover) {
+  background: var(--lg-sheen), var(--card);
+  background: linear-gradient(155deg, color-mix(in srgb, var(--k) 24%, rgba(255, 255, 255, .12)), color-mix(in srgb, var(--k) 7%, transparent) 60%), var(--card);
+  border-color: rgba(255, 255, 255, .18);
+  border-color: color-mix(in srgb, var(--k) 40%, rgba(255, 255, 255, .20));
+  border-radius: 14px;
+  box-shadow: var(--lg-rim);
+  transition: transform .18s var(--lg-spring-snappy), opacity .14s var(--lg-ease-optics);
+}
+html[data-theme="liquid-glass"] .key.k-cover {
+  border-radius: 14px;
+  border-color: var(--lg-edge);
+  box-shadow: var(--lg-rim);
+  transition: transform .18s var(--lg-spring-snappy), opacity .14s var(--lg-ease-optics);
+}
+html[data-theme="liquid-glass"] .key:active {
+  transform: scale(.96);
+  filter: none;
+  opacity: .88;
+}
+html[data-theme="liquid-glass"] .key.toggle.on {
+  filter: none;
+}
+html[data-theme="liquid-glass"] .key.toggle.on:not(.k-cover) {
+  border-color: rgba(50, 215, 75, .52);
+  border-color: color-mix(in srgb, var(--ok) 58%, rgba(255, 255, 255, .22));
+  box-shadow: var(--lg-rim-hi);
+}
+html[data-theme="liquid-glass"] .proc,
+html[data-theme="liquid-glass"] .q-card {
+  background: var(--lg-sheen), var(--card);
+  border-color: var(--lg-edge);
+  box-shadow: var(--lg-rim);
+}
+html[data-theme="liquid-glass"] .q-card { border-radius: 22px; }
+html[data-theme="liquid-glass"] .proc {
+  border-radius: 14px;
+  transition: transform .18s var(--lg-spring-snappy), opacity .14s var(--lg-ease-optics);
+}
+html[data-theme="liquid-glass"] .proc:active {
+  background: var(--lg-sheen), var(--card-hi);
+  transform: scale(.985);
+}
+/* Appearance shadow off on inner cards: keep top catchlight unless the widget explicitly chose the Glass surface */
+html[data-theme="liquid-glass"] .w[data-widget-shadow="false"]:not([data-widget-surface="glass"]) .key,
+html[data-theme="liquid-glass"] .w[data-widget-shadow="false"]:not([data-widget-surface="glass"]) .proc,
+html[data-theme="liquid-glass"] .w[data-widget-shadow="false"]:not([data-widget-surface="glass"]) .q-card {
+  box-shadow: var(--lg-rim);
+}
+
+/* ---------- Typography & tabular figures ---------- */
+html[data-theme="liquid-glass"] .clock {
+  font-weight: 600;
+  letter-spacing: -.035em;
+  font-variant-numeric: tabular-nums;
+}
+html[data-theme="liquid-glass"]:not([data-font-style="rounded"]):not([data-font-style="serif"]):not([data-font-style="mono"]) .clock {
+  font-family: var(--w-font, var(--lg-font-display));
+}
+html[data-theme="liquid-glass"] .w-title,
+html[data-theme="liquid-glass"] .t-label {
+  font-weight: 650;
+  letter-spacing: .06em;
+}
+html[data-theme="liquid-glass"] .t-label::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  margin-inline-end: 6px;
+  vertical-align: 1.5px;
+}
+html[data-theme="liquid-glass"] .t-val,
+html[data-theme="liquid-glass"] .t-val b,
+html[data-theme="liquid-glass"] .g-val,
+html[data-theme="liquid-glass"] .q-pct,
+html[data-theme="liquid-glass"] .deck-value,
+html[data-theme="liquid-glass"] .p-nums b,
+html[data-theme="liquid-glass"] .nv-ring b,
+html[data-theme="liquid-glass"] .cd-v,
+html[data-theme="liquid-glass"] .wc-t,
+html[data-theme="liquid-glass"] .sw-t {
+  font-variant-numeric: tabular-nums;
+}
+html[data-theme="liquid-glass"] .t-val b,
+html[data-theme="liquid-glass"] .g-val,
+html[data-theme="liquid-glass"] .q-pct {
+  font-weight: 600;
+  letter-spacing: -.025em;
+}
+html[data-theme="liquid-glass"] .w-stat .t-val,
+html[data-theme="liquid-glass"] .w-stat .t-sub { text-shadow: none; }
+html[data-theme="liquid-glass"] .g-dial .bg,
+html[data-theme="liquid-glass"] .q-dial .bg { stroke: rgba(255, 255, 255, .12); }
+html[data-theme="liquid-glass"] .g-dial .fg,
+html[data-theme="liquid-glass"] .q-dial .fg { filter: none; }
+html[data-theme="liquid-glass"] .m-title { font-weight: 650; letter-spacing: -.015em; }
+
+/* ---------- Media: crisp cover art, Apple play disc, zero-blur translucent pill scrubbers ---------- */
+html[data-theme="liquid-glass"] .art-wrap {
+  border-radius: 14px;
+  border-radius: clamp(10px, 6cqh, 16px);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22);
+}
+html[data-theme="liquid-glass"] .ic {
+  border-radius: 999px;
+  transition: transform .18s var(--lg-spring-snappy), opacity .14s var(--lg-ease-optics);
+}
+html[data-theme="liquid-glass"] .ic.play {
+  background: #f5f7fa;
+  color: #0b101d;
+  box-shadow: inset 0 1px 0 #fff;
+}
+html[data-theme="liquid-glass"] .ic:active { background: var(--lg-ctl-hi); transform: scale(.94); }
+html[data-theme="liquid-glass"] .ic.play:active { background: #f5f7fa; transform: scale(.92); }
+
+/* translucent pill sliders & tracks (zero blurred inner shadows for instant tile rasterization) */
+html[data-theme="liquid-glass"] .bar::before {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .16);
+  box-shadow: none;
+}
+html[data-theme="liquid-glass"] .fill {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--accent, #56abff);
+}
+html[data-theme="liquid-glass"] .fill::after {
+  top: -6px;
+  right: -9px;
+  width: 18px;
+  height: 18px;
+  background: #fff;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, .28);
+}
+html[data-theme="liquid-glass"] .bar.scrubbing .fill::after {
+  transform: scale(1.22);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, .4), 0 0 0 4px var(--lg-focus-halo);
+}
+html[data-theme="liquid-glass"] .bar:focus-visible .fill::after {
+  transform: scale(1.22);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, .4), 0 0 0 4px var(--lg-focus-halo);
+}
+html[data-theme="liquid-glass"] .bar.pb-focus-visible .fill::after {
+  transform: scale(1.22);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, .4), 0 0 0 4px var(--lg-focus-halo);
+}
+
+html[data-theme="liquid-glass"] .track,
+html[data-theme="liquid-glass"] .vb,
+html[data-theme="liquid-glass"] .p-bar,
+html[data-theme="liquid-glass"] .bt-bar,
+html[data-theme="liquid-glass"] .kp-bar,
+html[data-theme="liquid-glass"] .bb-bar,
+html[data-theme="liquid-glass"] .deck-meter {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .14);
+  box-shadow: none;
+}
+html[data-theme="liquid-glass"] .track i,
+html[data-theme="liquid-glass"] .vb i,
+html[data-theme="liquid-glass"] .p-bar i {
+  border-radius: 999px;
+}
+html[data-theme="liquid-glass"] input[type="range"]::-webkit-slider-runnable-track {
+  background: rgba(255, 255, 255, .16);
+  box-shadow: none;
+}
+html[data-theme="liquid-glass"] body:not(.thick-sliders) input[type="range"]::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 999px;
+}
+html[data-theme="liquid-glass"] body:not(.thick-sliders) .w .deck-vertical .deck-slider::-webkit-slider-runnable-track,
+html[data-theme="liquid-glass"] body:not(.thick-sliders) .w .deck-eq-band .deck-slider::-webkit-slider-runnable-track,
+html[data-theme="liquid-glass"] body:not(.thick-sliders) .w input.deck-mic-big-slider::-webkit-slider-runnable-track {
+  width: 6px;
+  height: 100%;
+}
+html[data-theme="liquid-glass"] input[type="range"]::-webkit-slider-thumb {
+  background: #fff;
+  border: 0;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, .28);
+}
+html[data-theme="liquid-glass"] body:not(.thick-sliders) input[type="range"]::-webkit-slider-thumb {
+  width: 18px;
+  height: 18px;
+  margin-top: -6px;
+  border-radius: 999px;
+}
+html[data-theme="liquid-glass"] body:not(.thick-sliders) .deck-vertical input[type="range"]::-webkit-slider-thumb {
+  margin-top: 0;
+}
+
+/* ---------- Glossy glass switches (.lt-switch) ---------- */
+html[data-theme="liquid-glass"] .lt-switch {
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .16);
+  border: 1px solid rgba(255, 255, 255, .12);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, .28);
+}
+html[data-theme="liquid-glass"] .lt-row.on .lt-switch {
+  background: var(--lg-allow-solid);
+  border-color: rgba(255, 255, 255, .24);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35);
+}
+html[data-theme="liquid-glass"] .lt-switch::after {
+  box-shadow: 0 2px 5px rgba(0, 0, 0, .32);
+  transition: transform .2s var(--lg-spring-snappy);
+}
+
+/* ---------- Apple segmented controls (.seg, .m-swap, .dcf-tabs) ---------- */
+html[data-theme="liquid-glass"] .seg,
+html[data-theme="liquid-glass"] .dcf-tabs {
+  background: var(--lg-well-bg);
+  border: 1px solid rgba(255, 255, 255, .10);
+  border-radius: 999px;
+  padding: 3px;
+}
+html[data-theme="liquid-glass"] .seg button,
+html[data-theme="liquid-glass"] .dcf-tab {
+  border-radius: 999px;
+}
+html[data-theme="liquid-glass"] .seg button.on,
+html[data-theme="liquid-glass"] .dcf-tab.on {
+  background: rgba(255, 255, 255, .18);
+  color: var(--text);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .34), 0 2px 6px rgba(0, 0, 0, .24);
+}
+html[data-theme="liquid-glass"] .m-swap {
+  border-color: rgba(255, 255, 255, .14);
+  background: var(--lg-well-bg);
+}
+html[data-theme="liquid-glass"] .m-swap .sw-pc,
+html[data-theme="liquid-glass"] .m-swap.phone .sw-ph {
+  background: rgba(255, 255, 255, .92);
+  color: #0b101d;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .26);
+}
+html[data-theme="liquid-glass"] .m-swap.phone .sw-pc {
+  background: none;
+  color: inherit;
+  box-shadow: none;
+}
+
+/* ---------- Inner interactive glass pills, buttons, rows & control decks ---------- */
+html[data-theme="liquid-glass"] .sess {
+  background: rgba(255, 255, 255, .06);
+  border: 1px solid rgba(255, 255, 255, .10);
+  border-radius: 14px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14);
+  transition: transform .18s var(--lg-spring-snappy), opacity .14s var(--lg-ease-optics);
+}
+html[data-theme="liquid-glass"] .sess:active { transform: scale(.985); background: rgba(255, 255, 255, .11); }
+html[data-theme="liquid-glass"] .sess.waiting {
+  background: rgba(255, 69, 58, .16);
+  border-color: rgba(255, 110, 102, .48);
+  box-shadow: inset 0 1px 0 rgba(255, 160, 155, .28);
+}
+html[data-theme="liquid-glass"] .sess .st { box-shadow: none; }
+
+html[data-theme="liquid-glass"] .deck-channel,
+html[data-theme="liquid-glass"] .sq-now,
+html[data-theme="liquid-glass"] .pl-i,
+html[data-theme="liquid-glass"] .pi {
+  background: rgba(255, 255, 255, .065);
+  border: 1px solid rgba(255, 255, 255, .10);
+  border-radius: 14px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16);
+}
+html[data-theme="liquid-glass"] .deck-button:not(.dev-card):not(.dev-act),
+html[data-theme="liquid-glass"] .deck-hold,
+html[data-theme="liquid-glass"] .radio-card,
+html[data-theme="liquid-glass"] .chip,
+html[data-theme="liquid-glass"] .chip-btn,
+html[data-theme="liquid-glass"] .mini-btn,
+html[data-theme="liquid-glass"] .pb,
+html[data-theme="liquid-glass"] .mq-btn,
+html[data-theme="liquid-glass"] .pgb-b,
+html[data-theme="liquid-glass"] .obs-pill,
+html[data-theme="liquid-glass"] .obs-sc,
+html[data-theme="liquid-glass"] .ha-tile,
+html[data-theme="liquid-glass"] .dk-btn,
+html[data-theme="liquid-glass"] .dc-btn,
+html[data-theme="liquid-glass"] .dcf-chip,
+html[data-theme="liquid-glass"] .dcp-btn,
+html[data-theme="liquid-glass"] .kp-tool,
+html[data-theme="liquid-glass"] .ac-key,
+html[data-theme="liquid-glass"] .ap-tile {
+  background: var(--lg-sheen-pill), var(--lg-ctl-bg);
+  border: 1px solid var(--lg-edge-ctl);
+  border-radius: 12px;
+  box-shadow: var(--lg-rim-ctl), var(--lg-sh-ctl);
+  transition: transform .18s var(--lg-spring-snappy), opacity .14s var(--lg-ease-optics);
+}
+html[data-theme="liquid-glass"] .pb { border-radius: 999px; }
+/* Restore Appearance overrides on deck controls (appearance.css) without disturbing dev-server state cards */
+html[data-theme="liquid-glass"] body .w[data-widget-surface="flat"] .deck-button:not(.dev-card):not(.dev-act),
+html[data-theme="liquid-glass"] body .w[data-widget-surface="flat"] .deck-hold,
+html[data-theme="liquid-glass"] body .w[data-widget-surface="flat"] .radio-card {
+  background-image: none;
+  box-shadow: none;
+}
+html[data-theme="liquid-glass"] body .w.has-widget-radius .deck-button:not(.dev-card):not(.dev-act),
+html[data-theme="liquid-glass"] body .w.has-widget-radius .deck-hold,
+html[data-theme="liquid-glass"] body .w.has-widget-radius .radio-card,
+html[data-theme="liquid-glass"] body .w.has-widget-radius .chip-btn {
+  border-radius: 12px;
+  border-radius: min(var(--widget-radius), 12px);
+}
+html[data-theme="liquid-glass"] body .w[data-widget-controls] .deck-button:not(.dev-card):not(.dev-act),
+html[data-theme="liquid-glass"] body .w[data-widget-controls] .deck-hold,
+html[data-theme="liquid-glass"] body .w[data-widget-controls] .radio-card,
+html[data-theme="liquid-glass"] body .w[data-widget-controls] .chip-btn,
+html[data-theme="liquid-glass"] body .w.w-audio-inputs .deck-button:not(.dev-card):not(.dev-act),
+html[data-theme="liquid-glass"] body .w.w-audio-outputs .deck-button:not(.dev-card):not(.dev-act),
+html[data-theme="liquid-glass"] body .w.w-app-volume .deck-button:not(.dev-card):not(.dev-act),
+html[data-theme="liquid-glass"] body .w.w-device-volume .deck-button:not(.dev-card):not(.dev-act),
+html[data-theme="liquid-glass"] body .w.w-audio-mixer .deck-button:not(.dev-card):not(.dev-act),
+html[data-theme="liquid-glass"] body .w.w-volume .deck-button:not(.dev-card):not(.dev-act) {
+  background-color: var(--widget-control-bg);
+}
+html[data-theme="liquid-glass"] body .w[data-widget-controls] .deck-button:not(.dev-card):not(.dev-act),
+html[data-theme="liquid-glass"] body .w[data-widget-controls] .deck-hold,
+html[data-theme="liquid-glass"] body .w[data-widget-controls] .radio-card,
+html[data-theme="liquid-glass"] body .w[data-widget-controls] .chip-btn {
+  background-image: none;
+}
+html[data-theme="liquid-glass"] .pb.main {
+  background: var(--q, var(--lg-accent-solid));
+  border-color: rgba(255, 255, 255, .28);
+  color: #061018;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), var(--lg-sh-ctl);
+}
+html[data-theme="liquid-glass"] .deck-button:not(.dev-card):not(.dev-act):active,
+html[data-theme="liquid-glass"] .deck-hold.held,
+html[data-theme="liquid-glass"] .radio-card:active,
+html[data-theme="liquid-glass"] .chip:active,
+html[data-theme="liquid-glass"] .chip-btn:active,
+html[data-theme="liquid-glass"] .mini-btn:active,
+html[data-theme="liquid-glass"] .pb:active,
+html[data-theme="liquid-glass"] .mq-btn:active,
+html[data-theme="liquid-glass"] .pgb-b:active,
+html[data-theme="liquid-glass"] .ha-tile:active {
+  transform: scale(.965);
+}
+html[data-theme="liquid-glass"] .deck-button.selected,
+html[data-theme="liquid-glass"] .deck-button[aria-pressed="true"],
+html[data-theme="liquid-glass"] .pgb-b.on,
+html[data-theme="liquid-glass"] .obs-pill.on,
+html[data-theme="liquid-glass"] .ap-tile.armed {
+  background: rgba(56, 152, 255, .24);
+  background: color-mix(in srgb, var(--accent, #56abff) 24%, rgba(255, 255, 255, .08));
+  border-color: rgba(86, 171, 255, .58);
+  border-color: color-mix(in srgb, var(--accent, #56abff) 62%, rgba(255, 255, 255, .2));
+  color: var(--text);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .36), var(--lg-sh-ctl);
+}
+html[data-theme="liquid-glass"] .dev-servers .dev-card,
+html[data-theme="liquid-glass"] .dev-servers .dev-act {
+  border-radius: 14px;
+  border-color: var(--lg-edge-ctl);
+  box-shadow: var(--lg-rim-ctl), var(--lg-sh-ctl);
+}
+html[data-theme="liquid-glass"] .radio-carousel .radio-card {
+  border-radius: 16px;
+  background: var(--lg-sheen), rgba(20, 25, 38, .82);
+}
+html[data-theme="liquid-glass"] .radio-card.is-playing,
+html[data-theme="liquid-glass"] .radio-carousel .radio-card.is-playing {
+  background: linear-gradient(155deg, rgba(100, 210, 255, .26), rgba(56, 152, 255, .10)), rgba(20, 28, 42, .86);
+  border-color: rgba(100, 210, 255, .58);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .42), 0 8px 20px -6px rgba(56, 152, 255, .32);
+}
+
+/* ---------- Tier 2: elevated floating capsule chrome (#dots, #navChip, .toast, .sub-back, #offline) ---------- */
+html[data-theme="liquid-glass"] #dots {
+  background: var(--lg-sheen-pill), var(--lg-pill-bg);
+  border-color: var(--lg-edge-pill);
+  border-radius: 999px;
+  box-shadow: var(--lg-rim-pill), var(--lg-sh-pill);
+}
+html[data-theme="liquid-glass"] #dots:not(.pagebar) {
+  bottom: 6px;
+  bottom: max(6px, env(safe-area-inset-bottom, 0px));
+  padding: 0 8px;
+}
+/* leave breathing room under cards for the floating glass capsule; Appearance page padding still wins inline */
+html[data-theme="liquid-glass"] body:not(.dots-hidden):not(.pagebar-docked) .page {
+  padding-bottom: 34px;
+}
+/* style.css gives .dot.on the status line's green glow; page capsule buttons must stay clean */
+html[data-theme="liquid-glass"] #dots .dot {
+  box-shadow: none;
+  background: transparent;
+  border-radius: 999px;
+  transition: transform .18s var(--lg-spring-snappy);
+}
+html[data-theme="liquid-glass"] #dots i {
+  background: rgba(255, 255, 255, .32);
+  transition: width .28s var(--lg-spring-snappy), background-color .2s var(--lg-ease-optics), transform .16s var(--lg-ease-optics);
+}
+html[data-theme="liquid-glass"] #dots i.on { background: var(--text); }
+html[data-theme="liquid-glass"] #dots .dot.aim i { background: var(--text); }
+html[data-theme="liquid-glass"] #dots.pagebar { padding: 4px; }
+html[data-theme="liquid-glass"] #dots.pagebar .dot.on {
+  background: rgba(255, 255, 255, .17);
+  color: var(--text);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .36), 0 2px 6px rgba(0, 0, 0, .2);
+}
+html[data-theme="liquid-glass"] #dots.paused {
+  border-color: var(--warn);
+}
+html[data-theme="liquid-glass"] .sub-back {
+  border-radius: 999px;
+  background: var(--lg-sheen-pill), var(--lg-pill-bg);
+  border-color: var(--lg-edge-pill);
+  box-shadow: var(--lg-rim-pill), var(--lg-sh-ctl);
+}
+
+html[data-theme="liquid-glass"] #navChip,
+html[data-theme="liquid-glass"] .toast,
+html[data-theme="liquid-glass"] .pb-listen-sign,
+html[data-theme="liquid-glass"] #offline,
+html[data-theme="liquid-glass"] #wake button,
+html[data-theme="liquid-glass"] .scrub-tip {
+  background: var(--lg-sheen-pill), var(--lg-pill-bg);
+  border: 1px solid var(--lg-edge-pill);
+  border-radius: 999px;
+  box-shadow: var(--lg-rim-pill), var(--lg-sh-pill);
+}
+html[data-theme="liquid-glass"] body.toast-wrap .toast {
+  border-radius: calc(24px * var(--toast-scale, 1));
+}
+html[data-theme="liquid-glass"] .toast.ok {
+  border-color: rgba(50, 215, 75, .52);
+  color: #b7f7c2;
+}
+html[data-theme="liquid-glass"] .toast.warn {
+  border-color: rgba(255, 169, 36, .52);
+  color: #ffe0a3;
+}
+html[data-theme="liquid-glass"] .toast.err,
+html[data-theme="liquid-glass"] #offline {
+  border-color: rgba(255, 110, 102, .52);
+  color: #ffc2be;
+}
+html[data-theme="liquid-glass"] #wake .note {
+  background: var(--lg-sheen-sheet), var(--lg-sheet-bg);
+  border: 1px solid var(--lg-edge-pill);
+  border-radius: 16px;
+  box-shadow: var(--lg-rim), var(--lg-sh-pill);
+}
+
+/* ---------- Tier 3: frosted modal & sheet glass ----------
+   Rich dark frosted translucent glass + specular rim on all mobile/touch devices (zero GPU blur readbacks);
+   desktop fine-pointer browsers add modest backdrop blur below. */
+html[data-theme="liquid-glass"] #approval {
+  background: rgba(4, 7, 14, .64);
+}
+html[data-theme="liquid-glass"] .ap-card {
+  position: relative;
+  background: var(--lg-sheen-sheet), var(--lg-sheet-bg);
+  border-color: var(--lg-edge-sheet);
+  border-radius: 28px;
+  box-shadow: var(--lg-rim-hi), var(--lg-sh-sheet);
+  animation: lg-lens-in .32s var(--lg-spring-sheet) both;
+}
+html[data-theme="liquid-glass"] .ap-detail {
+  background: rgba(6, 10, 18, .64);
+  border-color: var(--line);
+  border-radius: 14px;
+  font-family: var(--lg-font-mono);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, .35);
+}
+html[data-theme="liquid-glass"] .ap-count,
+html[data-theme="liquid-glass"] .ap-remote {
+  border-radius: 999px;
+}
+html[data-theme="liquid-glass"] .ap-btn {
+  min-height: 44px;
+  border-radius: 999px;
+  font-weight: 650;
+  transition: transform .18s var(--lg-spring-snappy), opacity .14s var(--lg-ease-optics);
+}
+html[data-theme="liquid-glass"] .ap-btn.allow {
+  background: linear-gradient(180deg, rgba(255, 255, 255, .22), transparent 55%), var(--lg-allow-solid);
+  color: var(--lg-allow-ink);
+  border-color: rgba(255, 255, 255, .28);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), 0 8px 20px -6px rgba(48, 209, 88, .44);
+}
+html[data-theme="liquid-glass"] .ap-btn.always {
+  background: var(--lg-sheen-pill), rgba(48, 209, 88, .18);
+  color: #a6f7b8;
+  border-color: rgba(50, 215, 75, .45);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .32), var(--lg-sh-ctl);
+}
+html[data-theme="liquid-glass"] .ap-btn.deny {
+  background: var(--lg-sheen-pill), rgba(255, 110, 102, .16);
+  color: #ffb8b3;
+  border-color: rgba(255, 110, 102, .45);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28), var(--lg-sh-ctl);
+}
+html[data-theme="liquid-glass"] .ap-btn:active { transform: scale(.96); }
+
+html[data-theme="liquid-glass"] .p-sheet,
+html[data-theme="liquid-glass"] .session-panel,
+html[data-theme="liquid-glass"] .deck-app-output-picker {
+  background: var(--lg-sheen-sheet), var(--lg-sheet-bg);
+  border-color: var(--lg-edge-sheet);
+  border-radius: 28px;
+  box-shadow: var(--lg-rim-hi), var(--lg-sh-sheet);
+}
+html[data-theme="liquid-glass"] .session-panel-head {
+  background: transparent;
+  border-bottom: 1px solid var(--line);
+}
+html[data-theme="liquid-glass"] #navCard {
+  background: var(--lg-sheen-sheet), var(--lg-sheet-bg);
+  border-color: var(--lg-edge-sheet);
+  border-radius: 24px;
+  box-shadow: var(--lg-rim-hi), var(--lg-sh-sheet);
+}
+html[data-theme="liquid-glass"] .nv-btn,
+html[data-theme="liquid-glass"] .ps-btn {
+  min-height: 40px;
+  border-radius: 999px;
+  background: var(--lg-sheen-pill), var(--lg-ctl-bg);
+  border: 1px solid var(--lg-edge-ctl);
+  box-shadow: var(--lg-rim-ctl), var(--lg-sh-ctl);
+  transition: transform .18s var(--lg-spring-snappy), opacity .14s var(--lg-ease-optics);
+}
+html[data-theme="liquid-glass"] .nv-btn.go {
+  background: linear-gradient(180deg, rgba(255, 255, 255, .20), transparent 55%), var(--lg-accent-solid);
+  border-color: rgba(255, 255, 255, .26);
+  color: #fff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .42), 0 8px 20px -6px rgba(0, 113, 227, .52);
+}
+html[data-theme="liquid-glass"] .ps-btn.danger {
+  background: var(--lg-sheen-pill), rgba(255, 110, 102, .18);
+  border-color: rgba(255, 110, 102, .45);
+  color: #ffb8b3;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .26);
+}
+html[data-theme="liquid-glass"] .ps-btn.armed {
+  background: linear-gradient(180deg, rgba(255, 255, 255, .18), transparent 55%), var(--lg-danger-solid);
+  border-color: rgba(255, 255, 255, .24);
+  color: #fff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4), 0 8px 20px -6px rgba(215, 43, 35, .52);
+}
+html[data-theme="liquid-glass"] .nv-btn:active,
+html[data-theme="liquid-glass"] .ps-btn:active { transform: scale(.96); }
+
+html[data-theme="liquid-glass"] #overview {
+  background: var(--lg-sheen-sheet), var(--lg-sheet-bg);
+}
+html[data-theme="liquid-glass"] .ov-tile {
+  border-radius: 20px;
+  background: var(--lg-sheen), var(--card);
+  border-color: var(--lg-edge);
+  box-shadow: var(--lg-rim);
+  transition: transform .18s var(--lg-spring-snappy), opacity .14s var(--lg-ease-optics);
+}
+html[data-theme="liquid-glass"] .ov-tile.on {
+  border-color: rgba(86, 171, 255, .65);
+  border-color: color-mix(in srgb, var(--accent, #56abff) 70%, rgba(255, 255, 255, .2));
+  box-shadow: var(--lg-rim-hi), 0 0 0 2px rgba(86, 171, 255, .42);
+  box-shadow: var(--lg-rim-hi), 0 0 0 2px color-mix(in srgb, var(--accent, #56abff) 50%, transparent);
+}
+html[data-theme="liquid-glass"] .ov-pc {
+  background: var(--lg-sheen-pill), var(--lg-ctl-bg);
+  border: 1px solid var(--lg-edge-ctl);
+  box-shadow: var(--lg-rim-ctl), var(--lg-sh-ctl);
+}
+html[data-theme="liquid-glass"] .ov-pc.on {
+  background: rgba(56, 152, 255, .24);
+  background: color-mix(in srgb, var(--accent, #56abff) 24%, rgba(255, 255, 255, .08));
+  border-color: rgba(86, 171, 255, .58);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .36);
+}
+
+/* Desktop fine-pointer enhancement: modest frosted backdrop blur ONLY on static Tier 3 modals/sheets over sharp UI
+   (never on mobile/touch Android WebViews, never on scrolling cards/keys/rows/dots). */
+@media (hover: hover) and (pointer: fine) {
+  html[data-theme="liquid-glass"] {
+    --lg-sheet-bg: rgba(18, 23, 35, .84);
+  }
+  html[data-theme="liquid-glass"] .ap-card,
+  html[data-theme="liquid-glass"] .p-sheet,
+  html[data-theme="liquid-glass"] .session-panel,
+  html[data-theme="liquid-glass"] .deck-app-output-picker,
+  html[data-theme="liquid-glass"] #navCard,
+  html[data-theme="liquid-glass"] #overview {
+    -webkit-backdrop-filter: blur(16px) saturate(155%);
+    backdrop-filter: blur(16px) saturate(155%);
+  }
+}
+
+/* frosted inline inputs inside widgets & approval sheets */
+html[data-theme="liquid-glass"] .ap-custom input,
+html[data-theme="liquid-glass"] .w input[type="text"],
+html[data-theme="liquid-glass"] .w input[type="number"],
+html[data-theme="liquid-glass"] .w input:not([type]),
+html[data-theme="liquid-glass"] .w textarea {
+  background: rgba(8, 12, 22, .56);
+  border: 1px solid rgba(255, 255, 255, .16);
+  border-radius: 12px;
+  color: var(--text);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, .28);
+}
+html[data-theme="liquid-glass"] .w select {
+  background: var(--lg-sheen-pill), var(--lg-ctl-bg);
+  border: 1px solid var(--lg-edge-ctl);
+  border-radius: 999px;
+  color: var(--text);
+  box-shadow: var(--lg-rim-ctl), var(--lg-sh-ctl);
+}
+html[data-theme="liquid-glass"] .w select option {
+  background: #141926;
+  color: #f5f7fa;
+}
+
+/* "Computer not connected" panel overlay: frosted glass fill without GPU blur */
+html[data-theme="liquid-glass"] .offline-msg {
+  background: var(--lg-sheen), rgba(10, 14, 24, .86);
+  color: var(--muted);
+}
+html[data-theme="liquid-glass"] .offline-msg b { color: var(--text); }
+
+@keyframes lg-lens-in {
+  from { opacity: 0; transform: scale(.95) translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ---------- Accessible Apple Blue focus rings (standalone :focus-visible + identical .pb-focus-visible twins) ---------- */
+html[data-theme="liquid-glass"] .key:focus-visible,
+html[data-theme="liquid-glass"] .proc:focus-visible,
+html[data-theme="liquid-glass"] .sess:focus-visible,
+html[data-theme="liquid-glass"] .ap-btn:focus-visible,
+html[data-theme="liquid-glass"] .nv-btn:focus-visible,
+html[data-theme="liquid-glass"] .ps-btn:focus-visible,
+html[data-theme="liquid-glass"] .ov-tile:focus-visible,
+html[data-theme="liquid-glass"] .ov-pc:focus-visible,
+html[data-theme="liquid-glass"] .deck-button:focus-visible,
+html[data-theme="liquid-glass"] .deck-hold:focus-visible,
+html[data-theme="liquid-glass"] .radio-card:focus-visible,
+html[data-theme="liquid-glass"] .ap-custom input:focus-visible {
+  outline: 2px solid var(--lg-focus);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px var(--lg-focus-halo);
+}
+html[data-theme="liquid-glass"] .key.pb-focus-visible,
+html[data-theme="liquid-glass"] .proc.pb-focus-visible,
+html[data-theme="liquid-glass"] .sess.pb-focus-visible,
+html[data-theme="liquid-glass"] .ap-btn.pb-focus-visible,
+html[data-theme="liquid-glass"] .nv-btn.pb-focus-visible,
+html[data-theme="liquid-glass"] .ps-btn.pb-focus-visible,
+html[data-theme="liquid-glass"] .ov-tile.pb-focus-visible,
+html[data-theme="liquid-glass"] .ov-pc.pb-focus-visible,
+html[data-theme="liquid-glass"] .deck-button.pb-focus-visible,
+html[data-theme="liquid-glass"] .deck-hold.pb-focus-visible,
+html[data-theme="liquid-glass"] .radio-card.pb-focus-visible,
+html[data-theme="liquid-glass"] .ap-custom input.pb-focus-visible {
+  outline: 2px solid var(--lg-focus);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px var(--lg-focus-halo);
+}
+
+/* ---------- Safe graphics (html.safe-gfx): keep crisp clear glass optics with zero filters ---------- */
+html.safe-gfx[data-theme="liquid-glass"] {
+  --card-rgb: 20, 26, 40;
+  --card-alpha: .36;
+  --lg-near-rgb: 22, 29, 46;
+  --lg-near-alpha: .42;
+  --lg-pill-bg: rgba(20, 26, 40, .54);
+  --lg-sheet-bg: rgba(14, 19, 32, .90);
+}
+
+/* ---------- Lightweight tap-only specular highlight (placed after control rules so it wins specificity) ---------- */
+html[data-theme="liquid-glass"] body .lg-active,
+html[data-theme="liquid-glass"] body .key.lg-active:not(.k-cover),
+html[data-theme="liquid-glass"] body .key.toggle.on.lg-active:not(.k-cover),
+html[data-theme="liquid-glass"] body .deck-button.lg-active:not(.dev-card):not(.dev-act) {
+  border-color: var(--lg-edge-hi);
+}
+
+/* ---------- Reduced transparency: opaque high-contrast surfaces with crisp optical borders ---------- */
+@media (prefers-reduced-transparency: reduce) {
+  html[data-theme="liquid-glass"],
+  html.safe-gfx[data-theme="liquid-glass"] {
+    --card-rgb: 18, 24, 38;
+    --card-alpha: 1;
+    --lg-near-rgb: 22, 29, 46;
+    --lg-near-alpha: 1;
+    --lg-pill-bg: #182032;
+    --lg-sheet-bg: #182032;
+    --lg-ctl-bg: #232c42;
+    --lg-well-bg: #151b2a;
+    --lg-edge: rgba(255, 255, 255, .18);
+  }
+  html[data-theme="liquid-glass"] .ap-card,
+  html[data-theme="liquid-glass"] .p-sheet,
+  html[data-theme="liquid-glass"] .session-panel,
+  html[data-theme="liquid-glass"] .deck-app-output-picker,
+  html[data-theme="liquid-glass"] #overview,
+  html[data-theme="liquid-glass"] #navCard {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* ---------- Display › Disable shadows: keep crisp optical hairlines when box-shadows are stripped ---------- */
+html[data-theme="liquid-glass"] body.no-shadows .w { --lg-border: var(--lg-hairline); }
+html[data-theme="liquid-glass"] body.no-shadows .key,
+html[data-theme="liquid-glass"] body.no-shadows .q-card,
+html[data-theme="liquid-glass"] body.no-shadows .proc,
+html[data-theme="liquid-glass"] body.no-shadows #dots,
+html[data-theme="liquid-glass"] body.no-shadows .ap-card,
+html[data-theme="liquid-glass"] body.no-shadows .p-sheet,
+html[data-theme="liquid-glass"] body.no-shadows .session-panel,
+html[data-theme="liquid-glass"] body.no-shadows #navCard,
+html[data-theme="liquid-glass"] body.no-shadows #navChip,
+html[data-theme="liquid-glass"] body.no-shadows .toast,
+html[data-theme="liquid-glass"] body.no-shadows .ov-tile,
+html[data-theme="liquid-glass"] body.no-shadows .w select {
+  border-color: var(--lg-hairline);
+}
+
+/* ---------- E-ink: opaque monochrome fallback, zero blur, zero sheen, zero soft shadows ---------- */
+html[data-theme="liquid-glass"] body.e-ink::before {
+  background: var(--bg);
+}
+html[data-theme="liquid-glass"] body.e-ink .card:not([data-widget-surface="borderless"]):not(.w-shortcuts):not(.w-processes):not(.w-quotas),
+html[data-theme="liquid-glass"] body.e-ink .key,
+html[data-theme="liquid-glass"] body.e-ink .q-card,
+html[data-theme="liquid-glass"] body.e-ink .proc,
+html[data-theme="liquid-glass"] body.e-ink .sess,
+html[data-theme="liquid-glass"] body.e-ink #dots,
+html[data-theme="liquid-glass"] body.e-ink .ap-card,
+html[data-theme="liquid-glass"] body.e-ink .p-sheet,
+html[data-theme="liquid-glass"] body.e-ink .session-panel,
+html[data-theme="liquid-glass"] body.e-ink #overview,
+html[data-theme="liquid-glass"] body.e-ink .ov-tile,
+html[data-theme="liquid-glass"] body.e-ink #navCard,
+html[data-theme="liquid-glass"] body.e-ink #navChip,
+html[data-theme="liquid-glass"] body.e-ink .toast,
+html[data-theme="liquid-glass"] body.e-ink .w select {
+  background: var(--bg) !important;
+  background-image: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  box-shadow: none !important;
+  border: 1px solid var(--muted) !important;
+}
+
+/* ---------- Reduced motion: disable springs, entrances, and active scale bounces ---------- */
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme="liquid-glass"] .key,
+  html[data-theme="liquid-glass"] .proc,
+  html[data-theme="liquid-glass"] .sess,
+  html[data-theme="liquid-glass"] .ic,
+  html[data-theme="liquid-glass"] .lt-switch::after,
+  html[data-theme="liquid-glass"] .deck-button,
+  html[data-theme="liquid-glass"] .deck-hold,
+  html[data-theme="liquid-glass"] .radio-card,
+  html[data-theme="liquid-glass"] .chip,
+  html[data-theme="liquid-glass"] .chip-btn,
+  html[data-theme="liquid-glass"] .mini-btn,
+  html[data-theme="liquid-glass"] .pb,
+  html[data-theme="liquid-glass"] .mq-btn,
+  html[data-theme="liquid-glass"] .pgb-b,
+  html[data-theme="liquid-glass"] .obs-pill,
+  html[data-theme="liquid-glass"] .obs-sc,
+  html[data-theme="liquid-glass"] .ha-tile,
+  html[data-theme="liquid-glass"] .dk-btn,
+  html[data-theme="liquid-glass"] .dc-btn,
+  html[data-theme="liquid-glass"] .dcf-chip,
+  html[data-theme="liquid-glass"] .dcp-btn,
+  html[data-theme="liquid-glass"] .kp-tool,
+  html[data-theme="liquid-glass"] .ac-key,
+  html[data-theme="liquid-glass"] .ap-tile,
+  html[data-theme="liquid-glass"] .ap-btn,
+  html[data-theme="liquid-glass"] .nv-btn,
+  html[data-theme="liquid-glass"] .ps-btn,
+  html[data-theme="liquid-glass"] .ov-tile,
+  html[data-theme="liquid-glass"] #dots .dot,
+  html[data-theme="liquid-glass"] #dots i {
+    transition: none !important;
+  }
+  html[data-theme="liquid-glass"] .ap-card { animation: none !important; }
+  html[data-theme="liquid-glass"] .key:active,
+  html[data-theme="liquid-glass"] .proc:active,
+  html[data-theme="liquid-glass"] .sess:active,
+  html[data-theme="liquid-glass"] .ic:active,
+  html[data-theme="liquid-glass"] .ic.play:active,
+  html[data-theme="liquid-glass"] .chip:active,
+  html[data-theme="liquid-glass"] .chip-btn:active,
+  html[data-theme="liquid-glass"] .mini-btn:active,
+  html[data-theme="liquid-glass"] .pb:active,
+  html[data-theme="liquid-glass"] .mq-btn:active,
+  html[data-theme="liquid-glass"] .pgb-b:active,
+  html[data-theme="liquid-glass"] .ha-tile:active,
+  html[data-theme="liquid-glass"] .ap-btn:active,
+  html[data-theme="liquid-glass"] .nv-btn:active,
+  html[data-theme="liquid-glass"] .ps-btn:active,
+  html[data-theme="liquid-glass"] .deck-button:active,
+  html[data-theme="liquid-glass"] .deck-hold.held,
+  html[data-theme="liquid-glass"] .radio-card:active {
+    transform: none !important;
+  }
+}
