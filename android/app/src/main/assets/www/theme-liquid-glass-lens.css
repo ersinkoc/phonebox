@@ -6,3 +6,5 @@ html[data-theme="liquid-glass"]:not(.safe-gfx) body:not(.e-ink):not(.no-shadows)
   border-color: transparent;
   box-shadow: none;
 }
+/* pixel shift moves the cards (body.shifted-grid in style.css), so their glass goes along */
+body.shifted-grid .lg-lens { transform: translate(var(--shift-x, 0px), var(--shift-y, 0px)); transition: transform 2s ease; }

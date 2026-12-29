@@ -12,6 +12,7 @@ const RIM = 22;          // CSS px of the edge that bends the picture
 const BEND = 40;         // how far in from the very edge the picture there comes from, CSS px
 const DISPERSION = 0.09; // blue bends more than red
 const MAX_LIGHT = 0.095; // the brightest the middle may be (relative luminance), so --dim stays at 4.5:1
+const TINT = [8, 11, 22]; // the colour of the glass
 const BLUR_STEP = 6;     // the frosted copy has one pixel for this many CSS px
 const BUDGET_MS = 9;     // work per turn before the panel gets a break
 const CARDS = '.w.card:not([data-widget-surface="flat"]):not([data-widget-surface="borderless"])'
@@ -20,6 +21,7 @@ const CARDS = '.w.card:not([data-widget-surface="flat"]):not([data-widget-surfac
 
 let pager = null, back = null, backKey = '', timer = 0, run = 0, movedAt = 0;
 let pageWatch = null, sizeWatch = null, rootWatch = null, wallWatched = null;
+let sized = new WeakSet(); // the cards sizeWatch follows
 const drawn = new Map(); // page -> what its canvas was drawn from
 
 const canvasOf = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
@@ -27,6 +29,9 @@ const canvasOf = (w, h) => { const c = document.createElement('canvas'); c.width
 const penOf = (c) => c.getContext('2d', { willReadFrequently: true });
 const lin = new Float32Array(256);
 for (let i = 0; i < 256; i++) { const v = i / 255; lin[i] = v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }
+
+const clearQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-transparency: reduce)') : null;
+const lightOf = (r, g, b) => 0.2126 * lin[r] + 0.7152 * lin[g] + 0.0722 * lin[b];
 
 // A phone with little memory or few cores gets one pixel per CSS px: the picture is soft there, the light on the rim not.
 function scaleFor() {
@@ -38,7 +43,7 @@ function usable() {
   const b = document.body.classList;
   return !document.documentElement.classList.contains('safe-gfx') && !b.contains('e-ink') && !b.contains('album-tint-on')
     && !b.contains('card-edit') && !b.contains('no-shadows')
-    && !(window.matchMedia && window.matchMedia('(prefers-reduced-transparency: reduce)').matches);
+    && !(clearQuery && clearQuery.matches);
 }
 
 // ---------- what is behind the glass ----------
@@ -138,15 +143,19 @@ async function backdrop(mine) {
 function tintFor(b, x, y, w, h) {
   const { soft } = b, kx = soft.width / b.w, ky = soft.height / b.h, d = soft.data;
   const x1 = Math.min(soft.width, Math.ceil((x + w) * kx)), y1 = Math.min(soft.height, Math.ceil((y + h) * ky));
-  let top = 0;
+  let top = -1, spot = 0;
   for (let j = Math.max(0, Math.floor(y * ky)); j < y1; j++) {
     for (let i = Math.max(0, Math.floor(x * kx)); i < x1; i++) {
       const p = (j * soft.width + i) * 4;
-      top = Math.max(top, 0.2126 * lin[d[p]] + 0.7152 * lin[d[p + 1]] + 0.0722 * lin[d[p + 2]]);
+      const light = lightOf(d[p], d[p + 1], d[p + 2]);
+      if (light > top) { top = light; spot = p; }
     }
   }
-  // luminance falls with about the 2.2nd power of the pixel's value
-  return Math.min(0.82, Math.max(0.05, 1 - Math.pow(MAX_LIGHT / Math.max(top, 0.001), 1 / 2.2)));
+  // tried on that spot, as the tint is a colour of its own and not black
+  for (let t = 0.05; t < 0.9; t += 0.01) {
+    if (lightOf(...TINT.map((v, i) => Math.ceil(d[spot + i] * (1 - t) + v * t))) <= MAX_LIGHT) return t;
+  }
+  return 0.9;
 }
 
 const round = (g, x, y, w, h, r) => {
@@ -157,18 +166,23 @@ const round = (g, x, y, w, h, r) => {
 
 /** Draws one card's glass, shadow and rim. Exported for the test. */
 export async function drawCard(g, b, card, turn) {
-  const { x, y, w, h, r } = card, k = b.k, tint = tintFor(b, x, y, w, h);
+  // ox, oy: where the page starts on the screen, as the picture behind it is the screen's (a docked page bar moves the pages)
+  const { x, y, w, h, r, ox = 0, oy = 0, shadow = true, fill = 1 } = card, k = b.k, tint = tintFor(b, x + ox, y + oy, w, h);
   // the shadow it casts, the frosted middle and its tint
   g.setTransform(k, 0, 0, k, 0, 0);
   g.save();
-  g.shadowColor = 'rgba(0, 0, 0, .42)'; g.shadowBlur = 16 * k; g.shadowOffsetY = 5 * k;
+  if (shadow) { g.shadowColor = 'rgba(0, 0, 0, .42)'; g.shadowBlur = 16 * k; g.shadowOffsetY = 5 * k; }
   g.fillStyle = '#0a0e1a'; round(g, x + 0.5, y + 0.5, w - 1, h - 1, r); g.fill();
   g.restore();
+  if (fill < 1) { // seen through: nothing of the shadow's own shape may stay under the glass
+    g.save(); g.globalCompositeOperation = 'destination-out'; round(g, x, y, w, h, r); g.fill(); g.restore();
+  }
   g.save();
   round(g, x, y, w, h, r); g.clip();
+  g.globalAlpha = fill;
   g.imageSmoothingQuality = 'high';
-  g.drawImage(b.small, 0, 0, b.w, b.h);
-  g.fillStyle = `rgba(8, 11, 22, ${tint})`; g.fillRect(x, y, w, h);
+  g.drawImage(b.small, -ox, -oy, b.w, b.h);
+  g.fillStyle = `rgba(${TINT.join()}, ${tint})`; g.fillRect(x, y, w, h);
   g.restore();
 
   // the rim: every pixel shows the picture from further in, the more the closer it is to the edge
@@ -199,7 +213,7 @@ export async function drawCard(g, b, card, turn) {
       if (cy < 0) ny = -ny;
       const t = Math.max(0, depth) / rim, curve = 1 - t;
       const push = bend * curve * curve * curve;
-      const px = x + hx + cx, py = y + hy + cy;
+      const px = x + ox + hx + cx, py = y + oy + hy + cy;
       const red = at(px - nx * push * (1 - DISPERSION), py - ny * push * (1 - DISPERSION), 0);
       const mid = at(px - nx * push, py - ny * push, 1);
       const blu = at(px - nx * push * (1 + DISPERSION), py - ny * push * (1 + DISPERSION), 2);
@@ -209,9 +223,9 @@ export async function drawCard(g, b, card, turn) {
       const glow = curve * curve * curve * curve * curve;
       const light = line * (0.20 + 0.72 * (facing > 0 ? facing * facing : 0.62 * facing * facing)) + glow * 0.10 * Math.abs(facing);
       const add = 255 * light, p = (j * pw + i) * 4;
-      o[p] = red * keep + 8 * tint + add;
-      o[p + 1] = mid * keep + 11 * tint + add;
-      o[p + 2] = blu * keep + 22 * tint + add;
+      o[p] = red * keep + TINT[0] * tint + add;
+      o[p + 1] = mid * keep + TINT[1] * tint + add;
+      o[p + 2] = blu * keep + TINT[2] * tint + add;
       const fade = t < 0.55 ? 1 : 1 - (t - 0.55) / 0.45;
       o[p + 3] = 255 * fade * Math.min(1, Math.max(0, depth * k + 0.5));
     }
@@ -227,12 +241,16 @@ export async function drawCard(g, b, card, turn) {
 // ---------- the pages ----------
 
 function cardsOf(page) {
-  const o = page.getBoundingClientRect(), out = [];
+  // pixel shift moves the grid, and the canvas with it (theme-liquid-glass-lens.css): the places without it
+  const grid = page.querySelector(':scope > .grid'), moved = grid ? getComputedStyle(grid).transform : 'none';
+  const by = moved === 'none' ? { e: 0, f: 0 } : new DOMMatrix(moved);
+  const o = page.getBoundingClientRect(), out = [], ox = pager.offsetLeft, oy = pager.offsetTop;
   for (const el of page.querySelectorAll(CARDS)) {
     const b = el.getBoundingClientRect();
     if (b.width < 24 || b.height < 24) continue;
-    const r = Math.min(parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0, b.width / 2, b.height / 2);
-    out.push({ el, x: b.left - o.left, y: b.top - o.top, w: b.width, h: b.height, r: Math.max(1, r) });
+    const s = getComputedStyle(el), fill = parseFloat(s.getPropertyValue('--tile-fill'));
+    const r = Math.min(parseFloat(s.borderTopLeftRadius) || 0, b.width / 2, b.height / 2);
+    out.push({ el, x: b.left - o.left - by.e, y: b.top - o.top - by.f, w: b.width, h: b.height, r: Math.max(1, r), ox, oy, shadow: el.dataset.widgetShadow !== 'false', fill: Number.isFinite(fill) ? Math.min(1, Math.max(0, fill)) : 1 });
   }
   return out;
 }
@@ -261,7 +279,7 @@ async function draw() {
   if (!b) { for (const p of [...drawn.keys()]) clear(p); return; }
   for (const page of near()) {
     const cards = cardsOf(page);
-    const key = b.key + cards.map((c) => [c.x, c.y, c.w, c.h, c.r].map((v) => Math.round(v * 2)).join()).join(';');
+    const key = b.key + cards.map((c) => [c.x, c.y, c.w, c.h, c.r, c.ox, c.oy, +c.shadow, c.fill * 100].map((v) => Math.round(v * 2)).join()).join(';');
     if (drawn.get(page) === key) continue;
     const next = canvasOf(Math.round(b.w * b.k), Math.round(b.h * b.k)), g = next.getContext('2d');
     if (!g) return;
@@ -282,8 +300,8 @@ async function draw() {
   }
 }
 
-/** Draws what changed once nothing has moved for a moment. */
-function plan() {
+/** Draws what changed once nothing has moved for a moment. main.js calls it when it moves or adds cards. */
+export function plan() {
   if (!pager) return;
   clearTimeout(timer);
   timer = setTimeout(() => {
@@ -304,11 +322,12 @@ function watch() {
   const wall = document.getElementById('wallpaper');
   if (wall && wall !== wallWatched) rootWatch.observe(wall, { attributes: true, attributeFilter: ['style'] }); // its picture, dim, blur or crop
   wallWatched = wall;
+  // once each: observing a card again reports it again, and that would plan the next look
+  if (sizeWatch) for (const el of pager.querySelectorAll('.w')) if (!sized.has(el)) { sized.add(el); sizeWatch.observe(el); }
   for (const page of pager.children) {
     if (page.lgWatched) continue;
     page.lgWatched = true;
     pageWatch.observe(page, { attributes: true, attributeFilter: ['class'] });
-    if (sizeWatch) for (const el of page.querySelectorAll('.w')) sizeWatch.observe(el);
   }
 }
 
@@ -328,6 +347,7 @@ export function setLiquidGlassLens(on) {
     rootWatch.observe(document.body, { attributes: true, attributeFilter: ['class'], childList: true });
     pager.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', plan);
+    if (clearQuery && clearQuery.addEventListener) clearQuery.addEventListener('change', plan);
     plan();
     return;
   }
@@ -335,8 +355,10 @@ export function setLiquidGlassLens(on) {
   run++;
   pager.removeEventListener('scroll', onScroll);
   window.removeEventListener('resize', plan);
+  if (clearQuery && clearQuery.removeEventListener) clearQuery.removeEventListener('change', plan);
   pageWatch.disconnect(); rootWatch.disconnect();
   if (sizeWatch) sizeWatch.disconnect();
+  sized = new WeakSet();
   for (const p of [...drawn.keys()]) clear(p);
   for (const p of pager.children) p.lgWatched = false;
   pager = back = pageWatch = sizeWatch = rootWatch = null;

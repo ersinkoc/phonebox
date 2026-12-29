@@ -180,4 +180,89 @@ test('the glass follows another dim, and is there again when the wallpaper goes'
   await page.evaluate(() => { document.getElementById('wallpaper').remove(); document.body.classList.remove('has-wallpaper'); });
   await expect(page.locator('#lgScene')).toHaveCount(1);
   await lit(page);
+
+/** Draws one card over a plain backdrop and reads its middle and the space below it. */
+const plainCard = (page, colour, more = {}) => page.evaluate(async ([colour, more]) => {
+  const { drawCard } = await import('/panel/liquid-glass-lens.js');
+  const c = document.createElement('canvas'); c.width = 400; c.height = 300;
+  const g = c.getContext('2d'), small = document.createElement('canvas'); small.width = 400; small.height = 300;
+  const s = small.getContext('2d');
+  colour.forEach((v, i) => { s.fillStyle = `rgb(${v.join()})`; s.fillRect(i * 400 / colour.length, 0, 400 / colour.length, 300); });
+  const d = s.getImageData(0, 0, 400, 300);
+  await drawCard(g, { w: 400, h: 300, k: 1, small, soft: d, sharp: d }, { x: 40, y: 40, w: 120, h: 120, r: 18, ...more }, async () => true);
+  return { middle: [...g.getImageData(100, 100, 1, 1).data], below: g.getImageData(100, 166, 1, 1).data[3] };
+}, [colour, more]);
+
+test('a white picture is darkened enough for small text', async ({ page }) => {
+  await show(page);
+  const { middle } = await plainCard(page, [[255, 255, 255]]);
+  const lin = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+  const lum = ([r, g, b]) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+  const dim = await page.evaluate(() => { const i = document.createElement('i'); i.style.color = 'var(--dim)'; document.body.append(i); return getComputedStyle(i).color.match(/[\d.]+/g).map(Number); });
+  expect((lum(dim) + 0.05) / (lum(middle) + 0.05)).toBeGreaterThanOrEqual(4.5);
+});
+
+test('shadow off, a lower fill and pages that start further right are drawn that way', async ({ page }) => {
+  await show(page);
+  const red = [[120, 0, 0]];
+  expect((await plainCard(page, red)).below).toBeGreaterThan(20);
+  expect((await plainCard(page, red, { shadow: false })).below).toBe(0);
+  expect((await plainCard(page, red)).middle[3]).toBe(255);
+  expect((await plainCard(page, red, { fill: 0 })).middle[3]).toBe(0);
+  const sides = [[120, 0, 0], [0, 0, 120]];
+  const at = async (ox) => { const [r, , b] = (await plainCard(page, sides, { ox })).middle; return r > b ? 'left' : 'right'; };
+  expect([await at(0), await at(200)]).toEqual(['left', 'right']);
+});
+
+test('Appearance and a docked page bar reach the lens', async ({ page }) => {
+  await show(page, { pageBar: 'bar', pageBarSide: 'left' }, CARDS.map((w, i) => (i ? w : { ...w, appearance: { useGlobalFill: false, widgetFill: 0 } })));
+  await lit(page);
+  const [clear, full] = await page.locator('.lg-lens').first().evaluate((c) => {
+    const o = c.closest('.page').getBoundingClientRect(), k = c.width / innerWidth;
+    return ['.w-stat', '.w-gauge'].map((s) => { const b = c.closest('.page').querySelector(s).getBoundingClientRect(); return c.getContext('2d').getImageData((b.left - o.left + b.width / 2) * k, (b.top - o.top + b.height / 2) * k, 1, 1).data[3]; });
+  });
+  expect([clear, full]).toEqual([0, 255]);
+});
+
+test('a card that changes places without changing size takes its glass along', async ({ page }) => {
+  await show(page);
+  await lit(page);
+  const picture = () => page.locator('.lg-lens').first().evaluate((c) => c.toDataURL());
+  const before = await picture();
+  await page.evaluate(async () => {
+    document.querySelector('.w-stat').style.gridArea = '1 / 9 / span 3 / span 4';
+    (await import('/panel/liquid-glass-lens.js')).plan();
+  });
+  await expect.poll(picture).not.toBe(before);
+  // the panel puts the cards back where they belong, as it does for a mirrored page or an added card
+  await page.evaluate(async () => (await import('/panel/main.js')).reflowPage(0));
+  await expect.poll(picture).toBe(before);
+});
+
+test('a pixel shift moves the glass with the cards and draws nothing again', async ({ page }) => {
+  await show(page, { pixelShift: true, pixelShiftDistance: 8 });
+  await lit(page);
+  await page.waitForTimeout(2300); // the first step is over
+  await page.evaluate(() => { document.querySelector('.lg-lens').kept = true; });
+  const places = () => page.evaluate(() => ['.grid', '.lg-lens'].map((s) => { const m = new DOMMatrix(getComputedStyle(document.querySelector('#pager > .page > ' + s)).transform); return [m.e, m.f]; }));
+  const [was] = await places();
+  await page.evaluate(() => { const now = Date.now.bind(Date); Date.now = () => now() + 120000; }); // the next step
+  await expect.poll(async () => JSON.stringify((await places())[0])).not.toBe(JSON.stringify(was));
+  const [grid, lens] = await places();
+  expect(Math.hypot(grid[0] - lens[0], grid[1] - lens[1])).toBeLessThan(0.5);
+  await page.waitForTimeout(2600);
+  expect(await page.evaluate(() => document.querySelector('.lg-lens').kept)).toBe(true);
+});
+
+test('less transparency asked for by the device takes the lens away at once', async ({ page }) => {
+  await page.addInitScript(() => {
+    const real = window.matchMedia.bind(window), heard = [];
+    const query = { matches: false, media: '', addEventListener: (_, f) => heard.push(f), removeEventListener() {}, addListener() {}, removeListener() {} };
+    window.matchMedia = (q) => (q.includes('reduced-transparency') ? query : real(q));
+    window.lessTransparency = () => { query.matches = true; heard.forEach((f) => f({ matches: true })); };
+  });
+  await show(page);
+  await lit(page);
+  await page.evaluate(() => window.lessTransparency());
+  await expect(page.locator('.lg-lens')).toHaveCount(0);
 });
