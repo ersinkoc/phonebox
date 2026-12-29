@@ -4,7 +4,7 @@
 // With a wallpaper, with album art colours behind the pages, with safe graphics or on e-ink it is not drawn.
 // Chromium 80 like the rest of the panel.
 
-const MAX_LIGHT = 0.058; // the brightest a fold gets (relative luminance): text stays readable on it, and on the clear cards over it
+const MAX_LIGHT = 0.04; // the brightest a fold gets (relative luminance): text stays readable on it, and on the clear cards over it
 
 const linear = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
 
