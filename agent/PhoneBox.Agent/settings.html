@@ -8910,9 +8910,10 @@ function ruleSentence(r) {
     shortcut: () => sn('then.shortcut', { name: shortcut ? plain(shortcut.label) || shortcut.id : '…' }),
     night: () => sn(r.screenOff === true && !r.phones?.length ? 'then.nightOff' : 'then.night'),
   }[r.then]?.() || '…';
-  const out = [!group && !r.not && r.when === 'always' ? sn('ruleAlways', { then }) : sn('rule', { when, then })];
+  const out = [!group && !r.not && r.when === 'always' ? sn('ruleAlways', { then: forSec ? `(${t('s.r.afterSec', { n: forSec })}) ${then}` : then }) : sn('rule', { when, then })];
   if (r.then === 'night' || (r.then !== 'notify' && r.whileActive !== false && !ruleUses(r, 'session-ended'))) out.push(sn('undo.' + r.then));
-  if (ruleHold(r)) out.push(sn('hold', { n: ruleHold(r) }));
+  // the agent keeps every rule but a time window for at least 4 s after its condition ends (RuleEngine.ReleaseMs)
+  if (ruleHold(r)) out.push(sn('hold', { n: r.when === 'time' || hasDiscordEvent(r) ? ruleHold(r) : Math.max(4, ruleHold(r)) }));
   const days = (r.days || '').split(',').filter(Boolean);
   if (days.length) {
     const fmt = new Intl.DateTimeFormat(window.PhoneBoxI18n?.getLocale?.() || undefined, { weekday: 'short' });
