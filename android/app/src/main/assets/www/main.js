@@ -3795,6 +3795,39 @@ function takeInLater() {
   }, 1500);
 }
 
+// A card with a new place in a new layout glides there from its old one, so a change made on the computer, or a card
+// resized here, can be followed with the eye. Only on the page on screen, and only the cards that moved.
+const GLIDE = { duration: 420, easing: 'cubic-bezier(.16, 1, .3, 1)' };
+let glideScreen = '';
+const placeOf = (box) => [box.offsetLeft, box.offsetTop, box.offsetWidth, box.offsetHeight]; // in the grid, whatever the page's scroll
+const cardsOn = (i) => (grids[i] ? [...grids[i].children].filter((box) => box.dataset.wid) : []);
+
+/** Where the cards are before a new layout; null when they should not glide: after a rotation or another screen size,
+ *  with less motion asked for, on e-ink, and over the glass of a page, whose picture stands still. */
+function cardPlaces() {
+  const screen = `${window.innerWidth}x${window.innerHeight}`, same = screen === glideScreen;
+  glideScreen = screen;
+  if (!same || document.hidden || scrollBehavior() === 'auto' || pager.querySelector('.lg-lens')) return null;
+  return { page: pages[curPage]?.id, at: new Map(cardsOn(curPage).map((box) => [box.dataset.wid, placeOf(box)])) };
+}
+
+function glideCards(before) {
+  if (!before || pages[curPage]?.id !== before.page) return;
+  // all places first, then the animations: reading in between would lay the page out again for every card
+  const moves = cardsOn(curPage).map((box) => [box, before.at.get(box.dataset.wid), placeOf(box)]);
+  const glides = [];
+  for (const [box, from, to] of moves) {
+    if (!from || !to[2] || !to[3] || from.every((v, i) => v === to[i])) continue;
+    const [x, y, w, h] = from;
+    glides.push(box.animate([
+      { transformOrigin: '0 0', transform: `translate(${x - to[0]}px, ${y - to[1]}px) scale(${w / to[2]}, ${h / to[3]})` },
+      { transformOrigin: '0 0', transform: 'none' }], GLIDE));
+  }
+  // the first frame of a new layout takes a slow phone 150 ms, most of the way: the cards wait at their old places for it
+  for (const g of glides) g.pause();
+  if (glides.length) requestAnimationFrame(() => requestAnimationFrame(() => { for (const g of glides) if (g.playState === 'paused') g.play(); }));
+}
+
 export function buildLayout() {
   const theme = applyTheme();
   const enabled = (cfg.pages || []).filter((p) => p.enabled !== false && Array.isArray(p.widgets));
@@ -3816,9 +3849,10 @@ export function buildLayout() {
   const sameFrame = !!layoutKey && frame === frameKey;
   layoutKey = key;
   frameKey = frame;
+  const before = cardPlaces();
   if (sameFrame && !cardEditActive()) {
     try {
-      if (updateWidgets(next, viewport, designed, theme)) return;
+      if (updateWidgets(next, viewport, designed, theme)) { glideCards(before); return; }
     } catch (e) { console.warn('layout', e); } // half done: everything is built again below
   }
   paintedTheme = paintOf(theme);
@@ -3907,6 +3941,7 @@ export function buildLayout() {
   takeInLater();
   requestAnimationFrame(() => setActive(true));
   cardEditRebuilt();
+  glideCards(before);
 }
 
 export function activeSet() {
