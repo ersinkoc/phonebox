@@ -5272,7 +5272,7 @@ function swipeTurnsPage(el) {
 
 /** Whether a sideways move that starts on el belongs to el (a slider, the volume bar, a list, the station carousel), not to the pager. */
 function swipeOwnedByTarget(el) {
-  return !!el.closest?.('input, textarea, select, [contenteditable], .s-list, .vb, .radio-carousel-track, .ac-dial') || !swipeTurnsPage(el);
+  return !!el.closest?.('input, textarea, select, [contenteditable], .s-list, .vb, .radio-carousel-track, .ac-dial, .gh-grid.scrolls') || !swipeTurnsPage(el);
 }
 
 /**
