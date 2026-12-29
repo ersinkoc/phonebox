@@ -51,6 +51,11 @@ preview data and catalog entries do not replace those checks.
    several seconds; refresh the list after discovery finishes. Unsupported monitor brightness displays as unavailable.
    On Linux the displays come from KDE Plasma (6.2 or later): the same ones and levels as its own brightness slider,
    through PowerDevil's `org.kde.ScreenBrightness` and `busctl`. Other desktops list none for now.
+   **Follow the room's light** in the widget's options lets the phone's light sensor set the level, between a lowest and
+   a highest one. It is off by default and works while a page with the widget is on the screen. The light has to stay
+   different for 15 seconds, then the level moves in steps of at most 15 %, 10 seconds apart. A level you set yourself
+   stays until the light changes clearly. Turn it on for one phone only. A phone without a light sensor, a browser and
+   the iPhone app give no reading, and the widget says so.
 4. Add a template or individual widgets under **Pages**, enable needed control permissions, then Save. Template
    creation does not install external applications or create executable bindings automatically.
 

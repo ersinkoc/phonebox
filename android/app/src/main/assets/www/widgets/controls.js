@@ -1,6 +1,7 @@
-import { API, PREVIEW, PANEL_HEADERS, api, applyState, bridge, buzz, curPage, D, dimmed, eInk, emojiIcon, evSeq, fmtTime, h, en, haptic, icon, idle, invalidatePhoneAudio, online, phoneAudio, phoneVolume, loadPanelPicture, nightOn, pages, toast, store, scrollBehavior, t, tp, tpv, clockNow } from '../main.js';
+import { API, lux, torchOn, PREVIEW, PANEL_HEADERS, api, applyState, bridge, buzz, curPage, D, dimmed, eInk, emojiIcon, evSeq, fmtTime, h, en, haptic, icon, idle, invalidatePhoneAudio, online, phoneAudio, phoneVolume, loadPanelPicture, nightOn, pages, toast, store, scrollBehavior, t, tp, tpv, clockNow } from '../main.js';
 import { W } from '../registry.js';
 import { wholeTitle } from './helpers.js';
+import { roomFollower, roomLevel } from './room-light.js';
 import { trackpadLink } from './trackpad-link.js';
 
 let cached = null, at = 0, epoch = 0, pending = null, cachedLevels = false, pendingLevels = false;
@@ -1409,6 +1410,25 @@ function equalizerView(box, options) {
   };
 }
 
+// One follower for each monitor, whichever pages show it; of two widgets for the same monitor the first one leads.
+const followers = new Map();
+function followRoom(monitors, o, owner) {
+  if (lux === null || torchOn) return; // the phone's own flashlight is not the room's light
+  const now = performance.now(), low = Number(o.lightMin ?? 20), high = Number(o.lightMax ?? 100);
+  for (const m of monitors) {
+    if (m.brightness == null) continue;
+    let f = followers.get(m.id);
+    if (!f) followers.set(m.id, f = { ...roomFollower(), owner });
+    else if (f.owner !== owner) {
+      if (now - f.seen < 5000) continue;
+      f.owner = owner; // the other widget is gone; what is known about the monitor stays
+    }
+    f.seen = now;
+    const value = f.next(roomLevel(lux, low, high), m.brightness, now);
+    if (value !== null) deckCommand('brightness', { id: m.id, value }).catch(() => f.failed());
+  }
+}
+
 export function registerDeckWidget(type, title, mode = type) {
   W[type] = {
     needs: ['tick'],
@@ -1473,10 +1493,14 @@ export function registerDeckWidget(type, title, mode = type) {
         render = data => { player = selectedPlayer(data, o); const timer = data.sleep?.find(t => t.id === player?.id);
           caption.textContent = timer ? tpv('Pausing {player} in {n} min', { player: player?.name || tp('player'), n: Math.max(0, Math.ceil((timer.at - clockNow()) / 60000)) }) : t('w.noSleepTimer'); };
       } else if (mode === 'brightness') {
+        const follow = o.followLight === true && !PREVIEW, note = follow ? h('div', 'deck-caption') : null;
+        if (note) box.append(note);
         const list = h('div', 'deck-list'); box.append(list); const rows = new Map();
         render = data => {
           const items = (data.monitors || []).filter(m => !o.device || m.id === o.device);
+          if (note) note.textContent = lux === null ? tp('This phone gives no light reading') : tp("Follows the room's light");
           if (!items.length) { empty(list, t('w.noMonitors')); return; }
+          if (follow) followRoom(items, o, box);
           reconcile(list, items.map(m => { if (!rows.has(m.id)) { const s = slider(tpv('{name} brightness', { name: m.name }), value => deckCommand('brightness', { id: m.id, value }));
             rows.set(m.id, { ...s, el: h('div', 'deck-channel', h('div', 'deck-channel-name', m.name), s.input, s.number) }); }
             const row = rows.get(m.id); row.input.disabled = m.brightness == null; row.set(m.brightness || 0); if (m.brightness == null) row.number.textContent = tp('DDC/CI unavailable'); return row.el; }));
