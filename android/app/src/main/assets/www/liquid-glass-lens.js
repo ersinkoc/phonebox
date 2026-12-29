@@ -30,6 +30,7 @@ const penOf = (c) => c.getContext('2d', { willReadFrequently: true });
 const lin = new Float32Array(256);
 for (let i = 0; i < 256; i++) { const v = i / 255; lin[i] = v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }
 
+const clearQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-transparency: reduce)') : null;
 const lightOf = (r, g, b) => 0.2126 * lin[r] + 0.7152 * lin[g] + 0.0722 * lin[b];
 
 // A phone with little memory or few cores gets one pixel per CSS px: the picture is soft there, the light on the rim not.
@@ -42,7 +43,7 @@ function usable() {
   const b = document.body.classList;
   return !document.documentElement.classList.contains('safe-gfx') && !b.contains('e-ink') && !b.contains('album-tint-on') && !b.contains('has-wallpaper')
     && !b.contains('card-edit') && !b.contains('no-shadows')
-    && !(window.matchMedia && window.matchMedia('(prefers-reduced-transparency: reduce)').matches);
+    && !(clearQuery && clearQuery.matches);
 }
 
 // ---------- what is behind the glass ----------
@@ -302,6 +303,7 @@ export function setLiquidGlassLens(on) {
     rootWatch.observe(document.body, { attributes: true, attributeFilter: ['class'] });
     pager.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', plan);
+    if (clearQuery && clearQuery.addEventListener) clearQuery.addEventListener('change', plan);
     plan();
     return;
   }
@@ -309,6 +311,7 @@ export function setLiquidGlassLens(on) {
   run++;
   pager.removeEventListener('scroll', onScroll);
   window.removeEventListener('resize', plan);
+  if (clearQuery && clearQuery.removeEventListener) clearQuery.removeEventListener('change', plan);
   pageWatch.disconnect(); rootWatch.disconnect();
   if (sizeWatch) sizeWatch.disconnect();
   sized = new WeakSet();
