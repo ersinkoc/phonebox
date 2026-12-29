@@ -51,11 +51,11 @@ test('Wi-Fi pairing expiry stops polling even when /api/pair/status is slow (#16
 const pairing = (page, ms, claimed) => page.evaluate(([ms, claimed]) => {
   const json = (o) => Promise.resolve(new Response(JSON.stringify(o), { headers: { 'Content-Type': 'application/json' } }));
   const real = window.fetch.bind(window), expiresAt = Date.now() + ms;
-  let attempt = 0;
-  window.__cancelled = [];
+  window.__attempt = window.__attempt || 0; // counts on when the expiry is changed, as the agent does
+  window.__cancelled = window.__cancelled || [];
   window.fetch = (url, init) => {
     const u = String(url);
-    if (u === '/api/pair/start') return json({ enabled: true, pc: 'Desk', qr: '<svg></svg>', appQr: '<svg></svg>', check: '42', hosts: ['192.0.2.1'], port: 8767, link: 'phonebox://pair', attempt: ++attempt, claims: 0, expiresAt });
+    if (u === '/api/pair/start') return json({ enabled: true, pc: 'Desk', qr: '<svg></svg>', appQr: '<svg></svg>', check: '42', hosts: ['192.0.2.1'], port: 8767, link: 'phonebox://pair', attempt: ++window.__attempt, claims: 0, expiresAt });
     if (u === '/api/pair/status') return json({ claims: claimed && Date.now() > expiresAt - 200 ? 1 : 0 });
     if (u.startsWith('/api/pair/cancel')) { window.__cancelled.push(u.split('=')[1]); return json({}); }
     return real(url, init);
@@ -91,5 +91,8 @@ test('a code that has run out can be replaced in the same window', async ({ page
   await page.locator('#pairNewCode').click();
   await expect(page.locator('#pairNewCode')).toHaveCount(0);
   await expect(page.locator('.pair-qrs')).toBeVisible();
-  expect(await page.evaluate(() => window.__cancelled)).toEqual(['1']); // the old code is taken back
+  expect(await page.evaluate(() => window.__cancelled)).toEqual(['1']); // the old code is taken back, the new one is not
+  await expect(page.locator('.pair-qr.expired')).toHaveCount(0);
+  await page.locator('#modalClose').click();
+  await expect.poll(() => page.evaluate(() => window.__cancelled)).toEqual(['1', '2']); // it was the second one that was shown
 });
