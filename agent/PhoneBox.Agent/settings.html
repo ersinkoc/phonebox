@@ -12993,6 +12993,7 @@ const guidePhoneName = () => {
 // the page list lacks are added from their template. Nothing is deleted and no page is copied: a page counts as the
 // template's when its widgets are the template's.
 function guideApplyLook(id) {
+  if (guideBusy) return; // a save is in flight (Wi-Fi turn-on, showing on the phone): picking a look now would change cfg.pages under it (#1699 follow-up)
   const look = id === 'standard' ? { id, pages: SHIPPED_PAGES.map(([x]) => x), on: Object.fromEntries(SHIPPED_PAGES) } : GUIDE_LOOKS.find((l) => l.id === id);
   if (!look || !guideOffersLooks()) return;
   const used = new Set(), wanted = [];
@@ -13123,7 +13124,7 @@ function renderGuide(force = false) {
   const pick = offers ? [
     h('p', { class: 'hint' }, t('s.guide.lookHint')),
     h('div', { class: 'guide-looks', id: 'guideLooks', role: 'group', 'aria-label': t('s.guide.step2') }, ...looks.map((l) => h('button', { type: 'button', class: 'tpl', id: 'guideLook-' + l.id,
-      'aria-pressed': String(chosen === l.id), onclick: () => guideApplyLook(l.id) },
+      'aria-pressed': String(chosen === l.id), disabled: guideBusy, onclick: () => guideApplyLook(l.id) },
     miniMap(guideTemplate(l.pages[0]).widgets), h('b', {}, t(GUIDE_LOOK_KEYS[l.id])), h('small', {}, l.pages.map(shownTitle).join(' \u00b7 '))))),
     guideMessage.look ? h('p', { class: 'guide-state ok', role: 'status' }, t('s.guide.lookDone', { look: guideMessage.look })) : null,
   ] : [h('p', { class: 'hint', id: 'guideEdited' }, t('s.guide.lookEdited'))];

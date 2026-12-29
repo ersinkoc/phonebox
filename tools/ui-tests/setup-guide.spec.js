@@ -254,6 +254,17 @@ test('a look adds the pages it lacks once, deletes and copies none, and only tur
   await expect(page.locator('#guideLook-standard')).toHaveAttribute('aria-pressed', 'true');
 });
 
+test('while the guide is saving, the look buttons are disabled and a click changes nothing (#1699 follow-up)', async ({ page }) => {
+  await open(page);
+  const before = await shape(page);
+  await page.evaluate(() => { guideBusy = true; renderGuide(true); });
+  await expect(page.locator('#guideLook-deck')).toBeDisabled();
+  await page.evaluate(() => document.getElementById('guideLook-deck').click());
+  expect(await shape(page)).toEqual(before);
+  await page.evaluate(() => { guideBusy = false; renderGuide(true); });
+  await expect(page.locator('#guideLook-deck')).toBeEnabled();
+});
+
 test('after a Save the look is still the last change, and any other edit ends the offer', async ({ page }) => {
   await open(page);
   await page.locator('#guideLook-work').click();
