@@ -80,6 +80,7 @@ public sealed class GitHubContributionsTests
     [InlineData("""{"layout":"contributions","days":4000}""", 365)]
     [InlineData("""{"layout":"contributions","days":60}""", 60)]
     [InlineData("""{"layout":"contributions"}""", 365)]
+    [InlineData("""{"layout":"contributions","days":0}""", 365)]
     [InlineData("""{"days":60}""", 0)]
     public void AYearAtMostIsAskedFor(string options, int days)
     {

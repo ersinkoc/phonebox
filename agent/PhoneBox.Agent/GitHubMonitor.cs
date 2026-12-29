@@ -186,7 +186,7 @@ public sealed class GitHubMonitor(ILogger<GitHubMonitor> log, ConfigStore? confi
     internal static int ContribWindowBy(AgentConfig? c)
     {
         var wanted = c?.Widgets(enabledPagesOnly: true).Where(w => w.Type == "github" && w.Str("layout") == "contributions").ToArray() ?? [];
-        return wanted.Length == 0 ? 0 : Math.Clamp(wanted.Max(w => w.Int("days") ?? MaxCalendarDays), 1, MaxCalendarDays);
+        return wanted.Length == 0 ? 0 : Math.Min(wanted.Max(w => w.Int("days") is > 0 and var days ? days : MaxCalendarDays), MaxCalendarDays);
     }
 
     protected override async Task ExecuteAsync(CancellationToken ct)

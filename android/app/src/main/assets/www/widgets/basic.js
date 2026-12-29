@@ -2569,7 +2569,7 @@ W.github = {
     calGrid.addEventListener('scroll', () => { calMonths.scrollLeft = calGrid.scrollLeft; });
     let calDrawn = '', calList = null, calKey = '';
     const drawCalendar = (list) => {
-      const win = Math.max(1, Math.min(365, Math.round(+o?.days) || 365));
+      const win = +o?.days >= 1 ? Math.min(365, Math.floor(+o.days)) : 365; // as the agent reads it
       if (list !== calList) { calList = list; calKey = JSON.stringify(list || null); }
       const key = [calGrid.clientWidth, calGrid.clientHeight, win, o?.ghColors, LOCALE, calKey].join('|');
       if (key === calDrawn) return;
@@ -2609,7 +2609,7 @@ W.github = {
         if (at.getUTCMonth() === month) return;
         month = at.getUTCMonth();
         if (x < right) return; // no room beside the month before
-        const name = h('span', null, at.toLocaleDateString(LOCALE, { month: 'short', timeZone: 'UTC' }));
+        const name = h('span', null, at.toLocaleDateString(LOCALE, { month: 'short', timeZone: 'UTC', calendar: 'gregory' }));
         name.style.left = x + 'px';
         right = x + name.textContent.length * 7 + 6;
         labels.push(name);
