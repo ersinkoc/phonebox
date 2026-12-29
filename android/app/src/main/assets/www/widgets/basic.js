@@ -165,7 +165,7 @@ function clockFace(look, time, hh, ap) {
     set = (H, M) => { setText(hh, H); parts.forEach((i, n) => { i.style.width = Math.min(1, Math.max(0, M / 15 - n)) * 100 + '%'; }); };
   } else {
     const cols = Array.from({ length: cfg.display?.showSeconds === false ? 4 : 6 }, () => ({ dots: [8, 4, 2, 1].map(() => h('i')), digit: h('small') }));
-    time.append(...cols.map((c) => h('span', 'ck-col', c.dots, c.digit)));
+    time.append(...cols.map((c) => h('span', 'ck-col', c.dots, c.digit)), ap);
     set = (H, M, S) => cols.forEach((c, n) => {
       const digit = (pad(H) + pad(M) + pad(S))[n];
       setText(c.digit, digit);
@@ -177,7 +177,7 @@ function clockFace(look, time, hh, ap) {
   return (now, h12) => {
     const H = now.getHours();
     set(h12 ? String(H % 12 || 12) : pad(H), now.getMinutes(), now.getSeconds());
-    const said = now.toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit', hour12: h12 });
+    const said = now.toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit', second: look === 'binary' && cfg.display?.showSeconds !== false ? '2-digit' : undefined, hour12: h12 });
     if (time.getAttribute('aria-label') !== said) time.setAttribute('aria-label', said);
   };
 }

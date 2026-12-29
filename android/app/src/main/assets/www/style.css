@@ -647,9 +647,9 @@ body.toast-bg .tchg-a.delete, body.toast-bg .tchg-c .del { color: var(--toast-er
 .ck-bar { flex: 0 0 100%; display: flex; gap: 3px; height: 6px; height: max(4px, .05em); margin: .04em 0; }
 .ck-bar span { flex: 1; border-radius: 3px; background: var(--line); overflow: hidden; }
 .ck-bar i { display: block; height: 100%; width: 0; background: var(--accent, #2dd4bf); }
-.clock-binary { --clock-cap: 56cqw; margin-inline-start: 0; gap: .06em; line-height: 1; letter-spacing: 0; }
+.clock-binary { --clock-cap: 50cqw; margin-inline-start: 0; gap: .06em; line-height: 1; letter-spacing: 0; }
 .ck-col { display: flex; flex-direction: column; align-items: center; gap: .04em; }
-.ck-col:nth-child(2n):not(:last-child) { margin-right: .1em; }
+.ck-col:nth-child(2n):not(:nth-last-child(2)) { margin-right: .1em; } /* AM or PM comes last */
 .ck-col i { width: .155em; height: .155em; border-radius: 50%; background: var(--line); }
 .ck-col i.on { background: var(--accent, #2dd4bf); }
 .ck-col small { font-size: .12em; font-weight: 500; color: var(--muted); }
