@@ -90,6 +90,10 @@ public sealed record DeckMedia(string Id, string Name, string Title, bool Playin
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public string? IconId { get; init; }
 
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? ArtworkId { get; init; }
+    internal DeckCover? Cover { get; init; }
+
     /// <summary>
     /// The app counts for Now playing (Settings › Now playing, #1826). A Media remote with no player chosen follows only
     /// the ones that do; one chosen by name is used whatever this says.
@@ -144,6 +148,7 @@ internal interface IDeckNative : IDisposable
     Task<bool> PlatformAction(string kind, string target, string? argument, int value, CancellationToken ct);
     string? ActionState(DeckAction action) => null;
     Task<IReadOnlyList<DeckMedia>> Media(CancellationToken ct);
+    Task<IReadOnlyList<DeckMedia>> PanelMedia(CancellationToken ct, bool artwork) => Media(ct);
     Task<bool> MediaAction(string id, string action, long value, CancellationToken ct);
     async Task<(bool Ok, bool WasPlaying)> MediaActionWithState(string id, string action, long value, CancellationToken ct)
     {

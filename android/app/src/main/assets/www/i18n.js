@@ -15435,34 +15435,35 @@
   }
 
   const MEDIA_REMOTE_CATALOG = {
-    tr: ["Medya kaynaklarını göster", "Widget başlığını gizle"],
-    de: ["Medienquellen anzeigen", "Widget-Titel ausblenden"],
-    fr: ["Afficher les sources multimédias", "Masquer le titre du widget"],
-    es: ["Mostrar las fuentes multimedia", "Ocultar el título del widget"],
-    it: ["Mostra le sorgenti multimediali", "Nascondi il titolo del widget"],
-    pt: ["Mostrar fontes multimédia", "Ocultar o título do widget"],
-    "pt-BR": ["Mostrar fontes de mídia", "Ocultar o título do widget"],
-    ro: ["Afișează sursele media", "Ascunde titlul widgetului"],
-    nl: ["Mediabronnen tonen", "Widgettitel verbergen"],
-    pl: ["Pokaż źródła multimediów", "Ukryj tytuł widżetu"],
-    ru: ["Показывать источники медиа", "Скрывать заголовок виджета"],
-    el: ["Εμφάνιση πηγών πολυμέσων", "Απόκρυψη τίτλου γραφικού στοιχείου"],
-    vi: ["Hiện nguồn phương tiện", "Ẩn tiêu đề tiện ích"],
-    zh: ["显示媒体来源", "隐藏小组件标题"],
-    ja: ["メディアソースを表示", "ウィジェットのタイトルを非表示"],
-    ko: ["미디어 소스 표시", "위젯 제목 숨기기"],
-    id: ["Tampilkan sumber media", "Sembunyikan judul widget"],
-    th: ["แสดงแหล่งสื่อ", "ซ่อนชื่อวิดเจ็ต"],
-    uk: ["Показувати джерела медіа", "Приховувати заголовок віджета"],
-    hi: ["मीडिया स्रोत दिखाएँ", "विजेट का शीर्षक छिपाएँ"],
-    cs: ["Zobrazit zdroje médií", "Skrýt název widgetu"],
-    ar: ["إظهار مصادر الوسائط", "إخفاء عنوان الأداة"],
-    fa: ["نمایش منابع رسانه", "پنهان کردن عنوان ویجت"],
-    "zh-Hant": ["顯示媒體來源", "隱藏小工具標題"],
+    tr: ["Medya kaynaklarını göster", "Widget başlığını gizle", "Kapak görselini göster (internete bağlanabilir)"],
+    de: ["Medienquellen anzeigen", "Widget-Titel ausblenden", "Cover anzeigen (kann auf das Internet zugreifen)"],
+    fr: ["Afficher les sources multimédias", "Masquer le titre du widget", "Afficher la pochette (peut accéder à Internet)"],
+    es: ["Mostrar las fuentes multimedia", "Ocultar el título del widget", "Mostrar carátula (puede conectarse a Internet)"],
+    it: ["Mostra le sorgenti multimediali", "Nascondi il titolo del widget", "Mostra copertina (può accedere a Internet)"],
+    pt: ["Mostrar fontes multimédia", "Ocultar o título do widget", "Mostrar capa (pode aceder à Internet)"],
+    "pt-BR": ["Mostrar fontes de mídia", "Ocultar o título do widget", "Mostrar capa (pode acessar a internet)"],
+    ro: ["Afișează sursele media", "Ascunde titlul widgetului", "Afișează coperta (se poate conecta la internet)"],
+    nl: ["Mediabronnen tonen", "Widgettitel verbergen", "Albumhoes tonen (kan verbinding maken met internet)"],
+    pl: ["Pokaż źródła multimediów", "Ukryj tytuł widżetu", "Pokaż okładkę (może łączyć się z internetem)"],
+    ru: ["Показывать источники медиа", "Скрывать заголовок виджета", "Показывать обложку (возможен доступ к интернету)"],
+    el: ["Εμφάνιση πηγών πολυμέσων", "Απόκρυψη τίτλου γραφικού στοιχείου", "Εμφάνιση εξωφύλλου (ενδέχεται να συνδεθεί στο διαδίκτυο)"],
+    vi: ["Hiện nguồn phương tiện", "Ẩn tiêu đề tiện ích", "Hiện ảnh bìa (có thể truy cập Internet)"],
+    zh: ["显示媒体来源", "隐藏小组件标题", "显示封面（可能会联网）"],
+    ja: ["メディアソースを表示", "ウィジェットのタイトルを非表示", "カバー画像を表示（インターネットに接続する場合があります）"],
+    ko: ["미디어 소스 표시", "위젯 제목 숨기기", "커버 이미지 표시(인터넷에 연결될 수 있음)"],
+    id: ["Tampilkan sumber media", "Sembunyikan judul widget", "Tampilkan sampul (dapat mengakses internet)"],
+    th: ["แสดงแหล่งสื่อ", "ซ่อนชื่อวิดเจ็ต", "แสดงภาพปก (อาจเชื่อมต่ออินเทอร์เน็ต)"],
+    uk: ["Показувати джерела медіа", "Приховувати заголовок віджета", "Показувати обкладинку (можливий доступ до інтернету)"],
+    hi: ["मीडिया स्रोत दिखाएँ", "विजेट का शीर्षक छिपाएँ", "कवर दिखाएँ (इंटरनेट से कनेक्ट हो सकता है)"],
+    cs: ["Zobrazit zdroje médií", "Skrýt název widgetu", "Zobrazit obal (může se připojit k internetu)"],
+    ar: ["إظهار مصادر الوسائط", "إخفاء عنوان الأداة", "عرض صورة الغلاف (قد يتصل بالإنترنت)"],
+    fa: ["نمایش منابع رسانه", "پنهان کردن عنوان ویجت", "نمایش تصویر جلد (ممکن است به اینترنت وصل شود)"],
+    "zh-Hant": ["顯示媒體來源", "隱藏小工具標題", "顯示封面（可能會連線至網際網路）"],
   };
-  for (const [lang, [showSources, hideTitle]] of Object.entries(MEDIA_REMOTE_CATALOG)) {
+  for (const [lang, [showSources, hideTitle, showArtwork]] of Object.entries(MEDIA_REMOTE_CATALOG)) {
     if (!CATALOG[lang]) CATALOG[lang] = {};
-    Object.assign(CATALOG[lang], { 'Show media sources': showSources, 'Hide widget title': hideTitle });
+    Object.assign(CATALOG[lang], { 'Show media sources': showSources, 'Hide widget title': hideTitle,
+      'Show artwork (may go online)': showArtwork });
   }
 
   const CHART_CUSTOM_COLOR_CATALOG = {

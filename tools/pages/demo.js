@@ -517,15 +517,19 @@
   // made-up calendar around the current time: one meeting is on now
   function calendar() {
     const day = new Date(new Date().toDateString()).getTime(), H = 3600e3, M = 60e3, t = now();
-    const ev = (title, start, mins, cal, color, location, allDay = false) => ({ title, start, end: start + mins * M, allDay, location, calendar: cal, color });
+    // an opaque id per event, so the open endpoint can refuse an unknown one; from the title alone, as some of these
+    // events start relative to now
+    const evId = (title) => { let hsh = 5381; for (const ch of title) hsh = ((hsh << 5) + hsh + ch.codePointAt(0)) >>> 0; return 'e' + hsh.toString(16); };
+    // the work calendar is published, so its events carry their own page; a personal export has none
+    const ev = (title, start, mins, cal, color, location, allDay = false, url = null) => ({ title, start, end: start + mins * M, allDay, location, calendar: cal, color, id: evId(title), url });
     const work = '#60a5fa', home = '#34d399';
     const utcDay = (n) => { const d = new Date(); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate() + n); };
     return { updated: t - 4 * M, errors: [], events: [
-      ev('Design review', t - 20 * M, 45, 'Work', work, 'Room 4'),
-      ev('1:1 with Sam', t + 90 * M, 30, 'Work', work, null),
+      ev('Design review', t - 20 * M, 45, 'Work', work, 'Room 4', false, 'https://work.example/events/design-review'),
+      ev('1:1 with Sam', t + 90 * M, 30, 'Work', work, null, false, 'https://work.example/events/1-1-with-sam'),
       ev('Gym', day + 18.5 * H, 60, 'Personal', home, null),
-      ev('Release day', utcDay(1), 24 * 60, 'Work', work, null, true), // all-day: UTC midnight of the date, as the agent sends it
-      ev('Sprint planning', day + 33.5 * H, 60, 'Work', work, 'Big room'),
+      ev('Release day', utcDay(1), 24 * 60, 'Work', work, null, true, 'https://work.example/events/release-day'),
+      ev('Sprint planning', day + 33.5 * H, 60, 'Work', work, 'Big room', false, 'https://work.example/events/sprint-planning'),
       ev('Lunch with Alex', day + 36 * H, 60, 'Personal', home, 'Noodle bar'),
       ev('Dentist', day + 2 * 24 * H + 10 * H, 45, 'Personal', home, null),
     ].sort((a, b) => a.start - b.start) };
@@ -728,7 +732,7 @@
       { id: 'browser', name: 'Browser', pid: 102, deviceId: 'speaker', volume: 30, muted: false, peak: .25 },
     ] },
     media: [
-      { id: 'spotify', name: 'Spotify', title: 'Midnight Circuit', playing: true, position: 61000, duration: 214000, canSeek: true, canShuffle: true, canRepeat: true, shuffle: false, repeat: 'None' },
+      { id: 'spotify', name: 'Spotify', title: 'Midnight Circuit', artworkId: '11223344556677889900aabbccddeeff', playing: true, position: 61000, duration: 214000, canSeek: true, canShuffle: true, canRepeat: true, shuffle: false, repeat: 'None' },
       { id: 'browser', name: 'Browser', title: 'Engineering session', playing: false, position: 10000, duration: 600000, canSeek: true, canShuffle: false, canRepeat: false, shuffle: false, repeat: 'None' },
     ],
     monitors: [{ id: 'display', name: 'Desk display', brightness: 60, width: 2560, height: 1440, hz: 144 }],
@@ -1293,7 +1297,19 @@
           { tool: 'Bash', detail: 'npm', at: n - 20e3, running: true },
         ] });
     }
-    if (path === '/api/calendar') return json(calendar());
+    if (path === '/api/calendar') {
+      const c = await config();
+      // per-event canOpen, as the agent computes it: the event carries an http(s) address and the widget's option
+      // is on; the addresses themselves stay here, like the agent's
+      const openOpt = shownWidgets(c).some((w) => ['agenda', 'nextup'].includes(w.type) && w.options?.open === true);
+      const cal = calendar();
+      return json({ ...cal, events: cal.events.map(({ url, ...e }) => ({ ...e, canOpen: openOpt && /^https?:\/\//i.test(url || '') })) });
+    }
+    if (path === '/api/calendar/open' && method === 'POST') {
+      const id = q.get('id') || '';
+      const okId = calendar().events.some((e) => e.id === id);
+      return okId ? json({ ok: true }) : json({ error: 'That event is no longer in the list' }, 400);
+    }
     if (path === '/api/docker') return json({ ...docker(), control: allows(await config(), (t) => t === 'docker') });
     // the MQTT widget: the state, the time of the last message and a kind of error, as the agent answers (never the broker or a topic)
     if (path === '/api/mqtt/status') { const c = await config(); return json(c.mqtt?.enabled === false ? { state: 'off', lastMessageAt: null, errorKind: null } : { state: 'connected', lastMessageAt: now() - 4000, errorKind: null }); }
