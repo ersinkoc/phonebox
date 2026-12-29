@@ -156,6 +156,8 @@ test('shadow off, a lower fill and pages that start further right are drawn that
   expect((await plainCard(page, red, { shadow: false })).below).toBe(0);
   expect((await plainCard(page, red)).middle[3]).toBe(255);
   expect((await plainCard(page, red, { fill: 0 })).middle[3]).toBe(0);
+  expect(Math.abs((await plainCard(page, red, { fill: 0.5 })).middle[3] - 127.5)).toBeLessThan(2);
+  expect(Math.abs((await plainCard(page, [[255, 255, 255]], { fill: 0.5 })).middle[3] - 127.5)).toBeLessThan(2); // a strong tint
   const sides = [[120, 0, 0], [0, 0, 120]];
   const at = async (ox) => { const [r, , b] = (await plainCard(page, sides, { ox })).middle; return r > b ? 'left' : 'right'; };
   expect([await at(0), await at(200)]).toEqual(['left', 'right']);
