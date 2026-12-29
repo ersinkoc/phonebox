@@ -16,9 +16,10 @@ function quiet(colour) {
   return c.map((v) => Math.round(v * part)).join(', ');
 }
 
-/** Draws it, w x h CSS px, on a canvas of any size. */
+/** Draws it, w x h CSS px, on a canvas of any size. False when the browser gives no 2D context. */
 export function paintScene(c, w, h, accent) {
   const g = c.getContext('2d');
+  if (!g) return false;
   g.setTransform(c.width / w, 0, 0, c.height / h, 0, 0);
   const sky = g.createLinearGradient(0, 0, w * 0.5, h);
   sky.addColorStop(0, '#0a1230'); sky.addColorStop(0.55, '#0b0d24'); sky.addColorStop(1, '#05070f');
@@ -41,6 +42,7 @@ export function paintScene(c, w, h, accent) {
     g.closePath(); g.fillStyle = fill; g.fill();
     g.beginPath(); edge(0); g.lineWidth = 1.2; g.strokeStyle = 'rgba(255, 255, 255, .10)'; g.stroke();
   }
+  return true;
 }
 
 /** The panel's ambient colour as "r, g, b". */
@@ -51,12 +53,18 @@ export function ambientColour() {
 
 let canvas = null, drawn = '', timer = 0, watcher = null;
 
+function clear() {
+  document.body.classList.remove('lg-scene');
+  if (canvas) canvas.remove();
+  canvas = null;
+  drawn = '';
+}
+
 function draw() {
   const body = document.body.classList;
   const show = watcher !== null && !document.documentElement.classList.contains('safe-gfx') && !body.contains('e-ink')
     && !body.contains('has-wallpaper') && !body.contains('album-tint-on');
-  body.toggle('lg-scene', show); // the theme's own glow makes room for it (theme-liquid-glass-scene.css)
-  if (!show) { if (canvas) canvas.remove(); canvas = null; drawn = ''; return; }
+  if (!show) { clear(); return; }
   const w = window.innerWidth, h = window.innerHeight, k = Math.min(window.devicePixelRatio || 1, 1.5), colour = ambientColour();
   const key = [w, h, k, colour].join('|');
   if (key === drawn) return;
@@ -64,10 +72,11 @@ function draw() {
     canvas = document.createElement('canvas');
     canvas.id = 'lgScene';
     canvas.setAttribute('aria-hidden', 'true');
-    document.body.prepend(canvas);
   }
   canvas.width = Math.round(w * k); canvas.height = Math.round(h * k);
-  paintScene(canvas, w, h, colour);
+  if (!paintScene(canvas, w, h, colour)) { clear(); return; }
+  if (!canvas.isConnected) document.body.prepend(canvas);
+  body.add('lg-scene'); // the theme's own glow makes room for it (theme-liquid-glass-scene.css)
   drawn = key;
 }
 
