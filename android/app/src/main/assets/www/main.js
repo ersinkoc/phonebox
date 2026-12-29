@@ -3822,22 +3822,22 @@ function cardPlaces() {
   return { page: pages[curPage]?.id, at: new Map(cardsOn(curPage).map((box) => [box.dataset.wid, { box, layout: placeOf(box), seen: seenAt(box) }])) };
 }
 
+// not with less motion asked for or on e-ink (the new settings: applyDisplay comes later), and not in Liquid Glass: its
+// lens is drawn once from where the cards stand
+const noGlides = () => document.hidden || scrollBehavior() === 'auto' || cfg.display?.eInk === true || lensOn();
+const stopGlides = () => { for (const g of [...gliding.values()]) g.cancel(); };
+
 function glideCards(before) {
-  // not with less motion asked for or on e-ink (the new settings: applyDisplay comes later), and not in Liquid Glass: its
-  // lens is drawn once from where the cards stand
-  if (!before || document.hidden || scrollBehavior() === 'auto' || cfg.display?.eInk === true || lensOn() || pages[curPage]?.id !== before.page) {
-    for (const g of [...gliding.values()]) g.cancel();
-    return;
-  }
+  if (!before || noGlides() || pages[curPage]?.id !== before.page) { stopGlides(); return; }
   // all places first, then the animations: reading in between would lay the page out again for every card
   const moves = cardsOn(curPage).map((box) => [box, before.at.get(box.dataset.wid), placeOf(box)]);
   const glides = [];
   for (const [box, was, to] of moves) {
     if (!was || !box.offsetWidth) continue; // new, or hidden
     if (was.box === box && was.layout.every((v, i) => v === to[i])) continue; // it stays, or is on its way there already
+    gliding.get(box)?.cancel(); // also when it is back where it is seen now
     const [x, y] = was.seen;
-    if (was.seen.every((v, i) => v === to[i])) continue;
-    gliding.get(box)?.cancel();
+    if (x === to[0] && y === to[1]) continue;
     const g = box.animate([{ transform: `translate(${x - to[0]}px, ${y - to[1]}px)` }, { transform: 'none' }], GLIDE);
     gliding.set(box, g);
     g.onfinish = g.oncancel = () => { if (gliding.get(box) === g) gliding.delete(box); };
@@ -3845,7 +3845,10 @@ function glideCards(before) {
   }
   // the first frame of a new layout takes a slow phone 150 ms, most of the way: the cards wait at their old places for it
   for (const g of glides) g.pause();
-  if (glides.length) requestAnimationFrame(() => requestAnimationFrame(() => { for (const g of glides) if (g.playState === 'paused') g.play(); }));
+  if (glides.length) requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (pages[curPage]?.id !== before.page) { stopGlides(); return; } // swiped away meanwhile
+    for (const g of glides) if (g.playState === 'paused') g.play();
+  }));
 }
 
 export function buildLayout() {
@@ -3866,7 +3869,7 @@ export function buildLayout() {
   // WorkBuddy switches that decide whether the sessions widget builds its light.
   const frame = JSON.stringify([next.map((p) => ({ ...p, widgets: null })), cfg.display?.theme, cfg.homeAssistant?.url, cfg.display?.showSeconds, cfg.display?.hour12, h12, cfg.display?.appearance, cfg.display?.pageEdgesCutout === true, cfg.workBuddy?.sessions, cfg.workBuddy?.showProgress, cfg.plugins, viewport.cols, viewport.rows, designed.cols, designed.rows, portrait, I18n?.getLang()]);
   const key = frame + JSON.stringify([next.map((p) => p.widgets), cfg.shortcuts]);
-  if (key === layoutKey) { repaintWidgets(theme); cardEditCheck(); return; }
+  if (key === layoutKey) { if (noGlides()) stopGlides(); repaintWidgets(theme); cardEditCheck(); return; }
   const sameFrame = !!layoutKey && frame === frameKey;
   layoutKey = key;
   frameKey = frame;
@@ -4410,6 +4413,7 @@ export function frameSwipe(dir) {
 /** The width of one page: the pager's, which a docked side page bar makes narrower than the window. */
 const pageWidth = () => pager.clientWidth || window.innerWidth;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+if (reducedMotion.addEventListener) reducedMotion.addEventListener('change', () => { if (reducedMotion.matches) stopGlides(); });
 export const scrollBehavior = () => eInk || reducedMotion.matches ? 'auto' : 'smooth';
 
 let subOpen = -1; // the sub page that covers the pager, or -1
