@@ -937,15 +937,18 @@ app.MapGet("/api/stocks/minutes", async (StockService stocks, ConfigStore cfg, s
         : Results.Json(new { points, prevClose = prev, date, updated, error });
 });
 // Opening a watchlist symbol's own quote page on this computer: Yahoo's page where Yahoo has one,
-// Tencent's where only its feed covers the code. The code must be a watchlist code on a page this
-// phone shows, so the address is one of two fixed pages and never something the phone invented.
+// Tencent's where only its feed covers the code. The code must be one the enabled Stocks widget's
+// watchlist carries and that widget must have the opening option on, so the endpoint stays a
+// quote-page opener — not an arbitrary-URL one, and not a way to open pages for symbols the
+// computer never agreed to watch.
 app.MapPost("/api/open/quote", (string? symbol, ConfigStore cfg) =>
 {
-    if (!cfg.Get().Widgets(enabledPagesOnly: true).Any(w => w.Type == "stocks")) return Results.NotFound();
-    var page = StockService.QuotePage(symbol);
-    if (page is null) return Results.BadRequest(new { error = "Not a watchlist symbol" });
-    FeedMonitor.OpenInBrowser(page);
-    return Results.Ok(new { ok = true });
+    if (!cfg.Get().Widgets(enabledPagesOnly: true).Any(w => w.Type == "stocks" && w.Bool("open") == true))
+        return Results.BadRequest(new { error = "Opening on the computer is off for this widget" });
+    if (!StockService.InWatchlist(cfg, symbol)) return Results.BadRequest(new { error = "Not a watchlist symbol" });
+    return StockService.QuotePage(symbol) is not { } page
+        ? Results.BadRequest(new { error = "Not a watchlist symbol" })
+        : OpenOnPc(page);
 });
 
 // Guba (East Money stock forum) latest posts for one stock code, e.g. "002317".

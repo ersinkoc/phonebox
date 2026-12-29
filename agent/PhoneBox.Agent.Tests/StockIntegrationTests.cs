@@ -273,6 +273,19 @@ public sealed class StockIntegrationTests : IDisposable
     [InlineData("not-a-code", null)]                       // a code that is not a watchlist code opens nothing
     public void AQuotePageIsOneOfTwoFixedPages(string code, string? page) => Assert.Equal(page, StockService.QuotePage(code)?.AbsoluteUri);
 
+    /// <summary>The opener may only open pages for codes the saved watchlist carries, normalized on
+    /// both sides: a validly shaped symbol that is not watched is refused like a malformed one.</summary>
+    [Fact]
+    public void AQuoteOpensOnlyForWatchedCodes()
+    {
+        var store = new ConfigStore(Path.Combine(_root, "quote.json"));
+        Assert.Null(store.Save("""{"stocks":["tw2330"," sh000001 "],"pages":[{"id":"p","title":"P","enabled":true,"widgets":[{"id":"w","type":"stocks","options":{"open":true}}]}]}"""));
+        Assert.True(StockService.InWatchlist(store, "tw2330"));
+        Assert.True(StockService.InWatchlist(store, " SH000001 ")); // normalized on both sides
+        Assert.False(StockService.InWatchlist(store, "usAAPL"));   // valid shape, not watched
+        Assert.False(StockService.InWatchlist(store, "not-a-code"));
+    }
+
     [Fact]
     public async Task AnotherSourceDoesNotGetTheFirstOnesChart()
     {

@@ -123,6 +123,15 @@ public sealed partial class StockService(ConfigStore config, ILogger<StockServic
         return Uri.TryCreate(address, UriKind.Absolute, out var uri) ? uri : null;
     }
 
+    /// <summary>Whether the code is one the saved watchlist carries, normalized on both sides: the
+    /// quote opener may only open pages for symbols the computer agreed to watch, so a validly
+    /// shaped code that is not on the list is refused like a malformed one.</summary>
+    internal static bool InWatchlist(ConfigStore cfg, string? code)
+    {
+        var n = NormalizeCode(code);
+        return n is not null && cfg.Get().Stocks.Select(NormalizeCode).OfType<string>().Contains(n);
+    }
+
     /// <summary>Quotes for the watchlist saved on the agent.</summary>
     public (List<StockQuote> Quotes, long Updated, string? Error) Snapshot()
     {
