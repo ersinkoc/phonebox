@@ -136,4 +136,25 @@ def check_languages():
     print(f'PASS: {len(codes)} interface variants; Android, Windows, and README language lists and native placeholders')
 
 
+def check_themes():
+    www = root / 'android/app/src/main/assets/www'
+    text = (www / 'themes.js').read_text(encoding='utf-8')
+    themes = json.loads(text[text.index('[', text.index('window.PhoneBoxThemes = ')):text.rindex(']') + 1])
+    ids = [t['id'] for t in themes]
+    assert ids[0] == 'default' and len(set(ids)) == len(ids), ids
+    for theme in themes:
+        assert not theme.keys() - {'id', 'label', 'css', 'accent', 'base', 'pagerFadeMs'}, theme
+        assert theme.get('base', 'default') in ids, theme
+    # every theme's style sheets are linked in the panel, and every theme style sheet belongs to a theme
+    css = [file for theme in themes for file in theme.get('css', [])]
+    linked = re.findall(r'<link rel="stylesheet" href="(theme-[\w-]+\.css)">', (www / 'index.html').read_text(encoding='utf-8'))
+    assert sorted(css) == sorted(linked) == sorted(p.name for p in www.glob('theme-*.css')), (css, linked)
+    # and every theme has an English name (tools/ui-tests/i18n.spec.js holds the other languages to the English ones)
+    texts = '\n'.join(p.read_text(encoding='utf-8') for p in (www / 'i18n.js', *www.glob('locale-*.js')))
+    for theme in themes:
+        assert re.search(r'''['"]%s['"]:''' % re.escape(theme['label']), texts), theme
+    print(f'PASS: {len(themes)} themes with their style sheets and names')
+
+
 check_languages()
+check_themes()
