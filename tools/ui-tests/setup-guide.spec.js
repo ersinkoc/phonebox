@@ -371,6 +371,26 @@ test('the pairing button in General says so when the settings could not be saved
   expect(await calls(page)).toEqual(['PUT /api/settings lan=true pages=9']);
 });
 
+test('Wi-Fi that is on but cannot listen, and needs no restart, is an error and not the same question again', async ({ page }) => {
+  await open(page, { config: { lan: { enabled: true } }, lan: { active: false } });
+  await page.evaluate(() => { location.hash = '#general'; });
+  await page.evaluate(() => askTurnOnWifi());
+  await page.evaluate(() => { const real = window.fetch; window.fetch = (input, init) => (String(input) === '/api/lan' ? Promise.resolve(new Response(JSON.stringify({ configured: true, active: false, restartNeeded: false, localPortRestart: false }), { headers: { 'Content-Type': 'application/json' } })) : real(input, init)); });
+  await page.locator('#wifiAskYes').click();
+  await expect(page.locator('#toast, .toast').filter({ hasText: 'Wi-Fi pairing was not turned on.' })).toBeVisible();
+  await expect(page.locator('#modal')).toBeHidden();
+  expect((await calls(page)).filter((c) => c.includes('restart'))).toEqual([]);
+});
+
+test('after a restart from General, Wi-Fi that stays off is said in General, not in the hidden guide', async ({ page }) => {
+  await open(page);
+  await decided(page);
+  await page.evaluate(() => { location.hash = '#general'; });
+  await page.evaluate(() => { guideResumePending = guideResumeGeneral = true; guideResumeSince = Date.now() - 31000; lanInfo = { active: false }; guideAfterInfo(); });
+  expect((await state(page)).latched).toBe(true); // a new user: the guide would take the message
+  await expect(page.locator('#toast, .toast').filter({ hasText: 'Wi-Fi pairing was not turned on.' })).toBeVisible();
+});
+
 test('#resume=pair is read at the start, cleared, and the pairing codes open', async ({ page }) => {
   await page.goto('/panel/style.css');
   await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });

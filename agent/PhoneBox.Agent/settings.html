@@ -2771,7 +2771,7 @@ let guideInfo = null;          // the last /api/info answer
 let guidePhonesLoaded = false; // /api/phones was read at least once (an empty list before that says nothing)
 let guideLatched = false;      // the card is open; once open it stays until the reader closes it
 let guideWay = 'usb', guideAsk = false, guideBusy = false, guideMessage = {}, guideSavedPage = null, guideView = '';
-let guideResumePending = false; // a restart for Wi-Fi pairing was asked from the guide: open the pairing codes once the agent listens on Wi-Fi
+let guideResumePending = false, guideResumeGeneral = false; // a restart for Wi-Fi pairing was asked from the guide: open the pairing codes once the agent listens on Wi-Fi
 let guideResumeSince = 0;
 
 // ---------------------------------------------------------------- helpers
@@ -13060,7 +13060,7 @@ function guideAfterInfo() {
     if (lanInfo?.active) { guideResumePending = false; pairOverWifi(); }
     else if (waited > 30000) {
       guideResumePending = false;
-      if (guideLatched) { guideMessage = { wifiFailed: true }; renderGuide(true); } else toast(t('s.guide.wifiFailed'), true);
+      if (!guideResumeGeneral) { guideMessage = { wifiFailed: true }; renderGuide(true); } else toast(t('s.guide.wifiFailed'), true);
     }
     else setTimeout(loadInfo, 1500);
   }
@@ -13128,6 +13128,7 @@ async function turnOnWifiAndPair(resume) {
   try { lan = await (await fetch('/api/lan', { cache: 'no-store' })).json(); } catch (_) { return false; }
   lanInfo = lan; renderLanStatus();
   if (lan.restartNeeded || lan.localPortRestart) return restartAgent(resume);
+  if (!lan.active) return false; // e.g. its port is taken: a restart would not help, and asking again would not either
   pairOverWifi();
   return true;
 }
@@ -13709,7 +13710,7 @@ if (location.hash === '#resume=pair') {
 // the same after "Pair a phone over Wi-Fi" in General: back to that section, without the guide
 if (location.hash === '#resume=pair-general') {
   history.replaceState(null, '', location.pathname + location.search + '#general');
-  guideResumePending = true; guideResumeSince = Date.now();
+  guideResumeGeneral = guideResumePending = true; guideResumeSince = Date.now();
 }
 bindIndex();
 applyLanguageUi(window.PhoneBoxI18n?.getPref() || 'auto');
