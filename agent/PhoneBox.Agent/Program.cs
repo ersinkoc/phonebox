@@ -1078,7 +1078,7 @@ object State(IServiceProvider sp, long? ev, bool includeAndroid = true, string? 
 }
 
 // Upcoming calendar events (Agenda widget); the feed URLs stay here.
-app.MapGet("/api/calendar", (CalendarMonitor cal) => Results.Json(cal.Snapshot()));
+app.MapGet("/api/calendar", (CalendarMonitor cal) => Results.Json(cal.ForPhone()));
 // Opening an agenda event's own page on this computer; the widget's option gates it, and an event id that is
 // no longer in the list is refused.
 app.MapPost("/api/calendar/open", (string? id, CalendarMonitor cal) =>

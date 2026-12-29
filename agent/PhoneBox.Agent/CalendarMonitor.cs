@@ -79,6 +79,16 @@ public sealed class CalendarMonitor(ConfigStore config, ILogger<CalendarMonitor>
 
     public CalendarSnapshot Snapshot() => _snap;
 
+    /// <summary>
+    /// What the phone gets: each event says whether a tap can open its page. Worked out for each request, not when the
+    /// feeds are read, so that switching a widget's option shows at once.
+    /// </summary>
+    public CalendarSnapshot ForPhone()
+    {
+        var snap = _snap;
+        return OpenAllowed() ? snap with { Events = snap.Events.Select(e => e with { CanOpen = HasWebAddress(e.Url) }).ToList() } : snap;
+    }
+
     /// <summary>Opening an event's page starts the browser on this computer, like the feeds' "open".</summary>
     internal Action<Uri> Opener { get; init; } = FeedMonitor.OpenInBrowser;
 
@@ -244,9 +254,7 @@ public sealed class CalendarMonitor(ConfigStore config, ILogger<CalendarMonitor>
         foreach (var gone in _lastGood.Keys.Except(sources.Select(s => s.Url)).ToList()) _lastGood.Remove(gone);
         // A failed feed can retain a previously longer window; don't send those extra events after the setting is reduced.
         var toMs = new DateTimeOffset(to).ToUnixTimeMilliseconds();
-        // each event says whether a tap on it can open its page here: it carries an http(s) address and the option is on
-        var openAllowed = OpenAllowed();
-        _snap = new(events.Where(e => e.Start < toMs).Select(e => e with { CanOpen = openAllowed && HasWebAddress(e.Url) }).OrderBy(e => e.Start).ThenBy(e => e.Title).ToList(), DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), errors);
+        _snap = new(events.Where(e => e.Start < toMs).OrderBy(e => e.Start).ThenBy(e => e.Title).ToList(), DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), errors);
         if (sources.Count > 0) log.LogInformation("calendars: {Count} events{Errors}", events.Count, errors.Count > 0 ? "; " + string.Join("; ", errors) : "");
     }
 
