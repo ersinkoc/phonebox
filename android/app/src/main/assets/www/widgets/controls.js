@@ -1825,7 +1825,8 @@ W['spotify-library'] = { needs: ['tick'], create(box, {o}) {
       }
       stamp = Date.now();
       if (!data.connected || data.reconnect) {
-        items = []; more = false; note = o.search && !data.reconnect ? '' : spotifyLibraryText(data.error) || tp('Connect this integration in desktop settings');
+        items = []; more = false; note = o.search && data.error === 'Connect Spotify in desktop settings' ? '' : // the search works without the connection; any other error is shown
+           spotifyLibraryText(data.error) || tp('Connect this integration in desktop settings');
         wait = data.reconnect ? 60000 : 30000;
       } else { items = list; page = next; more = !!data.more; note = data.note ? spotifyLibraryText(data.note) : ''; wait = 600000;
         // the reread is due by the oldest page shown: a fresh list resets it, Load more (or its retry) doesn't

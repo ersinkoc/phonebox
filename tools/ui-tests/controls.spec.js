@@ -1159,9 +1159,18 @@ test('Spotify web search is an option, opens the web page on the computer, and w
   // the demo answers fetch inside the page, so the two answers of this test go in front of it there
   await page.evaluate(()=>{window.opened=[];const demo=window.fetch.bind(window);window.fetch=(url,init)=>{const u=new URL(url,location.href);
     const json=o=>Promise.resolve(new Response(JSON.stringify(o),{headers:{'Content-Type':'application/json'}}));
-    if(u.pathname.endsWith('/controls/spotify/library'))return json({connected:false,error:'Connect this integration in desktop settings'});
+    if(u.pathname.endsWith('/controls/spotify/library')){window.asked=(window.asked||0)+1;return json({connected:false,error:window.libraryError||'Connect Spotify in desktop settings'});}
     if(u.pathname.endsWith('/controls/spotify/open/search')){window.opened.push([init?.method,u.searchParams.get('query')]);return json({ok:true,requested:true});}
     return demo(url,init);};});
+  // another tab reads the library again: disconnected now, without a note under the search
+  await page.getByRole('button',{name:'Liked songs',exact:true}).click();
+  await expect.poll(()=>page.evaluate(()=>window.asked)).toBe(1);
+  await expect(page.locator('.sq-item')).toHaveCount(0);
+  await expect(page.locator('.w-spotify-library')).not.toContainText('Connect Spotify');
+  // any other refusal is still told
+  await page.evaluate(()=>{window.libraryError='Spotify is unavailable';});
+  await page.getByRole('button',{name:'Playlists',exact:true}).click();
+  await expect(page.locator('.w-spotify-library')).toContainText('Spotify is unavailable');
   const field=page.getByRole('searchbox',{name:'Search songs, albums, artists, playlists'}),go=page.getByRole('button',{name:'Search Spotify',exact:true});
   await go.click(); // nothing typed: nothing asked
   await field.fill('  paper & lanterns ');
