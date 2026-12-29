@@ -122,7 +122,7 @@ body[data-theme="white"]:not(.has-wallpaper) .page.has-glass::before {
 .w.has-widget-radius .radio-card,
 .w.has-widget-radius .chip-btn,
 .w.has-widget-radius .sc {
-  border-radius: min(var(--widget-radius), 12px);
+  border-radius: var(--widget-inner-radius, min(var(--widget-radius), 12px));
 }
 .w[data-widget-surface="flat"] .deck-channel,
 .w[data-widget-surface="flat"] .deck-button,
