@@ -1044,7 +1044,7 @@ object State(IServiceProvider sp, long? ev, bool includeAndroid = true, string? 
     {
         // the parts that call into Windows, a sound server or another lock go through StateParts: one that never returns is
         // left out of later frames instead of stopping every stream (#2139)
-        update = StateParts.Read("update", () => upd.Status(includeAndroid) is { } u && (u.AppUpdate || u.AgentUpdate) ? new { latest = u.Latest, app = u.AppUpdate, agent = u.AgentUpdate, wifiApk = includeAndroid && upd.WifiApk } : null),
+        update = StateParts.Read("update", () => upd.Status(includeAndroid) is { } u && (includeAndroid && upd.AnyAppUpdate) is var app && (app || u.AgentUpdate) ? new { latest = u.Latest, app, agent = u.AgentUpdate, wifiApk = includeAndroid && upd.WifiApk } : null),
         ts = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
         utcOffset = zoneNow.Minutes, // for the panel's times of day, when they follow this computer's time zone (#2272)
         utcOffsetNext = zoneNow.Next, // and when the clocks change next, for an event after that

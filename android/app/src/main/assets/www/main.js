@@ -1652,7 +1652,7 @@ export function renderStatus(el, o = {}) {
   const waiting = (D.work?.sessions || []).filter((s) => s.status === 'waiting').length;
   if (waiting) kids.push(h('span', 'sep', '·'), h('span', 'smini', t('status.waitingCount', { n: waiting })));
   const u = D.state?.update;
-  // u.app follows whichever phone spoke to the agent last: this phone decides by its own version where it can tell
+  // u.app is true while any phone here has an older app: this phone decides by its own version where it can tell
   let mine = '', play = false;
   try { mine = bridge?.version?.() || ''; play = !!bridge?.fromPlay?.(); } catch (_) {}
   // Google Play updates its own app, and may have a release later than GitHub: no notice for that one
