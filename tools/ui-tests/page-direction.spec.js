@@ -1,5 +1,5 @@
-// Direction of the pages: one below the other instead of side by side. A real touch pan can't be driven in a desktop
-// browser (see page-swipe.spec.js), so this checks where the pager is and what decides a swipe.
+// Direction of the pages: one below the other instead of side by side. The first tests check where the pager is and what
+// decides a swipe; those with touch() send a real one, so the browser itself decides who gets it.
 const { test, expect } = require('@playwright/test');
 
 const active = (page) => page.locator('#dots i').evaluateAll((d) => d.findIndex((x) => x.classList.contains('on')));
@@ -106,4 +106,119 @@ test('changing the direction keeps the page on screen', async ({ page }) => {
     expect(await top(page, 'c')).toEqual(direction === 'vertical' ? [0, 400] : [800, 0]);
     expect(await active(page)).toBe(1);
   }
+});
+
+test.describe('with a real finger', () => {
+  test.use({ hasTouch: true });
+  /** A quick slide of a finger from the middle of what the selector finds. */
+  async function touch(page, selector, dx, dy) {
+    const b = await page.locator(selector).first().boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2;
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 1 }] });
+    for (let i = 1; i <= 8; i++) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + dx * i / 8, y: y + dy * i / 8, id: 1 }] });
+      await page.waitForTimeout(16);
+    }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await cdp.detach();
+    await page.waitForTimeout(700);
+  }
+  const note = (id, x = 0, w = 12) => ({ id: 'n' + id, type: 'note', x, y: 0, w, h: 6, options: { text: id } });
+  const three = (...first) => [{ id: 'a', title: 'a', widgets: first }, { id: 'b', title: 'b', widgets: [note('b')] }, { id: 'c', title: 'c', widgets: [note('c')] }];
+
+  test('up turns the page, sideways does nothing, and with swipes off neither does', async ({ page }) => {
+    await open(page, {}, three(note('a')));
+    await touch(page, '.page[data-id="a"] .w', -240, 0);
+    expect(await top(page, 'a')).toEqual([0, 0]);
+    await touch(page, '.page[data-id="a"] .w', 0, -160);
+    await expect.poll(() => top(page, 'b')).toEqual([0, 0]);
+    await page.evaluate(async () => { const { cfg, applyDisplay } = await import('/panel/main.js'); cfg.display.pageSwipe = 'off'; applyDisplay(); });
+    await touch(page, '.page[data-id="b"] .w', 0, -160);
+    await touch(page, '.page[data-id="b"] .w', -240, 0);
+    expect(await top(page, 'b')).toEqual([0, 0]);
+  });
+
+  test('a Smart Stack keeps its swipe up, also over a list with nothing to scroll', async ({ page }) => {
+    const cards = [{ type: 'note', options: { text: 'one' } }, { type: 'note', options: { text: 'two' } }, { type: 'note', options: { text: 'three' } }];
+    await open(page, {}, three({ id: 's', type: 'stack', x: 0, y: 0, w: 6, h: 6, options: { interval: 0, widgets: cards } }, note('a', 6, 6)));
+    const shown = () => page.locator('.w-stack .stack-item').evaluateAll((all) => all.findIndex((n) => n.classList.contains('active')));
+    expect(await shown()).toBe(0);
+    await touch(page, '.w-stack', 0, -160);
+    await expect.poll(shown).toBe(1);
+    expect(await top(page, 'a')).toEqual([0, 0]);
+    await page.locator('.w-stack .stack-item').nth(1).evaluate((item) => {
+      const list = document.createElement('div');
+      list.className = 'q-list'; list.style.cssText = 'position:absolute;top:0;left:0;width:100%;height:100%;z-index:5';
+      item.append(list);
+    });
+    await touch(page, '.w-stack', 0, -160);
+    await expect.poll(shown).toBe(2);
+    expect(await top(page, 'a')).toEqual([0, 0]);
+    expect(await active(page)).toBe(0);
+    await touch(page, '.page[data-id="a"] .w-note:not(.stack-item .w)', 0, -160);
+    await expect.poll(() => top(page, 'b')).toEqual([0, 0]);
+  });
+
+  test('Now playing changes the player with a sideways swipe, and lets one up or down turn the page', async ({ page }) => {
+    const pages = three(note('a'));
+    pages[1].widgets = [{ id: 'm', type: 'media', x: 0, y: 0, w: 12, h: 6, options: { volume: true } }];
+    await open(page, {}, pages);
+    await page.evaluate(() => window.onAndroidKey('next'));
+    await expect.poll(() => top(page, 'b')).toEqual([0, 0]);
+    await page.route('**/media/select**', (route) => route.fulfill({ json: {} }));
+    await page.evaluate(async () => {
+      const { setMediaState, emit } = await import('/panel/main.js');
+      setMediaState({ title: 'Song', artist: 'Artist', app: 'Player', playing: true, posMs: 1000, durMs: 90000, players: 2, player: 1 }); emit('tick');
+    });
+    await expect(page.locator('.w-media .m-top')).toHaveCSS('touch-action', 'pan-y');
+    const moved = page.locator('.w-media .m-top').evaluate((el) => new Promise((done) => {
+      new MutationObserver(() => { if (/translateX\(-/.test(el.style.transform)) done(true); }).observe(el, { attributes: true, attributeFilter: ['style'] });
+      setTimeout(() => done(false), 3000);
+    }));
+    await touch(page, '.w-media .m-top', -200, 0);
+    expect(await moved).toBe(true);
+    expect(await top(page, 'b')).toEqual([0, 0]);
+    await touch(page, '.w-media .m-top', 0, 220);
+    await expect.poll(() => top(page, 'a')).toEqual([0, 0]);
+  });
+
+  test('a sub page fills the screen, stays under a swipe, and goes back to its page', async ({ page }) => {
+    await open(page, {}, [...three(note('a')), { id: 'sub', title: 'sub', subPage: true, widgets: [note('sub')] }]);
+    await page.evaluate(() => window.onAndroidKey('next'));
+    await expect.poll(() => top(page, 'b')).toEqual([0, 0]);
+    await page.evaluate(async () => (await import('/panel/main.js')).openSubPage('sub'));
+    await expect.poll(() => top(page, 'sub')).toEqual([0, 0]);
+    await touch(page, '.page[data-id="sub"] .w', 0, -160);
+    await touch(page, '.page[data-id="sub"] .w', 0, 160);
+    expect(await top(page, 'sub')).toEqual([0, 0]);
+    await expect(page.locator('body')).toHaveClass(/on-sub-page/);
+    await page.evaluate(async () => (await import('/panel/main.js')).leaveSubPage());
+    await expect.poll(() => top(page, 'b')).toEqual([0, 0]);
+  });
+});
+
+test('turning the phone keeps the page on screen', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => { window.onAndroidKey('next'); });
+  await expect.poll(() => top(page, 'b')).toEqual([0, 0]);
+  for (const [width, height] of [[400, 800], [800, 400]]) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(() => top(page, 'b')).toEqual([0, 0]);
+    await expect.poll(() => top(page, 'c')).toEqual([0, height]);
+    expect(await active(page)).toBe(1);
+  }
+});
+
+test('Liquid Glass: the lens is drawn for the page on screen and the ones above and below it', async ({ page }) => {
+  await open(page, { theme: 'liquid-glass', artTint: false });
+  const lenses = () => page.locator('#pager > .page').evaluateAll((all) => all.map((p) => (p.querySelector('.lg-lens') ? 1 : 0)).join(''));
+  await expect.poll(lenses).toBe('1100');
+  await page.evaluate(() => { const p = document.getElementById('pager'); p.scrollTop = p.clientHeight; });
+  await expect.poll(lenses).toBe('1110');
+  await page.evaluate(() => { const p = document.getElementById('pager'); p.scrollTop = p.clientHeight * 3; });
+  await expect.poll(lenses).toBe('0011');
+  const last = page.locator('.page[data-id="d"]');
+  await expect(last).toHaveClass(/lg-lens-on/);
+  const [lens, own] = await Promise.all([last.locator('.lg-lens').boundingBox(), last.boundingBox()]);
+  expect([lens.x, lens.y]).toEqual([own.x, own.y]);
 });
