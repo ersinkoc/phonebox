@@ -167,6 +167,38 @@ test('a wallpaper is bent as it is on screen: with its crop, zoom, blur and dim'
   }
 });
 
+test('a wallpaper is as soft as it is on screen: a hard edge in it, with and without blur', async ({ page }) => {
+  await page.goto('/panel/style.css');
+  const body = Buffer.from(await page.evaluate(() => {
+    const c = document.createElement('canvas'); c.width = 640; c.height = 480;
+    const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 640, 480); g.fillStyle = '#fff'; g.fillRect(320, 0, 320, 480);
+    return c.toDataURL('image/png').split(',')[1];
+  }), 'base64');
+  await page.route('**/agent/api/wallpaper*', (route) => route.fulfill({ body, contentType: 'image/png' }));
+  for (const blur of [0, 10]) {
+    await show(page, { wallpaper: { dim: 0, blur } }, CARDS, '1');
+    await lit(page);
+    const { drawn, clip } = await page.evaluate(async () => {
+      const { paintWallpaper } = await import('/panel/liquid-glass-lens.js');
+      const el = document.getElementById('wallpaper'), img = new Image();
+      img.src = /url\("?([^")]+)/.exec(el.style.backgroundImage)[1]; await img.decode();
+      const c = document.createElement('canvas'); c.width = innerWidth; c.height = innerHeight;
+      paintWallpaper(c, innerWidth, innerHeight, img, el);
+      document.head.append(Object.assign(document.createElement('style'), { textContent: 'body > :not(#wallpaper) { visibility: hidden !important }' }));
+      const x = Math.round(innerWidth / 2) - 30;
+      return { drawn: [...c.getContext('2d').getImageData(x, 100, 60, 1).data].filter((v, i) => i % 4 === 0), clip: { x, y: 100, width: 60, height: 1 } };
+    });
+    const seen = await page.evaluate(async (b64) => {
+      const img = new Image(); img.src = 'data:image/png;base64,' + b64; await img.decode();
+      const c = document.createElement('canvas'); c.width = 60; c.height = 1; c.getContext('2d').drawImage(img, 0, 0);
+      return [...c.getContext('2d').getImageData(0, 0, 60, 1).data].filter((v, i) => i % 4 === 0);
+    }, (await page.screenshot({ clip })).toString('base64'));
+    // how far the edge reaches, from an eighth to seven eighths of the way to white
+    const reach = (row) => row.filter((v) => v > 32 && v < 223).length;
+    if (blur) { expect(reach(seen)).toBeGreaterThan(15); expect(Math.abs(reach(drawn) - reach(seen))).toBeLessThanOrEqual(8); } else expect(reach(drawn)).toBeLessThanOrEqual(2);
+  }
+});
+
 test('the glass follows another dim, and is there again when the wallpaper goes', async ({ page }) => {
   await page.goto('/panel/style.css');
   const body = Buffer.from(await bars(page), 'base64');
