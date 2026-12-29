@@ -198,13 +198,16 @@ export async function drawCard(g, b, card, turn) {
 // ---------- the pages ----------
 
 function cardsOf(page) {
+  // pixel shift moves the grid, and the canvas with it (theme-liquid-glass-lens.css): the places without it
+  const grid = page.querySelector(':scope > .grid'), moved = grid ? getComputedStyle(grid).transform : 'none';
+  const by = moved === 'none' ? { e: 0, f: 0 } : new DOMMatrix(moved);
   const o = page.getBoundingClientRect(), out = [], ox = pager.offsetLeft, oy = pager.offsetTop;
   for (const el of page.querySelectorAll(CARDS)) {
     const b = el.getBoundingClientRect();
     if (b.width < 24 || b.height < 24) continue;
     const s = getComputedStyle(el), fill = parseFloat(s.getPropertyValue('--tile-fill'));
     const r = Math.min(parseFloat(s.borderTopLeftRadius) || 0, b.width / 2, b.height / 2);
-    out.push({ el, x: b.left - o.left, y: b.top - o.top, w: b.width, h: b.height, r: Math.max(1, r), ox, oy, shadow: el.dataset.widgetShadow !== 'false', fill: Number.isFinite(fill) ? Math.min(1, Math.max(0, fill)) : 1 });
+    out.push({ el, x: b.left - o.left - by.e, y: b.top - o.top - by.f, w: b.width, h: b.height, r: Math.max(1, r), ox, oy, shadow: el.dataset.widgetShadow !== 'false', fill: Number.isFinite(fill) ? Math.min(1, Math.max(0, fill)) : 1 });
   }
   return out;
 }
