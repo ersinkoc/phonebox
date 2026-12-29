@@ -2426,6 +2426,7 @@ for (const { id, label } of window.PhoneBoxThemes.slice(1)) {
 <script src="../panel/locale-zz-toast-look.js"></script>
 <script src="../panel/locale-zz-clock-layout.js"></script>
 <script src="../panel/locale-zz-media-look.js"></script>
+<script src="../panel/locale-zz-pair-code.js"></script>
 <script src="../panel/locale-zz-usb-reconnect.js"></script>
 <script src="../panel/locale-zz-usb-trust.js"></script>
 <script src="../panel/locale-zz-processes-group.js"></script>
@@ -5466,7 +5467,7 @@ async function pairOverWifi() {
   const cancel = () => fetch('/api/pair/cancel?attempt=' + encodeURIComponent(r.attempt), { method: 'POST' }).catch(() => {});
   if (mine !== pairAttempt) { if (r.enabled) cancel(); return; } // started again meanwhile
   if (!r.enabled) {
-    toast(t(r.configured ? 's.wifi.restartFirst' : 's.wifi.turnOnFirst'), true);
+    askTurnOnWifi();
     return;
   }
   const svg = (markup) => 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(markup)));
@@ -5499,7 +5500,10 @@ async function pairOverWifi() {
   const checkExpiry = () => {
     if (stopped || mine !== pairAttempt) { stop(); return true; }
     const ms = r.expiresAt - Date.now();
-    if (ms <= 0) { left.textContent = t('s.pair.expired'); pairBox.classList.add('expired'); stop(); poll(true); return true; }
+    if (ms <= 0) {
+      left.replaceChildren(t('s.pair.codeOver'), h('br'), h('button', { type: 'button', class: 'btn sm', id: 'pairNewCode', style: 'margin-top:8px', onclick: () => pairOverWifi() }, t('s.pair.newCode')));
+      pairBox.classList.add('expired'); stop(); poll(true); return true;
+    }
     left.textContent = t('s.pair.expires', { time: `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}` });
     return false;
   };
@@ -13054,7 +13058,10 @@ function guideAfterInfo() {
     // for about 30 s (/api/lan was read just now, when this ran after loadInfo)
     const waited = Date.now() - guideResumeSince;
     if (lanInfo?.active) { guideResumePending = false; pairOverWifi(); }
-    else if (waited > 30000) { guideResumePending = false; guideMessage = { wifiFailed: true }; renderGuide(true); }
+    else if (waited > 30000) {
+      guideResumePending = false;
+      if (guideLatched) { guideMessage = { wifiFailed: true }; renderGuide(true); } else toast(t('s.guide.wifiFailed'), true);
+    }
     else setTimeout(loadInfo, 1500);
   }
 }
@@ -13113,17 +13120,33 @@ function guideApplyLook(id) {
 
 // Wi-Fi pairing: switch it on, save, restart if the agent says it must, and open the pairing codes. The restart reloads
 // the page and may move it to another port, so the codes are asked for by the fragment the reloaded page reads.
+// False when Wi-Fi was not turned on.
+async function turnOnWifiAndPair(resume) {
+  if (!cfg.lan?.enabled) { cfg.lan = { ...(cfg.lan || {}), enabled: true }; bindForm(); changed(); }
+  if (!$('save').disabled && !(await save())) return false;
+  let lan;
+  try { lan = await (await fetch('/api/lan', { cache: 'no-store' })).json(); } catch (_) { return false; }
+  lanInfo = lan; renderLanStatus();
+  if (lan.restartNeeded || lan.localPortRestart) return restartAgent(resume);
+  pairOverWifi();
+  return true;
+}
 async function guideTurnOnWifi() {
   guideAsk = false; guideMessage = {}; guideBusy = true; renderGuide(true);
-  try {
-    if (!cfg.lan?.enabled) { cfg.lan = { ...(cfg.lan || {}), enabled: true }; changed(); }
-    if (!$('save').disabled && !(await save())) { guideMessage = { wifiFailed: true }; return; }
-    let lan;
-    try { lan = await (await fetch('/api/lan', { cache: 'no-store' })).json(); } catch (_) { guideMessage = { wifiFailed: true }; return; }
-    lanInfo = lan; renderLanStatus();
-    if (lan.restartNeeded || lan.localPortRestart) { if (!(await restartAgent('#resume=pair'))) guideMessage = { wifiFailed: true }; }
-    else pairOverWifi();
-  } finally { guideBusy = false; renderGuide(true); }
+  try { if (!(await turnOnWifiAndPair('#resume=pair'))) guideMessage = { wifiFailed: true }; }
+  finally { guideBusy = false; renderGuide(true); }
+}
+// The same from "Pair a phone over Wi-Fi" in General, while the agent does not listen on Wi-Fi: asks once, then does it all.
+function askTurnOnWifi() {
+  runModalClose();
+  const go = h('button', { type: 'button', class: 'btn primary', id: 'wifiAskYes', onclick: async () => {
+    closeModal();
+    if (!(await turnOnWifiAndPair('#resume=pair-general'))) toast(t('s.guide.wifiFailed'), true);
+  } }, t('s.guide.go'));
+  $('modalBody').replaceChildren(h('h3', {}, t('s.guide.wifiOn')), h('p', { class: 'hint', style: 'margin:0' }, t('s.guide.wifiAsk')),
+    h('div', { class: 'row', style: 'margin-top:12px' }, go));
+  $('modal').hidden = false;
+  go.focus();
 }
 
 // Save, then show the page the look put first on the phone. Only a save that returned true opens anything.
@@ -13682,6 +13705,11 @@ if (window.ResizeObserver && $('hdr')) new ResizeObserver(measureHeader).observe
 if (location.hash === '#resume=pair') {
   history.replaceState(null, '', location.pathname + location.search + '#pages');
   guideResumePending = true; guideResumeSince = Date.now(); guideLatched = true; guideWay = 'wifi';
+}
+// the same after "Pair a phone over Wi-Fi" in General: back to that section, without the guide
+if (location.hash === '#resume=pair-general') {
+  history.replaceState(null, '', location.pathname + location.search + '#general');
+  guideResumePending = true; guideResumeSince = Date.now();
 }
 bindIndex();
 applyLanguageUi(window.PhoneBoxI18n?.getPref() || 'auto');
