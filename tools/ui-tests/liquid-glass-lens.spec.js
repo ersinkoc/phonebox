@@ -228,6 +228,35 @@ test('a card that changes during a pixel shift gets its glass once the shift is 
   expect(seen.off).toBeLessThan(0.5);
 });
 
+test('a drawing that began before a pixel shift is not put in during it', async ({ page }) => {
+  await show(page, { pixelShift: true, pixelShiftDistance: 8 });
+  await lit(page);
+  await page.waitForTimeout(2300);
+  const off = await page.evaluate(async () => {
+    const { applyBurnIn } = await import('/panel/main.js');
+    const at = (s) => { const m = new DOMMatrix(getComputedStyle(document.querySelector('#pager > .page > ' + s)).transform); return [m.e, m.f]; };
+    const old = document.querySelector('.lg-lens');
+    // the drawing's first break is where the shift begins
+    const later = window.setTimeout, now = Date.now.bind(Date);
+    let begun = false;
+    window.setTimeout = (f, ms, ...rest) => {
+      if (ms === 0 && !begun) { begun = true; Date.now = () => now() + 120000; applyBurnIn(); }
+      return later(f, ms, ...rest);
+    };
+    document.documentElement.style.setProperty('--ambient', '20, 180, 90');
+    return new Promise((done) => {
+      const look = () => {
+        if (document.querySelector('.lg-lens') === old) { requestAnimationFrame(look); return; }
+        const [g, l] = [at('.grid'), at('.lg-lens')];
+        done(begun ? Math.hypot(g[0] - l[0], g[1] - l[1]) : -1);
+      };
+      look();
+    });
+  });
+  expect(off).toBeGreaterThanOrEqual(0); // the shift did begin
+  expect(off).toBeLessThan(0.5);
+});
+
 test('less transparency asked for by the device takes the lens away at once', async ({ page }) => {
   await page.addInitScript(() => {
     const real = window.matchMedia.bind(window), heard = [];
