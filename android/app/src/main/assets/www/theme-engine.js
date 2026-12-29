@@ -113,6 +113,12 @@ export function sunIsUp(ms, lat, lon) {
   return height > -0.833 * RAD; // the upper edge of the sun, bent over the horizon by the air
 }
 
+/** A key's own colour as the colour of its icon on a tile: the same hue, calm enough to sit beside the others. */
+export function tileInk(color, palette) {
+  if (!/^#[0-9a-f]{6}$/i.test(color || '')) return palette.text;
+  return push(shift(color, (l, c) => (palette.light ? [0.5, Math.min(c, 0.14)] : [0.8, Math.min(c, 0.11)])), palette.light ? '#000000' : '#ffffff', (ink) => contrast(ink, palette.tile) >= 4.5 && contrast(ink, palette.raise) >= 4.5);
+}
+
 const NAMES = {
   '--bg': 'ground', '--card-hi': 'raise', '--line': 'line', '--text': 'text', '--muted': 'muted', '--dim': 'dim',
   '--tl-accent': 'accent', '--tl-on-accent': 'onAccent', '--tl-level': 'level',
