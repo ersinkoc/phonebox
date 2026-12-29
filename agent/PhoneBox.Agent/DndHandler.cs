@@ -15,6 +15,10 @@ public static class DndHandler
     private static string? _platform;
     private static (long At, bool? Value)? _stateCache;
     private const long StateCacheMs = 2000;
+    // detection and a flip must not queue behind each other: a flip holds the switch for seconds,
+    // and /api/info waits on detection — one lock for each keeps the settings page responsive
+    private static readonly Lock _detectLock = new();
+    private static readonly Lock _flipLock = new();
 
     // Test seams (null = the real thing): detection, tool lookup, command execution.
     internal static Func<string?>? TestDetect;
@@ -46,10 +50,14 @@ public static class DndHandler
     public static string? Platform(CancellationToken ct = default)
     {
         if (TestDetect is not null) return TestDetect();
-        lock (typeof(DndHandler))
+        lock (_detectLock)
         {
-            if (_platform is null) _platform = Detect(ct);
-            return _platform;
+            if (_platform is not null) return _platform;
+            var found = Detect(ct);
+            // a detection that was cancelled must not be remembered as the answer
+            if (ct.IsCancellationRequested) return null;
+            _platform = found;
+            return found;
         }
     }
 
@@ -63,8 +71,22 @@ public static class DndHandler
         if (desktop.Contains("KDE", StringComparison.OrdinalIgnoreCase) || desktop.Contains("PLASMA", StringComparison.OrdinalIgnoreCase)) return "kde";
         if (Which("gsettings") is not null
             && Run(2000, ct, "gsettings", "get", "org.gnome.desktop.notifications", "show-banners") is not null) return "gnome";
-        if (Dbus() is not null) return "kde";
+        if (PlasmaAnswers(ct)) return "kde";
         return null;
+    }
+
+    /// <summary>Asks Plasma once whether the shortcut service is really on the bus: an installed
+    /// dbus-send alone does not make a desktop KDE — XFCE ships one too, and would be offered a
+    /// binding whose flip could never land.</summary>
+    private static bool PlasmaAnswers(CancellationToken ct)
+    {
+        var tool = Dbus();
+        if (tool is null) return false;
+        var args = tool == "dbus-send"
+            ? new[] { "--print-reply", "--session", "--dest=org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus.GetNameOwner", "string:org.kde.kglobalaccel" }
+            : new[] { "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus.GetNameOwner", "org.kde.kglobalaccel" };
+        var output = Run(2000, ct, tool, args);
+        return output?.Contains("org.kde.kglobalaccel", StringComparison.Ordinal) == true;
     }
 
     /// <summary>Whether the platform has a switch the agent can reach: GNOME's banners setting and KDE's
@@ -112,7 +134,9 @@ public static class DndHandler
             var now = Environment.TickCount64;
             if (_stateCache is { } cached && now - cached.At < StateCacheMs) return cached.Value;
             var value = StateCore(ct);
-            _stateCache = (now, value);
+            // the two seconds run from the end of the read, and a cancelled read populates nothing:
+            // a timed-out answer must not sit in the cache pretending to be current
+            if (!ct.IsCancellationRequested) _stateCache = (Environment.TickCount64, value);
             return value;
         }
         return StateCore(ct);
@@ -143,13 +167,17 @@ public static class DndHandler
         {
             case "gnome":
                 // the read and the set are one critical section: two taps landing together must not
-                // both read the same state and flip to the same side, losing one
-                lock (typeof(DndHandler))
+                // both read the same state and flip to the same side, losing one. A private lock,
+                // not the detection's: a flip holds the switch for seconds and /api/info must not
+                // queue behind it.
+                lock (_flipLock)
                 {
                     var current = StateCore(ct); // fresh read, never the two-second cache: a flip must see the state it flips
                     if (current is null) return (false, null); // the platform did not answer; do not guess
                     var args = new[] { "set", "org.gnome.desktop.notifications", "show-banners", current.Value ? "true" : "false" };
-                    return Run(3000, ct, "gsettings", args) is null ? (false, null) : (true, !current.Value);
+                    var done = Run(3000, ct, "gsettings", args);
+                    _stateCache = null; // the deck must not show the pre-flip state for two seconds
+                    return done is null ? (false, null) : (true, !current.Value);
                 }
             case "kde":
                 // KDE's switch is a shortcut flip: it takes no on/off, only the flip. A component's
@@ -161,7 +189,9 @@ public static class DndHandler
                 var flip = tool == "dbus-send"
                     ? new[] { "--print-reply", "--session", "--dest=org.kde.kglobalaccel", "/component/plasmashell", "org.kde.kglobalaccel.Component.invokeShortcut", "string:toggle do not disturb" }
                     : new[] { "org.kde.kglobalaccel", "/component/plasmashell", "org.kde.kglobalaccel.Component.invokeShortcut", "toggle do not disturb" };
-                if (Run(3000, ct, tool, flip) is null) return (false, null); // the desktop did not answer the flip
+                var taken = Run(3000, ct, tool, flip);
+                _stateCache = null; // the deck must not show the pre-flip state for two seconds
+                if (taken is null) return (false, null); // the desktop did not answer the flip
                 return (true, KdeInhibited(ct)); // the state that follows, read back rather than assumed
             default:
                 return (false, null); // xfce, windows, macos: no command-line switch the agent can reach

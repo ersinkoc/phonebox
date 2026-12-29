@@ -228,4 +228,35 @@ public sealed class DndTests : IDisposable
         DndHandler.TestDetect = () => "kde";
         Assert.False(DndHandler.HasSwitch()); // and no dbus tool under any name
     }
+
+    /// <summary>An installed dbus-send alone does not make a desktop KDE: XFCE ships one too. Plasma
+    /// is offered only when the shortcut service actually answers on the bus.</summary>
+    [Fact]
+    public void KdeIsOfferedOnlyWhenPlasmaAnswers()
+    {
+        var saved = Environment.GetEnvironmentVariable("XDG_CURRENT_DESKTOP");
+        try
+        {
+            Environment.SetEnvironmentVariable("XDG_CURRENT_DESKTOP", "");
+            DndHandler.TestDetect = null;
+            DndHandler.TestWhich = tool => tool == "dbus-send" ? "/usr/bin/dbus-send" : null;
+            DndHandler.TestRun = (timeout, tool, args) =>
+            {
+                _calls.Add((timeout, tool, args));
+                return args.Any(a => a.Contains("GetNameOwner")) ? "    string \"\"" : "";
+            };
+            Assert.Null(DndHandler.Platform()); // the tool is there, Plasma is not on the bus
+            DndHandler.TestRun = (timeout, tool, args) =>
+            {
+                _calls.Add((timeout, tool, args));
+                return args.Any(a => a.Contains("GetNameOwner")) ? "    string \"org.kde.kglobalaccel\"" : "";
+            };
+            Assert.Equal("kde", DndHandler.Platform());
+            Assert.Contains(_calls, c => c.args.Any(a => a.Contains("GetNameOwner")));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("XDG_CURRENT_DESKTOP", saved);
+        }
+    }
 }
