@@ -1900,12 +1900,12 @@ W.sessions = {
       const timer = setInterval(load, 3000);
       return () => { gone = true; clearInterval(timer); };
     };
-    // WorkBuddy's setup check: three lines — the hook, the approval switch and the heartbeat's
-    // age. All of them come from the agent's own "work" frame (D.work.workbuddy: booleans the
-    // agent judged — the hook's settings path names the user's home folder and never travels),
-    // so the card also works over Wi-Fi and USB and never phones home for the path. Anything
-    // that cannot be read says "unknown" rather than "on": a check that fails must not pass
-    // itself (fail-loud). Values go in with textContent only. The card follows the latest
+    // WorkBuddy's setup check: four lines — the hook, the approval switch, the port match and
+    // the heartbeat's age. All of them come from the agent's own "work" frame (D.work.workbuddy:
+    // booleans the agent judged — the hook's settings path names the user's home folder and never
+    // travels), so the card also works over Wi-Fi and USB and never phones home for the path.
+    // Anything that cannot be read says "unknown" rather than "on": a check that fails must not
+    // pass itself (fail-loud). Values go in with textContent only. The card follows the latest
     // "work" frame every second while it is open, so the heartbeat's age keeps counting and
     // turns stale when the agent says so; it returns the function that stops that.
     const workbuddyCheck = (panel, first) => {
@@ -1921,9 +1921,15 @@ W.sessions = {
         // had no time at all: there is nothing to judge, so it reads unknown, not stale.
         const beat = s.heartbeat > 0 ? s.heartbeat : s.since > 0 ? s.since : null;
         const beatAge = beat != null ? Math.max(0, Math.round((agentClock() - beat) / 1000)) : null;
+        const skip = wb?.skipped;
+        const skipAge = skip != null && typeof skip === 'object' ? Math.max(0, Math.round((agentClock() - skip.at) / 1000)) : null;
         const rows = [
           [tp('Hook'), wb == null ? null : wb.installed === true ? tp('installed') : wb.installed === false ? tp('not installed') : null],
           [tp('Agent setting'), wb == null ? null : wb.approvals === true ? tp('on') : wb.approvals === false ? tp('off') : null],
+          // whether the hook commands in the settings files point at this agent's port:
+          // true when a match is found, false when a file was read but none matched,
+          // null (unknown) when no file could be read — a check that fails must not pass
+          [tp('Port'), wb == null ? null : wb.hookPortMatches === true ? tp('matches') : wb.hookPortMatches === false ? tp('does not match') : null],
           // A quiet heartbeat is a long silence, not a finished session — the row's own status
           // (drawn above) still says "working". Calling it "stale" reads as if the chat had ended,
           // so show how long ago the last beat was instead, in the panel's own words. Both spellings
@@ -1933,6 +1939,14 @@ W.sessions = {
           [tp('Last heartbeat'), beatAge == null ? null
             : beatAge < 60 ? tpv('{n}s ago', { n: beatAge })
             : t('time.ago', { dur: shortDur(beatAge * 1000) })],
+          // the latest silent-path receipt: why a WorkBuddy prompt was left to the computer
+          // instead of the phone, as a stable code and how long ago it happened. The code is
+          // a short ASCII enum — no question text, no chat words, no path — so it is safe to
+          // show on the phone. Undefined (an older agent that does not send the field) reads
+          // unknown; null (newer agent, nothing skipped) reads None.
+          [tp('Last not delivered'), skip === undefined ? null
+            : skip === null ? tp('None')
+            : skip.code + ' · ' + (skipAge < 60 ? tpv('{n}s ago', { n: skipAge }) : t('time.ago', { dur: shortDur(skipAge * 1000) }))],
         ];
         box.replaceChildren(h('div', 'conv-h', tp('WorkBuddy check')), ...rows.map(([label, text]) => {
           const strong = h('strong', null, text ?? tp('unknown'));
@@ -3533,7 +3547,7 @@ W.push = {
             // an entry that carries its own web address (the mail headers' Gmail link) opens it on the PC, but only
             // when the widget's open option is on and the row is not already a video link: a tap must not start
             // opening pages for people who have the widget today without asking for it
-            if (o.open === true && !li.classList.contains('push-video') && typeof x.url === 'string' && /^https?:/i.test(x.url)) {
+            if (o.open === true && v.items && !li.classList.contains('push-video') && typeof x.url === 'string' && /^https?:/i.test(x.url)) {
               li.classList.add('link');
               li.onclick = () => {
                 haptic();

@@ -13,8 +13,16 @@ public class OpenRowsTests
     {
         var data = JsonSerializer.SerializeToElement(new { items = new object[]
             { new { label = "a", url = "https://mail.google.com/x" }, new { label = "b" }, new { label = "c", url = "http://ok/y" } } });
-        Assert.Equal("https://mail.google.com/x", PushStore.ResolveUrl(data, 0));
-        Assert.Equal("http://ok/y", PushStore.ResolveUrl(data, 2));
+        Assert.Equal("https://mail.google.com/x", PushStore.ResolveUrl(data, 0)?.AbsoluteUri);
+        Assert.Equal("http://ok/y", PushStore.ResolveUrl(data, 2)?.AbsoluteUri);
+    }
+
+    [Fact]
+    public void ResolveUrlKeepsTheAddressAsItWasPushed()
+    {
+        const string escaped = "https://example.com/a%20b/c%2Fd?q=x%26y&z=%C5%9F#p%20q";
+        var data = JsonSerializer.SerializeToElement(new object[] { new { label = "a", url = escaped } });
+        Assert.Equal(escaped, PushStore.ResolveUrl(data, 0)?.AbsoluteUri);
     }
 
     [Fact]

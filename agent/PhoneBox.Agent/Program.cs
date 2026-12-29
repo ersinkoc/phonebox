@@ -632,6 +632,7 @@ app.MapPost("/api/phone/install", async (UpdateService upd) =>
 // Settings › Phone connection › Wi-Fi ADB: pair with Wireless debugging and connect adb to it (local only, like the routes
 // around it: not on the phone's allow-lists)
 WifiAdb.Map(app);
+ScrcpyMirror.Map(app);
 app.MapPost("/api/update/check", async (UpdateService upd) => { await upd.CheckAsync(); return Results.Json(upd.Status()); });
 // Settings › Updates › See changelog (local only, like the other update routes: not on the phone's allow-lists)
 app.MapGet("/api/update/changelog", async (UpdateService upd, HttpRequest req, CancellationToken ct) =>
@@ -885,6 +886,7 @@ app.MapGet("/api/info", (AdbReverse adb, ConfigStore cfg, SystemMonitor monitor,
     configPath = cfg.Path,
     logPath = AppPaths.LogPath,
     adb = AdbReverse.FindAdb(cfg.Get().AdbPath),
+    scrcpy = ScrcpyMirror.FindProgram() is not null,
     // USB (adb) or a live stream from the phone in the last few seconds, which covers Wi-Fi / Tailscale too
     connected = ApprovalStore.LinkVia(adb.Connected) is not null,
     via = ApprovalStore.LinkVia(adb.Connected),
@@ -1004,9 +1006,9 @@ app.MapPost("/api/open/push", (string? key, int? id, long? at, ConfigStore cfg, 
 static bool OpenPushWidgetAllowed(ConfigStore cfg, string? key) =>
     cfg.Get().Widgets(enabledPagesOnly: true).Any(w => w.Type == "push" && w.Str("key") == (key ?? "") && w.Bool("open") == true);
 
-static IResult OpenOnPc(string url)
+static IResult OpenOnPc(Uri url)
 {
-    try { FeedMonitor.OpenInBrowser(new Uri(url)); }
+    try { FeedMonitor.OpenInBrowser(url); }
     catch (Exception) { return Results.BadRequest(new { error = "Could not open it on the computer" }); }
     return Results.Ok(new { ok = true });
 }
@@ -1066,7 +1068,7 @@ object State(IServiceProvider sp, long? ev, bool includeAndroid = true, string? 
     {
         // the parts that call into Windows, a sound server or another lock go through StateParts: one that never returns is
         // left out of later frames instead of stopping every stream (#2139)
-        update = StateParts.Read("update", () => upd.Status(includeAndroid) is { } u && (u.AppUpdate || u.AgentUpdate) ? new { latest = u.Latest, app = u.AppUpdate, agent = u.AgentUpdate, wifiApk = includeAndroid && upd.WifiApk } : null),
+        update = StateParts.Read("update", () => upd.Status(includeAndroid) is { } u && (includeAndroid && upd.AnyAppUpdate) is var app && (app || u.AgentUpdate) ? new { latest = u.Latest, app, agent = u.AgentUpdate, wifiApk = includeAndroid && upd.WifiApk } : null),
         ts = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
         utcOffset = zoneNow.Minutes, // for the panel's times of day, when they follow this computer's time zone (#2272)
         utcOffsetNext = zoneNow.Next, // and when the clocks change next, for an event after that
@@ -1100,7 +1102,11 @@ object State(IServiceProvider sp, long? ev, bool includeAndroid = true, string? 
 }
 
 // Upcoming calendar events (Agenda widget); the feed URLs stay here.
-app.MapGet("/api/calendar", (CalendarMonitor cal) => Results.Json(cal.Snapshot()));
+app.MapGet("/api/calendar", (CalendarMonitor cal) => Results.Json(cal.ForPhone()));
+// Opening an agenda event's own page on this computer; the widget's option gates it, and an event id that is
+// no longer in the list is refused.
+app.MapPost("/api/calendar/open", (string? id, CalendarMonitor cal) =>
+    cal.Open(id ?? "") is { } error ? Results.BadRequest(new { error }) : Results.Ok(new { ok = true }));
 // The calendars of this Mac, for Settings › Calendars: the click that lists them may let macOS ask for access. Local only (not on
 // the Wi-Fi allow-list): the phone never sees calendar names it was not given.
 app.MapPost("/api/calendars/mac", async (IServiceProvider services, CancellationToken ct) =>
@@ -1780,7 +1786,7 @@ var iosStateFrames = new StateFrameCache(() => State(app.Services, null, include
 // the same for the one phone whose mic is recorded: its frames tell it to hold its Bluetooth headset's call link
 var phoneMicStateFrames = new StateFrameCache(() => State(app.Services, null, phoneMicCaptured: true), streamJson);
 app.MapGet("/api/stream", async (HttpContext ctx, PushStore push, SessionMonitor sessions, GitHubMonitor gh, SpectrumAnalyzer spectrum,
-    IHostApplicationLifetime life, ILogger<Program> log) =>
+    ApprovalStore approvals, IHostApplicationLifetime life, ILogger<Program> log) =>
 {
     // Ends when the agent begins to stop, too: the server otherwise waits up to 30 s for this never-ending response
     // before it lets a restart, an update or Quit finish.
@@ -1857,7 +1863,7 @@ app.MapGet("/api/stream", async (HttpContext ctx, PushStore push, SessionMonitor
                 if (tick++ % 2 == 0)
                 {
                     var cfg = configStore.Get();
-                    var work = WorkFeed.Build(sessions, gh, cfg.WorkBuddy, WorkBuddyHook.InstalledCached(), hermes: cfg.Hermes);
+                    var work = WorkFeed.Build(sessions, gh, cfg.WorkBuddy, WorkBuddyHook.InstalledCached(), hermes: cfg.Hermes, receipts: approvals.Receipts, currentPort: Port);
                     var json = JsonSerializer.Serialize(work, opts);
                     if (json != lastWork) { lastWork = json; await Send("work", work); }
                 }
@@ -2348,10 +2354,11 @@ app.MapDelete("/api/settings/wallpaper", (HttpRequest req, ConfigStore cfg, Wall
 });
 
 // Phones that have talked to this agent, with their settings (Settings › Phones).
-app.MapGet("/api/phones", (ConfigStore cfg) =>
+app.MapGet("/api/phones", (ConfigStore cfg, AdbReverse adb, UsbLink usbLink) =>
 {
     var c = cfg.Get();
     var seen = PhoneRegistry.All().ToDictionary(p => p.Id);
+    var attached = new HashSet<string>(adb.AllDevices, StringComparer.Ordinal);
     var ids = seen.Keys.Union(c.Phones.Select(p => p.Id)).Where(id => !c.IsPhoneBlocked(id));
     return Results.Json(ids.Select(id => new
     {
@@ -2359,6 +2366,7 @@ app.MapGet("/api/phones", (ConfigStore cfg) =>
         model = seen.TryGetValue(id, out var s) ? s.Model : null,
         lastSeen = s?.LastSeen,
         via = s?.Via,
+        adbConnected = usbLink.SerialsForDevice(id).Any(attached.Contains),
         webView = s?.WebView,
         appVersion = s?.AppVersion,
         viewport = s?.Viewport,
@@ -2388,10 +2396,16 @@ app.MapPost("/api/phones/{id}/allow", (string id, HttpRequest req, ConfigStore c
     return PhoneAccessResponse(PhoneAccess.SetBlocked(cfg, id, blocked: false, expected, usbLink), cfg);
 });
 
-app.MapGet("/api/art", (int? id, MediaMonitor media, KodiMonitor kodi, SonosMonitor sonos) =>
-    id >= SonosMonitor.FirstArtId ? (sonos.Art(id.Value) is { } cover ? Results.File(cover.Bytes, cover.Mime) : Results.NotFound())
+app.MapGet("/api/art", async (int? id, string? remote, MediaMonitor media, KodiMonitor kodi, SonosMonitor sonos,
+    ControlDeck deck, CancellationToken ct) =>
+{
+    if (remote is not null)
+        return Guid.TryParseExact(remote, "N", out var key) && await deck.RemoteCover(key, ct) is { } image
+            ? Results.File(image.Bytes, image.Mime) : Results.NotFound();
+    return id >= SonosMonitor.FirstArtId ? (sonos.Art(id.Value) is { } cover ? Results.File(cover.Bytes, cover.Mime) : Results.NotFound())
     : id >= KodiMonitor.FirstArtId ? (kodi.Art(id.Value) is { } picture ? Results.File(picture.Bytes, picture.Mime) : Results.NotFound())
-    : media.Art is { } art ? Results.File(art.Bytes, art.Mime) : Results.NotFound());
+    : media.Art is { } art ? Results.File(art.Bytes, art.Mime) : Results.NotFound();
+});
 
 // A Now playing or Synced lyrics widget on screen asks every few seconds: the agent reads the players every second
 // only while one does (on macOS each reading starts nowplaying-cli, #523)
@@ -2562,10 +2576,10 @@ app.MapGet("/api/basalt", (BasaltMonitor m) =>
     });
 });
 
-app.MapGet("/api/work", (SessionMonitor s, GitHubMonitor gh, ConfigStore cfg) =>
+app.MapGet("/api/work", (SessionMonitor s, GitHubMonitor gh, ConfigStore cfg, ApprovalStore approvals) =>
 {
     var c = cfg.Get();
-    return Results.Json(WorkFeed.Build(s, gh, c.WorkBuddy, WorkBuddyHook.InstalledCached(), hermes: c.Hermes));
+    return Results.Json(WorkFeed.Build(s, gh, c.WorkBuddy, WorkBuddyHook.InstalledCached(), hermes: c.Hermes, receipts: approvals.Receipts, currentPort: Port));
 });
 
 app.MapGet("/api/proxy", (string? url, CancellationToken ct) => WidgetFeedProxy.FetchAsync(url, ct));
@@ -2592,9 +2606,9 @@ app.MapGet("/api/apps", (AppCatalog apps) => Results.Json(new
     canOpen = AppCatalog.Supported && apps.OpenAllowed(),
     apps = apps.List().Select(a => new { id = a.Id, name = a.Name }),
 }));
-app.MapGet("/api/apps/icon", async (string id, AppCatalog apps, HttpResponse res, CancellationToken ct) =>
+app.MapGet("/api/apps/icon", async (string id, AppCatalog apps, HttpResponse res, CancellationToken ct, bool media = false) =>
 {
-    if (await apps.IconAsync(id, ct) is not { } png) return Results.NotFound();
+    if (await apps.IconAsync(id, ct, media) is not { } png) return Results.NotFound();
     res.Headers.CacheControl = "private, max-age=86400"; // icons do not change; the phone may keep them
     return Results.File(png, "image/png");
 });

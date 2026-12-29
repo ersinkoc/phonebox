@@ -68,7 +68,7 @@ public sealed partial class PushStore : IDisposable
     /// The http(s) URL of the <c>items[id]</c> entry of a pushed payload, or null when the payload, the entry or its URL
     /// is missing or not a web address. The phone only ever asks by index; the address opened is the one stored here.
     /// </summary>
-    public static string? ResolveUrl(JsonElement data, int id)
+    public static Uri? ResolveUrl(JsonElement data, int id)
     {
         if (id < 0) return null;
         var items = RowsOf(data);
@@ -77,10 +77,9 @@ public sealed partial class PushStore : IDisposable
         foreach (var entry in items.EnumerateArray())
         {
             if (i++ != id) continue;
-            if (entry.ValueKind != JsonValueKind.Object) continue;
-            if (!entry.TryGetProperty("url", out var url) || url.ValueKind != JsonValueKind.String) continue;
-            if (Uri.TryCreate(url.GetString(), UriKind.Absolute, out var uri)
-                && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)) return uri.ToString();
+            if (entry.ValueKind != JsonValueKind.Object || !entry.TryGetProperty("url", out var url) || url.ValueKind != JsonValueKind.String) return null;
+            return Uri.TryCreate(url.GetString(), UriKind.Absolute, out var uri)
+                && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps) ? uri : null;
         }
         return null;
     }

@@ -369,7 +369,8 @@ export async function openOnPc(path, timeout = 5000) {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), timeout);
   try {
-    const r = await fetch(API + path, { method: 'POST', cache: 'no-store', headers: PANEL_HEADERS, signal: ctl.signal });
+    const r = await fetch(API + path, { method: 'POST', cache: 'no-store', signal: ctl.signal,
+      headers: { ...PANEL_HEADERS, 'X-PhoneBox-Timeout': String(timeout) } });
     if (!r.ok) {
       // the deadline must still be active while the refusal's body settles, or a stalled body hangs the call
       const j = await r.json().catch(() => ({}));
@@ -1668,7 +1669,7 @@ export function renderStatus(el, o = {}) {
   const waiting = (D.work?.sessions || []).filter((s) => s.status === 'waiting').length;
   if (waiting) kids.push(h('span', 'sep', '·'), h('span', 'smini', t('status.waitingCount', { n: waiting })));
   const u = D.state?.update;
-  // u.app follows whichever phone spoke to the agent last: this phone decides by its own version where it can tell
+  // u.app is true while any phone here has an older app: this phone decides by its own version where it can tell
   let mine = '', play = false;
   try { mine = bridge?.version?.() || ''; play = !!bridge?.fromPlay?.(); } catch (_) {}
   // Google Play updates its own app, and may have a release later than GitHub: no notice for that one
@@ -6313,6 +6314,7 @@ export function applyDisplay() {
   const fill = d.widgetFill ?? 100;
   document.body.style.setProperty('--global-tile-fill', String(Math.max(0, Math.min(100, fill)) / 100));
   document.body.classList.toggle('no-shadows', d.noShadows === true);
+  document.body.classList.toggle('thick-sliders', d.thickSliders === true);
   document.body.classList.toggle('page-edges-cutout', d.pageEdgesCutout === true);
   // Approval card text size (#1924): the card's text, padding and buttons scale together (fitApproval)
   approvalScale = Number.isInteger(d.approvalTextSize) && d.approvalTextSize > 100 && d.approvalTextSize <= 200 ? d.approvalTextSize / 100 : 1;

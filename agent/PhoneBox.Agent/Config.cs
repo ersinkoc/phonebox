@@ -883,6 +883,9 @@ public sealed class DisplayConfig
     [JsonConverter(typeof(OptInBoolJsonConverter))]
     public bool EInkContrast { get; set; }
     public bool NoShadows { get; set; }
+    /// <summary>The panel's sliders are wide bars instead of thin lines, easier to hit on a small screen.</summary>
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
+    public bool ThickSliders { get; set; }
     /// <summary>Widget surface fill as a percentage of the selected appearance's default opacity.</summary>
     public int WidgetFill { get; set; } = 100;
     /// <summary>Text size of the permission prompt card as a percentage, 100 to 200 (#1924): the card's text, padding

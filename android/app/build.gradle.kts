@@ -29,8 +29,8 @@ android {
         applicationId = "net.oxog.phonebox.deskpanel"
         minSdk = 21 // Android 5.0; see CONTRIBUTING.md before changing it
         targetSdk = 36
-        versionCode = 90
-        versionName = "0.13.5"
+        versionCode = 92
+        versionName = "0.13.7"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -55,7 +55,7 @@ android {
 
     // The same app twice, with the same package name and signing key, so one installs over the other and the pairing stays.
     // "github" is the APK of the releases and the default. "play" is for Google Play, which doesn't allow an app to update
-    // itself: it has no AppUpdate and no REQUEST_INSTALL_PACKAGES (both live in src/github).
+    // itself: it has no AppUpdate and no REQUEST_INSTALL_PACKAGES, and it does without READ_CONTACTS (all three live in src/github).
     flavorDimensions += "store"
     productFlavors {
         create("github") {
