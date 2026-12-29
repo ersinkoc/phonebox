@@ -36,7 +36,7 @@ test('Settings offers every theme by name, and shows the one in use', async ({ p
   await page.goto('/settings/#general');
   const select = page.locator('[data-bind="display.theme"]');
   await expect(select.locator('option')).toHaveText(['Default', 'Follow system', 'AMOLED black', 'Midnight blue', 'Warm', 'Graphite',
-    'White', 'Instrument', 'Terminal', 'Neumorphism', 'Depth', 'Liquid Glass', 'Umber', 'Slate', 'Paper']);
-  expect(await select.locator('option').evaluateAll((all) => all.map((o) => o.value))).toEqual(['default', 'system', ...THEMES.slice(1, -1).map((t) => t[0])]);
+    'White', 'Instrument', 'Terminal', 'Neumorphism', 'Depth', 'Liquid Glass', 'Umber', 'Slate', 'Paper', 'Tiles']);
+  expect(await select.locator('option').evaluateAll((all) => all.map((o) => o.value))).toEqual(['default', 'system', ...THEMES.slice(1, -1).map((t) => t[0]), 'tiles']);
   await expect(select).toHaveValue('default');
 });
