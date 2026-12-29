@@ -8849,7 +8849,7 @@ function ruleSentence(r) {
   // no space after an ideographic full stop. A doubled full stop is only tidied at a generated clause's own
   // end, where an abbreviated weekday ("wt.") meets the clause's period: dots the user typed inside a clause
   // ("Wait.. for it") are theirs and stay (#1680 follow-up).
-  const tidy = (c) => c.replace(/\.\.+$/, '.');
+  const tidy = (c) => c.replace(/([^.])\.\.$/, '$1.'); // exactly two: a name that ends in dots keeps them
   return out.map(tidy).join(' ').replace(/([。！？]) /g, '$1');
 }
 
