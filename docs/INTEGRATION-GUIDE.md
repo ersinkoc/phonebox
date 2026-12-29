@@ -98,7 +98,7 @@ a feature.
      with one value fixed, it is a preset of that widget.
 5. **A template** when the need is "these existing widgets on one page": `templates.json`, no code. Updating one
    means keeping its widget types and option keys valid against the catalog: `tools/check-release.py` fails when
-   the README widget count or the demo's `PAGES` list in `tools/pages/demo.js` disagree (the Template row above),
+   the README template count or the demo's `PAGES` list in `tools/pages/demo.js` disagree (the Template row above),
    and a new widget that calls the agent also needs its mock in `demo.js` so the web demo and UI tests render it
    (CONTRIBUTING, "Settings, widgets and the phone app").
 6. **A plugin** when it is a personal or niche presentation of data PhoneBox already has (`pc`, `audio`, `ping`,
