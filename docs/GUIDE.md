@@ -2050,6 +2050,10 @@ For example, send `{"value":"Watch on YouTube","youtubeVideoId":"aB3_-678901"}` 
 set the widget key to `video`. Use the 11-character video ID, not a URL. Tap the underlined value or
 row to open it in the phone's YouTube app or browser. Other panels show plain text.
 
+A row of an `items` list can also carry a web address: `{"items":[{"label":"Build 412","value":"failed","url":"https://ci.example.com/412"}]}`.
+Turn on **Open on the computer when tapped** in the widget's options (off by default), and a tap on the row opens the
+page in this computer's browser. Only `http` and `https` addresses are opened.
+
 On Windows and Linux the local port answers only programs of your own account: a connection from another account's
 program on the same computer is closed unanswered (see [SECURITY.md](../SECURITY.md)). The agent accepts data as well
 as serving it, so anything of yours that can make an HTTP request can put things on the panel:

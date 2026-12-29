@@ -3962,8 +3962,19 @@ export const LIGHT_FRESH_MS = 10 * 60_000;
 export const isWorkBuddyApproval = (ap) => String(ap?.source ?? '').trim().toLowerCase() === 'workbuddy';
 
 /**
- * "red", "amber" or "green" for WorkBuddy's rows and its pending prompts; rows of any other tool are ignored. A session
- * whose feed went quiet reads red: silence is the one case the phone cannot judge, and it must never pass for calm.
+ * "needs-you", "red", "amber" or "green" for WorkBuddy's rows and its pending prompts; rows of any other tool are
+ * ignored. A session whose feed went quiet reads red: silence is the one case the phone cannot judge, and it must
+ * never pass for calm.
+ *
+ * The four states, strongest first: red (a row has failed, gone unknown, or its feed has gone quiet), needs-you (an
+ * unanswered WorkBuddy approval is waiting on the phone — the one thing that keeps the work from going on), amber
+ * (work in motion, or a turn that just ended), green (nothing to do). A row that is both failed and waiting for an
+ * answer reads red: a failure that is hidden behind a prompt is a failure that stops being fixed, while a prompt
+ * behind a failure still shows up in the row's own badge.
+ *
+ * Only WorkBuddy's own approval prompts count as needs-you. A long build or tool call that is merely quiet is not
+ * one: `waitingFor` is filled by other tools and by the agent's own silences, so it is deliberately not consulted
+ * here — a chat that has been silent for ninety seconds is not a chat that needs the phone.
  * @param sessions the rows of the latest "work" frame
  * @param pending how many WorkBuddy approval prompts are waiting, not the size of the whole approval list
  * @param now the computer's clock, as `agentClock()` gives it (a status time is on that clock, not the phone's)
@@ -3972,6 +3983,7 @@ export function lightOf(sessions, pending = 0, now = agentClock()) {
   let amber = false;
   for (const s of sessions || []) {
     if (s.tool !== 'workbuddy') continue;
+    // Failure wins over needs-you: see the priority in the doc comment above.
     if (s.status === 'waiting' || s.status === 'failed' || s.outcome === 'failed') return 'red';
     // a feed that stopped: the row's own badge says why, the dot says it needs looking at
     if (s.status === 'unknown') return 'red';
@@ -3991,8 +4003,9 @@ export function lightOf(sessions, pending = 0, now = agentClock()) {
     }
   }
   // An unanswered prompt is the one thing that keeps the work from going on: a WorkBuddy chat sitting on a question is
-  // exactly what this dot exists to say, and the row itself still reads `busy` while it waits.
-  if (pending > 0) return 'red';
+  // exactly what this dot exists to say, and the row itself still reads `busy` while it waits. Only the caller's count
+  // of WorkBuddy approvals counts — a Claude prompt must not paint this dot for a chat that is not on it.
+  if (pending > 0) return 'needs-you';
   return amber ? 'amber' : 'green';
 }
 
@@ -5873,6 +5886,7 @@ function nightBeforeBuild() { if ((aodOn || isNight(wallNow())) && Date.now() > 
 // Room light (lux) and proximity come from the Android shell. Brightness can follow the room, the night screen can
 // come on when the room goes dark, and a hand near the phone wakes the night screen.
 export let lux = null;
+export let roomLux = null; // the last reading without the phone's own flashlight
 export let darkSince = 0;
 export let darkRoom = false;
 export let lastBrightness = null;
@@ -5894,6 +5908,7 @@ export function applyBrightness(force = false) {
 window.onAndroidSensor = (kind, value) => {
   if (kind === 'light') {
     lux = +value;
+    if (!torchOn) roomLux = lux;
     // dark room: below 3 lux for 30 s; light again above 15 lux
     if (lux < 3) { darkSince = darkSince || Date.now(); } else darkSince = 0;
     // the flashlight's own light is not the room's: it must not end the dark room's night screen it lights
