@@ -1,0 +1,129 @@
+// The Liquid Glass theme's lens (liquid-glass-lens.js): the picture behind the cards, bent along their edges once
+const { test, expect } = require('@playwright/test');
+
+const CARDS = [
+  { id: 'cpu', type: 'stat', x: 0, y: 0, w: 4, h: 3, options: { metric: 'cpu' } },
+  { id: 'gauge', type: 'gauge', x: 4, y: 0, w: 4, h: 3, options: { metric: 'gpu' } },
+  { id: 'weather', type: 'weather', x: 0, y: 3, w: 8, h: 3 },
+];
+async function show(page, display = {}, widgets = CARDS) {
+  await page.goto('/panel/style.css');
+  await page.evaluate(({ display, widgets }) => {
+    localStorage.clear();
+    localStorage.setItem('pb-demo-config', JSON.stringify({
+      night: { enabled: false }, display: { idleReturnSec: 0, theme: 'liquid-glass', artTint: false, ...display },
+      pages: ['one', 'two', 'three', 'four'].map((id) => ({ id, title: id, widgets: widgets.map((w) => ({ ...w, id: id + w.id })) })),
+    }));
+  }, { display, widgets });
+  await page.goto('/panel/');
+  await expect(page.locator('.w').first()).toBeVisible();
+}
+const first = (page) => page.locator('#pager > .page').first();
+const lit = async (page) => { await expect(first(page)).toHaveClass(/lg-lens-on/); };
+/** One row of a canvas in CSS px, relative to the page: [r, g, b, a] for each x. */
+const row = (page, selector, y, x0, x1) => page.locator(selector).first().evaluate((c, [y, x0, x1]) => {
+  const k = c.width / innerWidth, g = c.getContext('2d'), out = [];
+  for (let x = x0; x < x1; x++) out.push([...g.getImageData(Math.round(x * k), Math.round(y * k), 1, 1).data]);
+  return out;
+}, [y, x0, x1]);
+
+test('the edge of a card shows the picture from further in, the space between the cards nothing', async ({ page }) => {
+  await show(page);
+  await lit(page);
+  const box = await page.locator('.w-weather').first().boundingBox();
+  // a backdrop that says where it is: its red grows from left to right, its green from top to bottom
+  const at = await page.evaluate(async (box) => {
+    const { drawCard } = await import('/panel/liquid-glass-lens.js');
+    const c = document.createElement('canvas'); c.width = innerWidth; c.height = innerHeight;
+    const g = c.getContext('2d'), d = g.createImageData(c.width, c.height);
+    for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) d.data.set([x / c.width * 90, y / c.height * 90, 0, 255], (y * c.width + x) * 4);
+    const small = document.createElement('canvas'); small.width = c.width; small.height = c.height;
+    small.getContext('2d').putImageData(d, 0, 0);
+    await drawCard(g, { w: c.width, h: c.height, k: 1, small, soft: d, sharp: d }, { x: box.x, y: box.y, w: box.width, h: box.height, r: 18 }, async () => true);
+    const y = Math.round(box.y + box.height / 2);
+    const red = (x) => g.getImageData(Math.round(x), y, 1, 1).data[0];
+    return { straight: (box.x + 5) / c.width * 90, edge: red(box.x + 5), middle: red(box.x + box.width / 2), wanted: (box.x + box.width / 2) / c.width * 90, out: g.getImageData(Math.round(box.x + box.width + 40), y, 1, 1).data[3] };
+  }, box);
+  expect(at.edge).toBeGreaterThan(at.straight + 1.5);
+  expect(Math.abs(at.middle - at.wanted)).toBeLessThan(5);
+  expect(at.out).toBe(0);
+  const gap = await row(page, '.lg-lens', 2, 100, 110);
+  expect(Math.max(...gap.map((p) => p[3]))).toBeLessThan(120); // the shadow at most
+});
+
+test('the cards leave their fill and edge to it, with no live filter anywhere', async ({ page }) => {
+  await show(page);
+  await lit(page);
+  const card = page.locator('.w-stat').first();
+  await expect(card).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(card).toHaveCSS('background-image', 'none');
+  await expect(card).toHaveCSS('box-shadow', 'none');
+  expect(await page.evaluate(() => [...document.querySelectorAll('#pager, #pager *, #lgScene')].filter((n) => {
+    const s = getComputedStyle(n);
+    return (s.backdropFilter || 'none') !== 'none';
+  }).length)).toBe(0);
+});
+
+test('small text keeps 4.5:1 on every card', async ({ page }) => {
+  await show(page);
+  await lit(page);
+  const worst = await page.evaluate(() => {
+    const lin = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+    const lum = (r, g, b) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+    const c = document.querySelector('.lg-lens'), k = c.width / innerWidth, g = c.getContext('2d');
+    let top = 0;
+    for (const w of document.querySelector('#pager > .page').querySelectorAll('.w')) {
+      const b = w.getBoundingClientRect(), p = 8; // text starts inside the padding, past the lit line
+      const d = g.getImageData((b.left + p) * k, (b.top + p) * k, (b.width - 2 * p) * k, (b.height - 2 * p) * k).data;
+      for (let i = 0; i < d.length; i += 4) top = Math.max(top, lum(d[i], d[i + 1], d[i + 2]));
+    }
+    const probe = document.createElement('i'); probe.style.color = 'var(--dim)'; document.body.append(probe);
+    return (lum(...getComputedStyle(probe).color.match(/[\d.]+/g).map(Number)) + 0.05) / (top + 0.05);
+  });
+  expect(worst).toBeGreaterThanOrEqual(4.5);
+});
+
+test('a swipe draws nothing again, and only the pages close by keep a canvas', async ({ page }) => {
+  await show(page);
+  await lit(page);
+  await expect(page.locator('.lg-lens')).toHaveCount(2);
+  await page.evaluate(() => document.querySelectorAll('.lg-lens').forEach((c) => { c.kept = true; }));
+  await page.evaluate(() => { const p = document.getElementById('pager'); p.scrollLeft = p.clientWidth; });
+  await expect(page.locator('.lg-lens')).toHaveCount(3);
+  expect(await page.evaluate(() => [...document.querySelectorAll('.lg-lens')].filter((c) => c.kept).length)).toBe(2);
+  await page.evaluate(() => { const p = document.getElementById('pager'); p.scrollLeft = p.clientWidth * 3; });
+  await expect.poll(() => page.evaluate(() => [...document.querySelectorAll('#pager > .page')].map((p) => (p.querySelector('.lg-lens') ? 1 : 0)).join(''))).toBe('0011');
+});
+
+test('it is drawn again for another screen size and another colour', async ({ page }) => {
+  await show(page);
+  await lit(page);
+  const picture = () => page.locator('.lg-lens').first().evaluate((c) => c.toDataURL());
+  const before = await picture();
+  await page.evaluate(() => document.documentElement.style.setProperty('--ambient', '20, 180, 90'));
+  await expect.poll(picture).not.toBe(before);
+  await page.setViewportSize({ width: 700, height: 340 });
+  await expect.poll(() => page.locator('.lg-lens').first().evaluate((c) => Math.round(c.width / Math.min(devicePixelRatio, 1.5)))).toBe(700);
+});
+
+test('without it the cards have the plain glass: safe graphics, e-ink, shadows off, a wallpaper, album art colours, another theme', async ({ page }) => {
+  await show(page);
+  for (const [on, name] of [['html', 'safe-gfx'], ['body', 'e-ink'], ['body', 'no-shadows'], ['body', 'has-wallpaper'], ['body', 'album-tint-on']]) {
+    await lit(page);
+    await page.locator(on).evaluate((n, c) => n.classList.add(c), name);
+    await expect(page.locator('.lg-lens'), name).toHaveCount(0);
+    expect(await page.locator('.w-stat').first().evaluate((n) => getComputedStyle(n).backgroundColor), name).not.toBe('rgba(0, 0, 0, 0)');
+    await page.locator(on).evaluate((n, c) => n.classList.remove(c), name);
+  }
+  await show(page, { theme: 'midnight' });
+  await page.waitForTimeout(400);
+  await expect(page.locator('.lg-lens')).toHaveCount(0);
+});
+
+test('a card with a surface of its own in Appearance is left out', async ({ page }) => {
+  await show(page, {}, CARDS.map((w, i) => (i ? w : { ...w, appearance: { style: 'flat' } })));
+  await lit(page);
+  const box = await page.locator('.w-stat').first().boundingBox();
+  const middle = await row(page, '.lg-lens', box.y + box.height / 2, Math.round(box.x + box.width / 2), Math.round(box.x + box.width / 2) + 1);
+  expect(middle[0][3]).toBe(0);
+});
