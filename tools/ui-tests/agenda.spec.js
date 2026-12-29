@@ -366,5 +366,6 @@ test('an agenda row opens its event on the computer only when the widget allows 
   const [method, url] = await page.evaluate(() => window.__pc[0]);
   expect(method).toBe('POST');
   // the id the demo serves for the first row is the one the tap sends
-  expect(url).toContain('/api/calendar/open?id=');
+  const served = await page.evaluate(async () => (await (await import('/panel/main.js')).api('/calendar')).events.filter((e) => e.canOpen).map((e) => e.id));
+  expect(served).toContain(new URL(url, 'http://x').searchParams.get('id'));
 });
