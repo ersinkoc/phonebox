@@ -29,9 +29,22 @@ test('a level set by hand stays until the light changes clearly', async ({ page 
     .toEqual([true, 70]);
 });
 
+test('small steps by hand, a failed command and a change of direction are not overruled', async ({ page }) => {
+  // nudged down by 2 at a time
+  expect(await run(page, FOLLOW + `go(5, 60); for (const l of [58, 56, 54, 52]) { level = l; go(5, 60); } go(60, 60); return [sent, level]`)).toEqual([[], 52]);
+  // the step failed, then someone set 40
+  expect(await run(page, FOLLOW + `go(16, 100); f.failed(); level = 40; go(60, 100); return [sent, level]`)).toEqual([[[16, 75]], 40]);
+  // a shadow right when the light has been different for long enough
+  expect(await run(page, FOLLOW + `go(15, 100); go(1, 20); return sent`)).toEqual([]);
+});
+
+test('time in which nobody looked does not count as steady light', async ({ page }) => {
+  expect(await run(page, FOLLOW + `go(3, 100); now += 60000; go(10, 100); return sent`)).toEqual([]);
+});
+
 test('a late answer with the old level is not taken for a hand', async ({ page }) => {
-  expect(await run(page, `const f = roomFollower(); f.next(100, 60, 0); const first = f.next(100, 60, 15000);
-    return [first, f.next(100, 60, 16000), f.next(100, 75, 17000), f.next(100, 75, 25000)]`)).toEqual([75, null, null, 90]);
+  expect(await run(page, `const f = roomFollower(); for (let i = 0; i < 15; i++) f.next(100, 60, i * 1000); const first = f.next(100, 60, 15000);
+    return [first, f.next(100, 60, 16000), f.next(100, 75, 17000), f.next(100, 75, 21000), f.next(100, 75, 25000)]`)).toEqual([75, null, null, null, 90]);
 });
 
 async function widget(page, options, first = []) {

@@ -1,4 +1,4 @@
-import { API, roomLux, PREVIEW, PANEL_HEADERS, api, applyState, bridge, buzz, curPage, D, dimmed, eInk, emojiIcon, evSeq, fmtTime, h, en, haptic, icon, idle, invalidatePhoneAudio, online, phoneAudio, phoneVolume, loadPanelPicture, nightOn, pages, toast, store, scrollBehavior, t, tp, tpv, clockNow } from '../main.js';
+import { API, roomLux, torchOn, PREVIEW, PANEL_HEADERS, api, applyState, bridge, buzz, curPage, D, dimmed, eInk, emojiIcon, evSeq, fmtTime, h, en, haptic, icon, idle, invalidatePhoneAudio, online, phoneAudio, phoneVolume, loadPanelPicture, nightOn, pages, toast, store, scrollBehavior, t, tp, tpv, clockNow } from '../main.js';
 import { W } from '../registry.js';
 import { wholeTitle } from './helpers.js';
 import { roomFollower, roomLevel } from './room-light.js';
@@ -1413,7 +1413,7 @@ function equalizerView(box, options) {
 // One follower for each monitor, whichever pages show it; of two widgets for the same monitor the first one leads.
 const followers = new Map();
 function followRoom(monitors, o, owner) {
-  if (roomLux === null) return;
+  if (roomLux === null || torchOn) return;
   const now = performance.now(), low = Number(o.lightMin ?? 20), high = Number(o.lightMax ?? 100);
   for (const m of monitors) {
     if (m.brightness == null) continue;
