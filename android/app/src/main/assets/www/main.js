@@ -4632,7 +4632,7 @@ function softGo(i) {
     pager.classList.remove('fade');
     if (pagePaused && !pausedBefore) return; // paused during the fade: this automatic switch is dropped
     goPage(i, true, true);   // softGo's own fade is the transition here: land raw at its invisible boundary
-  }, document.body.dataset.theme === 'instrument' ? 180 : 320); // the length of #pager's fade in the theme's CSS
+  }, themeOf(document.body.dataset.theme).pagerFadeMs || 320); // the length of #pager's fade in the theme's CSS
 }
 
 function perform(req) {
@@ -6281,15 +6281,17 @@ function systemThemeChanged() {
 window.onAndroidTheme = systemThemeChanged;
 if (lightQuery?.addEventListener) lightQuery.addEventListener('change', systemThemeChanged);
 
+/** The entry of a theme in the list (themes.js); an unknown name gets the default theme. */
+const themeOf = (id) => window.PhoneBoxThemes.find((t) => t.id === id) || window.PhoneBoxThemes[0];
+
 function applyTheme() {
   const chosen = cfg.display?.theme;
   const theme = chosen === 'system' ? (systemIsLight() ? 'white' : 'default') : chosen;
-  const name = ['amoled', 'midnight', 'warm', 'graphite', 'white', 'instrument', 'terminal', 'neumorphism', 'depth', 'liquid-glass', 'umber', 'slate', 'paper'].includes(theme) ? theme : 'default';
-  // Paper is the White theme's light rules with its own colours (style.css, body[data-palette="paper"])
-  const paper = name === 'paper';
+  // a theme with a base is drawn with that one's rules in its own colours: Paper is White's (style.css, body[data-palette="paper"])
+  const { id: name, base } = themeOf(theme);
   for (const el of [document.body, document.documentElement]) {
-    el.dataset.theme = paper ? 'white' : name;
-    if (paper) el.dataset.palette = 'paper'; else delete el.dataset.palette;
+    el.dataset.theme = base || name;
+    if (base) el.dataset.palette = name; else delete el.dataset.palette;
   }
   // E-ink's High contrast (#2273) is drawn over the White theme only (e-ink-contrast.css)
   document.body.classList.toggle('e-ink-contrast', name === 'white' && cfg.display?.eInk === true && cfg.display?.eInkContrast === true);
@@ -6327,14 +6329,14 @@ export function applyDisplay() {
   const theme = applyTheme();
   applyEInk(d.eInk === true);
   applyNightText();
-  // the default teal accent was picked for the default look; the instrument theme keeps its signal orange unless the
-  // user chose a colour of their own (#1260), the terminal theme its phosphor green, and liquid glass its luminous blue
+  // the default teal accent was picked for the default look; a theme with an accent of its own keeps that unless the
+  // user chose a colour (#1260)
   const stock = !d.accent || d.accent.toLowerCase() === '#2dd4bf';
-  const quietAccent = { umber: '214, 160, 110', slate: '122, 162, 196', paper: '15, 118, 110' }[theme];
-  const accent = (theme === 'instrument' || theme === 'terminal' || theme === 'liquid-glass' || quietAccent) && stock ? null : hexToRgb(d.accent);
+  const own = themeOf(theme).accent;
+  const accent = own && stock ? null : hexToRgb(d.accent);
   const before = DEFAULT_AMBIENT;
   const beforeTint = artTint;
-  DEFAULT_AMBIENT = accent || (theme === 'instrument' ? '255, 106, 43' : theme === 'terminal' ? '51, 255, 102' : theme === 'liquid-glass' ? '56, 152, 255' : quietAccent || '45, 212, 191');
+  DEFAULT_AMBIENT = accent || own || '45, 212, 191';
   document.documentElement.style.setProperty('--accent', `rgb(${DEFAULT_AMBIENT})`);
   displayTint = tintLevel(d.artTint);
   tintBoundsOf = null; // the theme may have changed its text colours: read them again
