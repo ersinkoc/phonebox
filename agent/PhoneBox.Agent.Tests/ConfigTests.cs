@@ -1222,6 +1222,7 @@ public class ConfigTests
         var p = c.Pages.Single(); // the page loads with its widgets, whatever the marker holds
         Assert.Equal("Clock", p.Title);
         Assert.Equal(marked, p.TitleFromTemplate);
+        Assert.Equal("clock", Assert.Single(p.Widgets!).Type);
     }
 
     [Fact]
