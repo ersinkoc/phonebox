@@ -1499,6 +1499,7 @@ export function registerDeckWidget(type, title, mode = type) {
         render = data => {
           const items = (data.monitors || []).filter(m => !o.device || m.id === o.device);
           if (note) note.textContent = lux === null ? tp('This phone gives no light reading') : tp("Follows the room's light");
+          if (note) note.hidden = lux !== null && at.h <= 2; // a low widget keeps the room for the level
           if (!items.length) { empty(list, t('w.noMonitors')); return; }
           if (follow) followRoom(items, o, box);
           reconcile(list, items.map(m => { if (!rows.has(m.id)) { const s = slider(tpv('{name} brightness', { name: m.name }), value => deckCommand('brightness', { id: m.id, value }));
