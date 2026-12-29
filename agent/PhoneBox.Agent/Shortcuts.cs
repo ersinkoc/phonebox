@@ -70,7 +70,7 @@ public static class Shortcuts
     /// <param name="press">Somebody pressed the key: while its macro still repeats, a second press does nothing and is no
     /// error. A rule or battery care leaves this out: it has to know that its run did not happen.</param>
     /// <param name="report">Filled in with what a failed run got to, for a caller that may try again.</param>
-    public static string? Run(AgentConfig cfg, string id, ILogger log, PushStore? push = null, AudioControl? audio = null, bool hold = false, CheckedValue? number = null, bool press = false, RunReport? report = null)
+    public static string? Run(AgentConfig cfg, string id, ILogger log, PushStore? push = null, AudioControl? audio = null, bool hold = false, CheckedValue? number = null, bool press = false, RunReport? report = null, bool twice = false)
     {
         var sc = cfg.Shortcuts.FirstOrDefault(s => s.Id == id);
         if (sc is null) return $"no such shortcut: {id}";
@@ -80,6 +80,12 @@ public static class Shortcuts
             if (sc.LongPress is null || cfg.Shortcuts.FirstOrDefault(s => s.Id == sc.LongPress) is not { } held) return $"shortcut {id} has no long press";
             if (number is not null) return "a long press takes no value";
             sc = held;
+        }
+        else if (twice) // the same for a double tap
+        {
+            if (sc.DoubleTap is null || cfg.Shortcuts.FirstOrDefault(s => s.Id == sc.DoubleTap) is not { } other) return $"shortcut {id} has no double tap";
+            if (number is not null) return "a double tap takes no value";
+            sc = other;
         }
         return RunCore(cfg, sc, log, push, audio, 0, number, press, report);
     }

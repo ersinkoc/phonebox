@@ -144,7 +144,7 @@ internal static partial class MacroFlow
 
     /// <summary>
     /// Whether a macro that can be run asks for the microphone or the camera: its key is on an enabled page, a rule runs it,
-    /// or such a key leads to it (a folder, a long press, a cycle, another macro). Any other macro reads them when it runs. One with a mistake in it
+    /// or such a key leads to it (a folder, a long press, a double tap, a cycle, another macro). Any other macro reads them when it runs. One with a mistake in it
     /// never runs, so it asks for nothing and leads nowhere, and neither does one too many calls away.
     /// </summary>
     internal static (bool Mic, bool Camera) Reads(AgentConfig cfg)
@@ -153,7 +153,7 @@ internal static partial class MacroFlow
             .Select(step => Classify(step, out var c) == Word.If ? Split(c).Name : "").ToList())).Where(m => m.Asks.Contains("mic") || m.Asks.Contains("camera")).ToList();
         if (asking.Count == 0) return default;
         var known = cfg.Shortcuts.GroupBy(s => s.Id, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
-        // a key on a page can also be held or opened as a folder; what a rule, a pad, a cycle or a macro starts only runs
+        // a key on a page can also be held, tapped twice or opened as a folder; what a rule, a pad, a cycle or a macro starts only runs
         var reached = new HashSet<(string Id, bool Key, int Depth)>();
         var next = new Stack<(string Id, bool Key, int Depth)>(cfg.Rules.Where(r => r.Enabled && r.Then == "shortcut" && r.Shortcut is not null).Select(r => (r.Shortcut!, false, 0)));
         foreach (var w in cfg.Widgets(enabledPagesOnly: true))
@@ -174,6 +174,7 @@ internal static partial class MacroFlow
         {
             if (!known.TryGetValue(at.Id, out var s) || !reached.Add(at)) continue;
             if (at.Key && s.LongPress is { } hold) next.Push((hold, false, 0));
+            if (at.Key && s.DoubleTap is { } twice) next.Push((twice, false, 0));
             if (at.Key) foreach (var other in s.Folder ?? []) next.Push((other, true, 0));
             if (at.Depth == Shortcuts.MaxDepth) continue; // what it would start is refused
             if (s.Cmd == "builtin:cycle") foreach (var other in s.Cycle ?? []) next.Push((other, false, at.Depth + 1));

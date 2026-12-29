@@ -2659,8 +2659,8 @@ app.MapPost("/api/procs/kill", (string? name, int? pid, ProcessMonitor procs, Co
 });
 
 // ?value=37: a number for a key that takes one (its settings give a range); see ShortcutValues
-app.MapPost("/api/run/{id}", (string id, bool? hold, string? value, ConfigStore cfg, PushStore push, AudioControl audio, ILogger<Program> log) =>
-    RunShortcutForPhone(cfg.Get(), id, log, push, audio, hold == true, value));
+app.MapPost("/api/run/{id}", (string id, bool? hold, bool? twice, string? value, ConfigStore cfg, PushStore push, AudioControl audio, ILogger<Program> log) =>
+    RunShortcutForPhone(cfg.Get(), id, log, push, audio, hold == true, value, twice: twice == true));
 
 // Real icon for a shortcut: an image the user uploaded (settings page) takes priority; otherwise its program's own
 // icon, when its command is an actual file on disk. 404 when neither exists (shell addresses, protocol handlers,
@@ -3181,17 +3181,18 @@ public partial class Program
     /// one key in a second answer 429.
     /// </summary>
     internal static IResult RunShortcutForPhone(AgentConfig cfg, string id, ILogger log, PushStore push, AudioControl audio, bool hold = false,
-        string? value = null, ValueRateGate? gate = null)
+        string? value = null, ValueRateGate? gate = null, bool twice = false)
     {
         CheckedValue? number = null;
         if (value is not null && cfg.Shortcuts.FirstOrDefault(s => s.Id == id) is { } sc)
         {
             if (hold) return Results.BadRequest(new { error = "A long press takes no value." });
+            if (twice) return Results.BadRequest(new { error = "A double tap takes no value." });
             if (ShortcutValues.Check(sc, value, out number) is { } refusal) return Results.BadRequest(new { error = refusal });
             if (!(gate ?? ValueRateGate.Shared).TryTake(id))
                 return Results.Json(new { error = $"At most {ValueRateGate.PerSecond} values a second for one shortcut." }, statusCode: StatusCodes.Status429TooManyRequests);
         }
-        return Shortcuts.Run(cfg, id, log, push, audio, hold, number, press: true) is { } error ? Results.Problem(HintOrGeneric(error)) : Results.Ok();
+        return Shortcuts.Run(cfg, id, log, push, audio, hold, number, press: true, twice: twice) is { } error ? Results.Problem(HintOrGeneric(error)) : Results.Ok();
     }
 
     /// <summary>
