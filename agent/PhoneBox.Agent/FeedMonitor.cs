@@ -63,7 +63,7 @@ public sealed class FeedMonitor(ConfigStore config, ILogger<FeedMonitor> log) : 
     public bool Shown() => config.Get().Widgets(enabledPagesOnly: true).Any(w => w.Type == WidgetType);
 
     /// <summary>Opening an article starts the browser on this computer: only with the widget's "open" option on (off by default).</summary>
-    public bool OpenAllowed() => config.Get().Widgets(enabledPagesOnly: true).Any(w => w.Type == WidgetType && w.Bool("open") == true);
+    public bool OpenAllowed() => config.Get().Widgets(enabledPagesOnly: true).Any(w => w.Type == WidgetType && w.OpenTarget() is "computer" or "ask");
 
     protected override async Task ExecuteAsync(CancellationToken ct)
     {

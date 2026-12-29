@@ -24,6 +24,24 @@ public class ConfigTests
         Assert.False(publicCharge.TryGetProperty("entity", out _));
     }
 
+    [Fact]
+    public void OpenTargetPrefersTheOptionAndFallsBackToTheLegacyBool()
+    {
+        WidgetConfig W(params (string Key, object Value)[] opts)
+        {
+            var w = new WidgetConfig();
+            foreach (var (k, v) in opts) w.Set(k, v);
+            return w;
+        }
+        Assert.Equal("computer", W(("openTarget", "computer")).OpenTarget());
+        Assert.Equal("ask", W(("openTarget", "ask")).OpenTarget());
+        Assert.Equal("phone", W(("openTarget", "phone")).OpenTarget());
+        Assert.Null(W(("openTarget", "off"), ("open", true)).OpenTarget()); // an explicit off wins
+        Assert.Equal("computer", W(("open", true)).OpenTarget());           // the legacy option's only meaning
+        Assert.Null(W(("open", false)).OpenTarget());
+        Assert.Null(W().OpenTarget());                                      // neither speaks
+    }
+
     [Theory]
     [InlineData("""{"reminders":null,"reminderAutoDismiss":"true","min":35,"max":95}""", false, false)]
     [InlineData("""{"reminders":{"value":true},"reminderAutoDismiss":true,"min":35,"max":95}""", false, true)]

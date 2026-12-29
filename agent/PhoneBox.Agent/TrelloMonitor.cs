@@ -81,7 +81,7 @@ public sealed class TrelloMonitor : BackgroundService
 
     /// <summary>A Task board widget on an enabled page has "Open cards on the PC" on (off by default).</summary>
     internal static bool OpenAllowed(AgentConfig c) =>
-        c.Widgets(enabledPagesOnly: true).Any(w => IsTrello(w) && w.Bool("open") == true);
+        c.Widgets(enabledPagesOnly: true).Any(w => IsTrello(w) && w.OpenTarget() is "computer" or "ask");
 
     /// <summary>
     /// The Task board widget <paramref name="widgetId"/> is on the enabled page <paramref name="pageId"/> (or is an enabled card of a Smart Stack there,
@@ -92,7 +92,7 @@ public sealed class TrelloMonitor : BackgroundService
         if (string.IsNullOrEmpty(widgetId) || string.IsNullOrEmpty(pageId)) return false;
         foreach (var w in c.Pages.Where(p => p.Enabled && p.Id == pageId).SelectMany(p => p.Widgets ?? []))
         {
-            if (w.Id == widgetId) return IsTrello(w) && w.Bool("open") == true;
+            if (w.Id == widgetId) return IsTrello(w) && w.OpenTarget() is "computer" or "ask";
             foreach (var child in StackWidgets.Children(w))
                 if (w.Id + ":" + child.Id == widgetId)
                     return child.Enabled && IsTrello(child.Type, child.Options?.TryGetValue("source", out var source) == true ? source : null) && child.Options?.TryGetValue("open", out var open) == true && open.ValueKind == JsonValueKind.True;

@@ -94,7 +94,7 @@ public sealed class CalendarMonitor(ConfigStore config, ILogger<CalendarMonitor>
 
     /// <summary>Whether a widget on an enabled page allows opening events on this computer (the widget's option).</summary>
     public bool OpenAllowed() => config.Get().Widgets(enabledPagesOnly: true)
-        .Any(w => w.Type is "agenda" or "nextup" && w.Bool("open") == true);
+        .Any(w => w.Type is "agenda" or "nextup" && w.OpenTarget() is "computer" or "ask");
 
     /// <summary>Opens the event the phone names by its opaque id; an id that is no longer in the list is refused.</summary>
     public string? Open(string id)
