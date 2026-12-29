@@ -5644,6 +5644,7 @@ document.addEventListener('keydown', (e) => {
   }
   if (e.altKey || e.ctrlKey || e.metaKey) return;
   if (e.target?.closest?.('input, textarea, select, [contenteditable=""], [contenteditable="true"]') || document.querySelector('.note-edit')) return;
+  if (e.defaultPrevented) return; // a widget used the key: the song's position bar seeks with the arrows
   if (e.key === 'ArrowRight') turnPage('next');
   else if (e.key === 'ArrowLeft') turnPage('prev');
   else if (pagesVertical && (e.key === 'ArrowDown' || e.key === 'ArrowUp') && !listUnder(e.target)) { e.preventDefault(); turnPage(e.key === 'ArrowDown' ? 'next' : 'prev'); }

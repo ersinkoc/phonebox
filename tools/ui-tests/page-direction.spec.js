@@ -40,6 +40,17 @@ test('pages lie below each other, and keys, dots and arrows turn them', async ({
   await expect.poll(() => top(page, 'd')).toEqual([0, 0]);
 });
 
+for (const [pageDirection, key] of [['vertical', 'ArrowDown'], ['sideways', 'ArrowRight']]) test(`an arrow key on the song's position bar seeks and leaves the page: ${pageDirection}`, async ({ page }) => {
+  await open(page, { pageDirection }, ['a', 'b'].map((id) => ({ id, title: id, widgets: [{ id: 'm' + id, type: 'media', x: 0, y: 0, w: 12, h: 6 }] })));
+  const bar = page.locator('.page[data-id="a"] .bar').first();
+  await expect(bar).toHaveAttribute('tabindex', '0');
+  await bar.focus();
+  await page.keyboard.press(key);
+  await page.waitForTimeout(500);
+  expect(await active(page)).toBe(0);
+  expect(await top(page, 'a')).toEqual([0, 0]);
+});
+
 test('one step of the wheel turns one page', async ({ page }) => {
   await open(page);
   await page.mouse.move(400, 200);
