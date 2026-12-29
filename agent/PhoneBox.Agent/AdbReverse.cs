@@ -13,8 +13,24 @@ namespace PhoneBox.Agent;
 /// (unless Settings › Display › open on connect is off).
 /// </summary>
 public sealed partial class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEndpoint? endpoint = null, UsbLink? usb = null,
-    IHostApplicationLifetime? lifetime = null, AdbAutoConnect? auto = null, UsbTrust? trust = null) : BackgroundService
+    IHostApplicationLifetime? lifetime = null, AdbAutoConnect? auto = null, UsbTrust? trust = null,
+    AdbReverse.ConsoleSession? atConsole = null) : BackgroundService
 {
+    public delegate bool ConsoleSession();
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+    private static extern uint WTSGetActiveConsoleSessionId();
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+    private static extern bool ProcessIdToSessionId(uint processId, out uint sessionId);
+
+    // No console during a switch (0xffffffff), or an unknown process session: don't displace a rule.
+    internal static bool AtConsole() =>
+        ProcessIdToSessionId((uint)Environment.ProcessId, out var session)
+        && WTSGetActiveConsoleSessionId() == session;
+
+    private bool? _lastAtConsole;
+
     public const string PanelActivity = "net.oxog.phonebox.deskpanel/.MainActivity";
     private const string HomeAlias = "net.oxog.phonebox.deskpanel/.HomeAlias";
     private readonly HashSet<string> _homeSet = [];
@@ -715,6 +731,8 @@ public sealed partial class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log,
         try
         {
             // A newer agent may have taken the phone over. Never remove that agent's rule.
+            // On old phones we cannot verify that another session hasn't taken the rule since we set it.
+            if (remembered == true && atConsole?.Invoke() == false) return false;
             if (!(remembered ?? HasOwnRule(await Adb(adb, ["-s", device, "reverse", "--list"], ct)))) return false;
             await Adb(adb, ["-s", device, "reverse", "--remove", Rule], ct);
             log.LogInformation("{Device}: adb reverse removed", device);
@@ -1333,6 +1351,16 @@ public sealed partial class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log,
         }
         if (_restarted) { _restarted = false; log.LogInformation("adb server answers again after the restart"); }
         _all = devices;
+        // Switching Windows users doesn't unplug the phone or notify track-devices. Recheck immediately
+        // even when the last sighting of our rule is still fresh. Old phones cannot list rules.
+        var active = atConsole?.Invoke() ?? true;
+        if (_lastAtConsole is bool previous && previous != active)
+        {
+            _ruleSeenAt.Clear();
+            _reverseSet.Clear();
+            foreach (var d in devices) _stepRefused.Remove($"{d}:reverse");
+        }
+        _lastAtConsole = active;
         foreach (var key in _stepRefused.Keys.Where(k => !devices.Any(d => k.StartsWith(d + ":", StringComparison.Ordinal))).ToList())
             _stepRefused.Remove(key);
         Names.Retain(devices); // a serial that left takes its name with it, whether or not a settings page is open
@@ -1460,6 +1488,12 @@ public sealed partial class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log,
             var ruled = listable ? seen || HasOwnRule(list) : _reverseSet.Contains(d);
             if (listable && ruled) { if (!seen) _ruleSeenAt[d] = Clock(); }
             else _ruleSeenAt.Remove(d);
+            if (!active && !ruled && HasAnyRule(list))
+            {
+                // The other session owns this phone. Skip its display and reconnect setup too.
+                unreachable.Add(d);
+                continue;
+            }
             var keyed = usb is null || KeyAskedRecently(d, usb.HasKey(d) && !refreshKeys ? KeyRefreshMs : KeyRetryMs);
             if (ruled && keyed && !_missingApp.Contains(d))
             {
@@ -1479,7 +1513,15 @@ public sealed partial class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log,
             if (_stopping) return false; // the agent is closing: a rule set now would be left behind (RemoveBeforeThePortCloses)
             // noted before it is sent: a stop that cancels it may come after the adb server applied it
             _pending.Add(d);
-            try { await Adb(adb, ["-s", d, "reverse", Rule, TargetRule], ct); }
+            // Another agent may have filled an empty port since --list. A background session
+            // (including Remote Desktop) can still establish the first rule, never replace one.
+            try
+            {
+                if (active && atConsole?.Invoke() != false)
+                    await Adb(adb, ["-s", d, "reverse", Rule, TargetRule], ct);
+                else
+                    await Adb(adb, ["-s", d, "reverse", "--no-rebind", Rule, TargetRule], ct);
+            }
             catch (IOException ex)
             {
                 // adb refused it: no rule was set. The phones after it are still set up, and this one is asked again

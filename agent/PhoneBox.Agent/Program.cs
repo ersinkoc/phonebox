@@ -218,6 +218,8 @@ builder.Services.AddSingleton<AdbAutoConnect>();
 builder.Services.AddSingleton<WifiAdbQr>();
 // which phones on the USB cable the agent may set up (Settings › Phone connection › Trust)
 builder.Services.AddSingleton<UsbTrust>();
+if (OperatingSystem.IsWindows())
+    builder.Services.AddSingleton<AdbReverse.ConsoleSession>(AdbReverse.AtConsole);
 AddMonitor<AdbReverse>(builder.Services);
 AddMonitor<SessionLockMonitor>(builder.Services);
 AddMonitor<UpdateService>(builder.Services);

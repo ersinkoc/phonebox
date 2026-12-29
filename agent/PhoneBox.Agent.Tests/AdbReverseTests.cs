@@ -124,6 +124,88 @@ public sealed class AdbReverseTests : IDisposable
         await (Task)ensure.Invoke(adb, [CancellationToken.None])!;
     }
 
+    private AdbReverse SessionAgent(string rules, AdbReverse.ConsoleSession atConsole, int sdk = 30)
+    {
+        var fake = FakeAdb(["FAKE1"], rules, null, sdk: sdk);
+        var path = Path.Combine(_dir, "config.json");
+        File.WriteAllText(path, JsonSerializer.Serialize(new
+        {
+            adbPath = fake, display = new { homeScreen = false, keepAwake = false }
+        }));
+        return new AdbReverse(new ConfigStore(path), NullLogger<AdbReverse>.Instance, atConsole: atConsole);
+    }
+
+    [Fact]
+    public async Task AnotherSessionsRuleIsLeftAloneUntilThisSessionReturnsToTheConsole()
+    {
+        var active = false;
+        using var adb = SessionAgent("UsbFfs tcp:8765 tcp:9999", () => active);
+        await Pass(adb);
+        Assert.Contains("-s FAKE1 reverse --list", Calls());
+        Assert.DoesNotContain(Calls(), c => c.Contains("reverse ") && !c.EndsWith("--list"));
+        Assert.DoesNotContain(Calls(), c => c.Contains("am start"));
+
+        active = true;
+        await Pass(adb);
+        Assert.Contains("-s FAKE1 reverse tcp:8765 tcp:8765", Calls());
+    }
+
+    [Theory]
+    [InlineData("", 30)]
+    [InlineData("UsbFfs tcp:9000 tcp:8765", 30)]
+    [InlineData("", 23)]
+    public async Task BackgroundSessionCanOnlyFillAnEmptyPort(string rules, int sdk)
+    {
+        using var adb = SessionAgent(rules, () => false, sdk);
+        await Pass(adb);
+        Assert.Contains("-s FAKE1 reverse --no-rebind tcp:8765 tcp:8765", Calls());
+        if (sdk == 23) Assert.DoesNotContain("-s FAKE1 reverse --list", Calls());
+    }
+
+    [Fact]
+    public async Task LosingTheConsoleBetweenListingAndBindingCannotReplaceARule()
+    {
+        var checks = 0;
+        using var adb = SessionAgent("UsbFfs tcp:8765 tcp:9999", () => ++checks == 1);
+        await Pass(adb);
+        Assert.Contains("-s FAKE1 reverse --no-rebind tcp:8765 tcp:8765", Calls());
+        Assert.DoesNotContain("-s FAKE1 reverse tcp:8765 tcp:8765", Calls());
+    }
+
+    [Fact]
+    public async Task ABackgroundSessionCannotRemoveAnUnverifiableLegacyRule()
+    {
+        var active = true;
+        using var adb = SessionAgent("", () => active, sdk: 23);
+        await Pass(adb);
+        Assert.Contains("-s FAKE1 reverse tcp:8765 tcp:8765", Calls());
+        active = false;
+        await adb.RemoveOwnRulesAsync(CancellationToken.None);
+        Assert.DoesNotContain("-s FAKE1 reverse --remove tcp:8765", Calls());
+        Assert.DoesNotContain("-s FAKE1 reverse --list", Calls());
+    }
+
+    [Fact]
+    public async Task ConsoleSwitchInvalidatesTheTrackedRuleWithoutAnUnplug()
+    {
+        var active = true;
+        using var adb = SessionAgent("UsbFfs tcp:8765 tcp:8765", () => active);
+        var ensure = typeof(AdbReverse).GetMethod("EnsureCoreAsync",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+        Task Round() => (Task)ensure.Invoke(adb, [CancellationToken.None, new[] { ("FAKE1", "device") }])!;
+        await Round();
+        await Round();
+        Assert.Single(Calls(), c => c == "-s FAKE1 reverse --list");
+
+        FakeAdb(["FAKE1"], "UsbFfs tcp:8765 tcp:9999", null, sdk: 30);
+        active = false;
+        await Round();
+        Assert.Equal(2, Calls().Count(c => c == "-s FAKE1 reverse --list"));
+        Assert.DoesNotContain("-s FAKE1 reverse tcp:8765 tcp:8765", Calls());
+        await adb.RemoveOwnRulesAsync(CancellationToken.None);
+        Assert.DoesNotContain("-s FAKE1 reverse --remove tcp:8765", Calls());
+    }
+
     [Fact]
     public void CommandLogCanBeReadWhileTheFakeAdbWriterIsOpen()
     {
