@@ -216,3 +216,24 @@ for (const how of ['reduced motion', 'e-ink', 'another page']) {
     } else expect(after).toBe(0);
   });
 }
+
+test('nothing glides when the panel starts from older cached settings', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => { // the cached copy has the card elsewhere
+    for (const key of Object.keys(localStorage)) {
+      if (key === 'pb-demo-config') continue;
+      try { const v = JSON.parse(localStorage[key]); const a = v?.pages?.[0]?.widgets?.find((w) => w.id === 'a'); if (a) { a.x = 3; a.y = 3; localStorage[key] = JSON.stringify(v); window.cached = true; } } catch (_) {}
+    }
+  });
+  expect(await page.evaluate(() => window.cached)).toBe(true);
+  await page.addInitScript(() => {
+    window.glides = 0; window.drawnAt = new Set();
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (frames, timing) { if (timing?.duration === 420) window.glides++; return animate.call(this, frames, timing); };
+    new MutationObserver(() => { const a = document.querySelector('[data-wid="a"]'); if (a) window.drawnAt.add(a.style.gridArea || a.style.gridColumn); }).observe(document, { childList: true, subtree: true });
+  });
+  await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => window.drawnAt.size)).toBeGreaterThan(1); // both places were on screen
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => window.glides)).toBe(0);
+});
