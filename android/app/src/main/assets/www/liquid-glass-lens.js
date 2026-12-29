@@ -277,9 +277,11 @@ export function plan() {
   timer = setTimeout(() => {
     if (!pager) return;
     if (performance.now() - movedAt < 200) { plan(); return; }
-    if (shifting()) { run++; plan(); return; }
     watch();
-    if (usable()) { draw(); return; }
+    if (usable()) {
+      if (shifting()) { run++; plan(); } else draw();
+      return;
+    }
     run++;
     for (const p of [...drawn.keys()]) clear(p);
     back = null; backKey = '';
