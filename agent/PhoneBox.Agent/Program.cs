@@ -1056,6 +1056,27 @@ static IResult OpenOnPc(Uri url)
     return Results.Ok(new { ok = true });
 }
 
+static bool OpenTargetChosen(ConfigStore cfg, string type, string? key = null) =>
+    cfg.Get().Widgets(enabledPagesOnly: true).Any(w => w.Type == type && (key is null || w.Str("key") == key) && w.OpenTarget() is "phone" or "ask");
+
+// POST /api/open/resolve hands the paired phone the address of one of its own widgets' links — a
+// stocks quote, a feed article, a pushed entry's page, a trello card — and only when that widget's
+// open target chose phone or ask: the phone opens it on itself. The address never leaves for a
+// widget that did not ask for it, and only for links the agent already holds itself.
+app.ForPhone("hands the paired phone the address of one of its own widgets' links").MapPost("/api/open/resolve", (string? kind, string? symbol, string? id, string? key, long? at, ConfigStore cfg, PushStore push, FeedMonitor feeds, TrelloMonitor trello) =>
+{
+    Uri? url = kind switch
+    {
+        "quote" => OpenTargetChosen(cfg, "stocks") && StockService.InWatchlist(cfg, symbol) ? StockService.QuotePage(symbol) : null,
+        "feed" => OpenTargetChosen(cfg, "feeds") ? feeds.ResolveLink(id) : null,
+        "push" => OpenTargetChosen(cfg, "push", key) && push.Get(key ?? "") is { } item && item.At == (at ?? -1)
+            ? PushStore.ResolveUrl(item.Data, int.TryParse(id, out var entry) ? entry : -1) : null,
+        "trello" => OpenTargetChosen(cfg, "trello") ? trello.ResolveLink(id) : null,
+        _ => null,
+    };
+    return url is null ? Results.BadRequest(new { error = "No link to give this phone" }) : Results.Ok(new { url = url.AbsoluteUri });
+});
+
 app.ForPhone("webhook: a notification").MapPost("/api/notify", async (HttpRequest req, PushStore push) =>
 {
     var (data, error) = await PushStore.ReadBody(req);

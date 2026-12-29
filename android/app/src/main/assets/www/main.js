@@ -385,6 +385,52 @@ export async function openOnPc(path, timeout = 5000) {
   }
 }
 
+/** Where a tap opens, read the same way the agent reads it: the openTarget option's choice, else the
+ *  legacy open bool (true means the computer); null when nothing was chosen. */
+export function openTargetFor(o) {
+  const t = o.openTarget;
+  if (t === 'computer' || t === 'phone' || t === 'ask') return t;
+  if (t === 'off') return null; // an explicit off wins over the legacy option
+  return o.open === true ? 'computer' : null;
+}
+
+/** The phone's own answer to a resolved link: the phone's browser, never the computer's. */
+export function openPhoneUrl(url) { window.open(url, '_blank', 'noopener'); }
+
+/** Ask the agent for the address one of this phone's own widgets holds, and open it on the phone:
+ *  the endpoint answers only for a widget whose open target chose phone or ask. */
+export async function openResolvedPhone(kind, params, failMsg) {
+  try {
+    const q = new URLSearchParams({ kind, ...params });
+    const r = await fetch(API + '/open/resolve?' + q, { method: 'POST', cache: 'no-store', headers: PANEL_HEADERS });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || typeof j.url !== 'string') throw new Error(j.error || 'HTTP ' + r.status);
+    openPhoneUrl(j.url);
+  } catch (e) { toast(e && e.message ? e.message : failMsg, 'err'); }
+}
+
+/** The "Ask each time" chooser, in the panel's own dialog convention: backdrop, dialog role, Escape
+ *  and backdrop clicks dismiss. onComputer / onPhone run when picked. */
+export function askOpen(onComputer, onPhone) {
+  haptic();
+  const back = h('div', 'session-backdrop'), panel = h('div', 'session-panel');
+  panel.setAttribute('role', 'dialog');
+  panel.setAttribute('aria-modal', 'true');
+  const close = () => { back.remove(); document.removeEventListener('keydown', onKey); };
+  const onKey = (e) => { if (e.key === 'Escape') close(); };
+  back.addEventListener('click', (e) => { if (e.target === back) close(); });
+  const pick = (fn) => { close(); fn(); };
+  const bC = h('button', 'deck-button', t('panel.openTarget.onComputer'));
+  bC.onclick = () => pick(onComputer);
+  const bP = onPhone ? h('button', 'deck-button', t('panel.openTarget.onPhone')) : null;
+  if (bP) bP.onclick = () => pick(onPhone);
+  panel.replaceChildren(h('h2', null, t('panel.openTarget.askTitle')), h('div', 'pc-look-row', bC, ...(bP ? [bP] : [])));
+  back.append(panel);
+  document.addEventListener('keydown', onKey);
+  document.body.append(back);
+  bC.focus();
+}
+
 // A browser paired as view only is refused every write: say why, once in a while, after the caller's own message.
 let viewOnlyAt = 0, viewOnlyShown = 0;
 async function viewOnlyNote() {

@@ -156,6 +156,15 @@ public sealed class TrelloMonitor : BackgroundService
         return null;
     }
 
+    /// <summary>The trello.com link the agent read for one card, for a widget whose open target chose
+    /// the phone: the address leaves for a widget that asked for it, and for no other reason — the same
+    /// card-is-still-listed check the opener applies.</summary>
+    public Uri? ResolveLink(string? id)
+    {
+        if (string.IsNullOrEmpty(id) || !_links.TryGetValue(id, out var link)) return null;
+        return Snapshot().Cards.All(c => c.Id != id) ? null : link;
+    }
+
     private volatile Dictionary<string, Uri> _links = new(StringComparer.Ordinal);
 
     protected override async Task ExecuteAsync(CancellationToken ct)

@@ -59,6 +59,15 @@ public sealed class FeedMonitor(ConfigStore config, ILogger<FeedMonitor> log) : 
 
     public FeedSnapshot Snapshot() => _snap;
 
+    /// <summary>The article address of one item, for a widget whose open target chose the phone: the
+    /// address leaves for a widget that asked for it, and for no other reason.</summary>
+    public Uri? ResolveLink(string? id)
+    {
+        if (string.IsNullOrEmpty(id)) return null;
+        var link = _snap.Items.FirstOrDefault(i => i.Id == id)?.Link;
+        return Uri.TryCreate(link ?? "", UriKind.Absolute, out var uri) ? uri : null;
+    }
+
     /// <summary>Feeds are fetched only while an enabled page (or an enabled Smart Stack child) shows the widget.</summary>
     public bool Shown() => config.Get().Widgets(enabledPagesOnly: true).Any(w => w.Type == WidgetType);
 

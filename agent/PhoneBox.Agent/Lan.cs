@@ -205,6 +205,9 @@ public static class Lan
         || path == "/api/stocks" || path == "/api/stocks/minutes"
         // opening a pushed entry's own page on the computer: a paired-phone action, checked per widget key
         || path == "/api/open/push"
+        // handing the paired phone the address of one of its own widgets' links, only for a widget
+        // whose open target chose phone or ask
+        || path == "/api/open/resolve"
         // opening a watchlist symbol's quote page on the computer: a paired-phone action; the address is
         // one of two fixed pages for a code the widget's own watchlist already carries
         || path == "/api/open/quote"
