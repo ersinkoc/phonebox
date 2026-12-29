@@ -1723,13 +1723,13 @@ export function renderStatus(el, o = {}) {
 }
 
 // ---------------------------------------------------------------- shortcuts
-export async function runShortcut(btn, id, hold = false) {
+export async function runShortcut(btn, id, how = '') {
   haptic();
   btn.classList.remove('ok', 'err');
   btn.classList.add('busy');
   let ok = false;
-  // hold: the agent runs the key's own long-press shortcut; the phone still sends only this key's id
-  try { await api('/run/' + encodeURIComponent(id) + (hold ? '?hold=true' : ''), 'POST', 5000); ok = true; } catch (_) {}
+  // how: 'hold' or 'twice', then the agent runs the key's own long-press or double-tap shortcut; the phone still sends only this key's id
+  try { await api('/run/' + encodeURIComponent(id) + (how ? `?${how}=true` : ''), 'POST', 5000); ok = true; } catch (_) {}
   btn.classList.remove('busy');
   btn.classList.add(ok ? 'ok' : 'err');
   setTimeout(() => btn.classList.remove('ok', 'err'), 900);
@@ -1771,12 +1771,13 @@ export function keyButton(s, { cover = false, label = true, mark = null } = {}) 
   // a key with a sub page: a tap runs it and opens the page, a long press only opens the page
   const run = () => runShortcut(mark || b, s.id);
   const open = () => openSubPage(s.subPage);
-  const tap = s.subPage && !s.subPageHold ? () => { run(); open(); } : run;
+  const once = s.subPage && !s.subPageHold ? () => { run(); open(); } : run;
+  const tap = s.twice ? onceOrTwice(b, once, () => runShortcut(mark || b, s.id, 'twice')) : once;
   if (isFolder(s)) { // a tap opens it, and holding it does nothing
     b.setAttribute('aria-haspopup', 'dialog');
     holdToRun(b, () => { haptic(); openFolder(s, b); }, () => {});
   } else if (s.subPage) { b.prepend(h('span', 'k-hold')); holdToRun(b, tap, () => { haptic(); open(); }); }
-  else if (s.hold) { b.prepend(h('span', 'k-hold')); holdToRun(b, tap, () => runShortcut(mark || b, s.id, true)); }
+  else if (s.hold) { b.prepend(h('span', 'k-hold')); holdToRun(b, tap, () => runShortcut(mark || b, s.id, 'hold')); }
   else b.addEventListener('click', tap);
   // Only an upload fills the key: a program's own icon is 32 px on Windows, 64 px on macOS, and on Linux whatever logo
   // the icon theme has, none of them a picture the user chose for the button. The agent says which is which, since the
@@ -1790,6 +1791,19 @@ export function keyButton(s, { cover = false, label = true, mark = null } = {}) 
 function dressKey(b, s) {
   b.classList.toggle('k-noicon', !s.icon && s.iconRev == null && !isFolder(s));
   if (tilesWorn) b.style.setProperty('--k-ink', tileInk(s.color, tilesWorn)); else b.style.removeProperty('--k-ink');
+}
+
+const TWICE_MS = 280;
+/** The tap of a key with a double tap: the first one waits a moment for a second. `keysettled` says that it is decided, for
+ *  a folder, which would otherwise close under the second tap. */
+function onceOrTwice(b, once, twice) {
+  let timer = 0;
+  const settle = (run) => { timer = 0; delete b.dataset.waiting; run(); b.dispatchEvent(new CustomEvent('keysettled', { bubbles: true })); };
+  return () => {
+    if (timer) { clearTimeout(timer); settle(twice); return; }
+    b.dataset.waiting = '';
+    timer = setTimeout(() => settle(once), TWICE_MS);
+  };
 }
 
 const HOLD_MS = 500, HOLD_SLOP = 12;

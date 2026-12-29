@@ -234,8 +234,8 @@
       // iconRev / iconUpload: the agent sets them when a shortcut has a picture (and when the user uploaded it). The demo
       // has no uploads and serves no /agent/api/shortcuts/icon, so a config that sets them also needs that image mocked
       // (see button-cover.spec.js); without one the key keeps its emoji.
-      shortcuts: (c.shortcuts || []).map(({ id, label, icon, color, toggle, cmd, longPress, subPage, subPageHold, folder, folderKeepOpen, cycle, iconRev, iconUpload, iconSize, iconStyle }) => ({ id, label, icon, color, iconStyle: typeof iconStyle === 'string' && iconStyle.trim().toLowerCase() === 'tile' ? 'tile' : undefined, iconSize: typeof iconSize === 'string' && ['m', 'l', 'max'].includes(iconSize.trim().toLowerCase()) ? iconSize.trim().toLowerCase() : undefined, toggle: !!toggle || cmd === 'builtin:mute', cycle: cmd === 'builtin:cycle' && (cycle || []).length > 0, subPage: (c.pages || []).some((p) => p.id === subPage && p.enabled !== false) ? subPage : undefined, subPageHold: !!subPageHold,
-        folder: Array.isArray(folder) ? [...new Set(folder.map((x) => String(x).trim()))].filter((x) => (c.shortcuts || []).some((s) => s.id === x && !Array.isArray(s.folder))).slice(0, 60) : undefined, folderKeepOpen: !!folderKeepOpen, hold: !!longPress && longPress !== id && (c.shortcuts || []).some((x) => x.id === longPress), iconRev: iconRev ?? null, iconUpload: iconUpload === true })),
+      shortcuts: (c.shortcuts || []).map(({ id, label, icon, color, toggle, cmd, longPress, doubleTap, subPage, subPageHold, folder, folderKeepOpen, cycle, iconRev, iconUpload, iconSize, iconStyle }) => ({ id, label, icon, color, iconStyle: typeof iconStyle === 'string' && iconStyle.trim().toLowerCase() === 'tile' ? 'tile' : undefined, iconSize: typeof iconSize === 'string' && ['m', 'l', 'max'].includes(iconSize.trim().toLowerCase()) ? iconSize.trim().toLowerCase() : undefined, toggle: !!toggle || cmd === 'builtin:mute', cycle: cmd === 'builtin:cycle' && (cycle || []).length > 0, subPage: (c.pages || []).some((p) => p.id === subPage && p.enabled !== false) ? subPage : undefined, subPageHold: !!subPageHold,
+        folder: Array.isArray(folder) ? [...new Set(folder.map((x) => String(x).trim()))].filter((x) => (c.shortcuts || []).some((s) => s.id === x && !Array.isArray(s.folder))).slice(0, 60) : undefined, folderKeepOpen: !!folderKeepOpen, hold: !!longPress && longPress !== id && (c.shortcuts || []).some((x) => x.id === longPress), twice: !!doubleTap && doubleTap !== id && (c.shortcuts || []).some((x) => x.id === doubleTap), iconRev: iconRev ?? null, iconUpload: iconUpload === true })),
       rules: (c.rules || []).map(({ id, name, enabled, when }) => ({ id, name, enabled: enabled !== false, when })),
       // like AgentConfig.ToPublic: each camera's rate, and whether it is this computer's screen or desktop; never its name or address
       cameras: (c.cameras?.sources || []).map((s) => ({ id: s.id, fps: s.fps || 5, screen: s.kind === 'desktop' || s.kind === 'tab', desktop: s.kind === 'desktop' })),
@@ -424,9 +424,10 @@
   let cycleLists = {}; // cycle key id -> its list now, as JSON
   // ShortcutValues.Check in the agent, for the demo: why a number sent with a run is refused, or null. As exact as the
   // agent's decimals: numbers are compared as whole counts of 10^-12.
-  function valueRefusal(sc, v, hold) {
+  function valueRefusal(sc, v, hold, twice) {
     const r = sc.value, cmd = String(sc.cmd || '').trim(), args = String(sc.args || '');
     if (hold) return 'A long press takes no value.';
+    if (twice) return 'A double tap takes no value.';
     if (!r || sc.toggle || !cmd || /^builtin:/i.test(cmd)) return 'This shortcut takes no value.';
     // an address (a scheme of two letters or more) takes the number only in place of {value} in the address; the demo
     // has no files, so any other command counts as a program found on the computer
@@ -1254,15 +1255,16 @@
       const id = decodeURIComponent(path.slice(9)), shortcuts = (await config()).shortcuts;
       let sc = shortcuts.find((s) => s.id === id);
       // ?hold=: read once, like the agent's bool binding ("True" is true), for the value check and the long press
-      const hold = (q.get('hold') || '').toLowerCase() === 'true';
+      const hold = (q.get('hold') || '').toLowerCase() === 'true', twice = !hold && (q.get('twice') || '').toLowerCase() === 'true';
       // ?value=: only a key that starts a program or opens an address and has a range takes a number, inside it and on
       // a step from its lowest; never with a long press (the agent's own check, ShortcutValues; no rate limit here)
       if (sc && q.has('value')) {
-        const refused = valueRefusal(sc, q.get('value'), hold);
+        const refused = valueRefusal(sc, q.get('value'), hold, twice);
         if (refused) return json({ error: refused }, 400);
       }
       // ?hold=true runs the key's long-press shortcut instead (the agent resolves it; the phone sends only the held key's id)
       if (sc && hold) sc = sc.longPress && sc.longPress !== sc.id ? shortcuts.find((s) => s.id === sc.longPress) : null;
+      else if (sc && twice) sc = sc.doubleTap && sc.doubleTap !== sc.id ? shortcuts.find((s) => s.id === sc.doubleTap) : null; // the same for a double tap
       if (!sc) return json({ title: 'An error occurred while processing your request.', status: 500, detail: 'unknown shortcut' }, 500);
       if (sc.cmd === 'builtin:cycle') {
         const list = JSON.stringify(sc.cycle || []), n = (sc.cycle || []).length;

@@ -44,7 +44,9 @@ export function openFolder(s, from) {
   const grid = h('div', 'deck-grid', ...keys.map((k) => keyButton(k, { mark: s.folderKeepOpen ? null : from })));
   panel.append(h('div', 'session-panel-head', h('h2', null, name), close), keys.length ? grid : h('div', 'empty', t('panel.folderEmpty')));
   // the key's own listener ran first; one that opened a page has closed the window already
-  grid.addEventListener('click', (e) => { if (!s.folderKeepOpen && e.target.closest('.key')) closeFolder(true); });
+  const ran = (e) => { const key = e.target.closest('.key'); if (!s.folderKeepOpen && key && key.dataset.waiting == null && open?.back === back) closeFolder(true); };
+  grid.addEventListener('click', ran);
+  grid.addEventListener('keysettled', ran); // a key that waited for a second tap
   back.addEventListener('click', (e) => { if (e.target === back) closeFolder(true); });
   back.addEventListener('keydown', (e) => onKey(e, panel, grid));
   back.append(panel);
