@@ -289,8 +289,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   "zh-Hant": {
     "catalog": {
       "Contributions calendar": "貢獻行事曆",
-      "Days of the heat map": "热力图天数",
-      "Heat map colours": "热力图颜色",
+      "Days of the heat map": "熱度圖天數",
+      "Heat map colours": "熱度圖顏色",
       "GitHub green": "GitHub 綠",
       "The panel's accent colour": "面板的強調色"
     },

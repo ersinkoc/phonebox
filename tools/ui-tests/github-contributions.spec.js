@@ -1,54 +1,43 @@
+// The GitHub widget's "Contributions calendar" layout: weeks from Sunday, months above, weekdays at the left.
 const { test, expect } = require('@playwright/test');
 
-// The GitHub widget's "Contributions calendar" layout: the signed-in user's green wall, drawn inside
-// the widget it belongs to — month labels over the week columns, weekday labels at the left, square
-// cells, a thin border on the days without contributions. The demo's work feed carries the calendar.
-const PAGES = (options) => [{ id: 'gh', title: 'GitHub', icon: '', enabled: true,
-  widgets: [{ id: 'g', type: 'github', x: 0, y: 0, w: 12, h: 8, options }] }];
-
-async function open(page, options) {
+async function open(page, options, w = 12, h = 6) {
+  await page.goto('/panel/style.css');
+  await page.evaluate(([options, w, h]) => { localStorage.clear(); localStorage.setItem('pb-demo-config', JSON.stringify({
+    night: { enabled: false }, rules: [], shortcuts: [], display: { language: 'en' },
+    pages: [{ id: 'gh', title: 'GitHub', enabled: true, widgets: [{ id: 'g', type: 'github', x: 0, y: 0, w, h, options }] }] })); }, [options, w, h]);
   await page.goto('/panel/');
-  await page.evaluate((pages) => {
-    const cfg = JSON.parse(localStorage.getItem('pb-demo-config') || 'null') || {};
-    localStorage.setItem('pb-demo-config', JSON.stringify({ ...cfg, pages, rules: [], shortcuts: cfg.shortcuts || [] }));
-  }, PAGES(options));
-  await page.reload();
 }
 
-test('the contributions layout draws the calendar and hides the lists', async ({ page }) => {
-  await open(page, { layout: 'contributions', days: 365 });
-  const contrib = page.locator('.w-github .gh-contrib');
-  await expect(contrib).toBeVisible();
-  // the lists and the counter row step aside
-  await expect(page.locator('.w-github .gh-lists')).toBeHidden();
-  await expect(page.locator('.w-github .gh-counters')).toBeHidden();
-  // a year of weeks: the week columns and the cells inside them
-  await expect.poll(async () => page.locator('.w-github .gh-grid > div').count()).toBeGreaterThan(50);
-  // every day of the window has a square, the days without contributions among them (a thin border)
-  await expect.poll(async () => page.locator('.w-github .gh-grid > div > div').count()).toBeGreaterThan(50 * 7);
-  const bordered = await page.locator('.w-github .gh-grid > div > div').evaluateAll(
-    (els) => els.filter((e) => e.style.boxShadow.startsWith('inset')).length);
-  expect(bordered).toBeGreaterThan(0);
-  // the month labels reach beyond the first screen: a year carries about twelve of them (a few drop
-  // out where the cells are too narrow for the text to fit beside each other)
-  await expect.poll(async () => page.locator('.w-github .gh-contrib > div:first-child span').count()).toBeGreaterThanOrEqual(10);
+test('a year is shown, a square per day, in place of the lists', async ({ page }) => {
+  await open(page, { layout: 'contributions' });
+  await expect(page.locator('.gh-contrib')).toBeVisible();
+  await expect(page.locator('.gh-lists')).toBeHidden();
+  await expect(page.locator('.gh-day:not(.none)')).toHaveCount(365);
+  // the demo's counts go from 0 to 4: each has its own shade
+  for (const l of ['l0', 'l1', 'l2', 'l3', 'l4']) expect(await page.locator('.gh-day.' + l).count(), l).toBeGreaterThan(30);
+  await expect(page.locator('.gh-day.l1').first()).toHaveCSS('background-color', 'rgb(155, 233, 168)');
+  expect(await page.locator('.gh-months span').count()).toBeGreaterThanOrEqual(10);
+  // nothing leaves the card
+  const inside = await page.evaluate(() => { const b = document.querySelector('.w-github').getBoundingClientRect(); return [...document.querySelectorAll('.gh-week')].every((w) => w.getBoundingClientRect().bottom <= b.bottom + 1); });
+  expect(inside).toBe(true);
 });
 
-test('the window option narrows the calendar, and the other layouts hide it', async ({ page }) => {
-  await open(page, { layout: 'contributions', days: 60 });
-  await expect(page.locator('.w-github .gh-contrib')).toBeVisible();
-  const narrow = await page.locator('.w-github .gh-grid > div').count();
-  expect(narrow).toBeGreaterThan(5);
-  expect(narrow).toBeLessThan(20); // two months of weeks, not a year's
-  // the cells are roomy here, so the weekday labels sit on their rows: the grid starts on Sunday,
-  // and Monday, Wednesday and Friday are the rows the calendar labels
-  const dayLabels = await page.locator('.w-github .gh-daycol span').allTextContents();
-  expect(dayLabels.filter((s) => s.trim())).toEqual(['Mon', 'Wed', 'Fri']);
-  await page.evaluate((pages) => {
-    const cfg = JSON.parse(localStorage.getItem('pb-demo-config') || 'null') || {};
-    localStorage.setItem('pb-demo-config', JSON.stringify({ ...cfg, pages, rules: [], shortcuts: cfg.shortcuts || [] }));
-  }, PAGES({ layout: 'lists' }));
-  await page.reload();
-  await expect(page.locator('.w-github .gh-contrib')).toBeHidden();
-  await expect(page.locator('.w-github .gh-pr .rp').first()).toBeVisible();
+test('a small card scrolls and starts at the newest weeks, with the months above them', async ({ page }) => {
+  await open(page, { layout: 'contributions' }, 3, 3);
+  await expect(page.locator('.gh-day:not(.none)')).toHaveCount(365);
+  const at = () => page.evaluate(() => { const g = document.querySelector('.gh-grid'), m = document.querySelector('.gh-months');
+    return { rest: Math.round(g.scrollWidth - g.clientWidth - g.scrollLeft), scrolled: g.scrollLeft > 0, months: Math.abs(m.scrollLeft - g.scrollLeft) <= 2 }; });
+  await expect.poll(at).toEqual({ rest: 0, scrolled: true, months: true });
+  // the same data again draws nothing: the place someone scrolled to stays
+  await page.evaluate(() => { document.querySelector('.gh-grid').scrollLeft = 40; document.querySelector('.gh-day').dataset.mark = '1'; });
+  await page.waitForTimeout(3000);
+  expect(await page.evaluate(() => [document.querySelector('.gh-grid').scrollLeft, document.querySelectorAll('.gh-day[data-mark]').length])).toEqual([40, 1]);
+});
+
+test('fewer days, and the accent colour', async ({ page }) => {
+  await open(page, { layout: 'contributions', days: 60, ghColors: 'accent' });
+  await expect(page.locator('.gh-day:not(.none)')).toHaveCount(60);
+  expect((await page.locator('.gh-daycol span').allTextContents()).filter(Boolean)).toEqual(['Mon', 'Wed', 'Fri']);
+  await expect(page.locator('.gh-contrib')).toHaveClass(/accent/);
 });

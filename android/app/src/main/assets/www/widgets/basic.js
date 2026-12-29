@@ -1900,12 +1900,12 @@ W.sessions = {
       const timer = setInterval(load, 3000);
       return () => { gone = true; clearInterval(timer); };
     };
-    // WorkBuddy's setup check: three lines — the hook, the approval switch and the heartbeat's
-    // age. All of them come from the agent's own "work" frame (D.work.workbuddy: booleans the
-    // agent judged — the hook's settings path names the user's home folder and never travels),
-    // so the card also works over Wi-Fi and USB and never phones home for the path. Anything
-    // that cannot be read says "unknown" rather than "on": a check that fails must not pass
-    // itself (fail-loud). Values go in with textContent only. The card follows the latest
+    // WorkBuddy's setup check: four lines — the hook, the approval switch, the port match and
+    // the heartbeat's age. All of them come from the agent's own "work" frame (D.work.workbuddy:
+    // booleans the agent judged — the hook's settings path names the user's home folder and never
+    // travels), so the card also works over Wi-Fi and USB and never phones home for the path.
+    // Anything that cannot be read says "unknown" rather than "on": a check that fails must not
+    // pass itself (fail-loud). Values go in with textContent only. The card follows the latest
     // "work" frame every second while it is open, so the heartbeat's age keeps counting and
     // turns stale when the agent says so; it returns the function that stops that.
     const workbuddyCheck = (panel, first) => {
@@ -1921,9 +1921,15 @@ W.sessions = {
         // had no time at all: there is nothing to judge, so it reads unknown, not stale.
         const beat = s.heartbeat > 0 ? s.heartbeat : s.since > 0 ? s.since : null;
         const beatAge = beat != null ? Math.max(0, Math.round((agentClock() - beat) / 1000)) : null;
+        const skip = wb?.skipped;
+        const skipAge = skip != null && typeof skip === 'object' ? Math.max(0, Math.round((agentClock() - skip.at) / 1000)) : null;
         const rows = [
           [tp('Hook'), wb == null ? null : wb.installed === true ? tp('installed') : wb.installed === false ? tp('not installed') : null],
           [tp('Agent setting'), wb == null ? null : wb.approvals === true ? tp('on') : wb.approvals === false ? tp('off') : null],
+          // whether the hook commands in the settings files point at this agent's port:
+          // true when a match is found, false when a file was read but none matched,
+          // null (unknown) when no file could be read — a check that fails must not pass
+          [tp('Port'), wb == null ? null : wb.hookPortMatches === true ? tp('matches') : wb.hookPortMatches === false ? tp('does not match') : null],
           // A quiet heartbeat is a long silence, not a finished session — the row's own status
           // (drawn above) still says "working". Calling it "stale" reads as if the chat had ended,
           // so show how long ago the last beat was instead, in the panel's own words. Both spellings
@@ -1933,6 +1939,14 @@ W.sessions = {
           [tp('Last heartbeat'), beatAge == null ? null
             : beatAge < 60 ? tpv('{n}s ago', { n: beatAge })
             : t('time.ago', { dur: shortDur(beatAge * 1000) })],
+          // the latest silent-path receipt: why a WorkBuddy prompt was left to the computer
+          // instead of the phone, as a stable code and how long ago it happened. The code is
+          // a short ASCII enum — no question text, no chat words, no path — so it is safe to
+          // show on the phone. Undefined (an older agent that does not send the field) reads
+          // unknown; null (newer agent, nothing skipped) reads None.
+          [tp('Last not delivered'), skip === undefined ? null
+            : skip === null ? tp('None')
+            : skip.code + ' · ' + (skipAge < 60 ? tpv('{n}s ago', { n: skipAge }) : t('time.ago', { dur: shortDur(skipAge * 1000) }))],
         ];
         box.replaceChildren(h('div', 'conv-h', tp('WorkBuddy check')), ...rows.map(([label, text]) => {
           const strong = h('strong', null, text ?? tp('unknown'));
@@ -2546,104 +2560,67 @@ W.github = {
       h('div', 'gh-sec', h('span', null, tp('My pull requests')), mc), mine
     );
 
-    // The contributions calendar view (the layout's "contributions"): month labels over the week
-    // columns, weekday labels at the left, square cells — drawn like GitHub's profile heat map. The
-    // cells start on Sunday, like GitHub's calendar; a day with no contributions still gets its
-    // square (a thin border), so the grid never hides a day.
-    const GH_GREEN = ['#9be9a8', '#40c463', '#30a14e', '#216e39'];
-    const contribWrap = h('div', 'gh-contrib');
-    contribWrap.style.cssText = 'display:none;flex-direction:column;gap:3px;flex:1;min-height:0;';
-    const contribMonthRow = h('div');
-    contribMonthRow.style.cssText = 'position:relative;flex:0 0 14px;overflow:hidden;white-space:nowrap;font-size:10px;color:var(--muted,#888);';
-    const contribMid = h('div');
-    contribMid.style.cssText = 'flex:1;min-height:0;display:flex;gap:3px;';
-    const contribDayCol = h('div', 'gh-daycol');
-    contribDayCol.style.cssText = 'flex:0 0 auto;display:flex;flex-direction:column;gap:3px;font-size:10px;color:var(--muted,#888);text-align:right;padding-right:2px;';
-    const contribGrid = h('div', 'gh-grid');
-    contribGrid.style.cssText = 'flex:1;min-height:0;display:flex;gap:3px;overflow-x:auto;overflow-y:hidden;';
-    // a narrow box scrolls the weeks; the month labels must travel with them, never spill out of the card
-    contribGrid.addEventListener('scroll', () => { contribMonthRow.scrollLeft = contribGrid.scrollLeft; });
-    contribMid.append(contribDayCol, contribGrid);
-    contribWrap.append(contribMonthRow, contribMid);
-
-    // The calendar of one signed-in user's days: week columns from Sunday, a month label at every
-    // change, three weekday rows labelled in the panel's language, the window the option asks for.
-    const renderContributions = (days, opts) => {
-      const win = typeof opts?.days === 'number' && opts.days > 0 ? Math.min(3650, Math.round(opts.days)) : 365;
-      const cutoff = new Date();
-      cutoff.setUTCDate(cutoff.getUTCDate() - win);
-      const cutoffStr = cutoff.toISOString().slice(0, 10);
-      const byWeek = new Map(); // the week's Sunday -> weekday row -> count
-      for (const d of days || []) {
-        if (typeof d?.date !== 'string' || d.date < cutoffStr) continue;
-        const dt = new Date(d.date + 'T00:00:00Z');
-        if (Number.isNaN(dt.getTime())) continue;
-        const sun = new Date(dt);
-        sun.setUTCDate(sun.getUTCDate() - sun.getUTCDay());
-        const col = byWeek.get(sun.toISOString().slice(0, 10)) || new Map();
-        col.set(dt.getUTCDay(), d.count || 0);
-        byWeek.set(sun.toISOString().slice(0, 10), col);
+    // The contributions calendar (the layout's "contributions"), like the one on a GitHub profile: a column per week
+    // from Sunday, month names above, weekday names at the left. A box too narrow for the weeks scrolls, and starts at
+    // the newest ones.
+    const calMonths = h('div', 'gh-months'), calDays = h('div', 'gh-daycol'), calGrid = h('div', 'gh-grid');
+    const contribWrap = h('div', 'gh-contrib', calMonths, h('div', 'gh-cal', calDays, calGrid));
+    contribWrap.style.display = 'none';
+    calGrid.addEventListener('scroll', () => { calMonths.scrollLeft = calGrid.scrollLeft; });
+    let calDrawn = '', calList = null, calKey = '';
+    const drawCalendar = (list) => {
+      const win = Math.max(1, Math.min(365, Math.round(+o?.days) || 365));
+      if (list !== calList) { calList = list; calKey = JSON.stringify(list || null); }
+      const key = [calGrid.clientWidth, calGrid.clientHeight, win, o?.ghColors, LOCALE, calKey].join('|');
+      if (key === calDrawn) return;
+      calDrawn = key;
+      const day = (iso) => new Date(iso + 'T00:00:00Z'), iso = (d) => d.toISOString().slice(0, 10);
+      const shown = (list || []).filter((d) => /^\d{4}-\d\d-\d\d$/.test(d?.date)).slice(-win);
+      if (!shown.length) {
+        calMonths.replaceChildren(); calDays.replaceChildren();
+        calGrid.replaceChildren(h('div', 'empty', list ? tp('No contribution data') : t('w.loading')));
+        return;
       }
-      const weeks = [...byWeek.keys()].sort();
-      const counts = weeks.flatMap((k) => [...byWeek.get(k).values()]);
-      const max = Math.max(0, ...counts);
-      const level = (count) => count <= 0 ? 0 : count >= max * 0.75 ? 4 : count >= max * 0.5 ? 3 : count >= max * 0.25 ? 2 : 1;
-      const ramp = opts?.ghColors === 'accent'
-        ? [1, 2, 3, 4].map((n) => `color-mix(in srgb, var(--accent, #58a6ff) ${n * 25}%, transparent)`)
-        : GH_GREEN;
-      // one square per day: as large as the height allows, but never wider than the box can hold
-      const csH = Math.max(4, Math.floor((contribMid.clientHeight - 6 * 3) / 7));
-      const csW = weeks.length ? Math.max(4, Math.floor((contribGrid.clientWidth - (weeks.length - 1) * 3) / weeks.length)) : 4;
-      const cs = Math.min(csH, csW);
-      const cell = (background, title) => {
-        const c = h('div');
-        c.style.cssText = `flex:0 0 ${cs}px;width:${cs}px;height:${cs}px;border-radius:2px;background:${background};`
-          + (background === 'transparent' ? 'box-shadow:inset 0 0 0 1px var(--border, rgba(128,128,128,0.35));box-sizing:border-box;' : '');
-        if (title) c.title = title;
+      const weeks = new Map(); // the week's Sunday -> its seven days
+      for (const d of shown) {
+        const at = day(d.date), row = at.getUTCDay();
+        at.setUTCDate(at.getUTCDate() - row);
+        const sunday = iso(at);
+        if (!weeks.has(sunday)) weeks.set(sunday, Array(7).fill(null));
+        weeks.get(sunday)[row] = d;
+      }
+      const max = Math.max(1, ...shown.map((d) => d.count || 0));
+      const level = (n) => n > 0 ? Math.min(4, Math.ceil(n / max * 4)) : 0;
+      const gap = 3, room = calGrid.clientWidth + calDays.offsetWidth;
+      const side = Math.max(6, Math.min(24, Math.floor((calGrid.clientHeight - 6 * gap) / 7), Math.floor((room - 30) / weeks.size) - gap));
+      contribWrap.style.setProperty('--gh-side', side + 'px');
+      contribWrap.classList.toggle('accent', o?.ghColors === 'accent');
+      calDays.replaceChildren(...[0, 1, 2, 3, 4, 5, 6].map((r) => h('span', null, side >= 10 && r % 2 // 2024-01-07 was a Sunday
+        ? new Date(Date.UTC(2024, 0, 7 + r)).toLocaleDateString(LOCALE, { weekday: 'short', timeZone: 'UTC' }) : '')));
+      calGrid.replaceChildren(...[...weeks.values()].map((week) => h('div', 'gh-week', ...week.map((d) => {
+        const c = h('div', 'gh-day' + (d ? ' l' + level(d.count) : ' none'));
+        if (d) c.title = `${d.date}: ${d.count}`;
         return c;
-      };
-      // weekday labels: the rows the grid labels (Monday, Wednesday, Friday), in the panel's language;
-      // the cells start on Sunday, so the first row is Sunday's and the labels sit at rows 1, 3 and 5
-      const labels = Array(7).fill('');
-      if (cs >= 10) for (const r of [1, 3, 5]) {
-        labels[r] = new Date(Date.UTC(2024, 0, 7 + r)).toLocaleDateString(LOCALE, { weekday: 'short', timeZone: 'UTC' });
-      }
-      contribDayCol.replaceChildren(...labels.map((txt) => {
-        const s = h('span', null, txt);
-        s.style.cssText = `flex:0 0 ${cs}px;height:${cs}px;line-height:${cs}px;overflow:hidden;`;
-        return s;
-      }));
-      contribDayCol.style.display = cs >= 10 ? '' : 'none';
-      // month labels sit at their month's first week column: every change is labelled, and they travel
-      // with the grid's scroll; a label is skipped only where it would collide with the previous one
-      contribMonthRow.replaceChildren();
-      const base = contribDayCol.offsetWidth + 3;
-      let prevMonth = -1, lastRight = -1;
-      weeks.forEach((key, i) => {
-        const at = new Date(key + 'T00:00:00Z');
-        const m = at.getUTCMonth();
-        if (m === prevMonth) return;
-        prevMonth = m;
-        const name = at.toLocaleDateString(LOCALE, { month: 'short', timeZone: 'UTC' });
-        const x = base + i * (cs + 3);
-        const est = name.length * 6 + 2;
-        if (x < lastRight + 4) return; // would collide with the previous label
-        lastRight = x + est;
-        const s = h('span', null, name);
-        s.style.cssText = `position:absolute;left:${x}px;top:0;line-height:14px;white-space:nowrap;`;
-        contribMonthRow.append(s);
+      }))));
+      let month = -1, right = -1;
+      const base = calDays.offsetWidth ? calDays.offsetWidth + gap : 0, labels = [];
+      [...weeks.keys()].forEach((sunday, i) => {
+        const at = day(sunday), x = base + i * (side + gap);
+        if (at.getUTCMonth() === month) return;
+        month = at.getUTCMonth();
+        if (x < right) return; // no room beside the month before
+        const name = h('span', null, at.toLocaleDateString(LOCALE, { month: 'short', timeZone: 'UTC' }));
+        name.style.left = x + 'px';
+        right = x + name.textContent.length * 7 + 6;
+        labels.push(name);
       });
-      contribGrid.replaceChildren(...(weeks.length ? weeks.map((key) => {
-        const col = byWeek.get(key);
-        const colEl = h('div');
-        colEl.style.cssText = 'flex:0 0 auto;display:flex;flex-direction:column;gap:3px;';
-        for (let r = 0; r < 7; r++) {
-          const count = col.get(r);
-          colEl.append(count === undefined ? cell('transparent', '') : cell(count > 0 ? ramp[level(count)] : 'transparent', count > 0 ? `${key}: ${count}` : ''));
-        }
-        return colEl;
-      }) : [h('div', 'empty', tp('No contribution data'))]));
+      const end = h('i'); end.style.left = base + weeks.size * (side + gap) - gap - 1 + 'px'; // as wide as the weeks, to scroll with them
+      calMonths.replaceChildren(...labels, end);
+      calGrid.scrollLeft = calGrid.scrollWidth;
+      calMonths.scrollLeft = calGrid.scrollLeft;
     };
+    const calSize = new ResizeObserver(() => { if (contribWrap.style.display !== 'none') drawCalendar(D.work?.github?.contributions); });
+    calSize.observe(calGrid);
 
     box.append(h('div', 'w-head', h('span', 's-label', 'GitHub'), user, bell),
       counterRow, listsContainer, contribWrap, err);
@@ -2676,7 +2653,7 @@ W.github = {
             ? g.hosts.map(({ host, user }) => user ? `${host} @${user}` : host).join(' · ')
             : g.user ? '@' + g.user : '';
           bell.replaceChildren(rich(`🔔 ${g.notifications >= 50 ? '50+' : g.notifications}`));
-          renderContributions(g.contributions, o);
+          drawCalendar(g.contributions);
           return;
         }
         contribWrap.style.display = 'none';
@@ -2801,6 +2778,7 @@ W.github = {
           listsContainer.style.display = '';
         }
       },
+      destroy() { calSize.disconnect(); },
     };
   },
 };

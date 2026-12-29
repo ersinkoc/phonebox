@@ -241,6 +241,13 @@ public sealed partial class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log,
         var hw = _hwView;
         return _all.Where(s => AgentConfig.IsNetworkSerial(s) && hw.TryGetValue(s, out var h) && h == hwSerial).ToArray();
     }
+
+    /// <summary>All attached ADB serials (USB or Wi-Fi) known to belong to the phone with this hardware serial number.</summary>
+    internal string[] SerialsForHw(string hwSerial)
+    {
+        var hw = _hwView;
+        return _all.Where(s => hw.TryGetValue(s, out var h) && string.Equals(h, hwSerial, StringComparison.Ordinal)).ToArray();
+    }
     public event Action? StateChanged;
     private static readonly byte[] TrackDevicesRequest = "0012host:track-devices"u8.ToArray();
 
