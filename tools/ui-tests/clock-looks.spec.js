@@ -41,3 +41,14 @@ for (const look of ['hour', 'binary']) for (const layout of ['stacked', 'side'])
     expect(out).toEqual([]);
   });
 }
+
+test('binary with a 12-hour clock says which half of the day it is, and reads out what it shows', async ({ page }) => {
+  await open(page, [{ ...clock('binary', { status: false }), w: 4 }], { hour12: true });
+  const card = page.locator('[data-wid="w0"]'), face = card.locator('.clock');
+  const [digits, said] = await face.evaluate((el) => [[...el.querySelectorAll('.ck-col small')].map((d) => d.textContent).join(''), el.getAttribute('aria-label')]);
+  expect(digits).toMatch(/^0940\d\d$/);
+  expect(said.replace(/\D/g, '')).toBe(digits);
+  await expect(face.locator('.ap')).toHaveText(/pm/i);
+  const [room, end] = [await card.boundingBox(), await face.locator('.ap').boundingBox()];
+  expect(end.x + end.width).toBeLessThanOrEqual(room.x + room.width);
+});
