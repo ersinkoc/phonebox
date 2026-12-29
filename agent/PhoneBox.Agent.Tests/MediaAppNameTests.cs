@@ -11,6 +11,7 @@ public sealed class MediaAppNameTests
     [InlineData("AmazonMobileLLC.AmazonMusic_kc6t79cpj4tp0!AmazonMobileLLC.AmazonMusic", "Amazon Music")]
     [InlineData("Amazon Music.exe", "Amazon Music")]
     [InlineData("Amazon Music Converter", "Amazon Music Converter")] // another app
+    [InlineData("AmazonMusicConverter.exe", "AmazonMusicConverter")]
     [InlineData("SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify", "Spotify")]
     [InlineData("Chrome", "Chrome")]
     [InlineData("Claude_pzs8sxrjxfjjc", "Claude")]

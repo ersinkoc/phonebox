@@ -11,7 +11,7 @@ internal static class MediaAppName
     {
         var l = id.ToLowerInvariant();
         if (l.Contains("applemusic")) return "Apple Music"; // AppleInc.AppleMusicWin_…!App, otherwise reported as "AppleInc"
-        if (l.Contains("amazonmusic") || l is "amazon music" or "amazon music.exe") return "Amazon Music"; // AMAZONMOBILELLC.AMAZONMUSIC (#2763); its process has the space
+        if (l.Contains("amazonmobilellc.amazonmusic") || l is "amazon music" or "amazon music.exe") return "Amazon Music"; // AMAZONMOBILELLC.AMAZONMUSIC (#2763); its process has the space
         if (l.Contains("spotify")) return "Spotify";
         if (l.Contains("chrome")) return "Chrome";
         if (l.Contains("firefox") || l.Contains("308046b0af4a39cb")) return "Firefox";
