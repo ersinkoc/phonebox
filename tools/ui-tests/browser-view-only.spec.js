@@ -206,3 +206,11 @@ test('a browser that takes the code in its last second is still seen', async ({ 
   await expect(page.locator('#browserCode')).toBeVisible();
   await expect(page.locator('#modal')).toBeHidden({ timeout: 5000 });
 });
+
+test('the access button can be tried again when the list does not come back', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => { window.fetch = () => Promise.reject(new Error('offline')); });
+  const btn = page.locator('#browserList .row', { hasText: 'Desk laptop' }).getByRole('button', { name: 'Make view only' });
+  await btn.click();
+  await expect(btn).toBeEnabled();
+});

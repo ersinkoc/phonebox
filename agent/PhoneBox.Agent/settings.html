@@ -5492,12 +5492,14 @@ let browserAttempt = 0;
 let browserClaims = 0;
 let browserListSeq = 0;
 async function setBrowserAccess(e, id, viewOnly) {
-  e.currentTarget.disabled = true;
+  const btn = e.currentTarget;
+  btn.disabled = true;
+  const giveUp = new AbortController(), timer = setTimeout(() => giveUp.abort(), 10000);
   try {
-    const done = await fetch(`/api/browsers/${encodeURIComponent(id)}/access?viewOnly=${viewOnly}`, { method: 'POST' });
+    const done = await fetch(`/api/browsers/${encodeURIComponent(id)}/access?viewOnly=${viewOnly}`, { method: 'POST', signal: giveUp.signal });
     if (done.ok && (await done.json()).saved === false) toast(t('s.browser.accessNotSaved'), true);
-  } catch (_) { }
-  loadBrowsers();
+  } catch (_) { } finally { clearTimeout(timer); }
+  if (!await loadBrowsers() && btn.isConnected) btn.disabled = false; // no new list: the button stays, so it can be tried again
 }
 async function loadBrowsers() {
   const seq = ++browserListSeq;
@@ -5521,7 +5523,8 @@ async function loadBrowsers() {
       const btn = e.currentTarget;
       btn.disabled = true;
       let ok = false;
-      try { ok = (await fetch(`/api/browsers/${encodeURIComponent(b.id)}/revoke`, { method: 'POST' })).ok; } catch (_) { }
+      const giveUp = new AbortController(), timer = setTimeout(() => giveUp.abort(), 10000);
+      try { ok = (await fetch(`/api/browsers/${encodeURIComponent(b.id)}/revoke`, { method: 'POST', signal: giveUp.signal })).ok; } catch (_) { } finally { clearTimeout(timer); }
       const refreshed = await loadBrowsers();
       if ((!ok || !refreshed) && btn.isConnected) btn.disabled = false;
     } }, t('s.browser.revoke'))))
