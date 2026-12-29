@@ -4550,6 +4550,11 @@ export function gotoProcesses(sortTarget = 'cpu') {
 }
 
 export const resolvePage = (ref) => {
+  // a string that is some configured page's id names that page, never a position, even when the page is
+  // switched off: a rule targeting a disabled page whose id is "2" must not open the second enabled page
+  // (#1687 follow-up). An enabled page found this way resolves to its own index; a disabled one to none.
+  // A numeric string that is no page's id keeps its /api/goto meaning of a 1-based position.
+  if (typeof ref === 'string' && (cfg?.pages || []).some((p) => p.id === ref)) return pages.findIndex((p) => p.id === ref);
   const n = typeof ref === 'number' ? ref - 1 : /^\d+$/.test(String(ref)) ? +ref - 1 : pages.findIndex((p) => p.id === ref || p.title.toLowerCase() === String(ref).toLowerCase());
   return n >= 0 && n < pages.length ? n : -1;
 };
