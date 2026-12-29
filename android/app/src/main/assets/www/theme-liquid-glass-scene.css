@@ -8,3 +8,6 @@ html[data-theme="liquid-glass"]:not(.safe-gfx) body.lg-scene:not(.e-ink) {
   --lg-near-alpha: .045;
   --lg-sheen: linear-gradient(180deg, rgba(255, 255, 255, .20) 0px, rgba(255, 255, 255, .02) 4px, rgba(255, 255, 255, 0) 12px, rgba(255, 255, 255, 0) calc(100% - 12px), rgba(255, 255, 255, .02) calc(100% - 4px), rgba(255, 255, 255, .18) 100%);
 }
+@media (prefers-reduced-transparency: reduce) {
+  html[data-theme="liquid-glass"]:not(.safe-gfx) body.lg-scene:not(.e-ink) { --card-alpha: 1; --lg-near-alpha: 1; }
+}
