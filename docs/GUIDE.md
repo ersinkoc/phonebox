@@ -937,7 +937,7 @@ mode** option). List the symbols in **Settings › General › Stock watchlist**
 market's prefix: `us` for US stocks (`usaapl`), `hk` for Hong Kong (`hk00700`), `kr` for South Korea
 (`kr005930`), `tw` for Taiwan (`tw2330`), and `sh`, `sz` or `bj` for mainland China (`sh000001`). Then add the widget.
 The agent reads the quotes from public feeds, with no key or account, only while a Stocks widget is on an enabled page;
-it sends the feed the symbols and nothing about you. **Quote source** chooses the feed: *Tencent / TWSE* (the default)
+it sends the feed the symbols and nothing about you. **Quote source** chooses the feed: *Tencent* with TWSE (the default)
 never asks Yahoo, *Yahoo* asks Yahoo first for US, Hong Kong, Korean and Taiwanese symbols, and has intraday charts for
 Taiwan too.
 
