@@ -206,6 +206,15 @@ test('light tiles: a key that is on keeps its fill, and its icon follows the sid
   expect(await ink()).not.toBe(lightInk);
 });
 
+test('light tiles: the name on a key filled with a picture stays white, on or off', async ({ page }) => {
+  await showKeys(page, 'tiles', { themeMode: 'light' });
+  const key = page.locator('.w-button .key').nth(1);
+  const color = () => key.evaluate((el) => { el.classList.add('k-cover'); return getComputedStyle(el.querySelector('.k-label')).color; });
+  expect(await color()).toBe('rgb(255, 255, 255)');
+  await key.evaluate((el) => el.classList.add('on'));
+  expect(await color()).toBe('rgb(255, 255, 255)');
+});
+
 for (const light of [false, true]) test(`the icon of a key stays readable whatever its colour: ${light ? 'light' : 'dark'}`, async ({ page }) => {
   await page.goto('/panel/style.css');
   const low = await page.evaluate(async (light) => {

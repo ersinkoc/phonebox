@@ -55,7 +55,8 @@ html[data-theme="tiles"] .key .k-icon .ico { margin: 0; }
 html[data-theme="tiles"] .key:not(.k-isz-m):not(.k-isz-l):not(.k-isz-max) .k-icon { font-size: 30px; font-size: clamp(22px, min(38cqh, 40cqw), 44px); }
 html[data-theme="tiles"] .w-button .key:not(.k-isz-m):not(.k-isz-l):not(.k-isz-max) .k-icon { font-size: 40px; font-size: clamp(22px, min(40cqh, 40cqw), 60px); }
 html[data-theme="tiles"] .key:not(.k-isz-m):not(.k-isz-l):not(.k-isz-max) .k-icon.k-icon-img img { width: 1em; height: 1em; }
-html[data-theme="tiles"] .key .k-label { position: relative; font-size: 13px; line-height: 1.2; color: var(--text); }
+html[data-theme="tiles"] .key .k-label { position: relative; font-size: 13px; line-height: 1.2; }
+html[data-theme="tiles"] .key:not(.k-cover) .k-label { color: var(--text); } /* a name on a picture stays white */
 html[data-theme="tiles"] .key:not(.k-isz-max):not(.k-cover) .k-label {
   flex: 0 0 100%; max-width: 100%; white-space: normal; overflow-wrap: normal; text-overflow: ellipsis;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
