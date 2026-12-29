@@ -2257,7 +2257,10 @@ W.sessions = {
     // form below is not in scope where the buttons are built, so a named function
     // carries it (a click on a chip would otherwise throw ReferenceError).
     const update = () => {
-        const sessions = D.work?.sessions;
+        // Tools the widget's option hides never reach the list, the counters or the light: hiding is
+        // hiding, not dimming. An empty option hides nothing, and a missing option hides nothing too.
+        const hiddenTools = Array.isArray(o.hiddenTools) ? o.hiddenTools : [];
+        const sessions = D.work?.sessions ? D.work.sessions.filter((s) => !hiddenTools.includes(s.tool)) : null;
         // The history fold-out is offered only while the WorkBuddy sessions switch is on. Turning the switch
         // off closes it and drops what it had read, so a later turn-on fetches fresh instead of showing a
         // list from before the switch went off ("off means forgotten"). A widget with the history option
