@@ -1470,6 +1470,10 @@ let unitShown = ''; // the unit the widgets last drew: a settings change redraws
 // the model is part of the key: another model is another forecast, fetched now rather than in up to 14 minutes
 let phonePlace = null, phoneForecast = null;
 export const weatherCity = () => phonePlace?.city || cfg.weather?.city || '';
+export const radarLocation = () => {
+  const place = phonePlace || readPhonePlace() || cfg.weather || DEFAULT_CFG.weather;
+  return { lat: Number(place.lat), lon: Number(place.lon), city: place.city || cfg.weather?.city || '' };
+};
 function readPhonePlace() {
   try {
     const p = JSON.parse(bridge?.weatherLocation?.() || 'null');
@@ -3962,8 +3966,19 @@ export const LIGHT_FRESH_MS = 10 * 60_000;
 export const isWorkBuddyApproval = (ap) => String(ap?.source ?? '').trim().toLowerCase() === 'workbuddy';
 
 /**
- * "red", "amber" or "green" for WorkBuddy's rows and its pending prompts; rows of any other tool are ignored. A session
- * whose feed went quiet reads red: silence is the one case the phone cannot judge, and it must never pass for calm.
+ * "needs-you", "red", "amber" or "green" for WorkBuddy's rows and its pending prompts; rows of any other tool are
+ * ignored. A session whose feed went quiet reads red: silence is the one case the phone cannot judge, and it must
+ * never pass for calm.
+ *
+ * The four states, strongest first: red (a row has failed, gone unknown, or its feed has gone quiet), needs-you (an
+ * unanswered WorkBuddy approval is waiting on the phone — the one thing that keeps the work from going on), amber
+ * (work in motion, or a turn that just ended), green (nothing to do). A row that is both failed and waiting for an
+ * answer reads red: a failure that is hidden behind a prompt is a failure that stops being fixed, while a prompt
+ * behind a failure still shows up in the row's own badge.
+ *
+ * Only WorkBuddy's own approval prompts count as needs-you. A long build or tool call that is merely quiet is not
+ * one: `waitingFor` is filled by other tools and by the agent's own silences, so it is deliberately not consulted
+ * here — a chat that has been silent for ninety seconds is not a chat that needs the phone.
  * @param sessions the rows of the latest "work" frame
  * @param pending how many WorkBuddy approval prompts are waiting, not the size of the whole approval list
  * @param now the computer's clock, as `agentClock()` gives it (a status time is on that clock, not the phone's)
@@ -3972,6 +3987,7 @@ export function lightOf(sessions, pending = 0, now = agentClock()) {
   let amber = false;
   for (const s of sessions || []) {
     if (s.tool !== 'workbuddy') continue;
+    // Failure wins over needs-you: see the priority in the doc comment above.
     if (s.status === 'waiting' || s.status === 'failed' || s.outcome === 'failed') return 'red';
     // a feed that stopped: the row's own badge says why, the dot says it needs looking at
     if (s.status === 'unknown') return 'red';
@@ -3991,8 +4007,9 @@ export function lightOf(sessions, pending = 0, now = agentClock()) {
     }
   }
   // An unanswered prompt is the one thing that keeps the work from going on: a WorkBuddy chat sitting on a question is
-  // exactly what this dot exists to say, and the row itself still reads `busy` while it waits.
-  if (pending > 0) return 'red';
+  // exactly what this dot exists to say, and the row itself still reads `busy` while it waits. Only the caller's count
+  // of WorkBuddy approvals counts — a Claude prompt must not paint this dot for a chat that is not on it.
+  if (pending > 0) return 'needs-you';
   return amber ? 'amber' : 'green';
 }
 
@@ -4224,10 +4241,10 @@ export function buildDots() {
   });
   // each dot is a finger-sized button that goes to its page; the dot itself stays the small <i> inside
   const dot = (p, i) => {
-    const b = h('button', 'dot', h('i'), p.icon ? h('span', 'dot-ic', rich(p.icon)) : null, h('span', 'dot-nm', p.title || `${i + 1}`));
+    const b = h('button', 'dot', h('i'), p.icon ? h('span', 'dot-ic', rich(p.icon)) : null, h('span', 'dot-nm', shownPageTitle(p) || `${i + 1}`));
     b.type = 'button';
     b.dataset.i = i;
-    b.pbName = `${i + 1} · ${`${p.icon || ''} ${p.title || ''}`.trim()}`;
+    b.pbName = `${i + 1} · ${`${p.icon || ''} ${shownPageTitle(p)}`.trim()}`;
     b.setAttribute('aria-label', b.pbName);
     return b;
   };
@@ -4544,7 +4561,10 @@ let navTimer = 0;
 let lastAutoSwitch = 0;
 let lastNav = 0;              // last automatic switch (for the idle timer)
 const dsp = () => cfg.display || {};
-const pageLabel = (i) => { const p = pages[i]; return p ? `${p.icon || ''} ${p.title}`.trim() : ''; };
+// A template page's title is the panel's own, so tp() translates it into the interface language (p.titleFromTemplate);
+// a title the user typed stays exactly as typed, also when it happens to be a word of the catalog.
+const shownPageTitle = (p) => (p && p.titleFromTemplate ? tp(p.title || '') : p.title || '');
+const pageLabel = (i) => { const p = pages[i]; return p ? `${p.icon || ''} ${shownPageTitle(p)}`.trim() : ''; };
 
 export function requestPage(d) {
   if (PREVIEW) return;
@@ -4815,7 +4835,7 @@ function showPageName(i, hold = false) {
   clearTimeout(titleTimer);
   const p = pages[i];
   if (!p || pages.length < 2) { el.classList.remove('on'); return; }
-  el.replaceChildren(rich(`${p.icon || ''} ${p.title}`.trim()));
+  el.replaceChildren(rich(`${p.icon || ''} ${shownPageTitle(p)}`.trim()));
   el.classList.add('on');
   if (!hold) titleTimer = setTimeout(() => el.classList.remove('on'), 900);
 }
@@ -4919,7 +4939,7 @@ export function openOverview() {
     // Tracks follow the same grid as the icons, even when the page layout was not rebuilt after a resize.
     map.style.gridTemplateColumns = `repeat(${g.cols}, 1fr)`;
     map.style.gridTemplateRows = `repeat(${g.rows}, 1fr)`;
-    const t = h('button', 'ov-tile' + (i === curPage ? ' on' : ''), map, h('div', 'ov-name', h('b', null, `${i + 1}`), rich(` ${p.icon || ''} ${p.title}`)));
+    const t = h('button', 'ov-tile' + (i === curPage ? ' on' : ''), map, h('div', 'ov-name', h('b', null, `${i + 1}`), rich(` ${p.icon || ''} ${shownPageTitle(p)}`)));
     t.addEventListener('click', (e) => { e.stopPropagation(); haptic(); closeOverview(); goPage(i, true); });
     return t;
   };
@@ -5873,6 +5893,7 @@ function nightBeforeBuild() { if ((aodOn || isNight(wallNow())) && Date.now() > 
 // Room light (lux) and proximity come from the Android shell. Brightness can follow the room, the night screen can
 // come on when the room goes dark, and a hand near the phone wakes the night screen.
 export let lux = null;
+export let roomLux = null; // the last reading without the phone's own flashlight
 export let darkSince = 0;
 export let darkRoom = false;
 export let lastBrightness = null;
@@ -5894,6 +5915,7 @@ export function applyBrightness(force = false) {
 window.onAndroidSensor = (kind, value) => {
   if (kind === 'light') {
     lux = +value;
+    if (!torchOn) roomLux = lux;
     // dark room: below 3 lux for 30 s; light again above 15 lux
     if (lux < 3) { darkSince = darkSince || Date.now(); } else darkSince = 0;
     // the flashlight's own light is not the room's: it must not end the dark room's night screen it lights

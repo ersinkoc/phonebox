@@ -989,6 +989,30 @@ app.MapMethods("/api/push/{key}", ["POST", "PUT"], async (string key, int? ttl, 
 app.MapDelete("/api/push/{key}", (string key, PushStore push) => push.Remove(key) ? Results.Ok() : Results.NotFound());
 app.MapDelete("/api/push", (PushStore push) => { push.Clear(); return Results.Ok(); });
 
+// POST /api/open/push          opens a pushed entry's own page on this computer. Deliberately not a webhook path:
+//                              a webhook token holder must not be able to push a payload with a URL and then make
+//                              the PC's browser open it. The Pushed value widget's option gates it, per key, and the
+//                              value's own time must still match, so a tap never opens the entry that took its place.
+app.MapPost("/api/open/push", (string? key, int? id, long? at, ConfigStore cfg, PushStore push) =>
+    !OpenPushWidgetAllowed(cfg, key)
+        ? Results.BadRequest(new { error = "Opening on the computer is off for this widget" })
+        : push.Get(key ?? "") is not { } item || item.At != (at ?? -1)
+            ? Results.BadRequest(new { error = "That message is no longer in the list" })
+            : PushStore.ResolveUrl(item.Data, id ?? -1) is not { } url
+                ? Results.BadRequest(new { error = "That message is no longer in the list" })
+                : OpenOnPc(url));
+
+/// <summary>Whether an enabled page shows a Pushed value widget for this key whose opening option is on (the feeds' rule).</summary>
+static bool OpenPushWidgetAllowed(ConfigStore cfg, string? key) =>
+    cfg.Get().Widgets(enabledPagesOnly: true).Any(w => w.Type == "push" && w.Str("key") == (key ?? "") && w.Bool("open") == true);
+
+static IResult OpenOnPc(Uri url)
+{
+    try { FeedMonitor.OpenInBrowser(url); }
+    catch (Exception) { return Results.BadRequest(new { error = "Could not open it on the computer" }); }
+    return Results.Ok(new { ok = true });
+}
+
 app.MapPost("/api/notify", async (HttpRequest req, PushStore push) =>
 {
     var (data, error) = await PushStore.ReadBody(req);

@@ -1,6 +1,7 @@
-import { API, PREVIEW, PANEL_HEADERS, api, applyState, bridge, buzz, curPage, D, dimmed, eInk, emojiIcon, evSeq, fmtTime, h, en, haptic, icon, idle, invalidatePhoneAudio, online, phoneAudio, phoneVolume, loadPanelPicture, nightOn, pages, toast, store, scrollBehavior, t, tp, tpv, clockNow } from '../main.js';
+import { API, roomLux, torchOn, PREVIEW, PANEL_HEADERS, api, applyState, bridge, buzz, curPage, D, dimmed, eInk, emojiIcon, evSeq, fmtTime, h, en, haptic, icon, idle, invalidatePhoneAudio, online, phoneAudio, phoneVolume, loadPanelPicture, nightOn, pages, toast, store, scrollBehavior, t, tp, tpv, clockNow } from '../main.js';
 import { W } from '../registry.js';
 import { wholeTitle } from './helpers.js';
+import { roomFollower, roomLevel } from './room-light.js';
 import { trackpadLink } from './trackpad-link.js';
 
 let cached = null, at = 0, epoch = 0, pending = null, cachedLevels = false, pendingLevels = false;
@@ -106,6 +107,27 @@ function slider(label, send, max = 100, followFocused = false) {
   input.onpointerup = input.onpointercancel = input.onlostpointercapture = input.onblur = () => { editing = false; };
   return { input, number, set(value) { if (!editing && (followFocused || document.activeElement !== input)) input.value = String(value); number.textContent = String(editing ? input.value : value); fill(); } };
 }
+// The position readout reads as time, as a player's own bar does: m:ss, and h:mm:ss past an hour.
+// Both the remote's progress row and the seek widget's slider go through here, so a drag never
+// leaves a raw millisecond count on screen.
+function updateTime(input, number) {
+  const text = fmtTime(+input.value) + ' / ' + fmtTime(+input.max);
+  number.textContent = text;
+  input.setAttribute('aria-valuetext', text);
+}
+
+// The shared slider works in milliseconds. Move five seconds per arrow key instead.
+function seekByKeys(input) {
+  input.addEventListener('keydown', event => {
+    if (input.disabled || !['ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp'].includes(event.key)) return;
+    event.preventDefault();
+    const delta = event.key === 'ArrowRight' || event.key === 'ArrowUp' ? 5000 : -5000;
+    input.value = String(+input.value + delta);
+    input.dispatchEvent(new Event('input'));
+    input.dispatchEvent(new Event('change'));
+  });
+}
+
 // A meter reads in dB, as mixers and the computer's own meters do: -60 dBFS is empty, 0 dBFS full. Ordinary music
 // around -20 dBFS (a linear peak of 0.1) then fills two thirds of the bar instead of a tenth.
 export const meterLevel = peak => { const p = Number(peak) || 0; return p > 0 ? Math.max(0, Math.min(1, 1 + 20 * Math.log10(p) / 60)) : 0; };
@@ -668,15 +690,7 @@ function remoteProgress(box, controls, call) {
       }, duration, true);
       const { input, number } = seek;
       input.disabled = player.canSeek !== true;
-      // The shared slider works in milliseconds. Move five seconds per arrow key instead.
-      input.addEventListener('keydown', event => {
-        if (input.disabled || !['ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp'].includes(event.key)) return;
-        event.preventDefault();
-        const delta = event.key === 'ArrowRight' || event.key === 'ArrowUp' ? 5000 : -5000;
-        input.value = String(+input.value + delta);
-        input.dispatchEvent(new Event('input'));
-        input.dispatchEvent(new Event('change'));
-      });
+      seekByKeys(input);
       input.addEventListener('input', () => updateTime(input, number));
       row.append(input, number);
     }
@@ -684,11 +698,6 @@ function remoteProgress(box, controls, call) {
     seek.set(player.position || 0);
     updateTime(seek.input, seek.number);
   };
-  function updateTime(input, number) {
-    const text = fmtTime(+input.value) + ' / ' + fmtTime(+input.max);
-    number.textContent = text;
-    input.setAttribute('aria-valuetext', text);
-  }
 }
 
 function mediaView(box, options, mode, heading) {
@@ -710,6 +719,8 @@ function mediaView(box, options, mode, heading) {
     // Playback keeps advancing after a seek. Only an active drag should hold the thumb in place.
     seek = slider(tp('Playback position'), value => call('seek', value), 100, true);
     box.append(seek.input, seek.number);
+    seekByKeys(seek.input);
+    seek.input.addEventListener('input', () => updateTime(seek.input, seek.number));
   } else if (mode === 'modes') {
     shuffle = button(tp('Shuffle'), () => call('shuffle', current.shuffle ? 0 : 1));
     repeat = button(tp('Repeat'), () => call('repeat', current.repeat === 'None' ? 1 : current.repeat === 'Track' ? 2 : 0));
@@ -731,7 +742,10 @@ function mediaView(box, options, mode, heading) {
     artwork?.(current);
     showTitle(current?.title || t('w.noMediaSelected')); source.textContent = current?.name || tp('Choose a source in Media sources');
     controls.querySelectorAll('button').forEach(b => b.disabled = !current);
-    if (seek) { seek.input.max = Math.max(1, current?.duration || 1); seek.set(current?.position || 0); seek.number.textContent = `${Math.floor((current?.position || 0) / 1000)} / ${Math.floor((current?.duration || 0) / 1000)} s`; seek.input.disabled = !current?.canSeek; }
+    if (seek) { seek.input.max = Math.max(1, current?.duration || 1); seek.set(current?.position || 0); updateTime(seek.input, seek.number);
+      // a player that gives no length: its position alone
+      if (current && !(current.duration > 0)) { const at = fmtTime(current.position || 0); seek.number.textContent = at; seek.input.setAttribute('aria-valuetext', at); }
+      seek.input.disabled = !current?.canSeek || !(current.duration > 0); }
     if (shuffle) { shuffle.disabled = !current?.canShuffle; shuffle.setAttribute('aria-pressed', String(!!current?.shuffle)); }
     if (repeat) { repeat.disabled = !current?.canRepeat; repeat.textContent = tp('Repeat: ') + tp(current?.repeat || 'None'); }
   };
@@ -1453,6 +1467,25 @@ function equalizerView(box, options) {
   };
 }
 
+// One follower for each monitor, whichever pages show it; of two widgets for the same monitor the first one leads.
+const followers = new Map();
+function followRoom(monitors, o, owner) {
+  if (roomLux === null || torchOn || nightOn) { for (const f of followers.values()) if (f.owner === owner) f.pause(); return; }
+  const now = performance.now(), low = Number(o.lightMin ?? 20), high = Number(o.lightMax ?? 100);
+  for (const m of monitors) {
+    if (m.brightness == null) continue;
+    let f = followers.get(m.id);
+    if (!f) followers.set(m.id, f = { ...roomFollower(), owner });
+    else if (f.owner !== owner) {
+      if (now - f.seen < 5000) continue;
+      f.owner = owner; // the other widget is gone; what is known about the monitor stays
+    }
+    f.seen = now;
+    const value = f.next(roomLevel(roomLux, low, high), m.brightness, now);
+    if (value !== null) deckCommand('brightness', { id: m.id, value }).catch(() => f.failed());
+  }
+}
+
 export function registerDeckWidget(type, title, mode = type) {
   W[type] = {
     needs: ['tick'],
@@ -1517,10 +1550,17 @@ export function registerDeckWidget(type, title, mode = type) {
         render = data => { player = selectedPlayer(data, o); const timer = data.sleep?.find(t => t.id === player?.id);
           caption.textContent = timer ? tpv('Pausing {player} in {n} min', { player: player?.name || tp('player'), n: Math.max(0, Math.ceil((timer.at - clockNow()) / 60000)) }) : t('w.noSleepTimer'); };
       } else if (mode === 'brightness') {
+        const follow = o.followLight === true && !PREVIEW, note = follow ? h('div', 'deck-caption') : null;
+        if (note) box.append(note);
         const list = h('div', 'deck-list'); box.append(list); const rows = new Map();
-        render = data => {
+        render = (data, fresh) => {
           const items = (data.monitors || []).filter(m => !o.device || m.id === o.device);
+          if (note) note.textContent = roomLux === null ? tp('This phone gives no light reading') : tp("Follows the room's light");
+          if (note) note.hidden = roomLux !== null && at.h <= 2; // a low widget keeps the room for the level
           if (!items.length) { empty(list, t('w.noMonitors')); return; }
+          // the pages beside this one are updated too: only the one on the screen moves the monitor. An answer from
+          // before a slider was moved says nothing about the level now.
+          if (follow && fresh && pages[curPage]?.id === page.id) followRoom(items, o, box);
           reconcile(list, items.map(m => { if (!rows.has(m.id)) { const s = slider(tpv('{name} brightness', { name: m.name }), value => deckCommand('brightness', { id: m.id, value }));
             rows.set(m.id, { ...s, el: h('div', 'deck-channel', h('div', 'deck-channel-name', m.name), s.input, s.number) }); }
             const row = rows.get(m.id); row.input.disabled = m.brightness == null; row.set(m.brightness || 0); if (m.brightness == null) row.number.textContent = tp('DDC/CI unavailable'); return row.el; }));
@@ -1533,7 +1573,7 @@ export function registerDeckWidget(type, title, mode = type) {
           if (loading || !alive || (!render && !component)) return;
           loading = true;
           const stamp = epoch;
-          try { const data = await deckState(false, !!meterView && meterShown(meterView)); /* a neighbour or dimmed page asks for no levels */ if (alive && (!muteOnly || stamp === epoch)) { render?.(data); component?.render(data); box.classList.remove('deck-offline'); if (meterView) kickLevels(); } }
+          try { const data = await deckState(false, !!meterView && meterShown(meterView)); /* a neighbour or dimmed page asks for no levels */ if (alive && (!muteOnly || stamp === epoch)) { render?.(data, stamp === epoch); component?.render(data); box.classList.remove('deck-offline'); if (meterView) kickLevels(); } }
           catch (_) { if (alive && (!muteOnly || stamp === epoch)) { if (muteOnly) render({}); else box.classList.add('deck-offline'); } }
           finally { loading = false; }
         },

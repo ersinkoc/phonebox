@@ -93,7 +93,7 @@
           }
           return options;
         };
-        return { appearance: null, id, title: t.title, icon: t.icon, enabled: true, idleSec: null, widgets: t.widgets.map((w) => {
+        return { appearance: null, id, title: t.title, titleFromTemplate: true, icon: t.icon, enabled: true, idleSec: null, widgets: t.widgets.map((w) => {
           const n = (seen[w.type] = (seen[w.type] || 0) + 1);
           const control = w.type === 'docker' || /^obs(-|$)/.test(w.type) ? { control: true } : {};
           return { ...w, id: n === 1 ? w.type : `${w.type}-${n}`, options: { ...defaultsFor(w.type), ...(w.options || {}), ...control } };
@@ -217,7 +217,7 @@
       // store, so a config that sets them also needs /agent/api/plugin mocked (see plugin-widget.spec.js)
       plugins: Array.isArray(c.plugins) ? c.plugins.map(({ id, rev, api, widgets }) => ({ id, rev, api, widgets })) : [],
       pluginApi: [1],
-      pages: (c.pages || []).map((p) => ({ id: p.id, title: p.title, icon: p.icon, enabled: p.enabled !== false, subPage: p.subPage === true ? true : undefined, idleSec: p.idleSec ?? null, appearance: p.appearance ?? null,
+      pages: (c.pages || []).map((p) => ({ id: p.id, title: p.title, titleFromTemplate: p.titleFromTemplate === true, icon: p.icon, enabled: p.enabled !== false, subPage: p.subPage === true ? true : undefined, idleSec: p.idleSec ?? null, appearance: p.appearance ?? null,
         // like AgentConfig.ToPublic: the page's photo background options, without the folder (that stays with the agent)
         photoBg: photoBgFor(p.photoBg),
         // pictureRev: the agent sets it while the page has its own uploaded picture and uses it; the demo serves no
@@ -2164,6 +2164,27 @@
       setPush(key, value, ttl);
       bc.postMessage({ type: 'push', key, value, ttl });
       return json({ ok: true, key, version: pushVersion });
+    }
+    // the pushed-open endpoint, as the agent answers it: the widget's option gates it per key, and the value's
+    // own time must still match, so a stale tap is refused. The demo cannot open a browser; it records what
+    // would have opened, for the tests.
+    if (path === '/api/open/push' && method === 'POST') {
+      const c = await config();
+      const key = q.get('key') || '';
+      const id = +(q.get('id') ?? -1);
+      const at = +(q.get('at') ?? -1);
+      const allowed = shownWidgets(c).some((w) => w.type === 'push' && (w.options?.key || '') === key && w.options?.open === true);
+      if (!allowed) return json({ error: 'Opening on the computer is off for this widget' }, 400);
+      const item = push[key];
+      if (!item || item.at !== at) return json({ error: 'That message is no longer in the list' }, 400);
+      const data = item.data;
+      const rows = data && typeof data === 'object' && Array.isArray(data.items) ? data.items : Array.isArray(data) ? data : [];
+      const entry = rows[id];
+      const url = entry && typeof entry === 'object' && typeof entry.url === 'string' && /^https?:/i.test(entry.url) ? entry.url : null;
+      if (!url) return json({ error: 'That message is no longer in the list' }, 400);
+      window.__demoOpened = window.__demoOpened || [];
+      window.__demoOpened.push({ key, id, url });
+      return json({ ok: true });
     }
     if (path === '/api/rules/test' && method === 'POST') {
       // runs the rule's action once, like the agent's Test button

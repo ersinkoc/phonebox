@@ -228,3 +228,37 @@ test('a pushed YouTube ID stays plain text without the Android method', async ({
   await expect(card).toContainText('Watch');
   await expect(card.getByRole('button')).toHaveCount(0);
 });
+
+test('a pushed entry opens on the computer only when the widget allows it', async ({ page }) => {
+  const config = (open) => JSON.stringify({
+    night: { enabled: false }, rules: [], shortcuts: [], display: { language: 'en', idleReturnSec: 0 },
+    pages: [{ id: 'one', title: 'One', enabled: true, widgets: [
+      { id: 'p0', type: 'push', x: 0, y: 0, w: 6, h: 4, options: { key: 'mail', style: 'list', title: 'Mail', open } },
+    ] }],
+  });
+  const pushList = () => page.evaluate(async () => {
+    await fetch('/api/push/mail', { method: 'POST', body: JSON.stringify({ items: [
+      { label: 'Inbox', url: 'https://mail.example/1' }, { label: 'Plain' }, { label: 'Other', url: 'http://ok/3' } ] }) });
+  });
+  // off by default: no row is tappable and nothing is asked of the computer
+  await page.goto('/panel/style.css');
+  await page.evaluate((c) => { localStorage.clear(); localStorage.setItem('pb-demo-config', c); }, config(false));
+  await page.goto('/panel/');
+  await expect.poll(async () => page.evaluate(async () => (await import('/panel/main.js')).pushVersion)).not.toBeNull();
+  await pushList();
+  const widget = page.locator('.w-push', { hasText: 'Mail' });
+  await expect(widget.locator('.pl-i')).toHaveCount(3);
+  await expect(widget.locator('.pl-i.link')).toHaveCount(0);
+  await widget.locator('.pl-i').first().click();
+  expect(await page.evaluate(() => window.__demoOpened || [])).toEqual([]);
+  // the option on: the rows with an address become tappable, and the tap carries the entry's index and the
+  // value's own time, which the demo checks like the agent does
+  await page.evaluate((c) => localStorage.setItem('pb-demo-config', c), config(true));
+  await page.reload();
+  await expect.poll(async () => page.evaluate(async () => (await import('/panel/main.js')).pushVersion)).not.toBeNull();
+  await pushList();
+  await expect(widget.locator('.pl-i.link')).toHaveCount(2);
+  await widget.locator('.pl-i.link').first().click();
+  await expect.poll(async () => page.evaluate(() => (window.__demoOpened || []).length)).toBe(1);
+  expect(await page.evaluate(() => window.__demoOpened[0])).toEqual({ key: 'mail', id: 0, url: 'https://mail.example/1' });
+});

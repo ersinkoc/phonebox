@@ -2326,6 +2326,7 @@ codex</pre>
 <script src="../panel/locale-zz-computernotifications.js"></script>
 <script src="../panel/locale-zz-wifiadb.js"></script>
 <script src="../panel/locale-zz-emergency-hold.js"></script>
+<script src="../panel/locale-zz-room-light.js"></script>
 <script src="../panel/locale-zz-scrcpy.js"></script>
 <script src="../panel/locale-zz-kodi.js"></script>
 <script src="../panel/locale-zz-sonos.js"></script>
@@ -2437,6 +2438,7 @@ codex</pre>
 <script src="../panel/locale-zz-clock-card.js"></script>
 <script src="../panel/locale-zz-notify-sound-key.js"></script>
 <script src="../panel/locale-zz-eink-contrast.js"></script>
+<script src="../panel/locale-zz-open-on-pc.js"></script>
 <script src="../panel/locale-zz-calendar-open.js"></script>
 <script src="../panel/locale-zz-quota-active-hours.js"></script>
 <script src="../panel/locale-zz-battery-gauge.js"></script>
@@ -2457,6 +2459,8 @@ codex</pre>
 // down the file would be in its temporal dead zone and the whole settings script would stop.
 const t = (k, v) => (window.PhoneBoxI18n ? window.PhoneBoxI18n.t(k, v) : k);
 const tc = (s) => (window.PhoneBoxI18n?.tc ? window.PhoneBoxI18n.tc(s) : s);
+// A title a template gave is stored in English and shown in this page's language; a typed one stays as typed.
+const pageTitle = (p) => (p?.titleFromTemplate === true ? tc(p.title || '') : p?.title || '');
 let appearancePreviewFrame = null, appearancePreviewReady = false, appearancePreviewObserver = null;
 const $ = (id) => document.getElementById(id);
 const h = (tag, attrs = {}, ...kids) => {
@@ -3174,7 +3178,7 @@ function renderPages() {
   const list = $('pageTabs');
   const keepScroll = list.querySelector('.ptab-list')?.scrollTop || 0; // the tabs scroll in their own box, which is rebuilt here
   const rows = cfg.pages.map((p, i) => {
-    const name = h('span', { class: 'pt-name' }, p.title || '(untitled)');
+    const name = h('span', { class: 'pt-name' }, pageTitle(p) || '(untitled)');
     const row = h('div', { class: 'ptab' + (p.subPage ? ' sub' : '') + (i === selPage ? ' on' : '') + (p.enabled === false ? ' off' : ''), draggable: 'true', 'data-i': i,
       onclick: () => { selPage = i; selWidget = -1; renderPages(); } },
       h('span', { class: 'pt-num' }, pageNumber(i)), h('span', { class: 'pt-ico' }, rich(p.icon || '◻')),
@@ -3233,7 +3237,7 @@ const isHome = (p) => (cfg.display.homePage ? cfg.display.homePage === p.id : cf
 function fillHomeSelect() {
   const sel = $('homePageSel');
   if (!sel) return;
-  sel.replaceChildren(h('option', { value: '' }, t('s.js.firstPage')), ...cfg.pages.filter((p) => p.id && !p.subPage).map((p) => h('option', { value: p.id, selected: p.id === cfg.display.homePage }, plain(`${p.icon || ''} ${p.title}`))));
+  sel.replaceChildren(h('option', { value: '' }, t('s.js.firstPage')), ...cfg.pages.filter((p) => p.id && !p.subPage).map((p) => h('option', { value: p.id, selected: p.id === cfg.display.homePage }, plain(`${p.icon || ''} ${pageTitle(p)}`))));
   sel.value = cfg.display.homePage || '';
 }
 
@@ -3248,7 +3252,7 @@ function fillRotationPages() {
     return h('span', { style: 'display:inline-flex;align-items:center;gap:6px' },
       h('label', { class: 'check' },
         h('input', { type: 'checkbox', checked: inRotation, onchange: (e) => setRotationPage(p.id, e.target.checked) }),
-        h('span', {}, plain(`${p.icon || ''} ${p.title}`.trim()))),
+        h('span', {}, plain(`${p.icon || ''} ${pageTitle(p)}`.trim()))),
       // this page's own time; empty = the global "Rotate every" value, shown as the placeholder
       inRotation ? h('input', { type: 'number', class: 'rotation-page-sec', min: 5, max: 3600, style: 'width:5.5em', value: own[p.id] ?? '',
         placeholder: String(cfg.display.rotationSec || 15), title: t('s.pageSwitch.rotationSec'), 'aria-label': t('s.pageSwitch.rotationSec'),
@@ -3329,7 +3333,7 @@ function renderPageEditor() {
       h('button', { class: 'icon-btn', title: t('s.js.moveEarlier'), disabled: selPage === 0, onclick: () => move(-1) }, icon('chevron-up')),
       h('button', { class: 'icon-btn', title: t('s.js.moveLater'), disabled: selPage === cfg.pages.length - 1, onclick: () => move(1) }, icon('chevron-down')),
       h('button', { class: 'btn sm', onclick: () => openTemplates(selPage) }, t('s.js.replaceTpl')),
-      h('button', { class: 'btn sm', onclick: () => { const c = JSON.parse(JSON.stringify(p)); c.id = ''; c.title += t('s.js.dupPageSuffix'); cfg.pages.splice(selPage + 1, 0, c); selPage++; renderPages(); changed(); } }, t('s.js.dupPage')),
+      h('button', { class: 'btn sm', onclick: () => { const c = JSON.parse(JSON.stringify(p)); c.id = ''; c.title = pageTitle(p) + t('s.js.dupPageSuffix'); delete c.titleFromTemplate; cfg.pages.splice(selPage + 1, 0, c); selPage++; renderPages(); changed(); } }, t('s.js.dupPage')),
       h('button', { class: 'btn sm', title: t('s.js.exportPageHint'), onclick: () => exportPages([p], 'phonebox-page-' + (p.id || 'page')) }, t('s.js.exportPage')),
       h('button', { class: 'btn sm', onclick: () => { p.widgets = []; dropUpright(p); selWidget = -1; renderPageEditor(); changed(); } }, t('s.js.clear')),
       h('span', { class: 'spacer' }),
@@ -3337,7 +3341,7 @@ function renderPageEditor() {
         // a key that only opens this page (no command, or only spaces) would be left with nothing to do, which the agent refuses on save
         const only = cfg.shortcuts.filter((s) => p.id && s.subPage === p.id && !String(s.cmd ?? '').trim());
         if (only.length) { toast(t('s.js.pageKeysOnly', { keys: only.map((s) => s.label || s.id).join(', ') }), true); return; }
-        if (!confirm(t('s.js.deletePageConfirm', { title: p.title }))) return;
+        if (!confirm(t('s.js.deletePageConfirm', { title: pageTitle(p) }))) return;
         for (const s of cfg.shortcuts) if (p.id && s.subPage === p.id) { s.subPage = null; s.subPageHold = false; }
         cfg.pages.splice(selPage, 1); selWidget = -1; renderPages(); changed();
       } }, t('s.js.deletePage'))),
@@ -3388,7 +3392,7 @@ function renderPageEditor() {
     h('div', { class: 'card pe-card' },
       h('div', { class: 'row pe-bar', style: { gap: '10px' } },
         h('input', { type: 'text', class: 'icon-input', value: p.icon || '', maxlength: 8, title: 'Icon', 'aria-label': 'Icon', oninput: (e) => { p.icon = e.target.value; changed(); renderTabsOnly(); } }),
-        h('input', { type: 'text', value: p.title || '', placeholder: t('s.js.pageName'), 'aria-label': t('s.js.pageName'), style: { flex: '1', fontSize: '16px', fontWeight: '600' }, oninput: (e) => { p.title = e.target.value; changed(); renderTabsOnly(); } }),
+        h('input', { type: 'text', value: pageTitle(p), placeholder: t('s.js.pageName'), 'aria-label': t('s.js.pageName'), style: { flex: '1', fontSize: '16px', fontWeight: '600' }, oninput: (e) => { p.title = e.target.value; p.titleFromTemplate = false; changed(); renderTabsOnly(); } }),
         h('label', { class: 'check', title: t('s.js.showOnPhone') }, h('label', { class: 'switch' },
           h('input', { type: 'checkbox', checked: p.enabled !== false, onchange: (e) => {
             if (!e.target.checked && lastMainPage(p)) { e.target.checked = true; toast(t('s.js.keepOnePage'), true); return; }
@@ -3520,7 +3524,7 @@ function renderTabsOnly() {
     const t = $('pageTabs').querySelector(`.ptab[data-i="${i}"]`); // the sub pages are listed apart, some not at all
     if (!t) return;
     t.querySelector('.pt-ico').replaceChildren(rich(p.icon || '◻'));
-    t.querySelector('.pt-name').textContent = p.title || '(untitled)';
+    t.querySelector('.pt-name').textContent = pageTitle(p) || '(untitled)';
     t.classList.toggle('off', p.enabled === false);
   });
 }
@@ -5125,7 +5129,7 @@ function buildOptionField(w, o, onValChange, stack) {
       return field(h('div', { class: 'opts' }, ...cfg.pages.map((p) => h('label', { class: 'check' }, h('input', { type: 'checkbox', disabled: !p.id, checked: !!p.id && cur().includes(p.id), onchange: (e) => {
         if (!p.id) return;
         set(o.key, cfg.pages.map((x) => x.id).filter((id) => id && (id === p.id ? e.target.checked : cur().includes(id))));
-      } }), rich(`${p.icon || ''} ${p.title || p.id}`.trim())))));
+      } }), rich(`${p.icon || ''} ${pageTitle(p) || p.id}`.trim())))));
     }
     case 'ha-items': return haItemsEditor(w, o, set);
     case 'ha-dashboard': {
@@ -5389,7 +5393,9 @@ function openTemplates(index) {
     // a template lists only what differs from the defaults; the rest is written out like for a widget added by hand
     for (const w of widgets) w.options = { ...defaultOptions(w.type), ...(w.options || {}) };
     if (index == null) {
-      cfg.pages.push({ id: '', title: t ? t.title : 'New page', icon: t ? t.icon : '◻', enabled: true, widgets });
+      // a page made from a template carries the template's title, marked so the panel translates it like the
+      // template's own; a blank page's "New page" is the user's to keep or rename
+      cfg.pages.push({ id: '', title: t ? guideTemplate(t.id)?.title || t.title : 'New page', titleFromTemplate: t ? true : undefined, icon: t ? t.icon : '◻', enabled: true, widgets });
       selPage = cfg.pages.length - 1;
     } else {
       // the new widgets have no upright places: the page goes back to the automatic upright layout
@@ -6080,7 +6086,7 @@ function renderPhones() {
           renderPhones(); // the home page choices follow the pages it shows
           // the list was rebuilt: keep the keyboard on the box just changed
           [...$('phoneList').querySelectorAll('input[data-page]')].find((x) => x.dataset.phone === ph.id && x.dataset.page === p.id)?.focus();
-        } }), rich(`${p.icon || ''} ${p.title}`.trim())))),
+        } }), rich(`${p.icon || ''} ${pageTitle(p)}`.trim())))),
       // per-device overrides: empty follows the global setting (Pages › page switching / Screen protection)
       h('div', { class: 'row', style: { flexWrap: 'wrap', gap: '12px', marginTop: '8px', alignItems: 'flex-start' } },
         h('div', { class: 'field', style: { flex: '1 1 200px', maxWidth: '260px' } },
@@ -6088,7 +6094,7 @@ function renderPhones() {
           h('select', { id: fid('homePage'), 'data-field': 'homePage', onchange: (e) => { entry(ph.id).homePage = e.target.value || null; changed(); } },
             h('option', { value: '' }, t('s.phones.homeDefault')),
             ...cfg.pages.filter((p) => p.id && !p.subPage && (all || chosen.includes(p.id))).map((p) =>
-              h('option', { value: p.id, selected: p.id === conf?.homePage }, plain(`${p.icon || ''} ${p.title}`))))),
+              h('option', { value: p.id, selected: p.id === conf?.homePage }, plain(`${p.icon || ''} ${pageTitle(p)}`))))),
         h('div', { class: 'field', style: { flex: '1 1 180px', maxWidth: '240px' } },
           h('label', { for: fid('idleDimMin') }, t('s.phones.idleDim')),
           h('input', {
@@ -8698,7 +8704,7 @@ function ruleCard(r, i) {
   const act = [];
   if (r.then === 'goto') act.push(h('select', { onchange: (e) => set('page', e.target.value) },
     ...(cfg.pages.some((p) => p.id === r.page) ? [] : [h('option', { value: r.page || '', selected: true }, t('s.r.pickPage'))]),
-    ...cfg.pages.map((p) => h('option', { value: p.id, selected: p.id === r.page }, plain(`${p.icon || ''} ${p.title}`)))));
+    ...cfg.pages.map((p) => h('option', { value: p.id, selected: p.id === r.page }, plain(`${p.icon || ''} ${pageTitle(p)}`)))));
   if (r.then === 'notify') act.push(text('text', t('s.r.textPlaceholder'), 'grow'),
     sel(r.level || 'info', { info: 'info', ok: 'ok', warn: 'warning', error: 'error' }, (v) => set('level', v)),
     h('label', { class: 'check', title: t('s.r.soundHint') }, h('input', { type: 'checkbox', checked: r.sound === true, onchange: (e) => set('sound', e.target.checked) }), t('s.r.sound')));
@@ -8807,7 +8813,7 @@ function ruleSentence(r) {
   const forSec = hasDiscordEvent(r) || ruleUses(r, 'session-ended') ? 0 : r.forSec > 0 ? r.forSec : (ruleUses(r, 'cpu-above') || ruleUses(r, 'cpu-temp-above') ? 15 : 0);
   let when = ruleConditionSentence(r);
   if (forSec) when = sn('for', { c: group ? `(${when})` : when, n: forSec });
-  const page = plain(cfg.pages.find((p) => p.id === r.page)?.title || '') || '…';
+  const page = plain(pageTitle(cfg.pages.find((p) => p.id === r.page))) || '…';
   const shortcut = (cfg.shortcuts || []).find((x) => x.id === r.shortcut);
   const then = {
     goto: () => sn('then.goto', { page }),
@@ -9693,7 +9699,7 @@ function actionFields(s, upd, text, cmdIn, preset) {
       changed(); renderEditor();
     } },
       h('option', { value: '' }, t('s.k.subPageNone')),
-      ...subPages.map((p) => h('option', { value: p.id, selected: p.id === s.subPage }, plain(`${p.icon || ''} ${p.title}`))),
+      ...subPages.map((p) => h('option', { value: p.id, selected: p.id === s.subPage }, plain(`${p.icon || ''} ${pageTitle(p)}`))),
       // a page that is gone (a new layout, an import) stays shown until the key gets another page or None
       s.subPage && !subPages.some((p) => p.id === s.subPage) ? h('option', { value: s.subPage, selected: true }, `⚠ ${s.subPage}`) : null),
     h('span', { class: 'hint' }, t('s.k.subPageHint'))));
@@ -10331,7 +10337,7 @@ function renderAppearanceSettings() {
   editor.open = true;
   const preview = h('div', { class: 'preview', hidden: true });
   const selector = h('select', { id: 'appearancePreviewPage', 'aria-label': t('s.appearance.previewPage'), onchange: queuePreview },
-    ...(cfg.pages || []).map((p, index) => p.enabled !== false ? h('option', { value: index }, p.title) : null));
+    ...(cfg.pages || []).map((p, index) => p.enabled !== false ? h('option', { value: index }, pageTitle(p)) : null));
   const toggle = h('button', { type: 'button', class: 'btn', onclick: () => {
     preview.hidden = !preview.hidden;
     toggle.textContent = preview.hidden ? t('s.appearance.showPreview') : t('s.appearance.hidePreview');
@@ -12004,13 +12010,13 @@ $('openPhone').onclick = async () => {
   let onPhone = null;
   try { onPhone = (JSON.parse(saved || '{}').pages || []).find((s) => s.id === p?.id && s.enabled !== false); } catch (_) { }
   if (p?.id && p.enabled !== false && !onPhone) {
-    toast(tcv('Save first: {title} is not on the phone yet', { title: p.title || tc('this page') }), true);
+    toast(tcv('Save first: {title} is not on the phone yet', { title: pageTitle(p) || tc('this page') }), true);
     return;
   }
   if (p?.id && p.enabled !== false) {
     const only = picked.map((id) => '&device=' + encodeURIComponent(id)).join('');
     await fetch('/api/goto/' + encodeURIComponent(p.id) + '?countdown=0' + only, { method: 'POST' });
-    toast(tcv('Showing {title} on the phone', { title: p.title || tc('this page') }));
+    toast(tcv('Showing {title} on the phone', { title: pageTitle(p) || tc('this page') }));
   } else toast(t('s.js.openingPanel'));
 };
 $('cityBtn').onclick = () => searchCity();
@@ -12968,7 +12974,7 @@ function guideApplyLook(id) {
       const shown = catalog.templates.find((x) => x.id === tplId) || tpl;
       const widgets = JSON.parse(JSON.stringify(tpl.widgets));
       for (const w of widgets) w.options = { ...defaultOptions(w.type), ...(w.options || {}) };
-      page = { id: '', title: shown.title, icon: shown.icon, enabled: true, widgets };
+      page = { id: '', title: tpl.title, titleFromTemplate: true, icon: shown.icon, enabled: true, widgets };
       cfg.pages.push(page);
     }
     const on = look.on ? look.on[tplId] : true;
@@ -13011,7 +13017,7 @@ async function guideShowOnPhone() {
     }
     const ok = $('save').disabled ? true : await save();
     if (!ok) { guideMessage = { saveFailed: true }; guideSavedPage = null; return; }
-    const title = cfg.pages[selPage]?.title || '';
+    const title = pageTitle(cfg.pages[selPage]);
     await loadInfo();
     if (guideInfo?.connected) await $('openPhone').onclick();
     guideSavedPage = title; // ticked only once the phone was asked, not while it is

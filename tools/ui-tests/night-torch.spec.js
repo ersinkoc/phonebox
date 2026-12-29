@@ -133,6 +133,8 @@ test("the flashlight's own light does not end a night screen that came from a da
   await expect(page.locator('body')).toHaveClass(night);
   await page.locator('#nTorch').click();
   await page.evaluate(() => window.onAndroidSensor('light', 40)); // the flash lights the sensor
+  // a monitor that follows the room's light keeps the reading from before
+  expect(await page.evaluate(async () => (await import('/panel/main.js')).roomLux)).toBe(1);
   await page.clock.runFor(2_000);
   await expect(page.locator('body')).toHaveClass(night);
   expect(await calls(page)).toEqual([true]);

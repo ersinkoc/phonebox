@@ -1207,6 +1207,24 @@ public class ConfigTests
         Assert.Equal(allowed, c.AllowKill());
     }
 
+    [Theory]
+    [InlineData(null, false)] // not written: the title stays as it is, also when it is a catalog word
+    [InlineData("true", true)]
+    [InlineData("false", false)]
+    [InlineData("\"false\"", false)] // a hand-written string that is not the JSON true counts as unmarked, and the page survives
+    [InlineData("\"yes\"", false)]
+    [InlineData("0", false)]
+    [InlineData("null", false)]
+    public void ATemplateTitleMarkerIsLenientAndNeverDropsThePage(string? value, bool marked)
+    {
+        var marker = value is null ? "" : ", \"titleFromTemplate\": " + value;
+        var c = Load("{\"pages\":[{\"id\":\"p\",\"title\":\"Clock\"" + marker + ",\"widgets\":[{\"type\":\"clock\",\"x\":0,\"y\":0,\"w\":4,\"h\":4}]}]}");
+        var p = c.Pages.Single(); // the page loads with its widgets, whatever the marker holds
+        Assert.Equal("Clock", p.Title);
+        Assert.Equal(marked, p.TitleFromTemplate);
+        Assert.Equal("clock", Assert.Single(p.Widgets!).Type);
+    }
+
     [Fact]
     public void LegacyProcessPageKeepsTheKillSetting()
     {
