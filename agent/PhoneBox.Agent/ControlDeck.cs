@@ -786,10 +786,11 @@ public sealed partial class ControlDeck : BackgroundService
             case "audio-route": return await RouteAudio(action.Target, action.Device, ct, action.Id);
             case "mixer": case "mixer-mute": return MixerAction(action, value);
             case "dnd":
-                // the desktop's own switch, flipped as the platform does it; null = no switch here, or
-                // a flip the desktop did not take. The on/off after it comes from ActionState's read.
-                return DndHandler.Toggle(ct) is not null ? new(true)
-                    : new(false, DndHandler.HasSwitch(ct) ? "The desktop did not take the flip"
+                // the desktop's own switch, flipped as the platform does it; the on/off after it comes
+                // from ActionState's read, so the result only says whether the desktop took the call
+                var (flipped, _) = DndHandler.Toggle(ct);
+                return flipped ? new(true)
+                    : new(false, DndHandler.HasSwitch(ct) ? "The desktop did not take or answer the flip"
                         : "This desktop has no do-not-disturb switch the agent can reach");
             default:
                 var ok = await _native.PlatformAction(action.Kind, action.Target, action.Argument, value ?? action.Value, ct);

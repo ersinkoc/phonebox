@@ -236,6 +236,14 @@ public sealed partial class ControlDeck
             available = OperatingSystem.IsWindows() || state is not null;
             state ??= OperatingSystem.IsWindows() ? "Playback unavailable" : "Install ffplay, mpv, or vlc";
         }
+        if (action.Kind == "dnd")
+        {
+            // the desktop's own switch, shown on the row like any other binding's state: On/Off when
+            // the platform answers, Unknown when it does not, and no switch at all where none exists
+            state = DndHandler.State() switch { true => "On", false => "Off", _ => null };
+            available = DndHandler.HasSwitch();
+            state ??= available ? "Unknown" : "No switch on this desktop";
+        }
         if (action.Kind == StreamerBot.Kind && (!Guid.TryParse(action.Target, out _) || StreamerBot.Port(action.Device) is null)) { available = false; state = "Unavailable"; }
         if (action.Kind == "workflow" && ToolProcess.Find("gh") is null) { available = false; state = "Install GitHub CLI"; }
         if (action.Kind == "playlist" && string.IsNullOrWhiteSpace(_config.Get().Controls.SpotifyClientId) && string.IsNullOrWhiteSpace(_config.Get().Controls.SpotifyToken)) { available = false; state = "Connect Spotify in desktop settings"; }

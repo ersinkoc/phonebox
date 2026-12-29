@@ -50,13 +50,17 @@ public sealed class DndTests : IDisposable
     public void GnomeToggleFlipsTheBannerSetting()
     {
         Gnome("false");
-        Assert.False(DndHandler.Toggle()); // banners were off (do-not-disturb on): they go back on, the mode ends
+        var flipped = DndHandler.Toggle();
+        Assert.True(flipped.Ok); // banners were off (do-not-disturb on): they go back on, the mode ends
+        Assert.False(flipped.State);
         var set = Assert.Single(_calls, c => c.args[0] == "set");
         Assert.Equal(new[] { "set", "org.gnome.desktop.notifications", "show-banners", "true" }, set.args);
 
         _calls.Clear();
         Gnome("true");
-        Assert.True(DndHandler.Toggle()); // banners were on (do-not-disturb off): they go off, the mode starts
+        flipped = DndHandler.Toggle();
+        Assert.True(flipped.Ok); // banners were on (do-not-disturb off): they go off, the mode starts
+        Assert.True(flipped.State);
         Assert.Equal("false", Assert.Single(_calls, c => c.args[0] == "set").args[3]);
     }
 
@@ -65,9 +69,10 @@ public sealed class DndTests : IDisposable
     {
         DndHandler.TestDetect = () => "gnome";
         DndHandler.TestWhich = tool => tool == "gsettings" ? "/usr/bin/gsettings" : null;
-        DndHandler.TestRun = (_, _, _) => null; // gsettings went silent
+        DndHandler.TestRun = (timeout, tool, args) => { _calls.Add((timeout, tool, args)); return null; }; // gsettings went silent
         Assert.Null(DndHandler.State());
-        Assert.Null(DndHandler.Toggle());
+        Assert.False(DndHandler.Toggle().Ok);
+        Assert.Equal(2, _calls.Count); // the read was attempted, and the flip's read too, before the refusal
         Assert.DoesNotContain(_calls, c => c.args.Length > 0 && c.args[0] == "set");
     }
 
@@ -106,7 +111,9 @@ public sealed class DndTests : IDisposable
             _calls.Add((timeout, tool, args));
             return args.Any(a => a.Contains("invokeShortcut")) ? "" : "variant boolean false";
         };
-        Assert.False(DndHandler.Toggle()); // the flip worked and the read says the mode is now off
+        var flipped = DndHandler.Toggle();
+        Assert.True(flipped.Ok); // the flip took and the read says the mode is now off
+        Assert.False(flipped.State);
         var flip = Assert.Single(_calls, c => c.args.Any(a => a.Contains("invokeShortcut")));
         Assert.Equal("qdbus", flip.tool);
         Assert.Contains("org.kde.kglobalaccel.Component.invokeShortcut", flip.args); // not the KGlobalAccel interface
@@ -118,7 +125,9 @@ public sealed class DndTests : IDisposable
             _calls.Add((timeout, tool, args));
             return args.Any(a => a.Contains("invokeShortcut")) ? "" : "variant boolean true";
         };
-        Assert.True(DndHandler.Toggle());
+        flipped = DndHandler.Toggle();
+        Assert.True(flipped.Ok);
+        Assert.True(flipped.State);
     }
 
     [Fact]
@@ -131,7 +140,9 @@ public sealed class DndTests : IDisposable
             _calls.Add((timeout, tool, args));
             return args.Any(a => a.Contains("invokeShortcut")) ? "" : null; // the flip took; Inhibited stayed silent
         };
-        Assert.Null(DndHandler.Toggle());
+        var flipped = DndHandler.Toggle();
+        Assert.True(flipped.Ok); // executed…
+        Assert.Null(flipped.State); // …but the state after it stays unknown, never guessed
         Assert.Single(_calls, c => c.args.Any(a => a.Contains("invokeShortcut"))); // the flip did happen
     }
 
@@ -141,7 +152,7 @@ public sealed class DndTests : IDisposable
         DndHandler.TestDetect = () => "kde";
         DndHandler.TestWhich = tool => tool == "qdbus" ? "/usr/bin/qdbus" : null;
         DndHandler.TestRun = (_, _, _) => null; // every call went silent
-        Assert.Null(DndHandler.Toggle());
+        Assert.False(DndHandler.Toggle().Ok);
     }
 
     [Fact]
@@ -152,13 +163,16 @@ public sealed class DndTests : IDisposable
         DndHandler.TestRun = (timeout, tool, args) =>
         {
             _calls.Add((timeout, tool, args));
-            return args.Any(a => a.Contains("invokeShortcut")) ? "" : "variant boolean true";
+            return args.Any(a => a.Contains("invokeShortcut")) ? "method return time=1 sender=:1.1" : "variant boolean true";
         };
-        Assert.True(DndHandler.Toggle());
+        var flipped = DndHandler.Toggle();
+        Assert.True(flipped.Ok);
+        Assert.True(flipped.State);
         var flip = Assert.Single(_calls, c => c.args.Any(a => a.Contains("invokeShortcut")));
         Assert.Equal("dbus-send", flip.tool);
         Assert.Contains("--dest=org.kde.kglobalaccel", flip.args);
         Assert.Contains("org.kde.kglobalaccel.Component.invokeShortcut", flip.args);
+        Assert.Contains("--print-reply", flip.args); // the call waits for the method's reply
         var read = Assert.Single(_calls, c => c.args.Any(a => a.Contains("Properties.Get")));
         Assert.Contains("--print-reply", read.args);
     }
@@ -187,7 +201,7 @@ public sealed class DndTests : IDisposable
             DndHandler.TestDetect = () => platform;
             Assert.False(DndHandler.HasSwitch());
             Assert.Null(DndHandler.State());
-            Assert.Null(DndHandler.Toggle());
+            Assert.False(DndHandler.Toggle().Ok);
         }
         Assert.Empty(_calls); // and nothing is ever run
     }

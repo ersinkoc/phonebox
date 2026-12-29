@@ -13,6 +13,8 @@ namespace PhoneBox.Agent;
 public static class DndHandler
 {
     private static string? _platform;
+    private static (long At, bool? Value)? _stateCache;
+    private const long StateCacheMs = 2000;
 
     // Test seams (null = the real thing): detection, tool lookup, command execution.
     internal static Func<string?>? TestDetect;
@@ -101,8 +103,22 @@ public static class DndHandler
 
     /// <summary>The current state when the platform can say: true = do not disturb on. GNOME answers
     /// through its banners setting; KDE through Plasma's Inhibited property; null whenever neither
-    /// answers, so the deck never claims a state it has not seen.</summary>
+    /// answers, so the deck never claims a state it has not seen. Cached for two seconds in real use:
+    /// the deck snapshot asks every tick, and the read is a process launch.</summary>
     public static bool? State(CancellationToken ct = default)
+    {
+        if (TestRun is null)
+        {
+            var now = Environment.TickCount64;
+            if (_stateCache is { } cached && now - cached.At < StateCacheMs) return cached.Value;
+            var value = StateCore(ct);
+            _stateCache = (now, value);
+            return value;
+        }
+        return StateCore(ct);
+    }
+
+    private static bool? StateCore(CancellationToken ct)
     {
         switch (Platform(ct))
         {
@@ -117,11 +133,11 @@ public static class DndHandler
         }
     }
 
-    /// <summary>Flip the platform's switch as the platform does it and report the state that follows:
-    /// GNOME sets the state it just read; KDE flips its shortcut and then reads Inhibited back, so a
-    /// flip that worked never reads as "now off" out of thin air. Null when the platform has no switch,
-    /// when the flip did not happen, or when the state after a KDE flip cannot be read.</summary>
-    public static bool? Toggle(CancellationToken ct = default)
+    /// <summary>Flip the platform's switch as the platform does it. Ok says the desktop took the call
+    /// (GNOME's set ran, KDE's shortcut reply came back); State is what follows it when the platform can
+    /// say — null means executed but unknown (KDE's read-back stayed silent), never a guess. Ok false
+    /// means no switch, or the desktop did not answer the call at all.</summary>
+    public static (bool Ok, bool? State) Toggle(CancellationToken ct = default)
     {
         switch (Platform(ct))
         {
@@ -130,24 +146,25 @@ public static class DndHandler
                 // both read the same state and flip to the same side, losing one
                 lock (typeof(DndHandler))
                 {
-                    var current = State(ct);
-                    if (current is null) return null; // the platform did not answer; do not guess
+                    var current = StateCore(ct); // fresh read, never the two-second cache: a flip must see the state it flips
+                    if (current is null) return (false, null); // the platform did not answer; do not guess
                     var args = new[] { "set", "org.gnome.desktop.notifications", "show-banners", current.Value ? "true" : "false" };
-                    return Run(3000, ct, "gsettings", args) is null ? null : !current.Value;
+                    return Run(3000, ct, "gsettings", args) is null ? (false, null) : (true, !current.Value);
                 }
             case "kde":
                 // KDE's switch is a shortcut flip: it takes no on/off, only the flip. A component's
                 // methods live in org.kde.kglobalaccel.Component — not in the KGlobalAccel interface
-                // name the old dbus-send line used.
+                // name the old dbus-send line used. --print-reply makes the call wait for the method's
+                // reply, so a flip that failed does not count as taken.
                 var tool = Dbus();
-                if (tool is null) return null;
+                if (tool is null) return (false, null);
                 var flip = tool == "dbus-send"
-                    ? new[] { "--session", "--dest=org.kde.kglobalaccel", "/component/plasmashell", "org.kde.kglobalaccel.Component.invokeShortcut", "string:toggle do not disturb" }
+                    ? new[] { "--print-reply", "--session", "--dest=org.kde.kglobalaccel", "/component/plasmashell", "org.kde.kglobalaccel.Component.invokeShortcut", "string:toggle do not disturb" }
                     : new[] { "org.kde.kglobalaccel", "/component/plasmashell", "org.kde.kglobalaccel.Component.invokeShortcut", "toggle do not disturb" };
-                if (Run(3000, ct, tool, flip) is null) return null; // the desktop did not take the flip
-                return KdeInhibited(ct); // the state that follows, read back rather than assumed
+                if (Run(3000, ct, tool, flip) is null) return (false, null); // the desktop did not answer the flip
+                return (true, KdeInhibited(ct)); // the state that follows, read back rather than assumed
             default:
-                return null; // xfce, windows, macos: no command-line switch the agent can reach
+                return (false, null); // xfce, windows, macos: no command-line switch the agent can reach
         }
     }
 }
