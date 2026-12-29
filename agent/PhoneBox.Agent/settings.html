@@ -5513,12 +5513,18 @@ async function loadBrowsers() {
   return r;
 }
 async function addBrowser() {
+  // one start at a time (#1656 review note): a second click while the first start is still in flight would
+  // send another /start, whose code replaces the first on the agent — the dialog a user reads first can
+  // be showing a code that no longer works. The button stays disabled until this start settles.
+  const add = $('browserAdd');
+  if (add.disabled) return;
+  add.disabled = true;
   const mine = ++browserAttempt;
   let r;
-  try { r = await (await fetch('/api/browsers/start?viewOnly=' + ($('browserAccess').value === 'view'), { method: 'POST' })).json(); } catch (_) { toast(t('s.js.pairFailed'), true); return; }
+  try { r = await (await fetch('/api/browsers/start?viewOnly=' + ($('browserAccess').value === 'view'), { method: 'POST' })).json(); } catch (_) { toast(t('s.js.pairFailed'), true); add.disabled = false; return; }
   const cancel = () => fetch('/api/browsers/cancel?attempt=' + encodeURIComponent(r.attempt), { method: 'POST' }).catch(() => {});
-  if (mine !== browserAttempt) { if (r.enabled) cancel(); return; }
-  if (!r.enabled) { toast(t('s.browser.turnOnFirst'), true); return; }
+  if (mine !== browserAttempt) { if (r.enabled) cancel(); add.disabled = false; return; }
+  if (!r.enabled) { toast(t('s.browser.turnOnFirst'), true); add.disabled = false; return; }
   $('browserAccess').value = 'full'; // the choice was for this pairing only
   const svg = (markup) => 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(markup)));
   const left = h('small', { class: 'hint' }, '');
@@ -5547,6 +5553,7 @@ async function addBrowser() {
   tick();
   onModalClose = () => { browserAttempt++; clearInterval(timer); cancel(); };
   $('modal').hidden = false;
+  add.disabled = false;
 }
 
 // ---------------------------------------------------------------- plugins (#40)

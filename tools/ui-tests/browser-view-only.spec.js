@@ -81,6 +81,29 @@ test('the new browser is started as view only or as full control by the choice b
   await expect.poll(starts).toEqual(['POST /api/browsers/start?viewOnly=true', 'POST /api/browsers/start?viewOnly=false']);
 });
 
+test('two quick clicks on Add a browser start only one pairing (#1656 review note)', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => {
+    const real = window.fetch;
+    window.__starts = 0;
+    window.fetch = async (url, init) => {
+      if (String(url).startsWith('/api/browsers/start')) {
+        window.__starts++;
+        await new Promise((resolve) => setTimeout(resolve, 400)); // slow enough for the second click to land mid-start
+      }
+      return real(url, init);
+    };
+  });
+  await page.evaluate(() => {
+    const b = document.getElementById('browserAdd');
+    b.click();
+    b.click();
+  });
+  await expect(page.locator('#browserCode')).toBeVisible();
+  expect(await page.evaluate(() => window.__starts)).toBe(1);
+  await expect(page.locator('#browserAdd')).toBeEnabled();
+});
+
 test('a change the agent could not save says so and can be saved again as it is', async ({ page }) => {
   await open(page);
   await page.evaluate(() => { window.__saved = false; });
