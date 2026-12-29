@@ -54,7 +54,8 @@ export function ambientColour() {
 let canvas = null, drawn = '', timer = 0, watcher = null;
 
 function clear() {
-  document.body.classList.remove('lg-scene');
+  // removing a class that is not there still writes the attribute, and the watcher would draw again for that
+  if (document.body.classList.contains('lg-scene')) document.body.classList.remove('lg-scene');
   if (canvas) canvas.remove();
   canvas = null;
   drawn = '';
