@@ -80,6 +80,13 @@ test('without a 2D context the glow stays and the panel is built', async ({ page
   await expect(scene(page)).toHaveCount(0);
   await expect(page.locator('body')).not.toHaveClass(/lg-scene/);
   expect(await page.evaluate(() => getComputedStyle(document.body, '::before').display)).not.toBe('none');
+  // and it is not tried over and over
+  const writes = await page.evaluate(() => new Promise((done) => {
+    let n = 0;
+    new MutationObserver((all) => { n += all.length; }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    setTimeout(() => done(n), 600);
+  }));
+  expect(writes).toBeLessThan(3);
 });
 
 test('at the start it is never drawn when e-ink takes its place', async ({ page }) => {
