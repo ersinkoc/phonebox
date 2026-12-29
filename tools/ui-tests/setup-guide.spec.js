@@ -343,6 +343,34 @@ test('a failed save in the Wi-Fi step restarts nothing and says so', async ({ pa
   expect(await calls(page)).toEqual(['PUT /api/settings lan=true pages=9']);
 });
 
+test('the pairing button in General does the same: it asks, saves, restarts and opens the codes, without the guide', async ({ page }) => {
+  await open(page, { config: { lan: { enabled: false } }, lan: { active: false } });
+  await page.evaluate(() => { location.hash = '#general'; });
+  await page.evaluate(() => { const real = window.fetch; window.fetch = (input, init) => (String(input).endsWith('/api/pair/start') ? Promise.resolve(new Response(JSON.stringify({ enabled: false, configured: false }), { headers: { 'Content-Type': 'application/json' } })) : real(input, init)); });
+  await page.locator('#lanPair').click();
+  await expect(page.locator('#modal')).toContainText('switches on Wi-Fi, saves your settings and restarts the agent');
+  await page.locator('#modalClose').click();
+  await expect(page.locator('#modal')).toBeHidden();
+  expect(await calls(page)).toEqual([]);
+  expect(await page.evaluate(() => !!cfg.lan?.enabled)).toBe(false);
+  await page.locator('#lanPair').click();
+  await page.locator('#wifiAskYes').click();
+  await expect.poll(() => calls(page).catch(() => null)).toEqual(['PUT /api/settings lan=true pages=9', 'POST /api/restart']);
+  await expect(page.locator('#modal .pair-qrs')).toBeVisible({ timeout: 15000 });
+  expect(new URL(page.url()).hash).toBe('#general');
+  await expect(page.locator('#general')).toHaveClass(/on/);
+  expect(await page.evaluate(() => guideLatched)).toBe(false);
+});
+
+test('the pairing button in General says so when the settings could not be saved, and restarts nothing', async ({ page }) => {
+  await open(page, { config: { lan: { enabled: false } }, lan: { active: false }, putStatus: 409 });
+  await page.evaluate(() => { location.hash = '#general'; });
+  await page.evaluate(() => askTurnOnWifi());
+  await page.locator('#wifiAskYes').click();
+  await expect(page.locator('#toast, .toast').filter({ hasText: 'Wi-Fi pairing was not turned on.' })).toBeVisible();
+  expect(await calls(page)).toEqual(['PUT /api/settings lan=true pages=9']);
+});
+
 test('#resume=pair is read at the start, cleared, and the pairing codes open', async ({ page }) => {
   await page.goto('/panel/style.css');
   await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });

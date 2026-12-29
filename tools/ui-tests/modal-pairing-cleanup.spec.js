@@ -80,3 +80,16 @@ test('a phone that takes the code in its last second is still seen', async ({ pa
   await expect(page.locator('#modal')).toBeVisible();
   await expect(page.locator('#modal')).toBeHidden({ timeout: 5000 });
 });
+
+test('a code that has run out can be replaced in the same window', async ({ page }) => {
+  await open(page);
+  await pairing(page, 1200, false);
+  await page.evaluate(() => { if ($('modal').hidden) pairOverWifi(); });
+  await expect(page.locator('.pair-qr.expired')).toBeVisible({ timeout: 4000 });
+  await expect(page.locator('.pair-qr.expired')).toContainText('This code has run out.');
+  await pairing(page, 60000, false); // the next code is good for a minute
+  await page.locator('#pairNewCode').click();
+  await expect(page.locator('#pairNewCode')).toHaveCount(0);
+  await expect(page.locator('.pair-qrs')).toBeVisible();
+  expect(await page.evaluate(() => window.__cancelled)).toEqual(['1']); // the old code is taken back
+});
