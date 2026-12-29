@@ -228,6 +228,22 @@ test('a card that changes during a pixel shift gets its glass once the shift is 
   expect(seen.off).toBeLessThan(0.5);
 });
 
+test('a lens that is no longer wanted goes at once, also during a pixel shift', async ({ page }) => {
+  await show(page, { pixelShift: true, pixelShiftDistance: 8 });
+  await lit(page);
+  await page.waitForTimeout(2300);
+  const after = await page.evaluate(async () => {
+    const { applyBurnIn } = await import('/panel/main.js');
+    const now = Date.now.bind(Date); Date.now = () => now() + 120000;
+    applyBurnIn();
+    document.body.classList.add('album-tint-on');
+    const from = performance.now();
+    while (document.querySelector('.lg-lens')) await new Promise(requestAnimationFrame);
+    return performance.now() - from;
+  });
+  expect(after).toBeLessThan(1000); // the shift takes two seconds
+});
+
 test('a drawing that began before a pixel shift is not put in during it', async ({ page }) => {
   await show(page, { pixelShift: true, pixelShiftDistance: 8 });
   await lit(page);
