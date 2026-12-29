@@ -2596,6 +2596,7 @@ W.github = {
       const shown = (list || []).filter((d) => /^\d{4}-\d\d-\d\d$/.test(d?.date)).slice(-win);
       if (!shown.length) {
         calMonths.replaceChildren(); calDays.replaceChildren();
+        calGrid.classList.remove('scrolls'); // nothing to scroll: a swipe turns the page again
         calGrid.replaceChildren(h('div', 'empty', list ? tp('No contribution data') : t('w.loading')));
         return;
       }

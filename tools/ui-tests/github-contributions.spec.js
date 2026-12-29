@@ -34,6 +34,15 @@ test('a small card scrolls and starts at the newest weeks, with the months above
   await page.evaluate(() => { document.querySelector('.gh-grid').scrollLeft = 40; document.querySelector('.gh-day').dataset.mark = '1'; });
   await page.waitForTimeout(3000);
   expect(await page.evaluate(() => [document.querySelector('.gh-grid').scrollLeft, document.querySelectorAll('.gh-day[data-mark]').length])).toEqual([40, 1]);
+  // no data any more: nothing to scroll, so a swipe is the page's again
+  const left = await page.evaluate(async () => {
+    const main = await import('/panel/main.js');
+    main.D.work = { github: { ...main.D.work.github, contributions: [] } };
+    main.emit('work');
+    const grid = document.querySelector('.gh-grid');
+    return { days: grid.querySelectorAll('.gh-day').length, scrolls: grid.classList.contains('scrolls') };
+  });
+  expect(left).toEqual({ days: 0, scrolls: false });
 });
 
 test('fewer days, and the accent colour', async ({ page }) => {
