@@ -34,7 +34,7 @@ test('a late answer with the old level is not taken for a hand', async ({ page }
     return [first, f.next(100, 60, 16000), f.next(100, 75, 17000), f.next(100, 75, 25000)]`)).toEqual([75, null, null, 90]);
 });
 
-async function widget(page, options) {
+async function widget(page, options, first = []) {
   await page.clock.install();
   await page.addInitScript(() => {
     window.__sent = [];
@@ -48,13 +48,13 @@ async function widget(page, options) {
     });
   });
   await page.goto('/panel/style.css');
-  await page.evaluate((options) => {
+  await page.evaluate(({ options, first }) => {
     localStorage.clear();
     localStorage.setItem('pb-demo-config', JSON.stringify({ night: { enabled: false }, shortcuts: [], rules: [],
-      pages: [{ id: 'one', title: 'One', widgets: [{ id: 'b', type: 'brightness', x: 0, y: 0, w: 6, h: 4, options }] }] }));
-  }, options);
+      pages: [...first, { id: 'one', title: 'One', widgets: [{ id: 'b', type: 'brightness', x: 0, y: 0, w: 6, h: 4, options }] }] }));
+  }, { options, first });
   await page.goto('/panel/');
-  await expect(page.locator('.w-brightness input')).toBeVisible();
+  await expect(page.locator('.w-brightness input')).toBeAttached();
 }
 const seconds = async (page, n) => { for (let i = 0; i < n; i++) await page.clock.runFor(1000); };
 
@@ -63,6 +63,13 @@ test('the monitor is left alone until the option is on', async ({ page }) => {
   await expect(page.locator('.w-brightness .deck-caption')).toHaveCount(0);
   await page.evaluate(() => window.onAndroidSensor('light', 1000));
   await seconds(page, 30);
+  expect(await page.evaluate(() => window.__sent)).toEqual([]);
+});
+
+test('a widget on the page beside the one on the screen leaves the monitor alone', async ({ page }) => {
+  await widget(page, { followLight: true }, [{ id: 'zero', title: 'Zero', widgets: [{ id: 'c', type: 'clock', x: 0, y: 0, w: 6, h: 4, options: {} }] }]);
+  await page.evaluate(() => window.onAndroidSensor('light', 1000));
+  await seconds(page, 40);
   expect(await page.evaluate(() => window.__sent)).toEqual([]);
 });
 

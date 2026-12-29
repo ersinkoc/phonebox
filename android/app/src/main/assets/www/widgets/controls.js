@@ -1501,7 +1501,8 @@ export function registerDeckWidget(type, title, mode = type) {
           if (note) note.textContent = roomLux === null ? tp('This phone gives no light reading') : tp("Follows the room's light");
           if (note) note.hidden = roomLux !== null && at.h <= 2; // a low widget keeps the room for the level
           if (!items.length) { empty(list, t('w.noMonitors')); return; }
-          if (follow) followRoom(items, o, box);
+          // the pages beside this one are updated too: only the one on the screen moves the monitor
+          if (follow && pages[curPage]?.id === page.id) followRoom(items, o, box);
           reconcile(list, items.map(m => { if (!rows.has(m.id)) { const s = slider(tpv('{name} brightness', { name: m.name }), value => deckCommand('brightness', { id: m.id, value }));
             rows.set(m.id, { ...s, el: h('div', 'deck-channel', h('div', 'deck-channel-name', m.name), s.input, s.number) }); }
             const row = rows.get(m.id); row.input.disabled = m.brightness == null; row.set(m.brightness || 0); if (m.brightness == null) row.number.textContent = tp('DDC/CI unavailable'); return row.el; }));
