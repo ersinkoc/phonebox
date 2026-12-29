@@ -98,9 +98,10 @@ public sealed partial class StockService(ConfigStore config, ILogger<StockServic
         {
             "us" => n[2..].ToUpperInvariant(),
             "kr" => n[2..] + ".KS",
-            "tw" => n[2..] + ".TW",
-            // Yahoo spells Hong Kong with four digits (0700.HK), not the local five (00700)
-            "hk" => (n[2..].Length > 4 ? n[2..][^4..] : n[2..]) + ".HK",
+            "tw" => n[2..].ToUpperInvariant() + ".TW",
+            // Yahoo spells Hong Kong with four digits (0700.HK), not the local five (00700); a code that uses all
+            // five (80700, the yuan counter) is another listing, left to Tencent
+            "hk" => n[2] == '0' ? n[3..] + ".HK" : null,
             _ => null,
         };
     }
@@ -111,7 +112,7 @@ public sealed partial class StockService(ConfigStore config, ILogger<StockServic
         var list = config.Get().Stocks.ToArray();
         if (list.Length == 0) return ([], 0, null);
 
-        var key = string.Join(",", list);
+        var key = config.Get().StockSource + ":" + string.Join(",", list); // another source is asked at once
         lock (_gate)
         {
             var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
@@ -329,14 +330,22 @@ public sealed partial class StockService(ConfigStore config, ILogger<StockServic
             var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             foreach (var stale in _minutes.Keys.Except(watchlist).ToList()) _minutes.Remove(stale);
             foreach (var stale in _lastGood.Keys.Except(watchlist).ToList()) _lastGood.Remove(stale);
+            if (config.Get().StockSource is var source && source != _minutesSource)
+            {
+                // what the other source gave is not this one's answer
+                _minutesSource = source;
+                _minutes.Clear();
+                _lastGood.Clear();
+            }
             if (_minutes.TryGetValue(selected, out var cached) && now - cached.Attempted < 30_000)
                 return cached.Request;
             var fetch = FetchMinutesAsync(selected, now);
             _ = fetch.ContinueWith(t =>
             {
-                if (t is { Status: TaskStatus.RanToCompletion, Result.Points: { Count: >= 2 } })
+                if (t is { Status: TaskStatus.RanToCompletion, Result: { Error: null, Points: { Count: >= 1 } } })
                 {
-                    lock (_minuteGate) _lastGood[selected] = t.Result;
+                    lock (_minuteGate)
+                        if (_minutesSource == source) _lastGood[selected] = t.Result;
                 }
             }, TaskScheduler.Default);
             _minutes[selected] = (now, fetch);
@@ -346,6 +355,7 @@ public sealed partial class StockService(ConfigStore config, ILogger<StockServic
 
     public sealed record MinuteResult(List<object[]>? Points, double PrevClose, string Date, long Updated, string? Error);
     private readonly Lock _minuteGate = new();
+    private string? _minutesSource;
     private readonly Dictionary<string, (long Attempted, Task<MinuteResult> Request)> _minutes = [];
     // the last good series per code: a failed fetch serves it flagged stale instead of blanking the tile
     private readonly Dictionary<string, MinuteResult> _lastGood = [];
@@ -363,8 +373,8 @@ public sealed partial class StockService(ConfigStore config, ILogger<StockServic
         if (lead == "yahoo" && yahooOk)
         {
             var r = await TryMinutes(FetchYahooMinutesAsync(code, now));
-            if (r is not null) return r;
-            log.LogWarning("stock minutes: {Code}: yahoo failed, falling back to tencent", code);
+            if (r is not null) { NoteSourceSuccess("yahoo charts"); return r; }
+            NoteSourceFailure("yahoo charts", null);
         }
         var t = await TryMinutes(FetchTencentMinutesAsync(code, now));
         if (t is not null) return t;

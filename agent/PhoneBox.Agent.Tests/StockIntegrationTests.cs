@@ -177,10 +177,10 @@ public sealed class StockIntegrationTests : IDisposable
         // the default keeps today's behaviour: no request to a new service on its own
         var store = new ConfigStore(Path.Combine(_root, "config.json"));
         Assert.Null(store.Save("""{"stocks":["usnvda"]}"""));
-        var asked = new List<string>();
+        var asked = new System.Collections.Concurrent.ConcurrentQueue<string>();
         using var feed = new QuoteFeed
         {
-            Reply = uri => { asked.Add(uri.Host); return Quote("usNVDA", "130.10", "NVDA"); }
+            Reply = uri => { asked.Enqueue(uri.Host); return Quote("usNVDA", "130.10", "NVDA"); }
         };
         using var http = new HttpClient(feed);
         var stocks = new StockService(store, NullLogger<StockService>.Instance, http);
@@ -194,12 +194,12 @@ public sealed class StockIntegrationTests : IDisposable
     {
         var store = new ConfigStore(Path.Combine(_root, "config.json"));
         Assert.Null(store.Save("""{"stocks":["usnvda","sh600000"],"stockSource":"yahoo"}"""));
-        var asked = new List<string>();
+        var asked = new System.Collections.Concurrent.ConcurrentQueue<string>();
         using var feed = new QuoteFeed
         {
             Reply = uri =>
             {
-                asked.Add(uri.Host);
+                asked.Enqueue(uri.Host);
                 return uri.Host.Contains("query1.finance.yahoo.com")
                     ? YahooJson("NVIDIA Corp", 130.1, 128.9)
                     : Quote("sh600000", "10.00");
@@ -221,8 +221,8 @@ public sealed class StockIntegrationTests : IDisposable
         // the chart follows the setting the same way the quotes do: the default never asks Yahoo
         var store = new ConfigStore(Path.Combine(_root, "config.json"));
         Assert.Null(store.Save("""{"stocks":["usnvda"]}"""));
-        var asked = new List<string>();
-        using var feed = new QuoteFeed { Reply = uri => { asked.Add(uri.Host); return Quote("usNVDA", "130.10", "NVDA"); } };
+        var asked = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        using var feed = new QuoteFeed { Reply = uri => { asked.Enqueue(uri.Host); return Quote("usNVDA", "130.10", "NVDA"); } };
         using var http = new HttpClient(feed);
         var stocks = new StockService(store, NullLogger<StockService>.Instance, http);
         var result = await stocks.MinutesAsync("usnvda");
@@ -257,6 +257,26 @@ public sealed class StockIntegrationTests : IDisposable
         Assert.Equal(2, snap.Quotes.Count);
     }
 
+    [Theory]
+    [InlineData("hk00700", "0700.HK")]
+    [InlineData("hk80700", null)] // its last four digits are another listing's
+    [InlineData("tw00631l", "00631L.TW")]
+    [InlineData("sh000001", null)]
+    public void AYahooSymbolIsTheSameListing(string code, string? symbol) => Assert.Equal(symbol, StockService.YahooSymbol(code));
+
+    [Fact]
+    public async Task AnotherSourceDoesNotGetTheFirstOnesChart()
+    {
+        var store = new ConfigStore(Path.Combine(_root, "config.json"));
+        Assert.Null(store.Save("""{"stocks":["tw2330"],"stockSource":"yahoo"}"""));
+        using var feed = new QuoteFeed { Body = """{"chart":{"result":[{"meta":{"gmtoffset":0,"chartPreviousClose":99},"timestamp":[1735689600,1735689660],"indicators":{"quote":[{"close":[100,101]}]}}]}}""" };
+        using var http = new HttpClient(feed);
+        var stocks = new StockService(store, NullLogger<StockService>.Instance, http);
+        Assert.Equal(2, (await stocks.MinutesAsync("tw2330")).Points!.Count);
+        Assert.Null(store.Save("""{"stocks":["tw2330"],"stockSource":"tencent"}"""));
+        Assert.Equal("no chart", (await stocks.MinutesAsync("tw2330")).Error);
+    }
+
     [Fact]
     public void ATaiwanCodeWithALetterKeepsTheWatchlistsSpelling()
     {
@@ -275,8 +295,8 @@ public sealed class StockIntegrationTests : IDisposable
         // Tencent has no TW minute series: by default the chart is answered "no chart" without asking
         var store = new ConfigStore(Path.Combine(_root, "config.json"));
         Assert.Null(store.Save("""{"stocks":["tw2330"]}"""));
-        var asked = new List<string>();
-        using var feed = new QuoteFeed { Reply = uri => { asked.Add(uri.Host); return Quote("tw2330", "100"); } };
+        var asked = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        using var feed = new QuoteFeed { Reply = uri => { asked.Enqueue(uri.Host); return Quote("tw2330", "100"); } };
         using var http = new HttpClient(feed);
         var stocks = new StockService(store, NullLogger<StockService>.Instance, http);
         var result = await stocks.MinutesAsync("tw2330");
