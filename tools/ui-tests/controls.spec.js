@@ -488,7 +488,7 @@ test('Playback position follows the player after a seek while the slider still h
 
   // A seek on the computer should move the thumb as well as the time readout.
   await page.evaluate(() => fetch('/agent/api/controls/command/media?id=browser&op=seek&value=150000', { method: 'POST' }));
-  await expect(page.locator('.w-media-seek output')).toHaveText('150 / 600 s');
+  await expect(page.locator('.w-media-seek output')).toHaveText('2:30 / 10:00');
   await expect(slider).toHaveValue('150000');
   await expect(slider).toBeFocused();
 });

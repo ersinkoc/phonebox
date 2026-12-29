@@ -106,6 +106,15 @@ function slider(label, send, max = 100, followFocused = false) {
   input.onpointerup = input.onpointercancel = input.onlostpointercapture = input.onblur = () => { editing = false; };
   return { input, number, set(value) { if (!editing && (followFocused || document.activeElement !== input)) input.value = String(value); number.textContent = String(editing ? input.value : value); fill(); } };
 }
+// The position readout reads as time, as a player's own bar does: m:ss, and h:mm:ss past an hour.
+// Both the remote's progress row and the seek widget's slider go through here, so a drag never
+// leaves a raw millisecond count on screen.
+function updateTime(input, number) {
+  const text = fmtTime(+input.value) + ' / ' + fmtTime(+input.max);
+  number.textContent = text;
+  input.setAttribute('aria-valuetext', text);
+}
+
 // A meter reads in dB, as mixers and the computer's own meters do: -60 dBFS is empty, 0 dBFS full. Ordinary music
 // around -20 dBFS (a linear peak of 0.1) then fills two thirds of the bar instead of a tenth.
 export const meterLevel = peak => { const p = Number(peak) || 0; return p > 0 ? Math.max(0, Math.min(1, 1 + 20 * Math.log10(p) / 60)) : 0; };
@@ -642,11 +651,6 @@ function remoteProgress(box, controls, call) {
     seek.set(player.position || 0);
     updateTime(seek.input, seek.number);
   };
-  function updateTime(input, number) {
-    const text = fmtTime(+input.value) + ' / ' + fmtTime(+input.max);
-    number.textContent = text;
-    input.setAttribute('aria-valuetext', text);
-  }
 }
 
 function mediaView(box, options, mode, heading) {
@@ -667,6 +671,7 @@ function mediaView(box, options, mode, heading) {
     // Playback keeps advancing after a seek. Only an active drag should hold the thumb in place.
     seek = slider(tp('Playback position'), value => call('seek', value), 100, true);
     box.append(seek.input, seek.number);
+    seek.input.addEventListener('input', () => updateTime(seek.input, seek.number));
   } else if (mode === 'modes') {
     shuffle = button(tp('Shuffle'), () => call('shuffle', current.shuffle ? 0 : 1));
     repeat = button(tp('Repeat'), () => call('repeat', current.repeat === 'None' ? 1 : current.repeat === 'Track' ? 2 : 0));
@@ -687,7 +692,7 @@ function mediaView(box, options, mode, heading) {
     }
     showTitle(current?.title || t('w.noMediaSelected')); source.textContent = current?.name || tp('Choose a source in Media sources');
     controls.querySelectorAll('button').forEach(b => b.disabled = !current);
-    if (seek) { seek.input.max = Math.max(1, current?.duration || 1); seek.set(current?.position || 0); seek.number.textContent = `${Math.floor((current?.position || 0) / 1000)} / ${Math.floor((current?.duration || 0) / 1000)} s`; seek.input.disabled = !current?.canSeek; }
+    if (seek) { seek.input.max = Math.max(1, current?.duration || 1); seek.set(current?.position || 0); updateTime(seek.input, seek.number); seek.input.disabled = !current?.canSeek; }
     if (shuffle) { shuffle.disabled = !current?.canShuffle; shuffle.setAttribute('aria-pressed', String(!!current?.shuffle)); }
     if (repeat) { repeat.disabled = !current?.canRepeat; repeat.textContent = tp('Repeat: ') + tp(current?.repeat || 'None'); }
   };
