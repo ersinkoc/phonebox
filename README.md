@@ -36,9 +36,14 @@ Windows, Linux and macOS. No root, PhoneBox account or cloud service required.</
 
 <p align="center">
   <a href="https://ersinkoc.github.io/phonebox/"><b>Try the live demo</b></a> ·
-  <a href="#windows-installer"><b>Download for Windows</b></a> ·
   <a href="https://github.com/ersinkoc/phonebox/releases/latest"><b>All downloads</b></a> ·
   <a href="#quick-start"><b>Quick start</b></a>
+</p>
+
+<p align="center">
+  <a href="#windows-installer"><img src="https://img.shields.io/badge/Install%20on-Windows-0078d4?style=for-the-badge" alt="Install on Windows"></a>
+  <a href="#linux"><img src="https://img.shields.io/badge/Install%20on-Linux-b45309?style=for-the-badge" alt="Install on Linux"></a>
+  <a href="#macos"><img src="https://img.shields.io/badge/Install%20on-macOS-374151?style=for-the-badge" alt="Install on macOS"></a>
 </p>
 
 <p align="center">
