@@ -7,6 +7,10 @@ internal static class CopilotSessions
     /// rows are refreshed on their own, slower clock and the last good rows are shown in between.</summary>
     internal const long WslRefreshMs = 20_000;
 
+    /// <summary>A question in a session that does not run counts as open for this long. Copilot writes nothing when a
+    /// session is left at a question, so an older one was given up, not still waiting.</summary>
+    internal const long QuestionOpenMs = 24 * 60 * 60_000L;
+
     internal sealed class StoreCache(Func<long>? clock = null, Func<string, string, bool, bool, bool, CopilotSourceRead>? reader = null)
     {
         private readonly record struct Stamp(long DbTicks, long DbLength, long WalTicks, long WalLength);
@@ -186,24 +190,28 @@ internal static class CopilotSessions
         store ? CopilotDb.ReadStoreSource(path, temp, titles, remote) : CopilotDb.ReadAppSource(path, temp, titles, remote);
 
     internal static IReadOnlyList<AgentSession> Merge(IReadOnlyList<CopilotSessionData> app,
-        IReadOnlyList<CopilotSessionData> store, bool shareTitles)
+        IReadOnlyList<CopilotSessionData> store, bool shareTitles, long? nowMs = null)
     {
+        var now = nowMs ?? DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         var sessions = new Dictionary<string, CopilotSessionData>(StringComparer.Ordinal);
         foreach (var row in app.Concat(store)) sessions.TryAdd(row.Id, row);
         return sessions.Values.Where(row => !row.Archived)
-            .OrderByDescending(row => row.IsRunning || row.LastActivity == "agent_asking")
+            .OrderByDescending(row => row.IsRunning || Asks(row, now))
             .ThenByDescending(row => row.UpdatedAtMs)
-            .Take(10).Select(row => Project(row, shareTitles)).ToArray();
+            .Take(10).Select(row => Project(row, shareTitles, now)).ToArray();
     }
 
-    internal static AgentSession Project(CopilotSessionData data, bool shareTitles)
+    private static bool Asks(CopilotSessionData row, long now) =>
+        !row.IsRunning && row.LastActivity == "agent_asking" && now - (row.LastActivityAtMs ?? row.UpdatedAtMs) < QuestionOpenMs;
+
+    internal static AgentSession Project(CopilotSessionData data, bool shareTitles, long? nowMs = null)
     {
         var cwd = data.Cwd?.TrimEnd('/', '\\');
         var basename = cwd is null ? null : cwd[(cwd.LastIndexOfAny(['/', '\\']) + 1)..];
         var project = new[] { data.Project, data.WorkspaceName, basename }.FirstOrDefault(s => !string.IsNullOrWhiteSpace(s)) ?? "";
         var name = shareTitles && !string.IsNullOrWhiteSpace(data.Title) ? data.Title :
             string.IsNullOrWhiteSpace(project) ? "Copilot" : project;
-        var waiting = !data.IsRunning && data.LastActivity == "agent_asking";
+        var waiting = Asks(data, nowMs ?? DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
         var context = data.ContextTokens is { } tokens && data.ContextLimit is > 0
             ? Math.Clamp((double)tokens / data.ContextLimit.Value * 100, 0, 100) : (double?)null;
         return new AgentSession("copilot:" + data.Id, "copilot", name, project,
