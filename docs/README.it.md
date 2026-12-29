@@ -52,7 +52,7 @@ Windows, Linux e macOS. Nessun root, nessun account PhoneBox e nessun servizio c
 <p align="center"><img src="hero-0.6.png" width="900" alt="PhoneBox su tre telefoni"><br>
 <sub>Layout di esempio con dati dimostrativi.</sub></p>
 
-PhoneBox abbina un'**app Android** a schermo intero a un piccolo **agente desktop**. Progetta il tuo pannello nell'editor visivo browser: **140+ widget**, **31 modelli**, più pagine e anteprima live.
+PhoneBox abbina un'**app Android** a schermo intero a un piccolo **agente desktop**. Progetta il tuo pannello nell'editor visivo browser: **170+ widget**, **35+ modelli**, più pagine e anteprima live.
 
 ## Cosa puoi fare
 
@@ -86,7 +86,7 @@ Il programma di installazione non installa nemmeno l'app sul telefono: con il te
 
 #### Script di installazione
 
-**Windows 10/11 x64** (PowerShell):
+**Windows 10/11 x64 o Windows 11 ARM64** (PowerShell):
 
 ```powershell
 irm https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.ps1 | iex
@@ -99,6 +99,8 @@ curl -fsSL https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.sh | b
 ```
 
 Le impostazioni si aprono su <http://127.0.0.1:8765>. Vedi la [guida all'installazione](SETUP.md).
+
+> **Solo download ufficiali:** PhoneBox è gratuito ed è pubblicato solo nella [pagina delle release](https://github.com/ersinkoc/phonebox/releases) di questo repository. Non ha altri siti web. Un sito imitatore ha offerto un download modificato di «PhoneBox». Se hai avviato un agente preso altrove, leggi [SECURITY.md](../SECURITY.md#official-downloads).
 
 ### 2. Collega il telefono
 

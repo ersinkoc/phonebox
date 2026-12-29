@@ -432,18 +432,34 @@ test('zero-jank tap highlight activates on interactive controls only and cleans 
   expect(await card.evaluate((el) => el.classList.contains('lg-active'))).toBe(false);
   await page.mouse.up();
 
-  // Pressing an interactive shortcut key toggles .lg-active on pointerdown and clears on pointerup without inline CSS vars
+  // Pressing an interactive shortcut key toggles .lg-active and visibly brightens its border to --lg-edge-hi, then restores on release
   const key = page.locator('.w-button .key').first();
   const keyBox = await key.boundingBox();
+  const expectedHi = await page.evaluate(() => {
+    const probe = document.createElement('div');
+    probe.style.borderColor = 'var(--lg-edge-hi)';
+    document.body.appendChild(probe);
+    const c = getComputedStyle(probe).borderTopColor;
+    probe.remove();
+    return c;
+  });
+  const borderBefore = await style(key, 'borderTopColor');
+  expect(borderBefore).not.toBe(expectedHi);
+
   await page.mouse.move(keyBox.x + keyBox.width * 0.5, keyBox.y + keyBox.height * 0.5);
   await page.mouse.down();
   const pressed = await key.evaluate((el) => ({
     active: el.classList.contains('lg-active'),
+    border: getComputedStyle(el).borderTopColor,
     lgInlineVars: [...el.style].filter((p) => p.startsWith('--lg-')),
   }));
-  expect(pressed).toEqual({ active: true, lgInlineVars: [] });
+  expect(pressed).toEqual({ active: true, border: expectedHi, lgInlineVars: [] });
   await page.mouse.up();
-  expect(await key.evaluate((el) => el.classList.contains('lg-active'))).toBe(false);
+  const released = await key.evaluate((el) => ({
+    active: el.classList.contains('lg-active'),
+    border: getComputedStyle(el).borderTopColor,
+  }));
+  expect(released).toEqual({ active: false, border: borderBefore });
 
   // Switch away from liquid-glass -> tap feedback tears down completely
   await page.evaluate(async () => {

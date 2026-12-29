@@ -76,7 +76,7 @@
 
 #### Сценарій встановлення
 
-У Windows 10/11 x64 виконайте цю команду в PowerShell.
+У Windows 10/11 x64 або Windows 11 ARM64 виконайте цю команду в PowerShell.
 
 ```powershell
 irm https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.ps1 | iex
@@ -89,6 +89,8 @@ curl -fsSL https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.sh | b
 ```
 
 Сценарій встановлення перевіряє контрольну суму випуску та відкриває налаштування. Він також може встановити застосунок на телефон через USB. Запустіть його ще раз для оновлення або відновлення зі збереженням налаштувань і сполучень.
+
+> **Лише офіційні завантаження:** PhoneBox безкоштовний і публікується лише на [сторінці випусків](https://github.com/ersinkoc/phonebox/releases) цього репозиторію. Іншого сайту він не має. Сайт-підробка пропонував змінений файл «PhoneBox». Якщо ви запускали агент з іншого джерела, прочитайте [SECURITY.md](../SECURITY.md#official-downloads).
 
 ### 2. З' єднати телефон
 

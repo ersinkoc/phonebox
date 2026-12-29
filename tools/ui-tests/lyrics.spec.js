@@ -151,6 +151,9 @@ test('a player without a length is followed when the agent knows the position (#
   await page.evaluate(() => { window.__pos = 30000; });
   await expect(lyrics).toHaveClass(/timed/, { timeout: 8000 });
   await expect(lyrics.locator('.ly-line.now')).toHaveCount(1);
+  const firstNow = await lyrics.locator('.ly-line.now').textContent();
+  await page.evaluate(() => { window.__pos = 75000; });
+  await expect(lyrics.locator('.ly-line.now')).not.toHaveText(firstNow, { timeout: 8000 });
 });
 
 test('the widget speaks the panel language', async ({ page }) => {
