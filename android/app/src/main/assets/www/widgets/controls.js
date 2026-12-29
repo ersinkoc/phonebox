@@ -1457,7 +1457,7 @@ function equalizerView(box, options) {
 // One follower for each monitor, whichever pages show it; of two widgets for the same monitor the first one leads.
 const followers = new Map();
 function followRoom(monitors, o, owner) {
-  if (roomLux === null || torchOn) return;
+  if (roomLux === null || torchOn || nightOn) return;
   const now = performance.now(), low = Number(o.lightMin ?? 20), high = Number(o.lightMax ?? 100);
   for (const m of monitors) {
     if (m.brightness == null) continue;

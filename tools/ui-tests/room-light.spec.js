@@ -34,6 +34,8 @@ test('small steps by hand, a failed command and a change of direction are not ov
   expect(await run(page, FOLLOW + `go(5, 60); for (const l of [58, 56, 54, 52]) { level = l; go(5, 60); } go(60, 60); return [sent, level]`)).toEqual([[], 52]);
   // the step failed, then someone set 40
   expect(await run(page, FOLLOW + `go(16, 100); f.failed(); level = 40; go(60, 100); return [sent, level]`)).toEqual([[[16, 75]], 40]);
+  // the step failed on the way back: the monitor has it, and nobody touched anything
+  expect(await run(page, FOLLOW + `go(16, 100); f.failed(); go(30, 100); return sent.map((s) => s[1])`)).toEqual([75, 90, 100]);
   // a shadow right when the light has been different for long enough
   expect(await run(page, FOLLOW + `go(15, 100); go(1, 20); return sent`)).toEqual([]);
 });

@@ -18,14 +18,16 @@ export function roomLevel(lux, lo, hi) {
 
 /** One monitor. next() takes the level wanted, the level it has and the time in ms; the answer is the level to set now, or null. */
 export function roomFollower() {
-  // known: the level the monitor should have if nobody else touched it; from: the one before our last step
-  let known = null, from = null, sentAt = -Infinity, seenAt = -Infinity, since = null, way = 0, moving = false, held = null;
+  // known: the level the monitor should have if nobody else touched it; from: the one before our last step; unsure: a
+  // step whose answer failed, which the monitor may have taken all the same
+  let known = null, from = null, unsure = null, sentAt = -Infinity, seenAt = -Infinity, since = null, way = 0, moving = false, held = null;
   const rest = () => { since = null; moving = false; way = 0; };
   return {
     next(target, level, now) {
       if (now - seenAt > PAUSE_MS) rest(); // not looked at for a while: the light has to prove itself again
       seenAt = now;
       if (known === null) known = level;
+      if (unsure !== null && Math.abs(level - unsure) <= NEAR) known = level;
       if (Math.abs(level - known) > NEAR + 1) {
         if (level === from && now - sentAt < LATE_MS) return null;
         // set by hand, by the monitor's buttons or by another phone: that level stays until the light really changes
@@ -44,10 +46,10 @@ export function roomFollower() {
         moving = true;
       }
       if (now - sentAt < GAP_MS) return null;
-      sentAt = now; from = level;
+      sentAt = now; from = level; unsure = null;
       return known = level + Math.max(-STEP, Math.min(STEP, off));
     },
-    /** The step did not reach the monitor. */
-    failed() { if (from !== null) known = from; },
+    /** The computer did not confirm the step. */
+    failed() { if (from !== null) { unsure = known; known = from; } },
   };
 }
