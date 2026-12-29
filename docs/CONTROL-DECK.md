@@ -73,6 +73,11 @@ The Control Deck lists only one current player on Linux and macOS, so the picker
 The picker uses the installed application's icon when Windows can match the source. Its initial stays visible
 while the icon loads or if no icon is available.
 
+Turn on **Show artwork (may go online)** in Media remote to put the selected player's cover beside the track.
+It is off by default. On Windows the player's thumbnail provider may go online when asked for a cover.
+On Linux and macOS the remote reuses the current player's artwork from Now playing.
+Small remotes and tracks without a cover keep the text and controls.
+
 Audio profiles capture endpoint volumes/mutes, per-application volumes/mutes and all Windows default-device roles.
 Application levels match active application names rather than temporary session IDs; closed applications are skipped.
 Applications with several sessions receive the captured application level. Explicit input/output overrides apply after

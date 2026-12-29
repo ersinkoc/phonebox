@@ -364,6 +364,23 @@ export async function safeFetch(url, opts = {}) {
   }
 }
 
+// The open-on-pc endpoints answer 400 with the reason in the body; surface that text instead of a generic toast.
+export async function openOnPc(path, timeout = 5000) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), timeout);
+  try {
+    const r = await fetch(API + path, { method: 'POST', cache: 'no-store', signal: ctl.signal,
+      headers: { ...PANEL_HEADERS, 'X-PhoneBox-Timeout': String(timeout) } });
+    if (!r.ok) {
+      // the deadline must still be active while the refusal's body settles, or a stalled body hangs the call
+      const j = await r.json().catch(() => ({}));
+      throw new Error(j.error || 'HTTP ' + r.status);
+    }
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 // A browser paired as view only is refused every write: say why, once in a while, after the caller's own message.
 let viewOnlyAt = 0, viewOnlyShown = 0;
 async function viewOnlyNote() {
@@ -1652,7 +1669,7 @@ export function renderStatus(el, o = {}) {
   const waiting = (D.work?.sessions || []).filter((s) => s.status === 'waiting').length;
   if (waiting) kids.push(h('span', 'sep', '·'), h('span', 'smini', t('status.waitingCount', { n: waiting })));
   const u = D.state?.update;
-  // u.app follows whichever phone spoke to the agent last: this phone decides by its own version where it can tell
+  // u.app is true while any phone here has an older app: this phone decides by its own version where it can tell
   let mine = '', play = false;
   try { mine = bridge?.version?.() || ''; play = !!bridge?.fromPlay?.(); } catch (_) {}
   // Google Play updates its own app, and may have a release later than GitHub: no notice for that one

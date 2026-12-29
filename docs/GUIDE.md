@@ -1808,6 +1808,13 @@ on that machine, and `~/.claude/phonebox-hook.key` with them. Sessions on anothe
 the folder's name.
 
 WorkBuddy has its own controls under **Settings › General › AI coding agent permission prompts**.
+A **Preset tier** pick at the top of the WorkBuddy section turns on a named set of switches in one go, so
+"I turned on WorkBuddy" cannot leave a switch off: *Watch only* (sessions, today's card, task progress and
+usage), *Watch + approve* (adds phone approvals and forms) or *Everything* (also uses the phone only when
+away). Picking a tier writes every switch it covers; the pick is worked out from the switches
+afterwards, so a switch set that fits no tier shows *Custom*; *No preset* writes nothing and every
+switch keeps its own value. **Always allow** and **Show step, file and
+chat names** are never touched by any tier.
 Turn on **Ask on the phone** in the WorkBuddy section. Enable **Allow WorkBuddy approvals on the phone**
 in an AI sessions widget on an enabled page. Save the settings, then click **Install hook** in the WorkBuddy
 section. The installer uses the saved timeout and writes a `PermissionRequest` hook to each edition's
@@ -2325,7 +2332,8 @@ reminder once for that event.
 select a device or **This phone**. You can upload a **Device picture** (PNG, WebP or SVG, up to
 512 KB) to replace the symbol inside the gauge. The computer stores the picture and sends it to
 the paired panel for display. If the device stops reporting, the gauge shows a dash until it
-returns. Use separate widgets for several gauges.
+returns. Use separate widgets for several gauges. The color is red at or below **Low below (%)**, amber up to
+twice that level and green above it: with 30, amber up to 60 %.
 
 If the same model appears twice, the picker shows a short ID and the current percentage to help
 you choose. A cable and a wireless receiver can report separate readings for the same accessory.
@@ -2349,6 +2357,8 @@ off by default). They answer on their own HID++ 2.0 collection: PhoneBox asks th
 cable, for the battery level and the charging state. Nothing is changed on the device, and G HUB keeps working. A
 mouse that reports only its battery voltage gets a level computed from it, the way the other open-source readers do.
 Headsets such as the G535 and the G733 report a voltage as well, so their level can differ a little from G HUB's.
+A device that sleeps or is switched off doesn't answer: its last level stays for up to 12 hours while the receiver
+is plugged in, and for 10 minutes otherwise.
 SteelSeries wireless mice, keyboards and headsets can be shown there too (a switch in the same place, off by default).
 PhoneBox asks SteelSeries GG on this computer, so GG has to be running; without it, and while a mouse sleeps, the device
 is not in the list. It is written from the answers GG gives for an Aerox 3 Wireless. SteelSeries doesn't document this

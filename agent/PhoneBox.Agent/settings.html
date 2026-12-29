@@ -1862,6 +1862,14 @@ codex</pre>
         <p class="hint" style="margin:4px 0 0" data-i18n="s.claude.timeoutReinstall">Each hook keeps the seconds it was installed with: after changing them, remove the hook and install it again.</p>
 
         <div class="row" style="margin:14px 0 8px"><b style="min-width:92px">WorkBuddy</b><button class="btn" id="workbuddyHookBtn" data-i18n="s.claude.installHook">Install hook</button><span class="hint" id="workbuddyHookState"></span></div>
+        <div class="field" style="max-width:320px;margin-bottom:10px"><label for="workBuddyPreset" data-i18n="s.workbuddy.preset">Preset tier</label>
+          <select id="workBuddyPreset">
+            <option value="none" data-i18n="s.workbuddy.preset.none">No preset — set each switch below</option>
+            <option value="watch" data-i18n="s.workbuddy.preset.watch">Watch only — sessions, today, progress, usage</option>
+            <option value="approve" data-i18n="s.workbuddy.preset.approve">Watch + approve — adds phone approvals and forms</option>
+            <option value="everything" data-i18n="s.workbuddy.preset.everything">Everything — also asks the phone only while you are away</option>
+            <option value="custom" data-i18n="s.workbuddy.preset.custom" hidden>Custom — switches no longer match the tier</option>
+          </select></div>
         <label class="check"><input type="checkbox" data-bind="workBuddy.phoneApprovals"> <span data-i18n="s.claude.askOnPhone">Ask on the phone</span></label>
         <label class="check"><input type="checkbox" data-bind="workBuddy.answerElicitations"> <span data-i18n="s.workbuddy.answerElicitations">Answer WorkBuddy's forms on the phone</span></label>
         <p class="hint" style="margin:-4px 0 0 28px" data-i18n="s.workbuddy.answerElicitationsHint">Both switches must be on; the hook is added to settings.json by hand.</p>
@@ -2414,6 +2422,7 @@ codex</pre>
 <script src="../panel/locale-zz-clock-card.js"></script>
 <script src="../panel/locale-zz-notify-sound-key.js"></script>
 <script src="../panel/locale-zz-eink-contrast.js"></script>
+<script src="../panel/locale-zz-calendar-open.js"></script>
 <script src="../panel/locale-zz-quota-active-hours.js"></script>
 <script src="../panel/locale-zz-battery-gauge.js"></script>
 <script src="../panel/locale-zz-jira.js"></script>
@@ -10525,6 +10534,7 @@ function bindForm() {
       changed();
     };
   });
+  bindWorkBuddyPreset();
   bindCodexBar();
   renderMqtt();
   renderKlipper();
@@ -10567,6 +10577,59 @@ function bindForm() {
   renderTones();
   renderPhotoSource();
   $('nbv').textContent = Math.round(cfg.night.brightness * 100) + '%';
+}
+
+// The WorkBuddy preset tiers: one pick writes every switch a tier covers (including off), so
+// "I turned on WorkBuddy" cannot leave a switch off. The pick itself is never stored — only the
+// switches are written, and the pick is derived from them on every load: the tier whose
+// switches are all exactly as set, otherwise "custom".
+// AlwaysAllow and ShareSessionTitles are never touched by any tier — they are set by hand only.
+const WORKBUDDY_PRESET_SWITCHES = ['phoneApprovals', 'answerElicitations', 'onlyWhenAway', 'sessions', 'showProgress', 'showToday', 'showUsage'];
+const WORKBUDDY_TIERS = {
+  watch: { sessions: true, showToday: true, showProgress: true, showUsage: true },
+  approve: { sessions: true, showToday: true, showProgress: true, showUsage: true, phoneApprovals: true, answerElicitations: true },
+  everything: { sessions: true, showToday: true, showProgress: true, showUsage: true, phoneApprovals: true, answerElicitations: true, onlyWhenAway: true },
+};
+function workBuddyTierMatches(tier) {
+  const want = WORKBUDDY_TIERS[tier];
+  return WORKBUDDY_PRESET_SWITCHES.every((k) => (cfg.workBuddy[k] === true) === (want[k] === true));
+}
+function workBuddyPresetValue() {
+  // derive the pick from the switches alone — no stored preset field
+  const allOff = WORKBUDDY_PRESET_SWITCHES.every((k) => !cfg.workBuddy[k]);
+  if (allOff) return 'none';
+  for (const t of ['everything', 'approve', 'watch']) if (workBuddyTierMatches(t)) return t;
+  return 'custom';
+}
+function bindWorkBuddyPreset() {
+  const sel = $('workBuddyPreset');
+  if (!sel) return;
+  const custom = sel.querySelector('option[value="custom"]');
+  const sync = () => {
+    const v = workBuddyPresetValue();
+    sel.value = v;
+    custom.hidden = v !== 'custom';
+  };
+  sel.onchange = () => {
+    const tier = sel.value;
+    if (tier === 'custom' || tier === 'none') { sync(); changed(); return; }
+    // write every switch the tier covers — both on and off — so switching from "everything"
+    // to "watch" turns off phoneApprovals, answerElicitations and onlyWhenAway
+    for (const k of WORKBUDDY_PRESET_SWITCHES) cfg.workBuddy[k] = WORKBUDDY_TIERS[tier][k] === true;
+    // the checkboxes are bound by data-bind: refresh them from the config
+    document.querySelectorAll('[data-bind^="workBuddy."]').forEach((el) => {
+      if (el.type === 'checkbox') el.checked = !!getPath(cfg, el.dataset.bind);
+    });
+    sync(); changed();
+  };
+  // the pick is re-derived on every switch edit: it shows the tier the
+  // switches match, or "custom" when they no longer fit any tier
+  document.querySelectorAll('[data-bind^="workBuddy."]').forEach((el) => {
+    if (el.type !== 'checkbox') return;
+    const prev = el.onchange;
+    el.onchange = (e) => { prev && prev.call(el, e); sync(); };
+  });
+  sync();
 }
 
 function bindCodexBar() {

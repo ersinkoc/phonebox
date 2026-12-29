@@ -493,6 +493,78 @@ test('Playback position follows the player after a seek while the slider still h
   await expect(slider).toBeFocused();
 });
 
+test('Media remote artwork follows the chosen source and clears when it has no cover', async ({ page }) => {
+  await show(page, 'media-remote', { showSources: true, showArtwork: true, showProgress: true }, { w: 6, h: 4 });
+  const remote = page.locator('.w-media-remote');
+  const cover = remote.locator('.deck-cover-row img');
+  await expect(cover).toBeVisible();
+  await expect(remote.getByRole('slider')).toBeInViewport({ ratio: 1 });
+  await remote.getByRole('button', { name: 'Browser' }).click();
+  await expect(remote.locator('.deck-track')).toHaveText('Engineering session');
+  await expect(cover).toHaveCount(0);
+  await expect(remote.getByRole('slider')).toBeEnabled();
+  await remote.getByRole('button', { name: 'Spotify' }).click();
+  await expect(cover).toBeVisible();
+  await expect(remote.locator('.deck-toolbar button')).toHaveCount(3);
+});
+
+test('Media remote recovers after two artwork failures on the same track', async ({ page }) => {
+  await page.clock.install();
+  await page.addInitScript(() => {
+    // The demo swaps artwork URLs for a built-in image before network interception.
+    const src = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src');
+    window.coverFailures = 0;
+    Object.defineProperty(HTMLImageElement.prototype, 'src', {
+      ...src,
+      set(url) {
+        if (String(url).includes('/art?remote=') && window.coverFailures < 2) {
+          this.addEventListener('error', () => window.coverFailures++, { once: true });
+          url = 'data:image/png;base64,AA==';
+        }
+        src.set.call(this, url);
+      },
+    });
+  });
+  await show(page, 'media-remote', { showArtwork: true }, { w: 6, h: 4 });
+  await expect.poll(() => page.evaluate(() => window.coverFailures)).toBe(1);
+  await page.clock.fastForward(5100);
+  await expect.poll(() => page.evaluate(() => window.coverFailures)).toBe(2);
+  await expect(page.locator('.deck-track')).toHaveText('Midnight Circuit');
+  await expect(page.locator('.deck-cover-row')).toHaveCount(0);
+  await page.clock.fastForward(10100);
+  await expect(page.locator('.deck-cover-row img')).toBeVisible({ timeout: 10000 });
+});
+
+test('Media remote skips artwork by default, when pinned elsewhere and on compact tiles', async ({ page }) => {
+  // Observe src synchronously before the demo swaps it for an inline image.
+  await page.addInitScript(() => {
+    window.coverRequests = 0;
+    const src = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src');
+    Object.defineProperty(HTMLImageElement.prototype, 'src', {
+      ...src,
+      set(url) {
+        if (String(url).includes('/art?remote=')) window.coverRequests++;
+        src.set.call(this, url);
+      },
+    });
+  });
+  await show(page, 'media-remote', { showArtwork: true }, { w: 6, h: 4 });
+  await expect(page.locator('.deck-cover-row img')).toBeVisible();
+  expect(await page.evaluate(() => window.coverRequests)).toBe(1);
+  for (const [options, w, h, title] of [
+    [{}, 6, 4, 'Midnight Circuit'],
+    [{ showArtwork: true, player: 'browser' }, 6, 4, 'Engineering session'],
+    [{ showArtwork: true }, 2, 2, 'Midnight Circuit'],
+  ]) {
+    await show(page, 'media-remote', options, { w, h });
+    await expect(page.locator('.deck-track')).toHaveText(title);
+    // Playback is enabled at the end of render, after the artwork decision.
+    await expect(page.getByRole('button', { name: 'Play or pause' })).toBeEnabled();
+    expect(await page.evaluate(() => window.coverRequests)).toBe(0);
+    await expect(page.locator('.deck-cover-row')).toHaveCount(0);
+  }
+});
+
 test('inline media sources keep focus, cache icons and fall back to initials', async ({ page }) => {
   const requests = [];
   await page.route('**/apps/icon?*', route => {

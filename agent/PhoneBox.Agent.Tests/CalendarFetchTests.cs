@@ -146,6 +146,42 @@ public sealed class CalendarFetchTests : IDisposable
     }
 
     [Fact]
+    public async Task AnEventOpensOnTheComputerOnlyWhileAWidgetAllowsIt()
+    {
+        static string Page(bool open) =>
+            $$$"""{"pages":[{"id":"agenda","widgets":[{"id":"a","type":"agenda","options":{"open":{{{(open ? "true" : "false")}}}}}]}]}""";
+        var path = Path.Combine(_dir, "config.json");
+        File.WriteAllText(path, Page(false));
+        var config = new ConfigStore(path);
+        var day = DateTime.UtcNow.Date.AddDays(2);
+        string Event(string title, string url) =>
+            $"BEGIN:VEVENT\r\nUID:{title}\r\nDTSTART:{day:yyyyMMdd'T'HHmmss'Z'}\r\nSUMMARY:{title}\r\n{url}END:VEVENT\r\n";
+        var ics = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\n" + Event("A page", "URL:https://example.com/a\r\n") + Event("B file", "URL:file:///etc/hosts\r\n")
+            + Event("C none", "") + "END:VCALENDAR\r\n";
+        var opened = new List<string>();
+        using var monitor = new CalendarMonitor(config, NullLogger<CalendarMonitor>.Instance)
+        {
+            Handler = new FeedHttpTests.Fake(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(ics, Encoding.UTF8, "text/calendar") }),
+            Opener = uri => opened.Add(uri.AbsoluteUri),
+        };
+        await monitor.Refresh([new CalendarSource { Url = "https://calendar.example/a.ics" }], CancellationToken.None);
+        var ids = monitor.Snapshot().Events.Select(e => e.Id).ToArray();
+        Assert.Equal(3, ids.Distinct().Count());
+        Assert.All(monitor.ForPhone().Events, e => Assert.False(e.CanOpen));
+        Assert.NotNull(monitor.Open(ids[0]));
+
+        // switched on: shown at once, without reading the feeds again
+        Assert.Null(config.Save(Page(true)));
+        Assert.Equal([true, false, false], monitor.ForPhone().Events.Select(e => e.CanOpen));
+        Assert.NotNull(monitor.Open(ids[1]));
+        Assert.NotNull(monitor.Open(ids[2]));
+        Assert.NotNull(monitor.Open("unknown"));
+        Assert.Empty(opened);
+        Assert.Null(monitor.Open(ids[0]));
+        Assert.Equal(["https://example.com/a"], opened);
+    }
+
+    [Fact]
     public async Task ASlowFeedIsCutShortSoTheOtherCalendarsStillRefresh()
     {
         // a feed whose parse outlasts its processing budget (here: it has none) must not hold the loop or the healthy calendar's events
