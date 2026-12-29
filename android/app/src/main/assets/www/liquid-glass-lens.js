@@ -12,6 +12,7 @@ const RIM = 22;          // CSS px of the edge that bends the picture
 const BEND = 40;         // how far in from the very edge the picture there comes from, CSS px
 const DISPERSION = 0.09; // blue bends more than red
 const MAX_LIGHT = 0.095; // the brightest the middle may be (relative luminance), so --dim stays at 4.5:1
+const TINT = [8, 11, 22]; // the colour of the glass
 const BLUR_STEP = 6;     // the frosted copy has one pixel for this many CSS px
 const BUDGET_MS = 9;     // work per turn before the panel gets a break
 const CARDS = '.w.card:not([data-widget-surface="flat"]):not([data-widget-surface="borderless"])'
@@ -27,6 +28,8 @@ const canvasOf = (w, h) => { const c = document.createElement('canvas'); c.width
 const penOf = (c) => c.getContext('2d', { willReadFrequently: true });
 const lin = new Float32Array(256);
 for (let i = 0; i < 256; i++) { const v = i / 255; lin[i] = v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }
+
+const lightOf = (r, g, b) => 0.2126 * lin[r] + 0.7152 * lin[g] + 0.0722 * lin[b];
 
 // A phone with little memory or few cores gets one pixel per CSS px: the picture is soft there, the light on the rim not.
 function scaleFor() {
@@ -97,15 +100,19 @@ async function backdrop(mine) {
 function tintFor(b, x, y, w, h) {
   const { soft } = b, kx = soft.width / b.w, ky = soft.height / b.h, d = soft.data;
   const x1 = Math.min(soft.width, Math.ceil((x + w) * kx)), y1 = Math.min(soft.height, Math.ceil((y + h) * ky));
-  let top = 0;
+  let top = -1, spot = 0;
   for (let j = Math.max(0, Math.floor(y * ky)); j < y1; j++) {
     for (let i = Math.max(0, Math.floor(x * kx)); i < x1; i++) {
       const p = (j * soft.width + i) * 4;
-      top = Math.max(top, 0.2126 * lin[d[p]] + 0.7152 * lin[d[p + 1]] + 0.0722 * lin[d[p + 2]]);
+      const light = lightOf(d[p], d[p + 1], d[p + 2]);
+      if (light > top) { top = light; spot = p; }
     }
   }
-  // luminance falls with about the 2.2nd power of the pixel's value
-  return Math.min(0.82, Math.max(0.05, 1 - Math.pow(MAX_LIGHT / Math.max(top, 0.001), 1 / 2.2)));
+  // tried on that spot, as the tint is a colour of its own and not black
+  for (let t = 0.05; t < 0.9; t += 0.01) {
+    if (lightOf(...TINT.map((v, i) => Math.ceil(d[spot + i] * (1 - t) + v * t))) <= MAX_LIGHT) return t;
+  }
+  return 0.9;
 }
 
 const round = (g, x, y, w, h, r) => {
@@ -127,7 +134,7 @@ export async function drawCard(g, b, card, turn) {
   round(g, x, y, w, h, r); g.clip();
   g.imageSmoothingQuality = 'high';
   g.drawImage(b.small, 0, 0, b.w, b.h);
-  g.fillStyle = `rgba(8, 11, 22, ${tint})`; g.fillRect(x, y, w, h);
+  g.fillStyle = `rgba(${TINT.join()}, ${tint})`; g.fillRect(x, y, w, h);
   g.restore();
 
   // the rim: every pixel shows the picture from further in, the more the closer it is to the edge
@@ -168,9 +175,9 @@ export async function drawCard(g, b, card, turn) {
       const glow = curve * curve * curve * curve * curve;
       const light = line * (0.20 + 0.72 * (facing > 0 ? facing * facing : 0.62 * facing * facing)) + glow * 0.10 * Math.abs(facing);
       const add = 255 * light, p = (j * pw + i) * 4;
-      o[p] = red * keep + 8 * tint + add;
-      o[p + 1] = mid * keep + 11 * tint + add;
-      o[p + 2] = blu * keep + 22 * tint + add;
+      o[p] = red * keep + TINT[0] * tint + add;
+      o[p + 1] = mid * keep + TINT[1] * tint + add;
+      o[p + 2] = blu * keep + TINT[2] * tint + add;
       const fade = t < 0.55 ? 1 : 1 - (t - 0.55) / 0.45;
       o[p + 3] = 255 * fade * Math.min(1, Math.max(0, depth * k + 0.5));
     }
