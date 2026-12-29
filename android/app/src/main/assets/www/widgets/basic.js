@@ -370,7 +370,11 @@ W.media = {
     const wifi = box.querySelector('[data-wifi]');
     if (wifi) wifi.textContent = t('status.wiFi');
     for (const name of ['aria-label', 'title']) box.querySelector('.m-swap').setAttribute(name, t('w.mediaSwitch'));
-    box.classList.toggle('media-centered', o.align === 'center');
+    // Look: the cover behind everything, or all in one row
+    const look = ['cover', 'row'].includes(o.look) ? o.look : '';
+    if (look) box.classList.add('media-look-' + look);
+    if (look === 'cover') box.prepend(box.querySelector('.art-wrap')); // out of the part that slides when the player changes
+    box.classList.toggle('media-centered', o.align === 'center' && look !== 'row');
     box.classList.toggle('media-artwork-fit', o.artworkFit === 'fit');
     for (const size of ['large', 'xlarge', 'none']) box.classList.toggle('media-btn-' + size, o.buttonSize === size);
     box.classList.toggle('media-no-volume', o.showVolume === false); // the volume row and its mute button stay out
