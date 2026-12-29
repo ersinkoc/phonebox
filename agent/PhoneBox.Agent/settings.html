@@ -3940,8 +3940,16 @@ function spotAt(page, cx, cy, ww, hh, minW, minH, cols, rows, at) {
   ww = Math.min(ww, cols); hh = Math.min(hh, rows);
   for (let h2 = hh; h2 >= Math.min(minH, hh); h2--)
     for (let w2 = ww; w2 >= Math.min(minW, ww); w2--) {
-      const x = Math.min(cx, cols - w2), y = Math.min(cy, rows - h2); // near an edge it moves in, still covering the cell
-      if (!overlaps(page, null, x, y, w2, h2, at)) return { x, y, w: w2, h: h2 };
+      // every origin that still covers the dropped cell, nearest to the dropped cell first: the preferred
+      // origin (the cell itself, moved in at an edge) is one of them, but another covering origin can be
+      // free when it is not — the widget then keeps its size instead of shrinking or failing (#1681 follow-up)
+      const px = Math.min(cx, cols - w2), py = Math.min(cy, rows - h2);
+      const origins = [];
+      for (let y = Math.max(0, cy - h2 + 1); y <= py; y++)
+        for (let x = Math.max(0, cx - w2 + 1); x <= px; x++) origins.push({ x, y });
+      origins.sort((a, b) => Math.abs(a.x - px) + Math.abs(a.y - py) - (Math.abs(b.x - px) + Math.abs(b.y - py)) || a.y - b.y || a.x - b.x);
+      for (const o of origins)
+        if (!overlaps(page, null, o.x, o.y, w2, h2, at)) return { x: o.x, y: o.y, w: w2, h: h2 };
     }
   return null;
 }
