@@ -1422,7 +1422,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
           <div class="field" style="margin:0"><label data-i18n="lang.label">Language</label>
             <select data-bind="display.language" id="displayLangSel"></select></div>
           <div class="field" style="margin:0"><label data-i18n="s.display.theme">Theme</label>
-            <select data-bind="display.theme"><option value="default" data-i18n="s.display.theme.default">Default</option><option value="system" data-i18n="lang.auto">Follow system</option><option value="amoled" data-i18n="s.display.theme.amoled">AMOLED black</option><option value="midnight" data-i18n="s.display.theme.midnight">Midnight blue</option><option value="warm" data-i18n="s.display.theme.warm">Warm</option><option value="graphite" data-i18n="s.display.theme.graphite">Graphite</option><option value="white" data-i18n="s.display.theme.white">White</option><option value="instrument" data-i18n="s.display.theme.instrument">Instrument</option><option value="terminal" data-i18n="s.display.theme.terminal">Terminal</option><option value="neumorphism" data-i18n="s.display.theme.neumorphism">Neumorphism</option><option value="depth" data-i18n="s.display.theme.depth">Depth</option><option value="liquid-glass" data-i18n="s.display.theme.liquidGlass">Liquid Glass</option><option value="umber" data-i18n="s.display.theme.umber">Umber</option><option value="slate" data-i18n="s.display.theme.slate">Slate</option><option value="paper" data-i18n="s.display.theme.paper">Paper</option></select></div>
+            <select data-bind="display.theme"><option value="default" data-i18n="s.display.theme.default">Default</option><option value="system" data-i18n="lang.auto">Follow system</option></select></div>
           <div class="field" style="margin:0"><label data-i18n="s.display.font">Font</label>
             <select data-bind="display.fontStyle"><option value="system" data-i18n="s.display.font.system">System</option><option value="rounded" data-i18n="s.display.font.rounded">Rounded</option><option value="serif" data-i18n="s.display.font.serif">Serif</option><option value="mono" data-i18n="s.display.font.mono">Mono</option></select></div>
           <div class="field" style="margin:0"><label data-i18n="s.display.accent">Accent colour</label><input type="color" data-bind="display.accent" style="width:56px;height:36px;padding:2px"></div>
@@ -2236,6 +2236,16 @@ codex</pre>
 <div class="toast" id="toast"></div>
 <div class="modal" id="modal" hidden><div class="modal-box"><div id="modalBody"></div><div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn" id="modalClose" data-i18n="s.cancel">Cancel</button></div></div></div>
 
+<script src="../panel/themes.js"></script>
+<script>
+// the themes after Default and Follow system; their names are filled in with the rest of the texts
+for (const { id, label } of window.PhoneBoxThemes.slice(1)) {
+  const option = document.createElement('option');
+  option.value = id;
+  option.dataset.i18n = label;
+  document.querySelector('[data-bind="display.theme"]').append(option);
+}
+</script>
 <script src="../panel/locale-existing.js"></script>
 <script src="../panel/locale-tr.js"></script>
 <script src="../panel/locale-ja.js"></script>
