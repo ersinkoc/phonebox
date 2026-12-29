@@ -105,7 +105,7 @@ terminal, or use the setup script below, which offers to install it. **Wi-Fi** w
 The installer does not install the phone app either: with the phone connected over USB, choose
 **General → Install the phone app** in the settings.
 
-#### Setup script
+#### Windows setup script
 
 **Windows 10/11 x64 or Windows 11 ARM64** — paste into a normal PowerShell window:
 
@@ -113,11 +113,19 @@ The installer does not install the phone app either: with the phone connected ov
 irm https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.ps1 | iex
 ```
 
-**Linux or macOS** — run as your own user:
+#### Linux
+
+For **x64 and ARM64** with glibc. Paste into a terminal, as your own user and without `sudo`:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.sh | bash
 ```
+
+Or install the `.deb` (Debian, Ubuntu) or `.rpm` (Fedora, openSUSE) from the
+[latest release](https://github.com/ersinkoc/phonebox/releases/latest) with your package manager, then turn PhoneBox on for
+yourself with `systemctl --user enable --now phonebox`. See [Linux packages](docs/GUIDE.md#linux-packages-deb-and-rpm).
+
+#### What the setup script does
 
 The script downloads the latest release, checks its SHA-256 checksum, offers missing dependencies and start-at-login,
 and opens the settings at <http://127.0.0.1:8765>. It can also install the Android app over USB.
@@ -160,9 +168,6 @@ Swipe, tap the page dots or use the phone's volume keys to move between pages.
 
 - **Manual download:** unzip the agent for your system from the [release page](https://github.com/ersinkoc/phonebox/releases/latest)
   and run it. Install the APK on the phone. Checksums and build provenance accompany the release assets.
-- **macOS app:** the `.dmg` on the [release page](https://github.com/ersinkoc/phonebox/releases/latest) holds
-  `PhoneBox.app`; drag it to Applications. It is not notarized, so macOS blocks its first start: open it once, then allow
-  it under *System Settings › Privacy & Security › Open Anyway*.
 - **Scoop (Windows):**
 
   ```powershell
