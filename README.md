@@ -161,8 +161,8 @@ Swipe, tap the page dots or use the phone's volume keys to move between pages.
 - **Manual download:** unzip the agent for your system from the [release page](https://github.com/ersinkoc/phonebox/releases/latest)
   and run it. Install the APK on the phone. Checksums and build provenance accompany the release assets.
 - **macOS app:** the `.dmg` on the [release page](https://github.com/ersinkoc/phonebox/releases/latest) holds
-  `PhoneBox.app`; drag it to Applications. It is not notarized, so macOS blocks its first start: allow it under
-  *System Settings › Privacy & Security › Open Anyway*.
+  `PhoneBox.app`; drag it to Applications. It is not notarized, so macOS blocks its first start: open it once, then allow
+  it under *System Settings › Privacy & Security › Open Anyway*.
 - **Scoop (Windows):**
 
   ```powershell
