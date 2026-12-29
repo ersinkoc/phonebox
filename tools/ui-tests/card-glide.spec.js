@@ -17,7 +17,7 @@ async function open(page, display = {}) {
 /** Puts another layout on the page; what moves, from where, and where everything is in the end. */
 const change = (page, edit) => page.evaluate(async (edit) => {
   const { cfg, buildLayout } = await import('/panel/main.js');
-  const box = (id) => document.querySelector(`[data-wid="${id}"]`), left = (id) => { const r = box(id).getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round); };
+  const box = (id) => document.querySelector(`[data-wid="${id}"]`), left = (id) => { const r = box(id).getBoundingClientRect(); return [r.left, r.top].map(Math.round); };
   const before = left('a');
   Object.assign(cfg.pages[0], edit.page || {});
   cfg.pages[0].widgets = cfg.pages[0].widgets.map((w) => ({ ...w, ...(edit[w.id] || {}) }));
@@ -75,7 +75,7 @@ test('a card that moves again on its way goes on from where it is', async ({ pag
   await open(page);
   const { seen, next } = await page.evaluate(async () => {
     const { cfg, buildLayout } = await import('/panel/main.js');
-    const box = () => document.querySelector('[data-wid="a"]'), at = () => { const r = box().getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; };
+    const box = () => document.querySelector('[data-wid="a"]'), at = () => { const r = box().getBoundingClientRect(); return [r.left, r.top]; };
     const move = (to) => { cfg.pages[0].widgets = cfg.pages[0].widgets.map((w) => (w.id === 'a' ? { ...w, ...to } : w)); buildLayout(); };
     move({ y: 3, w: 6 });
     const g = box().getAnimations()[0]; g.pause(); g.currentTime = 60;
@@ -84,6 +84,20 @@ test('a card that moves again on its way goes on from where it is', async ({ pag
     return { seen, next: at() };
   });
   next.forEach((v, i) => expect(Math.abs(v - seen[i])).toBeLessThanOrEqual(1));
+});
+
+test('a card keeps its real size on its way', async ({ page }) => {
+  await open(page);
+  const [now, end] = await page.evaluate(async () => {
+    const { cfg, buildLayout } = await import('/panel/main.js');
+    const box = () => document.querySelector('[data-wid="a"]'), size = () => { const r = box().getBoundingClientRect(); return [r.width, r.height].map(Math.round); };
+    cfg.pages[0].widgets = cfg.pages[0].widgets.map((w) => (w.id === 'a' ? { ...w, x: 1, y: 3, w: 5, h: 2 } : w));
+    buildLayout();
+    const now = size();
+    box().getAnimations().forEach((x) => x.finish());
+    return [now, size()];
+  });
+  expect(now).toEqual(end);
 });
 
 test('a change elsewhere leaves a glide alone', async ({ page }) => {
@@ -117,13 +131,16 @@ test('the cards glide when the page gets more rows', async ({ page }) => {
   await open(page);
   const { before, first, last } = await page.evaluate(async () => {
     const { cfg, buildLayout } = await import('/panel/main.js');
-    const box = () => document.querySelector('[data-wid="a"]'), tall = () => box().getBoundingClientRect().height;
-    const before = tall();
+    const box = () => document.querySelector('[data-wid="a"]'), top = () => box().getBoundingClientRect().top;
+    cfg.pages[0].widgets = cfg.pages[0].widgets.map((w) => (w.id === 'a' ? { ...w, y: 3 } : w));
+    buildLayout();
+    box().getAnimations().forEach((x) => x.finish());
+    const before = top();
     cfg.display.tabletRows = true;
     buildLayout();
-    const first = tall();
+    const first = top();
     box().getAnimations().forEach((x) => x.finish());
-    return { before, first, last: tall() };
+    return { before, first, last: top() };
   });
   expect(last).toBeLessThan(before - 20);
   expect(Math.abs(first - before)).toBeLessThanOrEqual(1);
@@ -141,3 +158,32 @@ test('a moved card arrives, and leaves nothing behind', async ({ page }) => {
   await expect.poll(() => card.evaluate((el) => el.getAnimations().length)).toBe(0);
   expect(await card.evaluate((el) => getComputedStyle(el).transform)).toBe('none');
 });
+
+for (const [name, from, to] of [['smaller', { x: 0, y: 0, w: 8, h: 5 }, { x: 5, y: 3, w: 3, h: 2 }], ['larger', { x: 5, y: 3, w: 3, h: 2 }, { x: 0, y: 0, w: 8, h: 5 }]]) {
+  test(`a clock with a date, the weather and the status line looks the same after a glide as without one: ${name}`, async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-06-15T12:34:56'));
+    const parts = () => page.locator('[data-wid="a"]').evaluate((el) => {
+      const at = el.getBoundingClientRect();
+      return [...el.querySelectorAll('*')].map((n) => { const r = n.getBoundingClientRect(); return [n.className.baseVal ?? n.className, getComputedStyle(n).fontSize, ...[r.left - at.left, r.top - at.top, r.width, r.height].map((v) => Math.round(v * 2) / 2)].join(' '); });
+    });
+    const seen = {};
+    for (const motion of ['reduce', 'no-preference']) {
+      await page.emulateMedia({ reducedMotion: motion });
+      await page.goto('/panel/style.css');
+      await page.evaluate((from) => localStorage.setItem('pb-demo-config', JSON.stringify({ night: { enabled: false }, rules: [], display: { idleReturnSec: 0 },
+        pages: [{ id: 'p', title: 'P', enabled: true, widgets: [{ id: 'a', type: 'clock', ...from, options: { weather: true, status: true } }] }] })), from);
+      await page.goto('/panel/');
+      await expect(page.locator('[data-wid="a"]')).toBeVisible();
+      await page.waitForTimeout(800);
+      await page.evaluate(async (to) => {
+        const { cfg, buildLayout } = await import('/panel/main.js');
+        cfg.pages[0].widgets = cfg.pages[0].widgets.map((w) => ({ ...w, ...to }));
+        buildLayout();
+      }, to);
+      expect(await page.locator('[data-wid="a"]').evaluate((el) => el.getAnimations().length)).toBe(motion === 'reduce' ? 0 : 1);
+      await page.waitForTimeout(1200);
+      seen[motion] = await parts();
+    }
+    expect(seen['no-preference']).toEqual(seen.reduce);
+  });
+}
