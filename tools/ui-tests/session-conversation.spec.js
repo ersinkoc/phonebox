@@ -167,3 +167,39 @@ test('the open conversation follows new messages while it is read to the end, an
   await expect(dialog.locator('.conv-list .conv-msg')).toHaveCount(14, { timeout: 6000 });
   expect(await list.evaluate((el) => el.scrollTop)).toBe(0);
 });
+
+test('the conversation shows Markdown as text elements and never as HTML', async ({ page }) => {
+  await open(page, [session()]);
+  await page.evaluate(() => {
+    const real = window.fetch;
+    const text = ['# Title', 'Some **bold**, *soft* and `a*b*c` text, 2*3*4.', '', '- one', '- two', '', '3. third', '',
+      '````js', '```', 'let a = "<b>";', '````', 'After [the docs](https://example.com).', '',
+      '| Name | Value |', '| --- | :-: |', '| a\\|b | either |', '| - | - |', '', '| not a table', '',
+      '<img src=x onerror="window.__ran = 1"><b class="raw">html</b>', '', '```', 'never closed'].join('\n');
+    const body = JSON.stringify({ enabled: true, messages: [{ role: 'assistant', text, at: 1 }], steps: [] });
+    window.fetch = async (...args) => String(args[0]).includes('/work/conversation')
+      ? new Response(body, { headers: { 'Content-Type': 'application/json' } }) : real(...args);
+  });
+  await page.locator('button.sess').click();
+  const dialog = page.getByRole('dialog');
+  // the last exchange stays as short as before: five lines
+  const short = dialog.locator('.conv-text.clamp');
+  expect(await short.evaluate((el) => el.clientHeight)).toBeLessThan(90);
+  await dialog.getByRole('button', { name: /Show the conversation \(1\)/ }).click();
+  const text = dialog.locator('.conv-list .conv-text');
+  await expect(text.locator('h4')).toHaveText('Title');
+  await expect(text.locator('strong')).toHaveText('bold');
+  await expect(text.locator('em')).toHaveText('soft');
+  await expect(text.locator('p code')).toHaveText('a*b*c');
+  await expect(text).toContainText('2*3*4');
+  await expect(text.locator('ul li')).toHaveText(['one', 'two']);
+  await expect(text.locator('ol')).toHaveAttribute('start', '3');
+  // a shorter fence inside a longer one is code, and a block that is never closed runs to the end
+  await expect(text.locator('pre')).toHaveText(['```\nlet a = "<b>";', 'never closed']);
+  await expect(text.locator('th')).toHaveText(['Name', 'Value']);
+  await expect(text.locator('td')).toHaveText(['a|b', 'either', '-', '-']);
+  await expect(text).toContainText('| not a table');
+  await expect(text.locator('a, img, .raw')).toHaveCount(0);
+  await expect(text).toContainText('<b class="raw">html</b>');
+  expect(await page.evaluate(() => window.__ran)).toBeUndefined();
+});

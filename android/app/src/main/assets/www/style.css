@@ -4858,7 +4858,7 @@ body.controls-top #minBtn { bottom: auto; top: max(28px, calc(env(safe-area-inse
 
 /* Markdown in the session conversation */
 .conv-text.md { white-space: normal; }
-.conv-text.md.clamp { display: block; max-height: 9em; -webkit-line-clamp: unset; }
+.conv-text.md.clamp { display: block; max-height: 7em; -webkit-line-clamp: unset; }
 .md p, .md blockquote { margin: 0 0 6px; white-space: pre-wrap; }
 .md > :last-child { margin-bottom: 0; }
 .md h4 { margin: 8px 0 4px; font-size: 13px; }

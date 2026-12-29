@@ -22,8 +22,11 @@ function inline(text) {
 }
 
 const LIST = /^\s*([-*+]|\d+[.)])\s+(.*)$/;
-const BLOCK = /^\s*(```|#{1,6}\s|>|\||[-*+]\s|\d+[.)]\s)/;
-const cells = (row) => row.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
+const FENCE = /^\s*(`{3,})[^`]*$/;
+const BLOCK = /^\s*(`{3,}[^`]*$|#{1,6}\s|>|\||[-*+]\s|\d+[.)]\s)/;
+const RULE = /^\s*\|[\s|:-]*-[\s|:-]*$/; // the row between a table's head and its body
+// "\|" is a pipe inside a cell, not the end of it
+const cells = (row) => row.trim().replace(/\\\|/g, '\0').replace(/^\||\|$/g, '').split('|').map((c) => c.trim().replace(/\0/g, '|'));
 
 export function markdown(src) {
   const lines = String(src ?? '').replace(/\r/g, '').split('\n');
@@ -35,9 +38,11 @@ export function markdown(src) {
     const line = lines[i];
     let m;
     if (!line.trim()) { i++; continue; }
-    if (/^\s*```/.test(line)) {
+    if ((m = line.match(FENCE))) {
       i++;
-      const code = take((l) => !/^\s*```/.test(l));
+      // only a run at least as long as the opening one, with nothing after it, closes the block
+      const long = m[1].length, closes = (l) => { const c = l.match(/^\s*(`{3,})\s*$/); return !!c && c[1].length >= long; };
+      const code = take((l) => !closes(l));
       i++;
       out.push(el('pre', el('code', code.join('\n'))));
     } else if ((m = line.match(/^\s*#{1,6}\s+(.*)$/))) {
@@ -46,8 +51,9 @@ export function markdown(src) {
     } else if (/^\s*>/.test(line)) {
       const quote = take((l) => /^\s*>/.test(l)).map((l) => l.replace(/^\s*>\s?/, ''));
       out.push(el('blockquote', ...inline(quote.join('\n'))));
-    } else if (/^\s*\|/.test(line)) {
-      const rows = take((l) => /^\s*\|/.test(l)).filter((l) => !/^[\s|:-]+$/.test(l));
+    } else if (/^\s*\|/.test(line) && RULE.test(lines[i + 1] || '')) {
+      const rows = take((l) => /^\s*\|/.test(l));
+      rows.splice(1, 1);
       out.push(el('table', ...rows.map((r, n) => el('tr', ...cells(r).map((c) => el(n ? 'td' : 'th', ...inline(c)))))));
     } else if ((m = line.match(LIST))) {
       const ordered = /\d/.test(m[1]);
