@@ -43,9 +43,12 @@ test('pages lie below each other, and keys, dots and arrows turn them', async ({
 for (const [pageDirection, key] of [['vertical', 'ArrowDown'], ['sideways', 'ArrowRight']]) test(`an arrow key on the song's position bar seeks and leaves the page: ${pageDirection}`, async ({ page }) => {
   await open(page, { pageDirection }, ['a', 'b'].map((id) => ({ id, title: id, widgets: [{ id: 'm' + id, type: 'media', x: 0, y: 0, w: 12, h: 6 }] })));
   const bar = page.locator('.page[data-id="a"] .bar').first();
-  await expect(bar).toHaveAttribute('tabindex', '0');
+  await expect(bar).toHaveAttribute('aria-disabled', 'false'); // the song is there and can seek
+  const at = async () => Number(await bar.getAttribute('aria-valuenow')), before = await at();
   await bar.focus();
   await page.keyboard.press(key);
+  if (key === 'ArrowDown') await expect.poll(at).toBeLessThan(before);
+  else await expect.poll(at).toBeGreaterThan(before + 3); // further than the song itself plays on meanwhile
   await page.waitForTimeout(500);
   expect(await active(page)).toBe(0);
   expect(await top(page, 'a')).toEqual([0, 0]);
