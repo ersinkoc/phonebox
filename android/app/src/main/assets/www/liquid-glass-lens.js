@@ -141,6 +141,7 @@ export async function drawCard(g, b, card, turn) {
   g.globalAlpha = fill;
   g.imageSmoothingQuality = 'high';
   g.drawImage(b.small, -ox, -oy, b.w, b.h);
+  g.globalAlpha = 1; g.globalCompositeOperation = 'source-atop'; // the tint colours the picture and leaves its fill as it is
   g.fillStyle = `rgba(${TINT.join()}, ${tint})`; g.fillRect(x, y, w, h);
   g.restore();
 
