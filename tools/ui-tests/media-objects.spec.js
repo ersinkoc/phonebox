@@ -66,8 +66,13 @@ for (const look of ['vinyl', 'ring', 'cassette']) test(`${look}: a card too smal
   await expect(card).not.toHaveClass(/media-look-/);
   expect(await layout(card)).toBe(classic);
   await expect(card.locator('.m-tape')).toBeHidden();
-  await page.evaluate(async () => { const { cfg, buildLayout } = await import('/panel/main.js'); Object.assign(cfg.pages[0].widgets[0], { w: 6, h: 3 }); buildLayout(); });
-  await expect(page.locator('[data-wid="w0"]')).toHaveClass(new RegExp('media-look-' + look));
+  // the same card grows and shrinks, as when the phone is turned
+  const same = await card.elementHandle(), wears = () => same.evaluate((el, name) => el.isConnected && el.classList.contains(name), 'media-look-' + look);
+  await same.evaluate((el) => { el.style.width = '440px'; el.style.height = '200px'; });
+  await expect.poll(wears).toBe(true);
+  await same.evaluate((el) => { el.style.width = el.style.height = ''; });
+  await expect.poll(wears).toBe(false);
+  expect(await layout(card)).toBe(classic);
 });
 
 for (const look of ['ring', 'cassette']) test(`${look}: neither empty nor full when the player tells no position`, async ({ page }) => {
@@ -84,4 +89,23 @@ for (const look of ['ring', 'cassette']) test(`${look}: neither empty nor full w
   }
   await live({ durMs: 200000, posMs: 50000 });
   await expect(card).not.toHaveClass(/no-position/);
+});
+
+for (const theme of ['default', 'white', 'instrument', 'terminal', 'neumorphism', 'depth', 'liquid-glass', 'tiles']) test(`the objects keep their shape in the theme: ${theme}`, async ({ page }) => {
+  const read = (card, pseudo) => card.locator('.art-wrap').evaluate((el, pseudo) => {
+    const s = getComputedStyle(el, pseudo), box = el.getBoundingClientRect();
+    return { radius: s.borderRadius, border: s.borderTopWidth, blend: s.mixBlendMode, image: s.backgroundImage, top: parseFloat(s.top) / box.height };
+  }, pseudo);
+  const vinyl = await open(page, 'vinyl', 6, 3, { display: { theme } });
+  expect(await read(vinyl)).toMatchObject({ radius: '50%', border: '0px' });
+  const grooves = await read(vinyl, '::after');
+  expect(grooves).toMatchObject({ blend: 'normal', top: 0 });
+  expect(grooves.image).toContain('repeating-radial-gradient');
+  const ring = await open(page, 'ring', 6, 3, { display: { theme } });
+  expect(await read(ring)).toMatchObject({ radius: '50%', border: '0px' });
+  const cassette = await open(page, 'cassette', 6, 3, { display: { theme } });
+  expect(await read(cassette)).toMatchObject({ radius: '8px', border: '0px' });
+  const foot = await read(cassette, '::after');
+  expect(foot.blend).toBe('normal');
+  expect(foot.top).toBeGreaterThan(0.7);
 });
