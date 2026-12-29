@@ -59,6 +59,7 @@ html[data-theme="tiles"] .sess .st { box-shadow: none; }
 html[data-theme="tiles"] .dc-btn,
 html[data-theme="tiles"] .pb,
 html[data-theme="tiles"] .lt-profile { border-color: transparent; background: var(--card-hi); }
+html[data-theme="tiles"] .pb.main { background: var(--tl-accent); color: var(--tl-on-accent); }
 html[data-theme="tiles"] .dc-btn,
 html[data-theme="tiles"] .lt-profile { border-radius: var(--tl-in); }
 html[data-theme="tiles"] .deck-button,
@@ -72,7 +73,7 @@ html[data-theme="tiles"] .w:not([data-widget-controls]) .deck-hold.held:not(_):n
 html[data-theme="tiles"] .deck-value { font-size: 15px; font-weight: 600; }
 html[data-theme="tiles"] .dc-member { background: var(--card-hi); }
 html[data-theme="tiles"] .lt-row.on .lt-switch { background: var(--tl-level); }
-html[data-theme="tiles"] .cl-i.done .cl-box { background: var(--accent); border-color: var(--accent); }
+html[data-theme="tiles"] .cl-i.done .cl-box { background: var(--tl-accent); border-color: var(--tl-accent); color: var(--tl-on-accent); }
 
 /* ---------- calendar and page dots ---------- */
 html[data-theme="tiles"] .cal-d.today { border-radius: var(--tl-in); background: var(--tl-accent); color: var(--tl-on-accent); }
