@@ -267,8 +267,9 @@ function clear(page) {
 /** The page on screen first, then the ones beside it; the rest give their canvases back. */
 function near() {
   const pages = [...pager.children].filter((p) => p.classList.contains('page'));
-  const w = pager.clientWidth || 1, x = pager.scrollLeft;
-  const far = (p) => (p.classList.contains('sub-page') ? (p.classList.contains('sub-on') ? 0 : 9) : Math.abs(p.offsetLeft - x) / w);
+  const down = document.body.classList.contains('pages-vertical');
+  const w = (down ? pager.clientHeight : pager.clientWidth) || 1, x = down ? pager.scrollTop : pager.scrollLeft;
+  const far = (p) => (p.classList.contains('sub-page') ? (p.classList.contains('sub-on') ? 0 : 9) : Math.abs((down ? p.offsetTop : p.offsetLeft) - x) / w);
   const keep = pages.filter((p) => far(p) < 1.5 && !p.classList.contains('later') && !p.querySelector(':scope > .page-bg'));
   for (const p of [...drawn.keys()]) if (!keep.includes(p)) clear(p);
   return keep.sort((a, b) => far(a) - far(b));

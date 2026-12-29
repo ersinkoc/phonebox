@@ -4410,6 +4410,25 @@ export function frameSwipe(dir) {
 }
 /** The width of one page: the pager's, which a docked side page bar makes narrower than the window. */
 const pageWidth = () => pager.clientWidth || window.innerWidth;
+// Pages one below the other (display.pageDirection): the pager scrolls up and down, and everything that asks where it is
+// goes through these.
+let pagesVertical = false;
+/** The size of one page along the way the pages turn. */
+const pageSize = () => (pagesVertical ? pager.clientHeight || window.innerHeight : pageWidth());
+/** How far the pager is scrolled, in pages. */
+const pagerAt = () => (pagesVertical ? pager.scrollTop : pager.scrollLeft) / pageSize();
+function pagerJump(slot) {
+  if (pagesVertical) pager.scrollTop = slot * pageSize();
+  else pager.scrollLeft = slot * pageSize();
+}
+function applyPageDirection() {
+  const vertical = cfg.display?.pageDirection === 'vertical';
+  if (vertical === pagesVertical) return;
+  pagesVertical = vertical;
+  document.body.classList.toggle('pages-vertical', vertical);
+  pager.scrollLeft = pager.scrollTop = 0;
+  if (curPage >= 0 && subOpen < 0) pagerJump(slotOf(curPage)); // the page on screen stays on screen
+}
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 if (reducedMotion.addEventListener) reducedMotion.addEventListener('change', () => { if (reducedMotion.matches) stopGlides(); });
 export const scrollBehavior = () => eInk || reducedMotion.matches ? 'auto' : 'smooth';
@@ -4464,7 +4483,7 @@ function ringCenter(c = curPage) {
   ringShift = shift;
   [...pager.children].forEach((sec, i) => { sec.style.order = shift ? String(slotOf(i)) : ''; });
   pager.style.scrollSnapType = 'none'; // as in goPage(): a snap must not animate the jump
-  pager.scrollLeft = slotOf(c) * pageWidth();
+  pagerJump(slotOf(c));
   clearTimeout(snapTimer);
   snapTimer = setTimeout(() => (pager.style.scrollSnapType = ''), 120);
 }
@@ -4477,7 +4496,7 @@ export function ringSettle() {
   if (!ringOn() && !ringShift) return;
   ringTimer = setTimeout(() => {
     if (ringFingers > 0 || wrapping || subOpen >= 0) return;
-    const at = pager.scrollLeft / pageWidth();
+    const at = pagerAt();
     if (Math.abs(at - Math.round(at)) < 0.02) ringCenter(pageAt(Math.round(at)));
   }, 150);
 }
@@ -4522,7 +4541,7 @@ export function goPage(i, instant = false, raw = false, auto = false) {
     pager.classList.toggle('sub-open', sub);
     document.body.classList.toggle('on-sub-page', sub);
     [...pager.children].forEach((sec, n) => sec.classList.toggle('sub-on', n === subOpen));
-    pager.scrollLeft = sub ? 0 : slotOf(i) * pageWidth();
+    pagerJump(sub ? 0 : slotOf(i));
     onScroll();   // turns the page, and ringSettle() inside it re-centres the ring if the page sits in an end slot
     applyPageBar();
     clearTimeout(snapTimer);
@@ -4557,7 +4576,7 @@ export function goPage(i, instant = false, raw = false, auto = false) {
     whenDone(out, swap);
     return;
   }
-  if (!instant && scrollBehavior() === 'smooth') { cancelPageJump(); pager.scrollTo({ left: slotOf(i) * pageWidth(), behavior: 'smooth' }); return; }
+  if (!instant && scrollBehavior() === 'smooth') { cancelPageJump(); pager.scrollTo({ [pagesVertical ? 'top' : 'left']: slotOf(i) * pageSize(), behavior: 'smooth' }); return; }
   cancelPageJump();
   jump();
 }
@@ -4921,7 +4940,7 @@ function closeDiscordMore() {
 
 export function onScroll() {
   ringSettle();
-  const p = subOpen >= 0 ? subOpen : Math.min(mainCount - 1, pageAt(Math.round(pager.scrollLeft / pageWidth())));
+  const p = subOpen >= 0 ? subOpen : Math.min(mainCount - 1, pageAt(Math.round(pagerAt())));
   if (p === curPage) return;
   const prev = curPage;
   // Pages stay mounted beside one another. Close fullscreen and release its video only when another page lands.
@@ -5326,20 +5345,30 @@ let swipeTracking = false;
 let swipeLastX = 0, swipeLastY = 0;
 
 /**
- * Whether a sideways swipe that starts on el turns the page, as the browser decides it from touch-action: the wrap at
+ * Whether a swipe that starts on el turns the page, as the browser decides it from touch-action: the wrap at
  * either end follows the same rule as an ordinary page turn. A button or a card turns the page; the page dots, a
- * slider or anything else that keeps sideways moves for itself does not (#487).
+ * slider or anything else that keeps sideways moves (up and down, with the pages below each other) for itself does not (#487).
  */
 function swipeTurnsPage(el) {
+  const pans = pagesVertical ? /pan-(y|up|down)/ : /pan-(x|left|right)/;
   for (let n = el; n && n !== pager; n = n.parentElement) {
     const ta = getComputedStyle(n).touchAction;
-    if (ta !== 'auto' && ta !== 'manipulation' && !/pan-(x|left|right)/.test(ta)) return false;
+    if (ta !== 'auto' && ta !== 'manipulation' && !pans.test(ta)) return false;
   }
   return true;
 }
 
+/** The list or text under el that scrolls up and down, up to its page. */
+function listUnder(el) {
+  for (let n = el; n && n !== pager; n = n.parentElement) {
+    if (n.scrollHeight > n.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(n).overflowY)) return n;
+  }
+  return null;
+}
+
 /** Whether a sideways move that starts on el belongs to el (a slider, the volume bar, a list, the station carousel), not to the pager. */
 function swipeOwnedByTarget(el) {
+  if (pagesVertical) return !!el.closest?.('input, textarea, select, [contenteditable]') || !!listUnder(el) || !swipeTurnsPage(el);
   return !!el.closest?.('input, textarea, select, [contenteditable], .s-list, .vb, .radio-carousel-track, .ac-dial, .gh-grid.scrolls') || !swipeTurnsPage(el);
 }
 
@@ -5353,10 +5382,10 @@ export function pageSwipe() {
   const mode = cfg.display?.pageSwipe;
   return mode === 'off' || mode === 'short' || mode === 'long' ? mode : 'normal';
 }
-/** The sideways travel (CSS px) the pan is held back for: none for "normal", about 3 mm or a sixth of the page. */
+/** The travel (CSS px) the pan is held back for: none for "normal", about 3 mm or a sixth of the page. */
 function swipeHoldPx() {
   const mode = pageSwipe();
-  return mode === 'short' ? Math.max(24, pageWidth() / 24) : mode === 'long' ? Math.max(64, pageWidth() / 6) : 0;
+  return mode === 'short' ? Math.max(24, pageSize() / 24) : mode === 'long' ? Math.max(64, pageSize() / 6) : 0;
 }
 /** The travel a quick swipe needs to wrap at either end: today's 40 px, or further when the pan is held back further. */
 function swipeMinPx() { return Math.max(40, swipeHoldPx()); }
@@ -5365,6 +5394,8 @@ function applyPageSwipe() { document.body.classList.toggle('no-page-swipe', !swi
 
 // The pan held back for "short" and "long": a finger that has not yet slid far enough sideways can't start the
 // native scroll, so a tap that slips stays on its page. Mostly up-and-down moves are let go at once, so lists scroll.
+/** [along, across] the way the pages turn. */
+const turnAxes = (dx, dy) => (pagesVertical ? [dy, dx] : [dx, dy]);
 let swipeHold = null; // { x, y, at, target, free, moved }
 pager.addEventListener('touchstart', (e) => {
   // only where a sideways slide would turn the page: sliders, dials and text fields keep their own moves
@@ -5374,8 +5405,7 @@ pager.addEventListener('touchstart', (e) => {
 pager.addEventListener('touchmove', (e) => {
   if (!swipeHold || swipeHold.free) return;
   if (e.touches.length !== 1 || !e.cancelable) { swipeHold.free = true; return; }
-  const dx = Math.abs(e.touches[0].clientX - swipeHold.x);
-  const dy = Math.abs(e.touches[0].clientY - swipeHold.y);
+  const [dx, dy] = turnAxes(Math.abs(e.touches[0].clientX - swipeHold.x), Math.abs(e.touches[0].clientY - swipeHold.y));
   if ((dy > 10 && dy > dx) || dx >= swipeHoldPx()) { swipeHold.free = true; return; }
   e.preventDefault();
   swipeHold.moved = true;
@@ -5401,7 +5431,7 @@ pager.addEventListener('touchend', (e) => {
   // the last touchmove can come well before the lift: a finger released far from where it came down is no tap
   const end = e.changedTouches?.[0];
   if (end) {
-    const dx = Math.abs(end.clientX - h.x), dy = Math.abs(end.clientY - h.y);
+    const [dx, dy] = turnAxes(Math.abs(end.clientX - h.x), Math.abs(end.clientY - h.y));
     if (dx >= swipeHoldPx() || (dy > 10 && dy > dx)) return;
   }
   const mine = slipTap = { target: h.target, seq: touchSeq };
@@ -5449,12 +5479,11 @@ pager.addEventListener('touchmove', (e) => {
   swipeLastX = e.touches[0].clientX; swipeLastY = e.touches[0].clientY;
 }, { passive: true });
 
-/** Wraps to the other end when a quick sideways swipe that began on the first or last page ended at (x, y). */
+/** Wraps to the other end when a quick swipe along the pages that began on the first or last page ended at (x, y). */
 function finishSwipe(x, y) {
   swipeTracking = false;
   if (mainCount < 2 || heldDrag()) return;
-  const dx = x - swipeStartX;
-  const dy = y - swipeStartY;
+  const [dx, dy] = turnAxes(x - swipeStartX, y - swipeStartY);
   const dt = Date.now() - swipeStartTime;
 
   if (swipeCanTurn() && dt < 700 && Math.abs(dx) >= swipeMinPx() && Math.abs(dx) > Math.abs(dy) * 1.3) {
@@ -5478,7 +5507,7 @@ function wrapTo(i, dir) {
   if (cfg.display?.vibratePageWrap === false) tapClick(); else haptic();
   if (scrollBehavior() === 'auto' || typeof pager.animate !== 'function') { goPage(i, true); return; }
   wrapping = true;
-  const at = (s) => `translateX(${s * 8}%)`;
+  const at = (s) => `translate${pagesVertical ? 'Y' : 'X'}(${s * 8}%)`;
   // forwards, so the old page stays out of view until the new one starts to come in
   const out = pager.animate([{ transform: 'none', opacity: 1 }, { transform: at(-dir), opacity: 0 }],
     { duration: 120, easing: 'ease-in', fill: 'forwards' });
@@ -5510,10 +5539,11 @@ pager.addEventListener('touchend', (e) => {
 
 // Some WebViews (a Galaxy M52 on Android 13, #651) hand a swipe at the first or last page to their own overscroll and
 // end it with a touchcancel instead of a touchend: the swipe is judged by where the finger was last seen.
-// A touch that began at the screen's very edge is left alone: Android's back gesture ends with a touchcancel too.
+// A touch that began at the screen's very edge is left alone: Android's own gestures end with a touchcancel too.
 pager.addEventListener('touchcancel', (e) => {
   if (!swipeTracking) return;
-  if (swipeStartX < 24 || swipeStartX > window.innerWidth - 24) { swipeTracking = false; return; }
+  const from = pagesVertical ? swipeStartY : swipeStartX, end = pagesVertical ? window.innerHeight : window.innerWidth;
+  if (from < 24 || from > end - 24) { swipeTracking = false; return; }
   // the cancelled touch's own last position when the event has it, else the last move seen
   const t = e.changedTouches?.length === 1 ? e.changedTouches[0] : null;
   if (t && Number.isFinite(t.clientX) && Number.isFinite(t.clientY)) finishSwipe(t.clientX, t.clientY);
@@ -5613,12 +5643,20 @@ document.addEventListener('keydown', (e) => {
   if (e.target?.closest?.('input, textarea, select, [contenteditable=""], [contenteditable="true"]') || document.querySelector('.note-edit')) return;
   if (e.key === 'ArrowRight') turnPage('next');
   else if (e.key === 'ArrowLeft') turnPage('prev');
+  else if (pagesVertical && (e.key === 'ArrowDown' || e.key === 'ArrowUp') && !listUnder(e.target)) { e.preventDefault(); turnPage(e.key === 'ArrowDown' ? 'next' : 'prev'); }
   else if (e.key === 'o') ($('overview').hidden ? openOverview() : closeOverview());
 });
 // Mouse wheel over the panel turns one page, like the arrow keys (#966): one page per gesture, with ~300 ms of
 // quiet before the next step. Never over a widget that scrolls or uses the wheel itself (even at the end of its
 // scroll), never while editing or while an overlay (overview, a sheet, a prompt, details, an enlarged camera,
 // the night screen) is up.
+// With the pages below each other the browser would scroll the pager by itself as well, also from the end of a list.
+pager.addEventListener('wheel', (e) => {
+  if (!pagesVertical || e.ctrlKey) return;
+  const list = listUnder(e.target);
+  const room = list && (e.deltaY > 0 ? list.scrollTop + list.clientHeight < list.scrollHeight - 1 : list.scrollTop > 0);
+  if (!room && Math.abs(e.deltaY) >= Math.abs(e.deltaX)) e.preventDefault();
+}, { passive: false });
 let wheelQuietUntil = 0, wheelTurned = false;
 const wheelOverScrollable = (el) => {
   if (el.closest?.('.radio-carousel-track')) return true;   // the one widget with its own wheel handler today
@@ -6415,6 +6453,7 @@ export function applyDisplay() {
   fitApproval();
   applyToastLook(d);
   applyPageSwipe();
+  applyPageDirection();
   if (langChanged) {
     // Clear layoutKey so widgets that render their text once rebuild with the new translation overrides (#2578).
     if (textChanged) layoutKey = '';

@@ -146,6 +146,11 @@ button { font: inherit; color: inherit; background: none; border: 0; }
 #pager { transition: opacity .32s ease, filter .32s ease; }
 /* Page turns by swiping off (#1875): the pager keeps only up-and-down pans, so a sideways slide never scrolls it */
 body.no-page-swipe #pager { touch-action: pan-y; }
+/* Pages one below the other (Settings › Display › Direction of the pages) */
+body.pages-vertical #pager { flex-direction: column; overflow-x: hidden; overflow-y: auto; scroll-snap-type: y mandatory; overscroll-behavior-y: none; }
+body.pages-vertical #pager > .page { flex: 0 0 auto; width: 100%; }
+/* with swipes off, hidden: a list at its end would hand its scroll on to the pager */
+body.pages-vertical.no-page-swipe #pager { touch-action: pan-x; overflow-y: hidden; }
 #pager.fade { opacity: 0; filter: blur(8px); }
 .page {
   flex: 0 0 100vw;
@@ -178,6 +183,7 @@ body.page-edges-cutout .page { --pad-l: 14px; --pad-r: 14px; }
   visibility: hidden; opacity: 0; pointer-events: none; /* opacity: a camera picture sets its own visibility */
 }
 #pager.sub-open { overflow-x: hidden; }
+body.pages-vertical #pager.sub-open { overflow-y: hidden; }
 [dir="rtl"] #pager { direction: ltr; }
 [dir="rtl"] #pager > .page { direction: rtl; }
 [dir="rtl"] .grid, [dir="rtl"] .ov-map { direction: ltr; }
