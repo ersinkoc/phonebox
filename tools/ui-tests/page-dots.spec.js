@@ -98,3 +98,11 @@ test('a slide that wanders far off the bar is called off', async ({ page }) => {
   await expect(page.locator('#overview')).toBeHidden();
   expect(await activeDot(page)).toBe(0);
 });
+
+test('the dot of the page on screen has no glow: that is the look of the connection light', async ({ page }) => {
+  await show(page);
+  await page.locator('#dots .dot').nth(1).click();
+  await expect.poll(() => activeDot(page)).toBe(1);
+  await expect(page.locator('#dots .dot').nth(1)).toHaveClass(/\bon\b/);
+  await expect(page.locator('#dots .dot').nth(1)).toHaveCSS('box-shadow', 'none');
+});
