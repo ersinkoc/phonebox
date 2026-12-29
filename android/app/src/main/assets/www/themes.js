@@ -17,7 +17,7 @@ window.PhoneBoxThemes = [
   { "id": "terminal", "label": "s.display.theme.terminal", "css": ["theme-terminal.css"], "accent": "51, 255, 102" },
   { "id": "neumorphism", "label": "s.display.theme.neumorphism", "css": ["theme-neumorphism.css"] },
   { "id": "depth", "label": "s.display.theme.depth", "css": ["theme-depth.css"] },
-  { "id": "liquid-glass", "label": "s.display.theme.liquidGlass", "css": ["theme-liquid-glass.css", "theme-liquid-glass-scene.css"], "accent": "56, 152, 255" },
+  { "id": "liquid-glass", "label": "s.display.theme.liquidGlass", "css": ["theme-liquid-glass.css", "theme-liquid-glass-scene.css", "theme-liquid-glass-lens.css"], "accent": "56, 152, 255" },
   { "id": "umber", "label": "s.display.theme.umber", "accent": "214, 160, 110" },
   { "id": "slate", "label": "s.display.theme.slate", "accent": "122, 162, 196" },
   { "id": "paper", "label": "s.display.theme.paper", "base": "white", "accent": "15, 118, 110" }
