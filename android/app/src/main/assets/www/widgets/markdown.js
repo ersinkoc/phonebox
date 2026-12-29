@@ -3,7 +3,7 @@ const el = (tag, ...kids) => { const e = document.createElement(tag); e.append(.
 
 function inline(text) {
   const out = [];
-  const re = /`([^`\n]+)`|\*\*(.+?)\*\*|\*([^*\s](?:[^*\n]*[^*\s])?)\*|\[([^\]\n]+)\]\(([^)\s]+)\)/g;
+  const re = /`([^`\n]+)`|\*\*(.+?)\*\*|\*([^*\s](?:[^*\n]*[^*\s])?)\*|\[([^[\]\n]+)\]\([^()\s]+\)/g;
   let at = 0;
   for (const m of text.matchAll(re)) {
     if (m[3] != null) {
@@ -24,9 +24,9 @@ function inline(text) {
 const LIST = /^\s*([-*+]|\d+[.)])\s+(.*)$/;
 const FENCE = /^\s*(`{3,})[^`]*$/;
 const BLOCK = /^\s*(`{3,}[^`]*$|#{1,6}\s|>|\||[-*+]\s|\d+[.)]\s)/;
-const RULE = /^\s*\|[\s|:-]*-[\s|:-]*$/; // the row between a table's head and its body
-// "\|" is a pipe inside a cell, not the end of it
-const cells = (row) => row.trim().replace(/\\\|/g, '\0').replace(/^\||\|$/g, '').split('|').map((c) => c.trim().replace(/\0/g, '|'));
+const isRule = (l) => /^\s*\|[\s|:-]*$/.test(l) && l.includes('-'); // the row between a table's head and its body
+// "\|" is a pipe inside a cell, not the end of it; after "\\" the pipe ends the cell
+const cells = (row) => row.trim().replace(/\\[\\|]/g, (m) => m === '\\|' ? '\0' : m).replace(/^\||\|$/g, '').split('|').map((c) => c.trim().replace(/\0/g, '|'));
 
 export function markdown(src) {
   const lines = String(src ?? '').replace(/\r/g, '').split('\n');
@@ -51,7 +51,7 @@ export function markdown(src) {
     } else if (/^\s*>/.test(line)) {
       const quote = take((l) => /^\s*>/.test(l)).map((l) => l.replace(/^\s*>\s?/, ''));
       out.push(el('blockquote', ...inline(quote.join('\n'))));
-    } else if (/^\s*\|/.test(line) && RULE.test(lines[i + 1] || '')) {
+    } else if (/^\s*\|/.test(line) && isRule(lines[i + 1] || '')) {
       const rows = take((l) => /^\s*\|/.test(l));
       rows.splice(1, 1);
       out.push(el('table', ...rows.map((r, n) => el('tr', ...cells(r).map((c) => el(n ? 'td' : 'th', ...inline(c)))))));

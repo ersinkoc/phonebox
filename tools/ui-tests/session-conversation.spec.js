@@ -174,7 +174,7 @@ test('the conversation shows Markdown as text elements and never as HTML', async
     const real = window.fetch;
     const text = ['# Title', 'Some **bold**, *soft* and `a*b*c` text, 2*3*4.', '', '- one', '- two', '', '3. third', '',
       '````js', '```', 'let a = "<b>";', '````', 'After [the docs](https://example.com).', '',
-      '| Name | Value |', '| --- | :-: |', '| a\\|b | either |', '| - | - |', '', '| not a table', '',
+      '| Name | Value |', '| --- | :-: |', '| a\\|b | either |', '| - | - |', '| C:\\\\| next |', '', '| not a table', '',
       '<img src=x onerror="window.__ran = 1"><b class="raw">html</b>', '', '```', 'never closed'].join('\n');
     const body = JSON.stringify({ enabled: true, messages: [{ role: 'assistant', text, at: 1 }], steps: [] });
     window.fetch = async (...args) => String(args[0]).includes('/work/conversation')
@@ -197,9 +197,20 @@ test('the conversation shows Markdown as text elements and never as HTML', async
   // a shorter fence inside a longer one is code, and a block that is never closed runs to the end
   await expect(text.locator('pre')).toHaveText(['```\nlet a = "<b>";', 'never closed']);
   await expect(text.locator('th')).toHaveText(['Name', 'Value']);
-  await expect(text.locator('td')).toHaveText(['a|b', 'either', '-', '-']);
+  await expect(text.locator('td')).toHaveText(['a|b', 'either', '-', '-', 'C:\\\\', 'next']);
   await expect(text).toContainText('| not a table');
   await expect(text.locator('a, img, .raw')).toHaveCount(0);
   await expect(text).toContainText('<b class="raw">html</b>');
   expect(await page.evaluate(() => window.__ran)).toBeUndefined();
+});
+
+test('long broken Markdown is drawn without delay', async ({ page }) => {
+  await page.goto('/panel/');
+  const ms = await page.evaluate(async () => {
+    const { markdown } = await import('/panel/widgets/markdown.js');
+    const n = 40_000; // ten times the longest message
+    const worst = ['['.repeat(n), '[a]('.repeat(n / 4), '| h |\n|' + '-'.repeat(n) + 'x', '**a '.repeat(n / 4), '*a '.repeat(n / 3), '`'.repeat(n), '| ' + '\\'.repeat(n) + '|\n| - |'];
+    return worst.map((text) => { const t = performance.now(); markdown(text); return Math.round(performance.now() - t); });
+  });
+  for (const t of ms) expect(t, ms.join(', ')).toBeLessThan(1500);
 });
