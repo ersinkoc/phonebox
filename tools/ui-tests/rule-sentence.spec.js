@@ -86,6 +86,13 @@ test('user text that looks like a placeholder is shown as text, never substitute
   await expect(sentence(card)).toHaveText('When an app is running (matching {then}), show the notification “{when} later”.');
 });
 
+test('user text keeps its own dots; only a generated clause boundary is tidied (#1680 follow-up)', async ({ page }) => {
+  const card = (await openRules(page, 'en', [
+    { id: 'x', name: 'X', enabled: true, when: 'idle', value: 5, then: 'notify', text: 'Wait.. for it', whileActive: false },
+  ])).first();
+  await expect(sentence(card)).toHaveText('When you have been away from the computer for 5 min, show the notification “Wait.. for it”.');
+});
+
 test('the phone battery conditions are offered, default to 20 and 80, and save', async ({ page }) => {
   const card = (await openRules(page, 'en', [
     { id: 'p', name: 'Phone', enabled: true, when: 'session-waiting', then: 'notify', whileActive: false },
