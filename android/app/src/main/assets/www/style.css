@@ -4828,3 +4828,17 @@ body.card-edit .grid > .w { overflow: visible; }
 #minBtn:active { opacity: .95; transform: scale(.92); }
 #minBtn .ico { width: 14px; height: 14px; }
 body.controls-top #minBtn { bottom: auto; top: max(28px, calc(env(safe-area-inset-top, 0px) + 26px)); }
+
+/* Markdown in the session conversation */
+.conv-text.md { white-space: normal; }
+.conv-text.md.clamp { display: block; max-height: 9em; -webkit-line-clamp: unset; }
+.md p, .md blockquote { margin: 0 0 6px; white-space: pre-wrap; }
+.md > :last-child { margin-bottom: 0; }
+.md h4 { margin: 8px 0 4px; font-size: 13px; }
+.md ul, .md ol { margin: 0 0 6px; padding-inline-start: 18px; }
+.md code { font-family: ui-monospace, "Roboto Mono", monospace; font-size: 11px; background: #ffffff14; border-radius: 4px; padding: 0 3px; }
+.md pre { margin: 0 0 6px; padding: 8px; overflow-x: auto; background: #0006; border-radius: 8px; }
+.md pre code { background: none; padding: 0; }
+.md blockquote { padding-inline-start: 8px; border-inline-start: 2px solid var(--line); color: var(--muted); }
+.md table { display: block; overflow-x: auto; border-collapse: collapse; margin: 0 0 6px; }
+.md th, .md td { border: 1px solid var(--line); padding: 3px 6px; text-align: start; }
