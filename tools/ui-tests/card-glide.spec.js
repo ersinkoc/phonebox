@@ -188,7 +188,7 @@ for (const [name, from, to] of [['smaller', { x: 0, y: 0, w: 8, h: 5 }, { x: 5, 
   });
 }
 
-for (const how of ['reduced motion', 'e-ink', 'another page']) {
+for (const how of ['reduced motion', 'e-ink', 'another page', 'another page before it has begun', 'another screen size']) {
   test(`a glide under way stops for ${how}`, async ({ page }) => {
     await open(page);
     await page.evaluate(async () => {
@@ -203,15 +203,17 @@ for (const how of ['reduced motion', 'e-ink', 'another page']) {
       cfg.pages[0].widgets = cfg.pages[0].widgets.map((w) => (w.id === 'a' ? { ...w, y: 3 } : w));
       buildLayout();
       if (glides().length !== 1) return 'no glide';
-      if (how === 'another page') { goPage(1, true); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r)))); return glides().length; }
+      const frames = async (n) => { while (n--) await new Promise(requestAnimationFrame); };
+      if (how === 'another page before it has begun') { goPage(1, true); await frames(3); return glides().length; }
       glides()[0].effect.updateTiming({ delay: 60000 }); // it would go on for long
+      if (how === 'another page') { await frames(3); if (glides()[0]?.playState !== 'running') return 'not running'; goPage(1, true); return glides().length; }
       if (how === 'e-ink') { cfg.display.eInk = true; buildLayout(); return glides().length; }
-      return 'media';
+      return 'going';
     }, how);
-    if (how === 'reduced motion') {
-      expect(after).toBe('media');
+    if (how === 'reduced motion' || how === 'another screen size') {
+      expect(after).toBe('going');
       expect(await left()).toBe(1);
-      await page.emulateMedia({ reducedMotion: 'reduce' });
+      if (how === 'reduced motion') await page.emulateMedia({ reducedMotion: 'reduce' }); else await page.setViewportSize({ width: 790, height: 360 });
       await expect.poll(left).toBe(0);
     } else expect(after).toBe(0);
   });
