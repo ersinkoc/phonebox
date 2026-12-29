@@ -123,7 +123,8 @@ const round = (g, x, y, w, h, r) => {
 
 /** Draws one card's glass, shadow and rim. Exported for the test. */
 export async function drawCard(g, b, card, turn) {
-  const { x, y, w, h, r } = card, k = b.k, tint = tintFor(b, x, y, w, h);
+  // ox, oy: where the page starts on the screen, as the picture behind it is the screen's (a docked page bar moves the pages)
+  const { x, y, w, h, r, ox = 0, oy = 0 } = card, k = b.k, tint = tintFor(b, x + ox, y + oy, w, h);
   // the shadow it casts, the frosted middle and its tint
   g.setTransform(k, 0, 0, k, 0, 0);
   g.save();
@@ -133,7 +134,7 @@ export async function drawCard(g, b, card, turn) {
   g.save();
   round(g, x, y, w, h, r); g.clip();
   g.imageSmoothingQuality = 'high';
-  g.drawImage(b.small, 0, 0, b.w, b.h);
+  g.drawImage(b.small, -ox, -oy, b.w, b.h);
   g.fillStyle = `rgba(${TINT.join()}, ${tint})`; g.fillRect(x, y, w, h);
   g.restore();
 
@@ -165,7 +166,7 @@ export async function drawCard(g, b, card, turn) {
       if (cy < 0) ny = -ny;
       const t = Math.max(0, depth) / rim, curve = 1 - t;
       const push = bend * curve * curve * curve;
-      const px = x + hx + cx, py = y + hy + cy;
+      const px = x + ox + hx + cx, py = y + oy + hy + cy;
       const red = at(px - nx * push * (1 - DISPERSION), py - ny * push * (1 - DISPERSION), 0);
       const mid = at(px - nx * push, py - ny * push, 1);
       const blu = at(px - nx * push * (1 + DISPERSION), py - ny * push * (1 + DISPERSION), 2);
@@ -193,12 +194,12 @@ export async function drawCard(g, b, card, turn) {
 // ---------- the pages ----------
 
 function cardsOf(page) {
-  const o = page.getBoundingClientRect(), out = [];
+  const o = page.getBoundingClientRect(), out = [], ox = pager.offsetLeft, oy = pager.offsetTop;
   for (const el of page.querySelectorAll(CARDS)) {
     const b = el.getBoundingClientRect();
     if (b.width < 24 || b.height < 24) continue;
     const r = Math.min(parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0, b.width / 2, b.height / 2);
-    out.push({ el, x: b.left - o.left, y: b.top - o.top, w: b.width, h: b.height, r: Math.max(1, r) });
+    out.push({ el, x: b.left - o.left, y: b.top - o.top, w: b.width, h: b.height, r: Math.max(1, r), ox, oy });
   }
   return out;
 }
@@ -227,7 +228,7 @@ async function draw() {
   if (!b) { for (const p of [...drawn.keys()]) clear(p); return; }
   for (const page of near()) {
     const cards = cardsOf(page);
-    const key = b.key + cards.map((c) => [c.x, c.y, c.w, c.h, c.r].map((v) => Math.round(v * 2)).join()).join(';');
+    const key = b.key + cards.map((c) => [c.x, c.y, c.w, c.h, c.r, c.ox, c.oy].map((v) => Math.round(v * 2)).join()).join(';');
     if (drawn.get(page) === key) continue;
     const next = canvasOf(Math.round(b.w * b.k), Math.round(b.h * b.k)), g = next.getContext('2d');
     if (!g) return;
