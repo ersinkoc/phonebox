@@ -180,6 +180,7 @@ test('the glass follows another dim, and is there again when the wallpaper goes'
   await page.evaluate(() => { document.getElementById('wallpaper').remove(); document.body.classList.remove('has-wallpaper'); });
   await expect(page.locator('#lgScene')).toHaveCount(1);
   await lit(page);
+});
 
 /** Draws one card over a plain backdrop and reads its middle and the space below it. */
 const plainCard = (page, colour, more = {}) => page.evaluate(async ([colour, more]) => {
