@@ -28,12 +28,36 @@ for (const look of ['cover', 'row']) for (const dir of ['ltr', 'rtl']) for (cons
   });
 }
 
-test('cover: small text stays readable on a white cover, in a light theme too', async ({ page }) => {
-  await open(page, [player('cover', 6, 4)], { theme: 'white' });
+for (const look of ['cover', 'row']) for (const width of [330, 400, 520]) {
+  test(`${look}, ${width} px wide: a long name ends before the largest buttons`, async ({ page }) => {
+    await open(page, [player(look, 6, 2, { buttonSize: 'xlarge' })]);
+    await page.locator('[data-wid="w0"]').evaluate((el, width) => { el.style.width = width + 'px'; el.style.height = '162px'; }, width);
+    const apart = await page.locator('[data-wid="w0"]').evaluate((el) => {
+      el.querySelector('.m-title').textContent = el.querySelector('.m-artist').textContent = 'A very long name that does not end where the card does';
+      const box = (s) => el.querySelector(s).getBoundingClientRect(), first = [...el.querySelectorAll('[data-media]')].find((b) => b.offsetWidth);
+      return { gap: first.getBoundingClientRect().left - Math.max(box('.m-title').right, box('.m-artist').right), room: box('.m-title').width };
+    });
+    expect(apart.gap).toBeGreaterThanOrEqual(0);
+    expect(apart.room).toBeGreaterThan(60);
+  });
+}
+
+test('row: a narrow card gives up the cover before a button', async ({ page }) => {
+  await open(page, [player('row', 4, 2)]);
+  const card = page.locator('[data-wid="w0"]');
+  await card.evaluate((el) => { el.style.width = '310px'; });
+  await expect(card.locator('.art-wrap')).toBeHidden();
+  await expect(card.locator('[data-media=prev]')).toBeVisible();
+});
+
+for (const theme of ['default', 'amoled', 'midnight', 'warm', 'graphite', 'white', 'instrument', 'terminal', 'neumorphism', 'depth', 'liquid-glass', 'umber', 'slate', 'paper']) test(`cover: small text stays readable on a white cover: ${theme}`, async ({ page }) => {
+  await open(page, [player('cover', 6, 4)], { theme });
   const ratio = await page.locator('[data-wid="w0"]').evaluate((el) => {
     const lin = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
     const lum = (c) => { const [r, g, b] = c.match(/[\d.]+/g).map(Number); return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b); };
-    const shade = Math.min(...[...getComputedStyle(el.querySelector('.art-wrap'), '::after').backgroundImage.matchAll(/rgba\(0, 0, 0, ([\d.]+)\)/g)].map((m) => +m[1]));
+    const over = getComputedStyle(el.querySelector('.art-wrap'), '::after');
+    if (over.mixBlendMode !== 'normal') return 0;
+    const shade = Math.min(...[...over.backgroundImage.matchAll(/rgba\(0, 0, 0, ([\d.]+)\)/g)].map((m) => +m[1]));
     const ground = lin(255 * (1 - shade));
     return Math.min(...['.m-app', '.m-title', '.m-artist', '.m-dur'].map((s) => (lum(getComputedStyle(el.querySelector(s)).color) + 0.05) / (ground + 0.05)));
   });
