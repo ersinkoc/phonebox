@@ -1387,24 +1387,6 @@ Mute is the built-in key (`builtin:mute`), and a web address as the command open
 on and a tap switches it; with `on` or `off` as its arguments it only sets it. A rule can run it like any other key; it does so
 once, also with *while active*, and leaves the setting as it is afterwards.
 
-`builtin:phone-mic-power` (Windows and Linux) does the same for the **phone mic**: a tap starts or stops recording, `on` and `off` set
-it. Off really ends the recording on the phone, so Android's microphone sign goes away, which `builtin:phone-mic` (mute)
-doesn't do. Add such a key to an **audio profile's actions** to switch the phone mic together with the outputs. The mic has
-to be set up once in Settings first.
-
-The **phone mic** (Settings › General › Phone mic, off by default) makes the phone's microphone one of the computer's, over
-adb (USB or Wi-Fi). The phone needs Android 11 or later. On Windows it plays into a virtual cable such as VB-CABLE, and apps pick the cable's other end. On Linux it needs
-PipeWire and no cable: while it is on, apps list a microphone called **PhoneBox Mic**. PhoneBox doesn't
-change your default microphone; pick PhoneBox Mic in the app, or in the system's sound settings to use it everywhere. On a
-computer without any other microphone the system may use it by itself. It goes away when the phone mic is turned off. macOS is not supported.
-
-**Use the phone's call filter** (off by default) records with the filter Android uses in calls, against noise and echo. How
-much it does depends on the phone, and the voice can sound quieter or thinner, so try both. With the Bluetooth headset
-option on, it is used anyway. Switching it off goes back to the default source; if you had set another one in
-Advanced › JSON (`phoneMic.source`), set it again there after a reload of the page. On Linux you can also put a noise filter of your own, such as RNNoise, behind the microphone
-with PipeWire's [filter chain](https://docs.pipewire.org/page_module_filter_chain.html): the node to capture from is called
-`phonebox_mic`.
-
 The arguments go to the program as they are and are not read by a shell, so a pipe or a `$(...)` belongs in a small
 script that the key runs. This one copies a region of the screen to the clipboard; it stops if the selection is cancelled
 and leaves the clipboard alone if the capture fails:
@@ -1428,6 +1410,26 @@ there is no one command to list. Recording is a start and a stop, so it needs a 
 (for example `gpu-screen-recorder` or `wf-recorder`); `hyprsunset` is a common night light, controlled with `hyprctl`; and
 silencing notifications is done with the client of your notification daemon (`swaync-client`, `dunstctl`, `makoctl`).
 Look up the command in that tool's own documentation and put it in a key the same way.
+
+## Phone mic
+
+The **phone mic** (Settings › General › Phone mic, off by default) makes the phone's microphone one of the computer's, over
+adb (USB or Wi-Fi). The phone needs Android 11 or later. On Windows it plays into a virtual cable such as VB-CABLE, and apps pick the cable's other end. On Linux it needs
+PipeWire and no cable: while it is on, apps list a microphone called **PhoneBox Mic**. PhoneBox doesn't
+change your default microphone; pick PhoneBox Mic in the app, or in the system's sound settings to use it everywhere. On a
+computer without any other microphone the system may use it by itself. It goes away when the phone mic is turned off. macOS is not supported.
+
+**Use the phone's call filter** (off by default) records with the filter Android uses in calls, against noise and echo. How
+much it does depends on the phone, and the voice can sound quieter or thinner, so try both. With the Bluetooth headset
+option on, it is used anyway. Switching it off goes back to the default source; if you had set another one in
+Advanced › JSON (`phoneMic.source`), set it again there after a reload of the page. On Linux you can also put a noise filter of your own, such as RNNoise, behind the microphone
+with PipeWire's [filter chain](https://docs.pipewire.org/page_module_filter_chain.html): the node to capture from is called
+`phonebox_mic`.
+
+`builtin:phone-mic-power` is a key for it, like `builtin:notify-sound`: a tap starts or stops recording, `on` and `off` set
+it. Off really ends the recording on the phone, so Android's microphone sign goes away, which `builtin:phone-mic` (mute)
+doesn't do. Add such a key to an **audio profile's actions** to switch the phone mic together with the outputs. The mic has
+to be set up once in Settings first.
 
 ## Saving the last seconds of a game or the screen
 
