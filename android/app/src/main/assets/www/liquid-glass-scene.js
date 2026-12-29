@@ -4,7 +4,7 @@
 // With a wallpaper, with album art colours behind the pages, with safe graphics or on e-ink it is not drawn.
 // Chromium 80 like the rest of the panel.
 
-const MAX_LIGHT = 0.062; // the brightest a fold gets (relative luminance): text stays readable on it, and on the clear cards over it
+const MAX_LIGHT = 0.058; // the brightest a fold gets (relative luminance): text stays readable on it, and on the clear cards over it
 
 const linear = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
 
@@ -34,7 +34,7 @@ export function paintScene(c, w, h, accent) {
     const edge = (y) => { g.moveTo(-10, (a + y) * h); g.bezierCurveTo(w * 0.34, (b + y) * h, w * 0.62, (d + y) * h, w + 10, (e + y) * h); };
     const fill = g.createLinearGradient(w * 0.42, h * Math.min(b, d) , w * 0.58, h * (Math.max(b, d) * 0.72 + thick));
     const [lit, deep] = colours.map(quiet);
-    fill.addColorStop(0, `rgba(${lit}, .95)`); fill.addColorStop(0.5, `rgba(${deep}, .34)`); fill.addColorStop(1, `rgba(${deep}, 0)`);
+    fill.addColorStop(0, `rgba(${lit}, .95)`); fill.addColorStop(0.55, `rgba(${deep}, .66)`); fill.addColorStop(1, `rgba(${deep}, 0)`);
     g.beginPath(); edge(0);
     g.lineTo(w + 10, (e + thick) * h);
     g.bezierCurveTo(w * 0.62, (d + thick) * h, w * 0.34, (b + thick) * h, -10, (a + thick) * h);
