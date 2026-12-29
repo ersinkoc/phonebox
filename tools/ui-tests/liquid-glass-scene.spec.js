@@ -83,6 +83,7 @@ test('without a 2D context the glow stays and the panel is built', async ({ page
   // and it is not tried over and over
   const writes = await page.evaluate(() => new Promise((done) => {
     let n = 0;
+    document.body.classList.add('x'); // a body with no class attribute has nothing to write
     new MutationObserver((all) => { n += all.length; }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
     setTimeout(() => done(n), 600);
   }));
