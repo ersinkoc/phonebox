@@ -628,21 +628,26 @@ public sealed class UnraidTests : IDisposable
         await using var nas = await FakeUnraid.StartAsync();
         nas.Stall = true;
         var server = new TrueNasServer { Type = "unraid", Host = "127.0.0.1", Port = nas.Port, ApiKey = FakeUnraid.Key, Fingerprint = nas.Fingerprint };
-        using (var api = new UnraidApi(server, Dns.GetHostAddressesAsync, new TrueNasRpc.Trust(), TimeSpan.FromSeconds(1)))
+        // A slow runner may need more than a second to connect; then the deadline ended before the answer began, which is not
+        // the case tested here, and it is tried again with a longer one.
+        foreach (var seconds in new[] { 1, 5, 30 })
         {
+            nas.ResetHeadersSent();
+            using var api = new UnraidApi(server, Dns.GetHostAddressesAsync, new TrueNasRpc.Trust(), TimeSpan.FromSeconds(seconds));
             var watch = Stopwatch.StartNew();
             var failure = await Assert.ThrowsAsync<TrueNasFailure>(() => api.QueryAsync("{ array { state } }", CancellationToken.None));
             Assert.Equal("timeout", failure.Kind);
-            Assert.InRange(watch.Elapsed, TimeSpan.FromSeconds(0.9), TimeSpan.FromSeconds(10));
-            Assert.True(nas.HeadersSent.IsCompleted); // the answer had begun: the headers were out, then nothing
+            Assert.InRange(watch.Elapsed, TimeSpan.FromSeconds(seconds - 0.1), TimeSpan.FromSeconds(seconds + 15));
+            if (nas.HeadersSent.IsCompleted) break;
         }
+        Assert.True(nas.HeadersSent.IsCompleted); // the answer had begun: the headers were out, then nothing
 
         // the caller cancels once the headers are out, with the deadline minutes away: the body's read ends as a cancel
         nas.ResetHeadersSent();
         using var slow = new UnraidApi(server, Dns.GetHostAddressesAsync, new TrueNasRpc.Trust(), TimeSpan.FromMinutes(5));
         using var cancel = new CancellationTokenSource();
         var query = slow.QueryAsync("{ array { state } }", cancel.Token);
-        await nas.HeadersSent.WaitAsync(TimeSpan.FromSeconds(10));
+        await nas.HeadersSent.WaitAsync(TimeSpan.FromSeconds(60));
         await Task.Delay(500); // time for the headers to reach the client, which then waits on the body
         cancel.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => query);

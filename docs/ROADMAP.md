@@ -224,6 +224,9 @@ people who proposed or prototyped something are credited in the [changelog](../C
 - **One theme registry and role tokens** ([#1372](https://github.com/ersinkoc/phonebox/issues/1372)): one registry instead of the hand-kept theme lists, then CSS
   role tokens for control surfaces with screenshot checks, then Neumorphism moved onto them. The Depth theme
   ([#1453](https://github.com/ersinkoc/phonebox/pull/1453), merged) is migrated with the rest. No user-supplied themes.
+- **Tiles theme** ([#2758](https://github.com/ersinkoc/phonebox/issues/2758), offered by @sammyyakk): a flat theme worked out from the accent colour, with a dark and
+  a light side. The theme registry above comes first, then the colours, cards and keys; its sliders are the ones of **Thick sliders**, and
+  the page bar stays as it is.
 - **Computer notifications on Linux** ([#1384](https://github.com/ersinkoc/phonebox/issues/1384)): on the terms of Windows notifications on the phone (#975): off by
   default, an empty allow-list, memory only, never logged, a title-only mode, through the notification store. macOS
   only once a supported source is named.
@@ -287,7 +290,7 @@ people who proposed or prototyped something are credited in the [changelog](../C
   of the chosen session (opt-in where Windows thumbnail providers go online), a position display and seeking with
   capability checks (hiding the title shipped in #1575).
 - **Do not disturb as a Control Deck key** ([#2709](https://github.com/ersinkoc/phonebox/pull/2709), idea of @jacklu333333): a binding beside the power plan one, in the lists and editors that are there, rather than a widget of its own. It has to read the state back from the computer, and to say so where a system offers no way to set it.
-- **Clock faces** ([#2446](https://github.com/ersinkoc/phonebox/pull/2446), idea of @AnandanTVM): a **Face** option of the Clock widget with a few faces drawn by the panel itself, instead of a widget per face.
+- **Clock faces** ([#2446](https://github.com/ersinkoc/phonebox/pull/2446), idea of @AnandanTVM): more faces drawn by the panel itself in the Clock widget's **Look** option, instead of a widget per face. The hour over a minute bar and binary are in ([#2757](https://github.com/ersinkoc/phonebox/pull/2757), thanks @sammyyakk).
 - **TSX symbols in Stocks** ([#1061](https://github.com/ersinkoc/phonebox/issues/1061)): Tencent's feed has no
   Toronto quotes, so a second, keyless source whose terms allow this use, asked only for `tsx:` symbols on the
   watchlist, with the same 15 s cache and limits, a PRIVACY.md row, and parsing tests from a saved response.
