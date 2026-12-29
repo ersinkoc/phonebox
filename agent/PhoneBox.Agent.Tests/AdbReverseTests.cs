@@ -26,14 +26,22 @@ public sealed class AdbReverseTests : IDisposable
     private string FakeAdb(string[] devices, string reverseList, string? homeRefused, bool installed = true,
         string? reverseRefused = null, string? usbKey = null, string? appVersion = null, bool ownsProvider = true, int? sdk = null,
         string? transportId = null, string? reverseSet = null, string stayOn = "3", string? reverseSetRefusedOn = null,
-        string? stayOnPutRefused = null)
+        string? stayOnPutRefused = null, string[]? onCable = null)
     {
+        // what "adb -d get-serialno" and "adb -e get-serialno" say; the serial's look decides unless the test names the cable's
+        onCable ??= [.. devices.Where(d => !AgentConfig.IsNetworkSerial(d))];
+        string Only(string[] of, string none, string several, bool win) => of.Length == 1 ? "echo " + of[0] + (win ? "& exit /b 0" : "; exit 0")
+            : "echo error: " + (of.Length == 0 ? none : several) + " 1>&2" + (win ? "& exit /b 1" : "; exit 1");
+        string Kind(string kind, bool win) => kind == "-d" ? Only(onCable, "no devices found", "more than one USB device", win)
+            : Only([.. devices.Except(onCable)], "no emulators found", "more than one emulator", win);
         if (OperatingSystem.IsWindows())
         {
             var cmd = Path.Combine(_dir, "adb.cmd");
             File.WriteAllText(cmd, string.Join("\r\n",
                 "@echo off",
                 WinLog,
+                "if \"%1\"==\"-d\" (" + Kind("-d", true) + ")",
+                "if \"%1\"==\"-e\" (" + Kind("-e", true) + ")",
                 "if \"%1\"==\"devices\" if \"%2\"==\"-l\" (echo List of devices attached" + string.Concat(devices.Select(d => "& echo " + d + "    device usb:1-1 product:x model:y device:z" + (transportId is null ? "" : " transport_id:" + transportId))) + "& exit /b 0)",
                 "if \"%1\"==\"devices\" (echo List of devices attached" + string.Concat(devices.Select(d => "& echo " + d + "\tdevice")) + "& exit /b 0)",
                 "if \"%2\"==\"" + reverseRefused + "\" if \"%3\"==\"reverse\" if \"%4\"==\"--list\" (exit /b 1)",
@@ -59,6 +67,8 @@ public sealed class AdbReverseTests : IDisposable
         File.WriteAllText(sh, string.Join("\n",
             "#!/bin/sh",
             "echo \"$*\" >> \"$(dirname \"$0\")/calls.log\"",
+            "if [ \"$1\" = -d ]; then " + Kind("-d", false) + "; fi",
+            "if [ \"$1\" = -e ]; then " + Kind("-e", false) + "; fi",
             "if [ \"$1\" = devices ] && [ \"$2\" = -l ]; then printf 'List of devices attached\\n" + string.Concat(devices.Select(d => d + "    device usb:1-1 product:x model:y device:z" + (transportId is null ? "" : " transport_id:" + transportId) + "\\n")) + "'; exit 0; fi",
             "if [ \"$1\" = devices ]; then printf 'List of devices attached\\n" + string.Concat(devices.Select(d => d + "\\tdevice\\n")) + "'; exit 0; fi",
             "if [ \"$2\" = '" + reverseRefused + "' ] && [ \"$3\" = reverse ] && [ \"$4\" = --list ]; then exit 1; fi",
@@ -192,6 +202,48 @@ public sealed class AdbReverseTests : IDisposable
         await Pass(adb);
         Assert.Equal(network, adb.Devices);
         Assert.Contains("-s " + network + " reverse tcp:8765 tcp:8765", Calls());
+    }
+
+    [Theory]
+    [InlineData("192.168.1.20:41000")]
+    [InlineData("adb-R58M12345-AbCdEf._adb-tls-connect._tcp")]
+    public async Task APhoneOnTheCableThatLooksLikeANetworkDeviceIsLeftAloneEvenWhenPhoneToUseNamesIt(string serial)
+    {
+        var store = new ConfigStore(Path.Combine(_dir, "config.json"));
+        Assert.Null(store.Save(JsonSerializer.Serialize(new
+        {
+            adbPath = FakeAdb([serial], "", null, sdk: 30, onCable: [serial]), deviceSerial = serial,
+            display = new { homeScreen = false, keepAwake = false, openOnConnect = false },
+        })));
+        using var adb = new AdbReverse(store, NullLogger<AdbReverse>.Instance);
+        await Pass(adb);
+        Assert.Equal("", adb.Devices);
+        Assert.Empty(adb.AllDevices);
+        Assert.DoesNotContain(Calls(), call => call.StartsWith("-s ", StringComparison.Ordinal)); // nothing was asked of it, not even its key
+        Assert.False(adb.UsesDevice(serial)); // nor is the app installed on it
+    }
+
+    [Fact]
+    public async Task AWifiPhoneThatAdbNoLongerConfirmsGivesTheRuleBack()
+    {
+        const string network = "192.168.1.20:41000", rule = "UsbFfs tcp:8765 tcp:8765";
+        string Fake(string[] onCable, string list) => FakeAdb([network], list, null, sdk: 30, onCable: onCable);
+        var store = new ConfigStore(Path.Combine(_dir, "config.json"));
+        Assert.Null(store.Save(JsonSerializer.Serialize(new
+        {
+            adbPath = Fake([], ""), deviceSerial = network, display = new { homeScreen = false, keepAwake = false, openOnConnect = false },
+        })));
+        using var adb = new AdbReverse(store, NullLogger<AdbReverse>.Instance);
+        // on a busy computer adb may answer too late: the phone then waits for the next round
+        for (var i = 0; i < 10 && adb.Devices != network; i++) await Pass(adb);
+        Assert.Equal(network, adb.Devices);
+        Assert.True(adb.UsesDevice(network));
+        Assert.Contains("-s " + network + " reverse tcp:8765 tcp:8765", Calls());
+        Fake([network], rule);
+        await Pass(adb);
+        Assert.Equal("", adb.Devices);
+        Assert.False(adb.UsesDevice(network));
+        Assert.Contains("-s " + network + " reverse --remove tcp:8765", Calls());
     }
 
     [Fact]

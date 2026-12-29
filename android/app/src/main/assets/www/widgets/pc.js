@@ -1,4 +1,4 @@
-import { $, API, BROWSER, D, setText, degText, pcDeg, cpuModel, curPage, pages, PANEL_HEADERS, PREVIEW, LOCALE, Q_STYLE, providerLogo, agentClock, ago, api, bridge, cfg, cfgVersion, configMark, configReadSince, localWriteStored, loadConfig, noteFrameTouch, frameSwipe, online, wakeComputer, color, cssVar, rulesPaused, toggleRulesPause, fillIcon, fmtDur, fmtHM, fmtMem, fmtReset, gotoPageRef, gpuMem, gpusOf, h, en, haptic, icon, openSheet, paceInfo, pad, pairedPcs, quotaProviders, r1, shortDur, shortGpu, store, switchPc, t, tick, toast, transport, emo, labelled, rich, tp, tpv, quotaText, clockNow, wallNow, wallTime } from '../main.js';
+import { $, API, BROWSER, D, setText, degText, pcDeg, cpuModel, curPage, pages, PANEL_HEADERS, PREVIEW, LOCALE, Q_STYLE, providerLogo, agentClock, ago, api, openOnPc, bridge, cfg, cfgVersion, configMark, configReadSince, localWriteStored, loadConfig, loadPanelPicture, ringSvg, noteFrameTouch, frameSwipe, online, wakeComputer, color, cssVar, rulesPaused, toggleRulesPause, fillIcon, fmtDur, fmtHM, fmtMem, fmtReset, gotoPageRef, gpuMem, gpusOf, h, en, haptic, icon, openSheet, paceInfo, pad, pairedPcs, quotaProviders, r1, shortDur, shortGpu, store, switchPc, t, tick, toast, transport, emo, labelled, rich, tp, tpv, quotaText, clockNow, wallNow, wallTime } from '../main.js';
 import { W } from '../registry.js';
 import { batteryStep, batteryTime } from './battery-pace.js';
 import { bindCpuDetails } from './basic.js';
@@ -415,19 +415,78 @@ W.hadash = {
 
 // Battery levels of the PC's wireless devices (agent: BatteryMonitor) and, optionally, the panel phone itself.
 export const BAT_ICONS = { headphones: '🎧', mouse: '🖱️', keyboard: '⌨️', controller: '🎮', laptop: '💻', pen: '🖊️', phone: '📱', other: '🔋' };
+function panelBattery() {
+  if (!bridge) return null;
+  try {
+    const b = JSON.parse(bridge.battery());
+    if (b.level >= 0) return { name: tp('This phone'), level: b.level, kind: 'phone', charging: b.plugged };
+  } catch (_) {}
+  return null;
+}
+
+const batteryColor = (level, low) => level <= low ? '#ef4444' : level <= low * 2 ? '#f59e0b' : '#22c55e';
+
+function batteryGauge(box, o, low) {
+  const selected = o.device;
+  const phone = selected === 'phone';
+  if (!phone && (!selected?.id || !selected.name || !selected.kind)) {
+    box.append(h('div', 'empty', t('s.batteries.choose')));
+    return { update() {} };
+  }
+  const name = phone ? tp('This phone') : selected.name;
+  const kind = phone ? 'phone' : selected.kind;
+  const picture = h('div', 'bt-picture', emo(BAT_ICONS[kind] || '🔋'));
+  const pct = h('b', 'bt-pct');
+  const dial = h('div', 'g-dial', h('div', 'g-val', picture, pct));
+  const label = h('div', 'bt-name', name);
+  label.title = name;
+  dial.setAttribute('role', 'img');
+  box.append(h('div', 'bt-single', dial, label));
+  if (typeof o.picture === 'string' && /^[a-f0-9]{64}$/.test(o.picture)) {
+    loadPanelPicture(picture, API + '/shortcuts/icon?output=true&id=' + o.picture, img => {
+      img.alt = '';
+      picture.replaceChildren(img);
+    });
+  }
+  let last;
+  const render = device => {
+    const level = device?.level;
+    const available = Number.isFinite(level) && level >= 0 && level <= 100;
+    const charging = available && device.charging;
+    const key = available ? level + ':' + charging : 'missing';
+    if (last === key) return;
+    last = key;
+    dial.classList.toggle('missing', !available);
+    dial.style.setProperty('--qc', available ? batteryColor(level, low) : 'transparent');
+    if (dial.firstElementChild.tagName === 'svg') dial.firstElementChild.remove();
+    dial.insertAdjacentHTML('afterbegin', ringSvg(available ? level : 0)); // numbers only
+    pct.replaceChildren(charging ? emo('⚡') : '', available ? level + '%' : '—');
+    dial.setAttribute('aria-label', name + ' · ' + (available ? level + '%' : t('s.js.unavailable')));
+  };
+  render(null);
+  const update = every(20_000, async () => {
+    let devices;
+    try { devices = (await api('/batteries?individual=true')).devices; } catch (_) {}
+    // A sleeping device must not show another device's charge or a stale reading.
+    const matches = devices?.filter(d => d.id === selected.id);
+    render(matches?.length === 1 ? matches[0] : null);
+  });
+  return { update: phone ? () => render(panelBattery()) : update };
+}
+
 W.batteries = {
   needs: ['tick'],
   create(box, { o }) {
     const low = +o.low || 20;
+    if (o.layout === 'single') return batteryGauge(box, o, low);
     let data = null, lastKey = '';
     const list = h('div', 'bt-list');
     box.append(h('div', 'w-title', o.title || en('Batteries')), list);
     const load = async () => { try { data = await api('/batteries'); } catch (_) {} };
     const render = () => {
       const devices = [...(data?.devices || [])];
-      if (o.phone !== false && bridge) {
-        try { const b = JSON.parse(bridge.battery()); if (b.level >= 0) devices.push({ name: tp('This phone'), level: b.level, kind: 'phone', charging: b.plugged }); } catch (_) {}
-      }
+      const phone = o.phone !== false && panelBattery();
+      if (phone) devices.push(phone);
       const loading = !data && !devices.length;
       const key = JSON.stringify([loading, devices, box.clientHeight]);
       if (key === lastKey) return;
@@ -437,7 +496,7 @@ W.batteries = {
       // Keep the bars aligned and reserve room for a bolt only while a displayed device is charging.
       list.classList.toggle('has-charging', devices.some(d => d.charging));
       list.replaceChildren(...devices.map((d) => {
-        const col = d.level <= low ? '#ef4444' : d.level <= low * 2 ? '#f59e0b' : '#22c55e';
+        const col = batteryColor(d.level, low);
         const row = h('div', 'bt-row' + (d.level <= low ? ' low' : ''),
           h('span', 'bt-ico', emo(BAT_ICONS[d.kind] || '🔋')),
           h('span', 'bt-name', d.name),
@@ -2523,7 +2582,9 @@ W.apps = {
       img.loading = 'lazy';
       img.decoding = 'async';
       img.alt = '';
-      const src = `${API}/apps/icon?id=${encodeURIComponent(rec.a.id)}`;
+      // Bump this once after an icon encoder/compositing fix: the endpoint intentionally caches icons for 24 hours,
+      // and a changed URL prevents an older black-background PNG from being reused.
+      const src = `${API}/apps/icon?id=${encodeURIComponent(rec.a.id)}&v=2`;
       img.src = src;
       // The first conversion of an icon can outlast the request on a busy computer; show the initial, try once more later.
       // The next change of the list also tries again (with a new element), as the rebuilt grid did before.
@@ -2606,7 +2667,7 @@ W.apps = {
       if (!force && key === lastKey) return;
       lastKey = key;
       head.querySelector('.ap-count').textContent = all.length ? ` ${q ? items.length + '/' : ''}${all.length}` : '';
-      const empty = !data ? tp('Loading…') : !data.supported ? tp('The apps list is available on macOS and Linux for now')
+      const empty = !data ? tp('Loading…') : !data.supported ? tp('The apps list is available on Windows, macOS and Linux')
         : !items.length ? (q ? tpv('No apps match "{q}"', { q: search.value.trim() }) : tp('No apps found')) : '';
       if (empty) { listKey = ''; grid.replaceChildren(h('div', 'empty', empty)); return; }
       const nextList = JSON.stringify(items.map((a) => [a.id, a.name]));
@@ -2629,6 +2690,10 @@ W.apps = {
 // A calendar's events in the time of day to show (wallTime), as `now` is there; an all-day event is a date already.
 const wallEvents = (cal) => (cal?.events || []).map((e) => (e.allDay ? e : { ...e, start: wallTime(e.start).getTime(), end: wallTime(e.end).getTime() }));
 
+// Tapping a calendar row (Agenda) or the title (Next up) opens that event's own page on the computer, by its
+// opaque id; the agent refuses an id that is no longer in its list, so a stale tap cannot open a different event.
+function openEvent(id) { openOnPc('/calendar/open?id=' + encodeURIComponent(id)).catch((e) => toast(e && e.message ? e.message : t('panel.pcNoAnswer'), 'err')); }
+
 // Upcoming events from the calendars set up in the agent (ICS feeds). Small: the current / next event; larger: a
 // list grouped by day, with the event that is happening now highlighted.
 W.agenda = {
@@ -2636,7 +2701,7 @@ W.agenda = {
   create(box, ctx) {
     const { o } = ctx;
     const hideWhenEmpty = emptyHider(ctx);
-    const days = Math.max(1, Math.min(14, +o.days || 7));
+    const days = Math.max(1, Math.min(31, +o.days || 7));
     const showCountdown = o.showCountdown !== false;
     const showEndTime = o.showEndTime !== false;
     const only = String(o.calendars || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
@@ -2699,6 +2764,12 @@ W.agenda = {
           h('span', 'ag-when', isNow && showEndTime ? tpv('until {time}', { time: hm(e.end) })
             : showCountdown && e === next ? inMin(e.start) : ''));
         row.style.setProperty('--c', e.color);
+        // tapping a row opens the event's own page on the computer, by its opaque id, and only when this
+        // widget's option and the event's own canOpen both allow it
+        if (o.open === true && e.canOpen === true) {
+          row.classList.add('link');
+          row.onclick = () => { haptic(); openEvent(e.id); };
+        }
         if (isNow) row.style.setProperty('--p', Math.min(1, (now - e.start) / Math.max(1, e.end - e.start)));
         rows.push(row);
       }
@@ -3216,6 +3287,15 @@ W.nextup = {
         key = k;
         box.classList.toggle('now', !!cur);
         track.hidden = !cur;
+        const openable = !!ev && o.open === true && ev.canOpen === true;
+        if (openable) {
+          title.classList.add('link');
+          title.onclick = () => { haptic(); openEvent(ev.id); };
+        } else {
+          // no event, or no opening here: the previous event's handler must not linger on the title
+          title.onclick = null;
+          title.classList.remove('link');
+        }
         if (!ev) {
           when.textContent = ''; meta.textContent = '';
           title.textContent = !cal ? t('w.loading') : cal.updated || evs.length ? t('w.noEvents') : tp('Add a calendar in Settings › General');

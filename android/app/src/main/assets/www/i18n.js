@@ -38,7 +38,7 @@
     en: {
       's.phoneMic.title': 'Phone mic',
       's.phoneMic.enable': 'Use the phone\'s microphone as a computer microphone',
-      's.phoneMic.hint': 'The phone\'s mic plays into a virtual cable such as VB-CABLE; apps pick the cable\'s other end (CABLE Output) as their microphone. Set up checks for the cable, downloads scrcpy-server 5.0.1 from GitHub if it is missing, and turns the mic on. The phone must be on USB. More options: Advanced › JSON (phoneMic).',
+      's.phoneMic.hint': 'The phone\'s mic plays into a virtual cable such as VB-CABLE; apps pick the cable\'s other end (CABLE Output) as their microphone. Set up checks for the cable, downloads scrcpy-server 5.0.1 from GitHub if it is missing, and turns the mic on. The phone must be on USB. It needs Android 11 or later. More options: Advanced › JSON (phoneMic).',
       's.phoneMic.setup': 'Set up',
       's.phoneMic.settingUp': 'Setting up…',
       's.phoneMic.saveFirst': 'Save or revert your other changes first, then press Set up.',
@@ -1326,7 +1326,7 @@
       "s.display.widgetFill": "Widget arka plan dolgusu",
       's.phoneMic.title': 'Telefon mikrofonu',
       's.phoneMic.enable': 'Telefonun mikrofonunu bilgisayar mikrofonu olarak kullan',
-      's.phoneMic.hint': 'Telefonun mikrofon sesi VB-CABLE gibi sanal bir kabloya aktarılır; uygulamalar kablonun diğer ucunu (CABLE Output) mikrofon olarak seçer. Kur, kabloyu denetler, eksikse scrcpy-server 5.0.1\'i GitHub\'dan indirir ve mikrofonu açar. Telefon USB ile bağlı olmalı. Diğer seçenekler: Gelişmiş › JSON (phoneMic).',
+      's.phoneMic.hint': 'Telefonun mikrofon sesi VB-CABLE gibi sanal bir kabloya aktarılır; uygulamalar kablonun diğer ucunu (CABLE Output) mikrofon olarak seçer. Kur, kabloyu denetler, eksikse scrcpy-server 5.0.1\'i GitHub\'dan indirir ve mikrofonu açar. Telefon USB ile bağlı olmalı. Android 11 veya üstü gerekir. Diğer seçenekler: Gelişmiş › JSON (phoneMic).',
       's.phoneMic.setup': 'Kur',
       's.phoneMic.settingUp': 'Kuruluyor…',
       's.phoneMic.saveFirst': 'Önce diğer değişikliklerinizi kaydedin ya da geri alın, sonra Kur\'a basın.',
@@ -2025,7 +2025,7 @@
       's.idx.nav': 'Einstellungen',
       's.phoneMic.title': 'Telefonmikrofon',
       's.phoneMic.enable': 'Das Mikrofon des Telefons als Computermikrofon verwenden',
-      's.phoneMic.hint': 'Das Mikrofon des Telefons wird in ein virtuelles Kabel wie VB-CABLE abgespielt; Apps wählen das andere Ende des Kabels (CABLE Output) als Mikrofon. Einrichten prüft das Kabel, lädt scrcpy-server 5.0.1 von GitHub, falls er fehlt, und schaltet das Mikrofon ein. Das Telefon muss per USB verbunden sein. Weitere Optionen: Erweitert › JSON (phoneMic).',
+      's.phoneMic.hint': 'Das Mikrofon des Telefons wird in ein virtuelles Kabel wie VB-CABLE abgespielt; Apps wählen das andere Ende des Kabels (CABLE Output) als Mikrofon. Einrichten prüft das Kabel, lädt scrcpy-server 5.0.1 von GitHub, falls er fehlt, und schaltet das Mikrofon ein. Das Telefon muss per USB verbunden sein. Android 11 oder neuer ist nötig. Weitere Optionen: Erweitert › JSON (phoneMic).',
       's.phoneMic.setup': 'Einrichten',
       's.phoneMic.settingUp': 'Wird eingerichtet…',
       's.phoneMic.saveFirst': 'Speichern oder verwerfen Sie zuerst Ihre anderen Änderungen und drücken Sie dann Einrichten.',
@@ -2702,7 +2702,7 @@
       's.idx.nav': 'Paramètres',
       's.phoneMic.title': 'Micro du téléphone',
       's.phoneMic.enable': 'Utiliser le micro du téléphone comme micro de l\'ordinateur',
-      's.phoneMic.hint': 'Le son du micro du téléphone est envoyé dans un câble virtuel comme VB-CABLE ; les applications choisissent l\'autre extrémité du câble (CABLE Output) comme micro. Configurer vérifie le câble, télécharge scrcpy-server 5.0.1 depuis GitHub s\'il manque et active le micro. Le téléphone doit être branché en USB. Autres options : Avancé › JSON (phoneMic).',
+      's.phoneMic.hint': 'Le son du micro du téléphone est envoyé dans un câble virtuel comme VB-CABLE ; les applications choisissent l\'autre extrémité du câble (CABLE Output) comme micro. Configurer vérifie le câble, télécharge scrcpy-server 5.0.1 depuis GitHub s\'il manque et active le micro. Le téléphone doit être branché en USB. Android 11 ou plus récent est nécessaire. Autres options : Avancé › JSON (phoneMic).',
       's.phoneMic.setup': 'Configurer',
       's.phoneMic.settingUp': 'Configuration…',
       's.phoneMic.saveFirst': 'Enregistrez ou annulez d\'abord vos autres modifications, puis appuyez sur Configurer.',
@@ -3379,7 +3379,7 @@
       's.idx.nav': 'Ajustes',
       's.phoneMic.title': 'Micrófono del teléfono',
       's.phoneMic.enable': 'Usar el micrófono del teléfono como micrófono del ordenador',
-      's.phoneMic.hint': 'El micrófono del teléfono se reproduce en un cable virtual como VB-CABLE; las aplicaciones eligen el otro extremo del cable (CABLE Output) como micrófono. Configurar comprueba el cable, descarga scrcpy-server 5.0.1 de GitHub si falta y activa el micrófono. El teléfono debe estar conectado por USB. Más opciones: Avanzado › JSON (phoneMic).',
+      's.phoneMic.hint': 'El micrófono del teléfono se reproduce en un cable virtual como VB-CABLE; las aplicaciones eligen el otro extremo del cable (CABLE Output) como micrófono. Configurar comprueba el cable, descarga scrcpy-server 5.0.1 de GitHub si falta y activa el micrófono. El teléfono debe estar conectado por USB. Necesita Android 11 o posterior. Más opciones: Avanzado › JSON (phoneMic).',
       's.phoneMic.setup': 'Configurar',
       's.phoneMic.settingUp': 'Configurando…',
       's.phoneMic.saveFirst': 'Guarda o revierte primero tus otros cambios y luego pulsa Configurar.',
@@ -4056,7 +4056,7 @@
       's.idx.nav': 'Impostazioni',
       's.phoneMic.title': 'Microfono del telefono',
       's.phoneMic.enable': 'Usa il microfono del telefono come microfono del computer',
-      's.phoneMic.hint': 'Il microfono del telefono viene riprodotto in un cavo virtuale come VB-CABLE; le app scelgono l\'altra estremità del cavo (CABLE Output) come microfono. Configura controlla il cavo, scarica scrcpy-server 5.0.1 da GitHub se manca e attiva il microfono. Il telefono deve essere collegato via USB. Altre opzioni: Avanzate › JSON (phoneMic).',
+      's.phoneMic.hint': 'Il microfono del telefono viene riprodotto in un cavo virtuale come VB-CABLE; le app scelgono l\'altra estremità del cavo (CABLE Output) come microfono. Configura controlla il cavo, scarica scrcpy-server 5.0.1 da GitHub se manca e attiva il microfono. Il telefono deve essere collegato via USB. Serve Android 11 o successivo. Altre opzioni: Avanzate › JSON (phoneMic).',
       's.phoneMic.setup': 'Configura',
       's.phoneMic.settingUp': 'Configurazione…',
       's.phoneMic.saveFirst': 'Salva o annulla prima le altre modifiche, poi premi Configura.',
@@ -4733,7 +4733,7 @@
       's.idx.nav': 'Configurações',
       's.phoneMic.title': 'Microfone do telemóvel',
       's.phoneMic.enable': 'Usar o microfone do telemóvel como microfone do computador',
-      's.phoneMic.hint': 'O microfone do telemóvel é reproduzido num cabo virtual como o VB-CABLE; as aplicações escolhem a outra ponta do cabo (CABLE Output) como microfone. Configurar verifica o cabo, transfere o scrcpy-server 5.0.1 do GitHub se faltar e liga o microfone. O telemóvel tem de estar ligado por USB. Mais opções: Avançado › JSON (phoneMic).',
+      's.phoneMic.hint': 'O microfone do telemóvel é reproduzido num cabo virtual como o VB-CABLE; as aplicações escolhem a outra ponta do cabo (CABLE Output) como microfone. Configurar verifica o cabo, transfere o scrcpy-server 5.0.1 do GitHub se faltar e liga o microfone. O telemóvel tem de estar ligado por USB. Precisa do Android 11 ou posterior. Mais opções: Avançado › JSON (phoneMic).',
       's.phoneMic.setup': 'Configurar',
       's.phoneMic.settingUp': 'A configurar…',
       's.phoneMic.saveFirst': 'Guarde ou reverta primeiro as outras alterações e depois carregue em Configurar.',
@@ -5399,7 +5399,7 @@
       's.idx.nav': 'Configurações',
       's.phoneMic.title': 'Microfone do celular',
       's.phoneMic.enable': 'Usar o microfone do celular como microfone do computador',
-      's.phoneMic.hint': 'O microfone do celular toca em um cabo virtual como o VB-CABLE; os apps escolhem a outra ponta do cabo (CABLE Output) como microfone. Configurar verifica o cabo, baixa o scrcpy-server 5.0.1 do GitHub se estiver faltando e liga o microfone. O celular precisa estar no USB. Mais opções: Avançado › JSON (phoneMic).',
+      's.phoneMic.hint': 'O microfone do celular toca em um cabo virtual como o VB-CABLE; os apps escolhem a outra ponta do cabo (CABLE Output) como microfone. Configurar verifica o cabo, baixa o scrcpy-server 5.0.1 do GitHub se estiver faltando e liga o microfone. O celular precisa estar no USB. Precisa do Android 11 ou mais recente. Mais opções: Avançado › JSON (phoneMic).',
       's.phoneMic.setup': 'Configurar',
       's.phoneMic.settingUp': 'Configurando…',
       's.phoneMic.saveFirst': 'Salve ou desfaça antes suas outras alterações e depois toque em Configurar.',
@@ -6632,7 +6632,7 @@
       's.idx.nav': 'Instellingen',
       's.phoneMic.title': 'Telefoonmicrofoon',
       's.phoneMic.enable': 'De microfoon van de telefoon als computermicrofoon gebruiken',
-      's.phoneMic.hint': 'De microfoon van de telefoon speelt af in een virtuele kabel zoals VB-CABLE; apps kiezen het andere eind van de kabel (CABLE Output) als microfoon. Instellen controleert de kabel, downloadt scrcpy-server 5.0.1 van GitHub als die ontbreekt en zet de microfoon aan. De telefoon moet via USB verbonden zijn. Meer opties: Geavanceerd › JSON (phoneMic).',
+      's.phoneMic.hint': 'De microfoon van de telefoon speelt af in een virtuele kabel zoals VB-CABLE; apps kiezen het andere eind van de kabel (CABLE Output) als microfoon. Instellen controleert de kabel, downloadt scrcpy-server 5.0.1 van GitHub als die ontbreekt en zet de microfoon aan. De telefoon moet via USB verbonden zijn. Android 11 of nieuwer is nodig. Meer opties: Geavanceerd › JSON (phoneMic).',
       's.phoneMic.setup': 'Instellen',
       's.phoneMic.settingUp': 'Bezig met instellen…',
       's.phoneMic.saveFirst': 'Sla eerst je andere wijzigingen op of draai ze terug en druk dan op Instellen.',
@@ -7310,7 +7310,7 @@
       's.idx.nav': 'Ustawienia',
       's.phoneMic.title': 'Mikrofon telefonu',
       's.phoneMic.enable': 'Używaj mikrofonu telefonu jako mikrofonu komputera',
-      's.phoneMic.hint': 'Mikrofon telefonu jest odtwarzany do wirtualnego kabla, takiego jak VB-CABLE; aplikacje wybierają drugi koniec kabla (CABLE Output) jako mikrofon. Konfiguruj sprawdza kabel, pobiera scrcpy-server 5.0.1 z GitHuba, jeśli go brakuje, i włącza mikrofon. Telefon musi być podłączony przez USB. Więcej opcji: Zaawansowane › JSON (phoneMic).',
+      's.phoneMic.hint': 'Mikrofon telefonu jest odtwarzany do wirtualnego kabla, takiego jak VB-CABLE; aplikacje wybierają drugi koniec kabla (CABLE Output) jako mikrofon. Konfiguruj sprawdza kabel, pobiera scrcpy-server 5.0.1 z GitHuba, jeśli go brakuje, i włącza mikrofon. Telefon musi być podłączony przez USB. Potrzebny jest Android 11 lub nowszy. Więcej opcji: Zaawansowane › JSON (phoneMic).',
       's.phoneMic.setup': 'Konfiguruj',
       's.phoneMic.settingUp': 'Konfigurowanie…',
       's.phoneMic.saveFirst': 'Najpierw zapisz lub cofnij pozostałe zmiany, a potem naciśnij Konfiguruj.',
@@ -7977,7 +7977,7 @@
       's.idx.nav': 'Настройки',
       's.phoneMic.title': 'Микрофон телефона',
       's.phoneMic.enable': 'Использовать микрофон телефона как микрофон компьютера',
-      's.phoneMic.hint': 'Звук с микрофона телефона воспроизводится в виртуальный кабель, например VB-CABLE; приложения выбирают другой конец кабеля (CABLE Output) как микрофон. «Настроить» проверяет кабель, скачивает scrcpy-server 5.0.1 с GitHub, если его нет, и включает микрофон. Телефон должен быть подключён по USB. Другие параметры: Дополнительно › JSON (phoneMic).',
+      's.phoneMic.hint': 'Звук с микрофона телефона воспроизводится в виртуальный кабель, например VB-CABLE; приложения выбирают другой конец кабеля (CABLE Output) как микрофон. «Настроить» проверяет кабель, скачивает scrcpy-server 5.0.1 с GitHub, если его нет, и включает микрофон. Телефон должен быть подключён по USB. Нужен Android 11 или новее. Другие параметры: Дополнительно › JSON (phoneMic).',
       's.phoneMic.setup': 'Настроить',
       's.phoneMic.settingUp': 'Настройка…',
       's.phoneMic.saveFirst': 'Сначала сохраните или отмените другие изменения, затем нажмите «Настроить».',
@@ -8669,7 +8669,7 @@
       's.idx.nav': 'Ρυθμίσεις',
       's.phoneMic.title': 'Μικρόφωνο τηλεφώνου',
       's.phoneMic.enable': 'Χρήση του μικροφώνου του τηλεφώνου ως μικρόφωνο του υπολογιστή',
-      's.phoneMic.hint': 'Το μικρόφωνο του τηλεφώνου αναπαράγεται σε ένα εικονικό καλώδιο όπως το VB-CABLE· οι εφαρμογές επιλέγουν την άλλη άκρη του καλωδίου (CABLE Output) ως μικρόφωνο. Η Ρύθμιση ελέγχει το καλώδιο, κατεβάζει το scrcpy-server 5.0.1 από το GitHub αν λείπει και ενεργοποιεί το μικρόφωνο. Το τηλέφωνο πρέπει να είναι συνδεδεμένο με USB. Περισσότερες επιλογές: Για προχωρημένους › JSON (phoneMic).',
+      's.phoneMic.hint': 'Το μικρόφωνο του τηλεφώνου αναπαράγεται σε ένα εικονικό καλώδιο όπως το VB-CABLE· οι εφαρμογές επιλέγουν την άλλη άκρη του καλωδίου (CABLE Output) ως μικρόφωνο. Η Ρύθμιση ελέγχει το καλώδιο, κατεβάζει το scrcpy-server 5.0.1 από το GitHub αν λείπει και ενεργοποιεί το μικρόφωνο. Το τηλέφωνο πρέπει να είναι συνδεδεμένο με USB. Χρειάζεται Android 11 ή νεότερο. Περισσότερες επιλογές: Για προχωρημένους › JSON (phoneMic).',
       's.phoneMic.setup': 'Ρύθμιση',
       's.phoneMic.settingUp': 'Γίνεται ρύθμιση…',
       's.phoneMic.saveFirst': 'Αποθηκεύστε ή αναιρέστε πρώτα τις άλλες αλλαγές σας και μετά πατήστε Ρύθμιση.',
@@ -9881,7 +9881,7 @@
       's.idx.unset': 'Chưa đặt',
       's.phoneMic.title': 'Mic điện thoại',
       's.phoneMic.enable': 'Dùng micro của điện thoại làm micro cho máy tính',
-      's.phoneMic.hint': 'Tiếng từ mic điện thoại được phát vào một cáp ảo như VB-CABLE; các ứng dụng chọn đầu kia của cáp (CABLE Output) làm micro. Nút Cài đặt kiểm tra cáp ảo, tải scrcpy-server 5.0.1 từ GitHub nếu chưa có, rồi bật mic. Điện thoại phải cắm qua USB. Tùy chọn khác: Nâng cao › JSON (phoneMic).',
+      's.phoneMic.hint': 'Tiếng từ mic điện thoại được phát vào một cáp ảo như VB-CABLE; các ứng dụng chọn đầu kia của cáp (CABLE Output) làm micro. Nút Cài đặt kiểm tra cáp ảo, tải scrcpy-server 5.0.1 từ GitHub nếu chưa có, rồi bật mic. Điện thoại phải cắm qua USB. Cần Android 11 trở lên. Tùy chọn khác: Nâng cao › JSON (phoneMic).',
       's.phoneMic.setup': 'Cài đặt',
       's.phoneMic.settingUp': 'Đang cài đặt…',
       's.phoneMic.saveFirst': 'Hãy lưu hoặc hoàn tác các thay đổi khác trước, rồi bấm Cài đặt.',
@@ -11125,7 +11125,7 @@
       's.idx.nav': '设置',
       's.phoneMic.title': '手机麦克风',
       's.phoneMic.enable': '将手机的麦克风用作电脑麦克风',
-      's.phoneMic.hint': '手机麦克风的声音会播放到虚拟音频线(如 VB-CABLE)中;应用选择音频线的另一端(CABLE Output)作为麦克风。“设置”会检查音频线,如缺少则从 GitHub 下载 scrcpy-server 5.0.1,然后开启麦克风。手机须通过 USB 连接。更多选项:高级 › JSON(phoneMic)。',
+      's.phoneMic.hint': '手机麦克风的声音会播放到虚拟音频线(如 VB-CABLE)中;应用选择音频线的另一端(CABLE Output)作为麦克风。“设置”会检查音频线,如缺少则从 GitHub 下载 scrcpy-server 5.0.1,然后开启麦克风。手机须通过 USB 连接。需要 Android 11 或更高版本。更多选项:高级 › JSON(phoneMic)。',
       's.phoneMic.setup': '设置',
       's.phoneMic.settingUp': '正在设置…',
       's.phoneMic.saveFirst': '请先保存或撤销其他更改,然后再点“设置”。',
@@ -12388,7 +12388,7 @@
       'Entities': 'Οντότητες',
       'European air quality index and pollutants for the configured location.': 'Ο ευρωπαϊκός δείκτης ποιότητας αέρα και οι ρύποι στην τοποθεσία που έχεις ορίσει.',
       'Every (seconds)': 'Κάθε (δευτερόλεπτα)',
-      'Every application installed on the computer (macOS and Linux), with search; tap one to open it or bring it forward.': 'Όλες οι εφαρμογές του υπολογιστή (macOS, Linux), με αναζήτηση· πάτα μία για να ανοίξει ή να έρθει μπροστά.',
+      'Applications installed on the computer (Windows, macOS and Linux), with search; tap one to open it or bring it forward.': 'Όλες οι εφαρμογές του υπολογιστή (Windows, macOS, Linux), με αναζήτηση· πάτα μία για να ανοίξει ή να έρθει μπροστά.',
       'Exchange rates': 'Ισοτιμίες',
       'Exchange rates, crypto prices and Hacker News.': 'Ισοτιμίες, τιμές κρυπτονομισμάτων και Hacker News.',
       'External mixer': 'Εξωτερικό μίξερ',
@@ -13078,7 +13078,7 @@
       'Entities': 'Entity',
       'European air quality index and pollutants for the configured location.': 'Chỉ số chất lượng không khí châu Âu và các chất ô nhiễm ở vị trí đã cấu hình.',
       'Every (seconds)': 'Mỗi (giây)',
-      'Every application installed on the computer (macOS and Linux), with search; tap one to open it or bring it forward.': 'Mọi ứng dụng đã cài trên máy tính (macOS, Linux), có tìm kiếm; chạm một cái để mở hoặc đưa lên trước.',
+      'Applications installed on the computer (Windows, macOS and Linux), with search; tap one to open it or bring it forward.': 'Mọi ứng dụng đã cài trên máy tính (Windows, macOS, Linux), có tìm kiếm; chạm một cái để mở hoặc đưa lên trước.',
       'Exchange rates': 'Tỉ giá hối đoái',
       'Exchange rates, crypto prices and Hacker News.': 'Tỉ giá, giá crypto và Hacker News.',
       'External mixer': 'Mixer ngoài',
@@ -13763,7 +13763,7 @@
       'Entities': 'Entidades',
       'European air quality index and pollutants for the configured location.': 'Índice europeu de qualidade do ar e poluentes para o local configurado.',
       'Every (seconds)': 'A cada (segundos)',
-      'Every application installed on the computer (macOS and Linux), with search; tap one to open it or bring it forward.': 'Todo aplicativo instalado no computador (macOS, Linux), com busca; toque em um para abri-lo ou trazê-lo para frente.',
+      'Applications installed on the computer (Windows, macOS and Linux), with search; tap one to open it or bring it forward.': 'Todo aplicativo instalado no computador (Windows, macOS, Linux), com busca; toque em um para abri-lo ou trazê-lo para frente.',
       'Exchange rates': 'Taxas de câmbio',
       'Exchange rates, crypto prices and Hacker News.': 'Taxas de câmbio, preços de cripto e Hacker News.',
       'External mixer': 'Mixer externo',
@@ -14710,7 +14710,7 @@
       'Opening apps needs an All apps widget saved on a page': 'Para abrir apps, salve um widget Todos os apps em alguma página',
       'The PC did not answer': 'O PC não respondeu',
       'Loading…': 'Carregando…',
-      'The apps list is available on macOS and Linux for now': 'Por enquanto, a lista de apps só existe no macOS e no Linux',
+      'The apps list is available on Windows, macOS and Linux': 'A lista de aplicativos está disponível no Windows, macOS e Linux',
       'Add a calendar in Settings › General': 'Adicione uma agenda em Configurações › Geral',
       'No events': 'Nenhum evento',
       'next {n} days': 'próximos {n} dias',
@@ -15435,34 +15435,66 @@
   }
 
   const MEDIA_REMOTE_CATALOG = {
-    tr: ["Medya kaynaklarını göster", "Widget başlığını gizle"],
-    de: ["Medienquellen anzeigen", "Widget-Titel ausblenden"],
-    fr: ["Afficher les sources multimédias", "Masquer le titre du widget"],
-    es: ["Mostrar las fuentes multimedia", "Ocultar el título del widget"],
-    it: ["Mostra le sorgenti multimediali", "Nascondi il titolo del widget"],
-    pt: ["Mostrar fontes multimédia", "Ocultar o título do widget"],
-    "pt-BR": ["Mostrar fontes de mídia", "Ocultar o título do widget"],
-    ro: ["Afișează sursele media", "Ascunde titlul widgetului"],
-    nl: ["Mediabronnen tonen", "Widgettitel verbergen"],
-    pl: ["Pokaż źródła multimediów", "Ukryj tytuł widżetu"],
-    ru: ["Показывать источники медиа", "Скрывать заголовок виджета"],
-    el: ["Εμφάνιση πηγών πολυμέσων", "Απόκρυψη τίτλου γραφικού στοιχείου"],
-    vi: ["Hiện nguồn phương tiện", "Ẩn tiêu đề tiện ích"],
-    zh: ["显示媒体来源", "隐藏小组件标题"],
-    ja: ["メディアソースを表示", "ウィジェットのタイトルを非表示"],
-    ko: ["미디어 소스 표시", "위젯 제목 숨기기"],
-    id: ["Tampilkan sumber media", "Sembunyikan judul widget"],
-    th: ["แสดงแหล่งสื่อ", "ซ่อนชื่อวิดเจ็ต"],
-    uk: ["Показувати джерела медіа", "Приховувати заголовок віджета"],
-    hi: ["मीडिया स्रोत दिखाएँ", "विजेट का शीर्षक छिपाएँ"],
-    cs: ["Zobrazit zdroje médií", "Skrýt název widgetu"],
-    ar: ["إظهار مصادر الوسائط", "إخفاء عنوان الأداة"],
-    fa: ["نمایش منابع رسانه", "پنهان کردن عنوان ویجت"],
-    "zh-Hant": ["顯示媒體來源", "隱藏小工具標題"],
+    tr: ["Medya kaynaklarını göster", "Widget başlığını gizle", "Kapak görselini göster (internete bağlanabilir)"],
+    de: ["Medienquellen anzeigen", "Widget-Titel ausblenden", "Cover anzeigen (kann auf das Internet zugreifen)"],
+    fr: ["Afficher les sources multimédias", "Masquer le titre du widget", "Afficher la pochette (peut accéder à Internet)"],
+    es: ["Mostrar las fuentes multimedia", "Ocultar el título del widget", "Mostrar carátula (puede conectarse a Internet)"],
+    it: ["Mostra le sorgenti multimediali", "Nascondi il titolo del widget", "Mostra copertina (può accedere a Internet)"],
+    pt: ["Mostrar fontes multimédia", "Ocultar o título do widget", "Mostrar capa (pode aceder à Internet)"],
+    "pt-BR": ["Mostrar fontes de mídia", "Ocultar o título do widget", "Mostrar capa (pode acessar a internet)"],
+    ro: ["Afișează sursele media", "Ascunde titlul widgetului", "Afișează coperta (se poate conecta la internet)"],
+    nl: ["Mediabronnen tonen", "Widgettitel verbergen", "Albumhoes tonen (kan verbinding maken met internet)"],
+    pl: ["Pokaż źródła multimediów", "Ukryj tytuł widżetu", "Pokaż okładkę (może łączyć się z internetem)"],
+    ru: ["Показывать источники медиа", "Скрывать заголовок виджета", "Показывать обложку (возможен доступ к интернету)"],
+    el: ["Εμφάνιση πηγών πολυμέσων", "Απόκρυψη τίτλου γραφικού στοιχείου", "Εμφάνιση εξωφύλλου (ενδέχεται να συνδεθεί στο διαδίκτυο)"],
+    vi: ["Hiện nguồn phương tiện", "Ẩn tiêu đề tiện ích", "Hiện ảnh bìa (có thể truy cập Internet)"],
+    zh: ["显示媒体来源", "隐藏小组件标题", "显示封面（可能会联网）"],
+    ja: ["メディアソースを表示", "ウィジェットのタイトルを非表示", "カバー画像を表示（インターネットに接続する場合があります）"],
+    ko: ["미디어 소스 표시", "위젯 제목 숨기기", "커버 이미지 표시(인터넷에 연결될 수 있음)"],
+    id: ["Tampilkan sumber media", "Sembunyikan judul widget", "Tampilkan sampul (dapat mengakses internet)"],
+    th: ["แสดงแหล่งสื่อ", "ซ่อนชื่อวิดเจ็ต", "แสดงภาพปก (อาจเชื่อมต่ออินเทอร์เน็ต)"],
+    uk: ["Показувати джерела медіа", "Приховувати заголовок віджета", "Показувати обкладинку (можливий доступ до інтернету)"],
+    hi: ["मीडिया स्रोत दिखाएँ", "विजेट का शीर्षक छिपाएँ", "कवर दिखाएँ (इंटरनेट से कनेक्ट हो सकता है)"],
+    cs: ["Zobrazit zdroje médií", "Skrýt název widgetu", "Zobrazit obal (může se připojit k internetu)"],
+    ar: ["إظهار مصادر الوسائط", "إخفاء عنوان الأداة", "عرض صورة الغلاف (قد يتصل بالإنترنت)"],
+    fa: ["نمایش منابع رسانه", "پنهان کردن عنوان ویجت", "نمایش تصویر جلد (ممکن است به اینترنت وصل شود)"],
+    "zh-Hant": ["顯示媒體來源", "隱藏小工具標題", "顯示封面（可能會連線至網際網路）"],
   };
-  for (const [lang, [showSources, hideTitle]] of Object.entries(MEDIA_REMOTE_CATALOG)) {
+  for (const [lang, [showSources, hideTitle, showArtwork]] of Object.entries(MEDIA_REMOTE_CATALOG)) {
     if (!CATALOG[lang]) CATALOG[lang] = {};
-    Object.assign(CATALOG[lang], { 'Show media sources': showSources, 'Hide widget title': hideTitle });
+    Object.assign(CATALOG[lang], { 'Show media sources': showSources, 'Hide widget title': hideTitle,
+      'Show artwork (may go online)': showArtwork });
+  }
+
+  const CHART_CUSTOM_COLOR_CATALOG = {
+    tr: "Özel renk kullan",
+    de: "Eigene Farbe verwenden",
+    fr: "Utiliser une couleur personnalisée",
+    es: "Usar un color personalizado",
+    it: "Usa un colore personalizzato",
+    pt: "Usar uma cor personalizada",
+    "pt-BR": "Usar uma cor personalizada",
+    ro: "Folosește o culoare personalizată",
+    nl: "Aangepaste kleur gebruiken",
+    pl: "Użyj własnego koloru",
+    ru: "Использовать свой цвет",
+    el: "Χρήση προσαρμοσμένου χρώματος",
+    vi: "Dùng màu tùy chỉnh",
+    zh: "使用自定义颜色",
+    ja: "カスタムカラーを使用",
+    ko: "사용자 지정 색상 사용",
+    id: "Gunakan warna khusus",
+    th: "ใช้สีที่กำหนดเอง",
+    uk: "Використовувати власний колір",
+    hi: "कस्टम रंग उपयोग करें",
+    cs: "Použít vlastní barvu",
+    ar: "استخدام لون مخصص",
+    fa: "استفاده از رنگ دلخواه",
+    "zh-Hant": "使用自訂顏色",
+  };
+  for (const [lang, customColor] of Object.entries(CHART_CUSTOM_COLOR_CATALOG)) {
+    if (!CATALOG[lang]) CATALOG[lang] = {};
+    CATALOG[lang]['Use a custom colour'] = customColor;
   }
 
   const AGENDA_COUNTDOWN_CATALOG = {
@@ -18241,10 +18273,14 @@
     if (s === undefined) s = STRINGS.en[key];
     if (s === undefined) return key;
     if (vars) {
-      for (const [k, v] of Object.entries(vars)) {
-        const text = v == null ? '' : String(v);
-        s = s.split(`{${k}}`).join(text && BY_CODE.get(active).dir === 'rtl' ? '\u2068' + text + '\u2069' : text);
-      }
+      // one pass: text handed in as a value is never scanned again, so a value that itself contains
+      // "{then}" (or any other placeholder name) stays literal instead of being substituted in its turn
+      const rtl = BY_CODE.get(active).dir === 'rtl';
+      s = s.replace(/\{([^{}]+)\}/g, (m, k) => {
+        if (!Object.prototype.hasOwnProperty.call(vars, k)) return m;
+        const text = vars[k] == null ? '' : String(vars[k]);
+        return text && rtl ? '\u2068' + text + '\u2069' : text;
+      });
     }
     return s;
   }
@@ -18532,6 +18568,39 @@
   for (const [lang, hint] of Object.entries(clineHint)) {
     STRINGS[lang] = Object.assign(STRINGS[lang] || {}, { 's.quotas.clineHint': hint });
     CATALOG[lang] = Object.assign(CATALOG[lang] || {}, { Cline: 'Cline' });
+  }
+
+  // The Synced lyrics and Now playing widgets: also search in Traditional Chinese when the Simplified searches miss
+  const TRADITIONAL_LYRICS_CATALOG = {
+    tr: "Hiçbir şey bulunamadığında Geleneksel Çinceyi de dene (Geleneksel başlık ve sanatçıyı LRCLIB'e gönderir)",
+    de: "Traditionelles Chinesisch versuchen, wenn nichts gefunden wird (sendet den traditionellen Titel und Künstler an LRCLIB)",
+    fr: "Essayer le chinois traditionnel quand rien n’est trouvé (envoie le titre et l’artiste en chinois traditionnel à LRCLIB)",
+    es: "Probar chino tradicional cuando no se encuentre nada (envía el título y el artista en chino tradicional a LRCLIB)",
+    it: "Prova il cinese tradizionale quando non si trova nulla (invia titolo e artista in cinese tradizionale a LRCLIB)",
+    pt: "Tentar chinês tradicional quando nada for encontrado (envia o título e o artista em chinês tradicional para o LRCLIB)",
+    "pt-BR": "Tentar chinês tradicional quando nada for encontrado (envia o título e o artista em chinês tradicional para o LRCLIB)",
+    ro: "Încearcă chineza tradițională când nu se găsește nimic (trimite titlul și artistul în chineză tradițională către LRCLIB)",
+    nl: "Traditioneel Chinees proberen als niets wordt gevonden (stuurt de traditionele titel en artiest naar LRCLIB)",
+    pl: "Wypróbuj chiński tradycyjny, gdy nic nie zostanie znalezione (wysyła tradycyjny tytuł i wykonawcę do LRCLIB)",
+    ru: "Пробовать традиционный китайский, если ничего не найдено (отправляет название и исполнителя на традиционном китайском в LRCLIB)",
+    el: "Δοκίμασε παραδοσιακά κινεζικά όταν δεν βρεθεί τίποτα (στέλνει τον τίτλο και τον καλλιτέχνη στα παραδοσιακά κινεζικά στο LRCLIB)",
+    vi: "Thử tiếng Trung phồn thể khi không tìm thấy gì (gửi tên bài và nghệ sĩ bằng tiếng Trung phồn thể đến LRCLIB)",
+    zh: "未找到时尝试繁体中文（向 LRCLIB 发送繁体曲名和艺术家）",
+    ja: "見つからないときに繁体字中国語も試す（繁体字の曲名とアーティストを LRCLIB に送信）",
+    ko: "찾지 못하면 번체 중국어도 시도 (번체 제목과 아티스트를 LRCLIB에 보냄)",
+    id: "Coba bahasa Tionghoa Tradisional jika tidak ditemukan (mengirim judul dan artis Tradisional ke LRCLIB)",
+    th: "ลองภาษาจีนตัวเต็มเมื่อไม่พบผลลัพธ์ (ส่งชื่อเพลงและศิลปินแบบตัวเต็มไปยัง LRCLIB)",
+    uk: "Спробувати традиційну китайську, якщо нічого не знайдено (надсилає назву й виконавця традиційною китайською до LRCLIB)",
+    hi: "कुछ न मिलने पर पारंपरिक चीनी भी आज़माएँ (पारंपरिक शीर्षक और कलाकार LRCLIB को भेजता है)",
+    cs: "Když se nic nenajde, zkusit tradiční čínštinu (odešle tradiční název a interpreta do LRCLIB)",
+    ar: "جرّب الصينية التقليدية عند عدم العثور على شيء (يرسل العنوان والفنان بالصينية التقليدية إلى LRCLIB)",
+    fa: "اگر چیزی پیدا نشد، چینی سنتی را هم امتحان کن (عنوان و هنرمند به چینی سنتی به LRCLIB فرستاده می‌شود)",
+    "zh-Hant": "找不到時嘗試繁體中文（將繁體歌名與藝人傳送給 LRCLIB）",
+  };
+  for (const [lang, label] of Object.entries(TRADITIONAL_LYRICS_CATALOG)) {
+    CATALOG[lang] = Object.assign(CATALOG[lang] || {}, {
+      "Try Traditional Chinese when nothing is found (sends the Traditional title and artist to LRCLIB)": label,
+    });
   }
 
   window.PhoneBoxI18n = Object.freeze({

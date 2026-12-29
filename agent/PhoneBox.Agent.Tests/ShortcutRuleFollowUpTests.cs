@@ -55,6 +55,60 @@ public sealed class ShortcutRuleFollowUpTests : IDisposable
         Assert.DoesNotContain("secret_off_key", generic);
     }
 
+    [Theory(DisplayName = "A toggle whose macro still repeats when its rule ends is switched off afterwards, also when the rule was removed; not once another rule holds it")]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)] // busy is a macro it runs, with another label
+    public void ABusyToggleIsSwitchedOffLater(bool heldAgain, bool nested)
+    {
+        var id = "busy-lamp-" + Guid.NewGuid().ToString("N");
+        var lamp = $$"""{ "id": "{{id}}", "label": "Lamp", "toggle": true, "cmd": "builtin:macro", "steps": [{{(nested ? "\"shortcut:inner\"" : "\"repeat:1\", \"endrepeat\"")}}] }"""
+            + (nested ? """, { "id": "inner", "label": "Inner", "cmd": "builtin:macro", "steps": ["repeat:1", "endrepeat"] }""" : "");
+        var cfg = new ConfigStore(Path.Combine(_dir, "busy.json"));
+        Assert.Null(cfg.Save(Settings(id, lamp, ("one", true))));
+        var engine = Engine(cfg);
+        bool On() => Shortcuts.State(cfg.Get().Shortcuts[0], _push, null) == true;
+        _push.Set("mic", JsonSerializer.SerializeToElement(true), null);
+        engine.Evaluate();
+        Assert.True(On());
+        using (MacroFlow.Enter(cfg.Get().Shortcuts[^1]))
+        {
+            Assert.Null(cfg.Save(Settings(id, lamp))); // the rule is removed while the macro runs
+            engine.Evaluate();
+            engine.Evaluate();
+            Assert.True(On());
+            if (heldAgain) { Assert.Null(cfg.Save(Settings(id, lamp, ("two", true)))); engine.Evaluate(); }
+        }
+        engine.Evaluate();
+        Assert.Equal(heldAgain, On());
+    }
+
+    [Theory(DisplayName = "A late switch-off is given up after a minute, also when the macro is free again by then")]
+    [InlineData(59_000, false)]
+    [InlineData(61_000, true)]
+    public void ALateSwitchOffIsGivenUp(long after, bool stillOn)
+    {
+        var id = "late-lamp-" + Guid.NewGuid().ToString("N");
+        var lamp = $$"""{ "id": "{{id}}", "label": "Lamp", "toggle": true, "cmd": "builtin:macro", "steps": ["repeat:1", "endrepeat"] }""";
+        var cfg = new ConfigStore(Path.Combine(_dir, "late.json"));
+        Assert.Null(cfg.Save(Settings(id, lamp, ("one", true))));
+        var log = new Capture<RuleEngine>();
+        var engine = Engine(cfg, log);
+        long now = 1_000;
+        engine.Ticks = () => now;
+        _push.Set("mic", JsonSerializer.SerializeToElement(true), null);
+        engine.Evaluate();
+        using (MacroFlow.Enter(cfg.Get().Shortcuts[0]))
+        {
+            Assert.Null(cfg.Save(Settings(id, lamp)));
+            engine.Evaluate();
+        }
+        now += after;
+        engine.Evaluate();
+        Assert.Equal(stillOn, Shortcuts.State(cfg.Get().Shortcuts[0], _push, null) == true);
+        Assert.Equal(stillOn, log.Lines.Any(l => l.Contains("busy for too long")));
+    }
+
     private RuleEngine Engine(ConfigStore cfg, ILogger<RuleEngine>? log = null, DiscordMonitor? discord = null) => new(cfg, _push,
         new SessionMonitor(NullLogger<SessionMonitor>.Instance),
         new MediaMonitor(NullLogger<MediaMonitor>.Instance),

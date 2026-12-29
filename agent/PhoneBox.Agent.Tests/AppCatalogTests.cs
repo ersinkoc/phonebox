@@ -27,7 +27,7 @@ public sealed class AppCatalogTests : IDisposable
     [Fact]
     public async Task ConcurrentRequestsConvertAnIconOnce()
     {
-        if (!AppCatalog.Supported) return; // icons are macOS and Linux only
+        if (!OperatingSystem.IsMacOS() && !OperatingSystem.IsLinux()) return; // icons are macOS and Linux only
         var calls = 0;
         var catalog = new AppCatalog(Config("apps"), NullLogger<AppCatalog>.Instance)
         {
@@ -43,7 +43,7 @@ public sealed class AppCatalogTests : IDisposable
     [Fact]
     public async Task AFailedConversionIsRetriedAfterItExpires()
     {
-        if (!AppCatalog.Supported) return;
+        if (!OperatingSystem.IsMacOS() && !OperatingSystem.IsLinux()) return;
         var calls = 0;
         byte[]? Convert(AppEntry _) => Interlocked.Increment(ref calls) == 1 ? null : [9];
 

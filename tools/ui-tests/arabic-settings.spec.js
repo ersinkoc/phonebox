@@ -105,7 +105,8 @@ test('Advanced JSON has LTR editing, scroll and unchanged Arabic string values',
   const cfg = JSON.parse(await editor.inputValue());
   cfg.weather.city = 'القاهرة ' + 'x'.repeat(1200);
   const json = JSON.stringify(cfg, null, 2);
-  await editor.fill(json);
+  // not fill(): the browser takes over ten seconds to type that much
+  await editor.evaluate((el, value) => { el.value = value; }, json);
   const scroll = await editor.evaluate(el => ({ width: el.clientWidth, content: el.scrollWidth }));
   expect(scroll.content).toBeGreaterThan(scroll.width);
   await editor.press('Control+Home');

@@ -245,8 +245,8 @@ public static class Lan
         || path == "/api/websites"
         // the Task board widget: card titles, due dates, board, list and label names (read-only; never the key, the token or a
         // link), and opening a card on the PC by id, which the agent checks against the widget's own option and its own list
-        // Read-only tasks for a configured board. Microsoft sign-in stays local.
-        || path == "/api/todo"
+        // Task summaries and opt-in completion of a displayed task. Sign-in stays local.
+        || path == "/api/todo" || path == "/api/todo/complete"
         || path == "/api/trello" || path == "/api/trello/open"
         // the Task board widget with GitHub as its source: the issues' numbers, titles and tasks for a widget of this phone
         // (never the repositories asked for, the rest of the issue or the address behind a link), and ticking one of those
@@ -256,6 +256,8 @@ public static class Lan
         // a widget of this phone (never the site, the email or the token), and opening one of them on the PC by its key, which
         // the agent checks against the widget's own option (off by default) and its own list
         || path == "/api/jira" || path == "/api/jira/open"
+        // the same two for a Task board with Linear as its source (never the key or an issue's address)
+        || path == "/api/linear" || path == "/api/linear/open"
         // the Gitea widget: the pull requests' repository, number, title, author and CI state (read-only; never the address
         // or the token)
         || path == "/api/gitea"
@@ -272,8 +274,8 @@ public static class Lan
         || path == "/api/isp"
         // the Lights widget: the lights' ids, names and how they are set (never an address), and a change to one of them: its
         // id and one checked value, sent only for a widget of this phone with its control option on (off by default) that
-        // shows that light. /api/lights/test, which asks a typed address, stays local
-        || path == "/api/lights" || path.StartsWithSegments("/api/lights/set")
+        // shows that light, or the id of a profile saved in OpenRGB. /api/lights/test, which asks a typed address, and /api/lights/hue, which connects a bridge, stay local
+        || path == "/api/lights" || path.StartsWithSegments("/api/lights/set") || path.StartsWithSegments("/api/lights/profile")
         // the Computer time widget: the totals and the top apps' names that one widget shows (read-only; off unless switched
         // on in Settings). The list of all recorded apps and Clear, /api/computer-time/apps and /clear, stay local
         || path == "/api/computer-time"
@@ -301,7 +303,7 @@ public static class Lan
         || path.StartsWithSegments("/api/approvals")
         || path.StartsWithSegments("/api/widget") || path.StartsWithSegments("/api/games/rtss") || path.StartsWithSegments("/api/calendar") || path.StartsWithSegments("/api/feeds") || path.StartsWithSegments("/api/photos") || path == "/api/camera"
         // the same widget enlarged: the screen as video, and how many displays its button goes through
-        || path == "/api/camera/video" || path == "/api/camera/displays" || path == "/api/spectrum" || path.StartsWithSegments("/api/docker") || path.StartsWithSegments("/api/obs") || path.StartsWithSegments("/api/discord") || path == "/api/steam" || path == "/api/steam/avatar" || path == "/api/slack" || path == "/api/slack/refresh" || path.StartsWithSegments("/api/batteries") || path.StartsWithSegments("/api/clipboard") || path.StartsWithSegments("/api/ha/states") || path.StartsWithSegments("/api/ha/toggle") || path.StartsWithSegments("/api/rules/pause") || path.StartsWithSegments("/api/phone/battery") || path.StartsWithSegments("/api/stream") || path.StartsWithSegments("/api/trackpad") || path == "/api/pair/claim" || path == "/api/wake/macs" || path == "/api/bridge/clipboard" || path == "/api/bridge/stream" || path == "/api/bridge/notification" || IsWebhook(path);
+        || path == "/api/camera/video" || path == "/api/camera/displays" || path == "/api/spectrum" || path.StartsWithSegments("/api/docker") || path.StartsWithSegments("/api/obs") || path.StartsWithSegments("/api/discord") || path == "/api/steam" || path == "/api/steam/avatar" || path == "/api/slack" || path == "/api/slack/refresh" || path.StartsWithSegments("/api/batteries") || path.StartsWithSegments("/api/clipboard") || path.StartsWithSegments("/api/ha/states") || path.StartsWithSegments("/api/ha/toggle") || path.StartsWithSegments("/api/rules/pause") || path.StartsWithSegments("/api/phone/battery") || path.StartsWithSegments("/api/stream") || path.StartsWithSegments("/api/trackpad") || path == "/api/pair/claim" || path == "/api/wake/macs" || path == "/api/bridge/clipboard" || path == "/api/bridge/stream" || path == "/api/bridge/notification" || path == "/api/bridge/battery" || IsWebhook(path);
 
     /// <summary>
     /// The one Wi-Fi path that needs no key: a phone pairing without USB trades a one-time code for it (see

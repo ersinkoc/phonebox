@@ -167,6 +167,14 @@ Swipe, tap the page dots or use the phone's volume keys to move between pages.
   scoop install main/adb phonebox/phonebox
   ```
 
+- **Homebrew (macOS):** the same `PhoneBox.app` as the `.dmg`; see the
+  [installation guide](docs/SETUP.md#other-ways-to-install) for its first start.
+
+  ```bash
+  brew tap ersinkoc/phonebox https://github.com/ersinkoc/phonebox
+  brew install --cask ersinkoc/phonebox/phonebox android-platform-tools
+  ```
+
 - **Linux packages:** a `.deb` (Debian, Ubuntu) and an `.rpm` (Fedora, openSUSE) for x64 and ARM64, and a `.tar.gz`
   that keeps the run bit, on every [release](https://github.com/ersinkoc/phonebox/releases/latest); see
   [Linux packages](docs/GUIDE.md#linux-packages-deb-and-rpm).
@@ -220,7 +228,7 @@ Musl Linux (such as Alpine) has no release build. See the [full compatibility ta
 | [Klipper printers](docs/KLIPPER.md) | Snapmaker U1 and other Klipper printers with Moonraker, and the Klipper printer widget |
 | [Bambu Lab printers](docs/BAMBU.md) | Connecting Bambu Lab printers on your network and the Bambu Lab printer widget |
 | [OctoPrint printers](docs/OCTOPRINT.md) | OctoPi and other OctoPrint servers, and the OctoPrint printer widget |
-| [TrueNAS and Unraid](docs/TRUENAS.md) | Reading a TrueNAS or Unraid server with a read-only API key, and the NAS widget |
+| [TrueNAS, Unraid and Proxmox VE](docs/TRUENAS.md) | Reading a TrueNAS, Unraid or Proxmox VE server with a read-only API key or token, and the NAS widget |
 | [Website status](docs/WEBSITES.md) | Checking your websites from the computer, the Website status widget and the "a website is down" rule |
 | [Jellyfin](docs/JELLYFIN.md) | Connecting a Jellyfin server and the Jellyfin widget: now playing, continue watching and latest additions |
 | [Internet box](docs/FREEBOX.md) | Connecting a Freebox (Free, France) and the Internet box widget: connection, devices, ports, Wi-Fi, system and history |
@@ -230,8 +238,9 @@ Musl Linux (such as Alpine) has no release build. See the [full compatibility ta
 | [Mail](docs/MAIL.md) | Unread counts of your IMAP accounts and, as an option, the latest senders and subjects |
 | [Task board (Trello)](docs/TRELLO.md) | Your open Trello cards by due date, read-only |
 | [Task board (GitHub)](docs/GITHUB-TASKS.md) | The task lists of your labelled GitHub issues, to read and, if you allow it, to tick |
-| [Task board (Microsoft To Do)](docs/MICROSOFT-TODO.md) | Your Microsoft To Do tasks by due date, read-only |
+| [Task board (Microsoft To Do)](docs/MICROSOFT-TODO.md) | Microsoft To Do tasks by due date, with optional task completion |
 | [Task board (Jira)](docs/JIRA.md) | The Jira Cloud issues assigned to you that are not done, by due date, read-only |
+| [Task board (Linear)](docs/LINEAR.md) | The Linear issues assigned to you that are not done, by due date, read-only |
 | [WorkBuddy](docs/WORKBUDDY.md) | How far each WorkBuddy chat's task list has got and what its last turn changed, read from its own files |
 | [Watch-style notifications](docs/WATCH-NOTIFICATIONS.md) | A full-screen page that shows a notification the way a smartwatch does |
 | [Pet characters](docs/PET-CHARACTERS.md) | Drawing your own character for the Pet widget from PNG frames |
@@ -274,7 +283,7 @@ Read the [security details](docs/GUIDE.md#security--privacy). To report a vulner
 The agent uses **.NET 10**; the Android app uses **Kotlin and a WebView** with plain JavaScript widgets. The
 optional iOS app is SwiftUI + `WKWebView` and reuses the Android panel assets; see
 [ios/PhoneBox/README.md](ios/PhoneBox/README.md).
-For Android builds, install **JDK 17** and **Android SDK Platform 35** (the SDK the app is built with; the app itself
+For Android builds, install **JDK 17** and **Android SDK Platform 36** (the SDK the app is built with; the app itself
 runs on Android 5.0, API 21, and later).
 Preview the panel and editor from source with Python 3, using simulated data:
 

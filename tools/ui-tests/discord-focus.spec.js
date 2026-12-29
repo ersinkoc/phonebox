@@ -110,10 +110,12 @@ test('with the Channels option off there are no servers, channel keys or way bac
 
 test('a phone-sized widget stacks the two sides and keeps the buttons named', async ({ page }) => {
   await show(page, { size: { w: 6, h: 6 }, viewport: { width: 780, height: 360 } });
-  const left = page.locator('.dcf-left'), right = page.locator('.dcf-right');
-  await expect(left).toBeVisible();
-  const [l, r] = [await left.boundingBox(), await right.boundingBox()];
-  expect(r.y).toBeGreaterThan(l.y + l.height - 2); // stacked, not side by side
+  await expect(page.locator('.dcf-left')).toBeVisible();
+  // both in one go, and again if the widget is being drawn anew just then
+  await expect.poll(() => page.evaluate(() => {
+    const [l, r] = ['.dcf-left', '.dcf-right'].map((s) => document.querySelector(s)?.getBoundingClientRect());
+    return !!l?.height && !!r?.height && r.top > l.bottom - 2;
+  })).toBe(true); // stacked, not side by side
   await expect(page.locator('.dcf-call.mute .dcf-cl')).toBeHidden();
   await expect(page.locator('.dcf-call.mute')).toHaveAttribute('aria-label', /.+/);
 });

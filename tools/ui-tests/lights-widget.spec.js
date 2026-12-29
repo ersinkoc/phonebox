@@ -161,10 +161,11 @@ test('Settings adds, tests and saves a light', async ({ page }) => {
   const card = page.locator('#lightsCard');
   await expect(card).toBeVisible();
   await card.locator('#lightsAdd').click();
-  await card.getByLabel('Name').fill('Desk');
-  await card.getByLabel('IP address').fill('192.168.1.90');
-  await card.getByRole('button', { name: 'Test' }).click();
-  await expect(card.getByRole('status')).toHaveText('Found: Elgato Key Light Air');
+  const light = card.locator('.elgato-light');
+  await light.getByLabel('Name').fill('Desk');
+  await light.getByLabel('IP address').fill('192.168.1.90');
+  await light.getByRole('button', { name: 'Test' }).click();
+  await expect(light.getByRole('status')).toHaveText('Found: Elgato Key Light Air');
   await page.locator('#save').click();
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('pb-demo-config')).lights.elgato)).toMatchObject([{ name: 'Desk', host: '192.168.1.90', port: 9123 }]);
 });
@@ -190,8 +191,141 @@ test('two new lights with the same name are two lights in the demo, and keep the
   await expect(page.locator('.w-lights .lt-row')).toHaveCount(4);
 });
 
+test('Settings connects a Hue bridge after a press of its button, and forgets it', async ({ page }) => {
+  await open(page, config({ control: true }), '/settings/#s/connections/lights');
+  const card = page.locator('#lightsCard'), state = card.locator('#hueState');
+  await card.getByLabel('Philips Hue: IP address').fill('192.168.1.50');
+  await card.getByRole('button', { name: 'Connect the bridge' }).click();
+  await expect(state).toHaveText('Press the round button on the bridge, then connect again.');
+  await expect(card.getByRole('button', { name: 'Forget this bridge' })).toBeHidden();
+  await card.getByRole('button', { name: 'Connect the bridge' }).click();
+  await expect(state).toHaveText('Connected');
+  await page.reload();
+  await expect(card.getByLabel('Philips Hue: IP address')).toHaveValue('192.168.1.50');
+  await card.getByRole('button', { name: 'Forget this bridge' }).click();
+  await expect(card.getByRole('button', { name: 'Forget this bridge' })).toBeHidden();
+});
+
+test('drawing the form again while a Hue bridge is being connected does not lose the answer', async ({ page }) => {
+  await open(page, config({ control: true }), '/settings/#s/connections/lights');
+  const card = page.locator('#lightsCard'), state = card.locator('#hueState');
+  await expect(card.getByRole('button', { name: 'Connect the bridge' })).toBeEnabled();
+  await page.evaluate(() => {
+    const real = window.fetch;
+    const answer = (x) => new Response(JSON.stringify(x), { headers: { 'Content-Type': 'application/json' } });
+    window.fetch = (url, o) => !String(url).startsWith('/api/lights/hue') ? real(url, o)
+      : o.method === 'POST' ? new Promise((done) => { window.connected = () => done(answer({ paired: true, host: '192.168.1.50', errorKind: null })); })
+        : Promise.resolve(answer({ paired: false, host: null, errorKind: null }));
+  });
+  await card.getByRole('button', { name: 'Connect the bridge' }).click();
+  await page.evaluate(() => huePairing('GET'));
+  await expect(card.getByRole('button', { name: 'Connect the bridge' })).toBeDisabled();
+  await page.evaluate(() => window.connected());
+  await expect(state).toHaveText('Connected');
+  await expect(card.getByRole('button', { name: 'Forget this bridge' })).toBeVisible();
+});
+
+test('a Hue light has its own range, and one without a color temperature has no slider for it', async ({ page }) => {
+  await open(page, config({ control: true }));
+  await page.evaluate(() => localStorage.setItem('pb-demo-hue', JSON.stringify({ on: true, host: '192.168.1.50' })));
+  await page.reload();
+  const sofa = row(page, 'Sofa').getByLabel('Color temperature');
+  await expect(sofa).toHaveValue('2700');
+  await expect(sofa).toHaveAttribute('min', '2000');
+  await expect(row(page, 'Key Light').getByLabel('Color temperature')).toHaveAttribute('min', '2900');
+  await expect(row(page, 'Shelf').getByLabel('Color temperature')).toBeHidden();
+  await slide(sofa, 2200);
+  await expect.poll(async () => (await saved(page))['hue:sofa']?.temperature).toBe(2200);
+});
+
+test('a bridge that fails is one row that says why, also for a widget that shows one of its lights', async ({ page }) => {
+  for (const light of ['', 'Sofa']) {
+    await open(page, config({ light, control: true }));
+    await page.evaluate((lights) => {
+      const real = window.fetch.bind(window);
+      window.fetch = (url, init) => (/\/api\/lights(\?|$)/.test(String(url)) ? Promise.resolve(new Response(JSON.stringify(lights), { headers: { 'Content-Type': 'application/json' } })) : real(url, init));
+    }, { enabled: true, configured: true, lights: [{ id: 'hue:', name: 'Philips Hue', state: 'error', errorKind: 'hueAgain', on: null, brightness: null, temperature: null, target: '' }] });
+    await expect(row(page, 'Philips Hue')).toContainText('Connect it again in Settings', { timeout: 8000 });
+    await expect(row(page, 'Philips Hue').getByRole('button')).toBeDisabled();
+  }
+});
+
 test('the widget speaks the chosen language', async ({ page }) => {
   await open(page, config({ control: true }, { language: 'de' }));
   await expect(row(page, 'Key Light').getByLabel('Farbtemperatur')).toBeVisible();
   await expect(row(page, 'Key Light')).toContainText('An');
+});
+
+const RGB = { ...LIGHTS, openRgb: { enabled: true, port: 6742 } };
+
+test('an OpenRGB device has a switch, and one that cannot be switched on says why', async ({ page }) => {
+  await open(page, config({ control: true }, { lights: RGB }));
+  const keyboard = row(page, 'Keyboard').locator('.lt-head'), memory = row(page, 'Memory');
+  await expect(keyboard).toHaveAttribute('aria-pressed', 'true');
+  await expect(row(page, 'Keyboard').getByLabel('Brightness')).toBeHidden();
+  await keyboard.click();
+  await expect(keyboard).toHaveAttribute('aria-pressed', 'false');
+  await expect(memory).toContainText('Off · PhoneBox did not switch this off. Choose a color to switch it on');
+  await expect(memory.locator('.lt-head')).toBeDisabled();
+  expect(await memory.locator('.lt-state').evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1); // all of it can be read
+});
+
+test('a tap on a color sets it, and switches on what could not be switched on', async ({ page }) => {
+  await open(page, config({ control: true }, { lights: RGB, size: { w: 6, h: 8 } }));
+  const keyboard = row(page, 'Keyboard').getByRole('group', { name: 'Color' }), memory = row(page, 'Memory');
+  await expect(keyboard.getByRole('button', { pressed: true })).toHaveAccessibleName('Purple');
+  await keyboard.getByRole('button', { name: 'Red' }).click();
+  await expect(keyboard.getByRole('button', { pressed: true })).toHaveAccessibleName('Red');
+  await memory.getByRole('button', { name: 'Blue' }).click();
+  await expect(memory.locator('.lt-head')).toBeEnabled();
+  await expect(memory.locator('.lt-head')).toHaveAttribute('aria-pressed', 'true');
+  await expect(row(page, 'Key Light').getByRole('group', { name: 'Color' })).toBeHidden(); // an Elgato light has none
+  const size = await keyboard.getByRole('button').first().boundingBox();
+  expect(Math.min(size.width, size.height)).toBeGreaterThanOrEqual(44);
+});
+
+test('a widget without the option has no colors, and a Hue color lamp trades its white for one', async ({ page }) => {
+  await open(page, config());
+  await page.evaluate(() => localStorage.setItem('pb-demo-hue', JSON.stringify({ on: true, host: '192.168.1.50' })));
+  await page.reload();
+  await expect(row(page, 'Sofa')).toBeVisible();
+  await expect(page.locator('.lt-color')).toHaveCount(0);
+  await open(page, config({ control: true }));
+  await page.evaluate(() => localStorage.setItem('pb-demo-hue', JSON.stringify({ on: true, host: '192.168.1.50' })));
+  await page.reload();
+  const sofa = row(page, 'Sofa');
+  await sofa.getByRole('button', { name: 'Green' }).click();
+  await expect(sofa.getByLabel('Color temperature')).toBeHidden();
+  await sofa.getByRole('button', { name: 'White' }).click();
+  await expect(sofa.getByLabel('Color temperature')).toHaveValue('4000');
+  await expect(row(page, 'Shelf').locator('.lt-colors')).toBeHidden();
+});
+
+test('a saved profile is loaded with a tap, by its id', async ({ page }) => {
+  await open(page, config({ control: true }, { lights: RGB }));
+  const group = page.getByRole('group', { name: 'Profiles' });
+  await expect(group.getByRole('button')).toHaveText(['Evening', 'Work']);
+  await group.getByRole('button', { name: 'Work' }).click();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('pb-demo-light-profile')))).toBe('rgb:work');
+});
+
+test('profiles are not offered by a widget that only shows the lights, or that is for one light', async ({ page }) => {
+  await open(page, config({}, { lights: RGB }));
+  await expect(row(page, 'Memory')).toContainText('Off');
+  await expect(row(page, 'Memory')).not.toContainText('OpenRGB');
+  await expect(page.locator('.lt-profiles')).toHaveCount(0);
+  await open(page, config({ control: true, light: 'keyboard' }, { lights: RGB }));
+  await expect(row(page, 'Keyboard')).toBeVisible();
+  await expect(page.locator('.lt-row')).toHaveCount(1);
+  await expect(page.locator('.lt-profiles')).toHaveCount(0);
+});
+
+test('OpenRGB is switched on with its port in Settings, and is off at first', async ({ page }) => {
+  await open(page, config({}), '/settings/#s/connections/lights');
+  const card = page.locator('#lightsCard');
+  await expect(card.getByLabel('Read OpenRGB on this computer')).not.toBeChecked();
+  await card.locator('label.switch', { has: page.locator('[data-bind="lights.openRgb.enabled"]') }).click();
+  await card.locator('#openRgbPort').fill('6800');
+  await page.locator('#save').click();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('pb-demo-config')).lights.openRgb)).toEqual({ enabled: true, port: 6800 });
 });

@@ -523,6 +523,10 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
                 if (Str(root, "kind") == "prewarm") continue;
                 var sessionId = Str(root, "sessionId");
                 var cwd = Str(root, "cwd") ?? "";
+                // the host daemon's session is not a chat (see IsWorkBuddyHostDaemon): dropped
+                // before the name is looked up, so the daemon's temp folder name never
+                // leaves as the row's name
+                if (IsWorkBuddyHostDaemon(cwd)) continue;
                 // the workspace's display name wins, then the chat's own title — the
                 // transcript's ai-title first (the word WorkBuddy wrote when it titled the
                 // chat), the sidebar snapshot second (it catches up on its own save cadence)
@@ -1267,6 +1271,16 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
     internal static bool IsClaudeMemObserver(string cwd) =>
         (cwd.Replace('\\', '/').TrimEnd('/') + "/").Contains("/.claude-mem/observer-sessions/", StringComparison.OrdinalIgnoreCase);
 
+    // WorkBuddy 5.13's host registers a daemon session in ~/.workbuddy/sessions whose pid is the
+    // main WorkBuddy-app.exe process, whose session id is interactive-<pid>, and whose cwd is a
+    // temp folder under <temp>/workbuddy-host-cli/__workbuddy_cli_host__-<n>-<hash>. The process
+    // lives as long as the app does and its heartbeat stays fresh, and the session has no
+    // transcript, so its row read busy forever while the user ran nothing — it is not the
+    // user's work. Matching the daemon's own folder pair, not a suffix, keeps a real project
+    // that merely carries those words visible.
+    internal static bool IsWorkBuddyHostDaemon(string cwd) =>
+        cwd.Replace('\\', '/').TrimEnd('/').Contains("/workbuddy-host-cli/__workbuddy_cli_host__", StringComparison.OrdinalIgnoreCase);
+
     /// <param name="linuxAlive">For sessions running inside WSL (<paramref name="homeDir"/> is then the distro user's
     /// home on the \\wsl.localhost share): whether the Linux process with this PID and start time (the status file's
     /// procStart, in clock ticks) still runs. Its PIDs mean nothing to Windows, so they are neither checked against
@@ -1980,7 +1994,7 @@ public static class WorkFeed
     // again; the config file itself never leaves this computer). WorkBuddy rows are only sent
     // while sessions are shared, so the switches ride along every "work" frame for the card to read.
     public static object Build(SessionMonitor sessions, GitHubMonitor gh, WorkBuddyConfig? workbuddy = null,
-        bool hookInstalled = false, string? homeDir = null, HermesConfig? hermes = null)
+        bool hookInstalled = false, string? homeDir = null, HermesConfig? hermes = null, WorkBuddyReceipts? receipts = null, int? currentPort = null)
     {
         // one published read for both the rows and the progress keyed by them: two Snapshot() calls could answer
         // across a refresh, and a progress entry would then name a row this frame does not carry
@@ -1999,7 +2013,23 @@ public static class WorkFeed
                 // filter exist only on a machine with both installed (a single-edition
                 // user sees no new UI at all). Folder existence is the whole question:
                 // the same check the readers themselves gate on.
-                editions = Editions(homeDir) },
+                editions = Editions(homeDir),
+                // whether the hook commands in the settings files point at this agent's
+                // port: true when a match is found, false when a file was read but none
+                // matched, null when no file could be read (the self-check card shows
+                // unknown, never a false "on").
+                hookPortMatches = currentPort is null ? null : WorkBuddyDoctor.PortMatchesCached(currentPort.Value),
+                // the latest silent-path receipt: why a prompt was left to WorkBuddy's own window
+                // instead of the phone, as a stable code and the moment it happened. Null when
+                // nothing was skipped since the agent started. The count is how many skips have
+                // been recorded (capped at Capacity). The receipts belong to the agent's
+                // ApprovalStore, which is where a skip is judged; the store hands them here
+                // through the receipts argument. The field is only sent while a WorkBuddy
+                // phone feature is on: with both switches off nothing about a skip reaches the phone.
+                skipped = workbuddy is { PhoneApprovals: true } or { AnswerElicitations: true }
+                    ? (receipts?.Latest() is { } latest
+                        ? new { code = latest.Code, at = latest.At, count = receipts.Count } : null)
+                    : null },
             progress = Progress(rows, workbuddy?.ShowProgress == true, workbuddy?.ShareSessionTitles == true, homeDir,
                 steps: workbuddy is { ProgressDetail: not WorkBuddyProgressDetail.Off }),
             changes = Changes(rows, workbuddy?.ShowProgress == true, workbuddy?.ShareSessionTitles == true, homeDir),

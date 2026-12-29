@@ -43,10 +43,10 @@ test('a chat title is the main line with the folder under it, and a long one is 
   await expect(first.locator('.sess-meta')).toContainText('develop-int');
   const long = rows.filter({ hasText: 'A very long chat title' });
   const nm = long.locator('.nm');
-  const cut = await nm.evaluate((e) => ({ over: e.scrollWidth > e.clientWidth, ellipsis: getComputedStyle(e).textOverflow, wrap: getComputedStyle(e).whiteSpace }));
-  expect(cut).toEqual({ over: true, ellipsis: 'ellipsis', wrap: 'nowrap' });
-  const rowBox = await long.boundingBox();
-  expect(rowBox.height).toBeLessThan(60); // the long title did not wrap the row
+  // again if the row is being drawn anew just then
+  await expect.poll(() => nm.evaluate((e) => ({ over: e.scrollWidth > e.clientWidth, ellipsis: getComputedStyle(e).textOverflow, wrap: getComputedStyle(e).whiteSpace })))
+    .toEqual({ over: true, ellipsis: 'ellipsis', wrap: 'nowrap' });
+  await expect.poll(async () => (await long.boundingBox())?.height ?? Infinity).toBeLessThan(60); // the long title did not wrap the row
 });
 
 test('the details dialog shows its facts in one compact row and cuts a long title', async ({ page }) => {

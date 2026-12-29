@@ -85,8 +85,9 @@
   "basalt": { "url": "", "apiKey": null, "refreshSeconds": 30 },
   // Corsair headsets, mice and keyboards, AULA / AJAZZ wireless keyboards and VGN wireless mice on their 2.4 GHz
   // dongle, and Logitech mice, keyboards and headsets on the Device batteries widget (Windows; off by default): the
-  // agent asks their USB receiver, cable or dongle for the battery level. Settings > General > Device batteries
-  "batteries": { "corsair": false, "sonix": false, "vgn": false, "logitech": false, "linuxReceivers": false },
+  // agent asks their USB receiver, cable or dongle for the battery level. steelSeries asks SteelSeries GG on this
+  // computer instead. Settings > General > Device batteries
+  "batteries": { "corsair": false, "sonix": false, "vgn": false, "logitech": false, "steelSeries": false, "linuxReceivers": false },
   // OpenCode permission prompts on the phone: Allow (once or always) and Deny, read from OpenCode's
   // background service on 127.0.0.1. Off by default: set "phoneApprovals": true (or Settings › General) to let
   // the phone answer. "watchWsl" adds OpenCode inside running WSL distros, "shareSessionTitles" the session titles.
@@ -114,8 +115,9 @@
   // App console widget (Windows): keys and dial bindings per app, matched by the focused window's process name.
   // "gameMode" (off) sends the keys as hardware scan codes, for games that ignore ordinary key events (#1647)
   "console": { "profiles": [], "gameMode": false },
-  // Phone mic (Windows, off by default): the phone's microphone played into a virtual cable ("endpoint", e.g. VB-CABLE's CABLE Input),
-  // so apps pick the cable's other end as their microphone. Settings › General › Phone mic › Set up turns it on and fetches
+  // Phone mic (Windows and Linux, off by default). Windows: the phone's microphone is played into a virtual cable ("endpoint",
+  // e.g. VB-CABLE's CABLE Input), and apps pick the cable's other end as their microphone. Linux: the agent makes a microphone
+  // called "PhoneBox Mic" through PipeWire and "endpoint" is not used. Settings › General › Phone mic › Set up turns it on and fetches
   // scrcpy-server 5.0.1 from GitHub if it is missing ("serverPath": null = the copy next to this file)
   "phoneMic": { "enabled": false, "source": "mic-camcorder", "endpoint": "CABLE Input", "latencyMs": 50, "maxBufferMs": 150, "gain": 1, "serverPath": null, "startMuted": false, "bluetooth": false },
   // Your corrections of the interface text (Settings › System › Translations), by language and key; text only
@@ -171,9 +173,10 @@
   // application key; write-only in Settings). The agent only reads the job and the temperatures and never sends a command.
   "octoPrint": { "enabled": false, "printers": [] },
   // NAS servers (off by default; Settings › Connections › NAS servers, see docs/TRUENAS.md). Each server: "name", "type"
-  // ("truenas", the default, or "unraid"), "host" (a local address), "port" (the web interface's HTTPS port, 443 by
-  // default), "username" (TrueNAS only: a read-only user), "apiKey" (that user's key, or for Unraid a key with the Viewer
-  // role; write-only in Settings) and "fingerprint" (the pinned certificate, filled in by Test). The agent only reads,
+  // ("truenas", the default, "unraid" or "proxmox"), "host" (a local address), "port" (the web interface's HTTPS port, 443
+  // by default, 8006 for Proxmox VE), "username" (TrueNAS only: a read-only user), "apiKey" (that user's key, for Unraid a
+  // key with the Viewer role, for Proxmox VE a whole token with the PVEAuditor role, "user@realm!name=secret"; write-only
+  // in Settings) and "fingerprint" (the pinned certificate, filled in by Test). The agent only reads,
   // over TLS to the pinned certificate, and never asks for anything that touches a disk.
   "trueNas": { "enabled": false, "servers": [] },
   // Website status (off by default; Settings › General › Website status, see docs/WEBSITES.md). Each site: "name", "url"
@@ -195,6 +198,10 @@
   // was made with scopes. None of them reaches the phone. The issues are read only while a Task board widget with Jira as
   // its source is on an enabled page, every 5 minutes, with GET requests.
   "jira": { "enabled": false },
+  // Linear as a source of the Task board widget (off by default; Settings › General › Linear, see docs/LINEAR.md). "apiKey" is
+  // a personal API key (write-only; it never reaches the phone). The issues are read only while a Task board widget with
+  // Linear as its source is on an enabled page, every 5 minutes, with one fixed query.
+  "linear": { "enabled": false },
   // Mail (off by default; Settings › General › Mail, see docs/MAIL.md). Each account: "name", "host", "port" (993, or 143
   // with "startTls"), "username", "password" (write-only; an app password for Gmail) and "folders" (comma-separated,
   // INBOX when empty). Only unread counts are read, with STATUS, every "everySec" (at least 60) seconds while a Mail
@@ -214,7 +221,9 @@
   "isp": { "freebox": { "enabled": false } },
   // Lights for the Lights widget (off by default; Settings › Connections › Lights). "elgato": Elgato lights on the local
   // network, each with a "name", "host" (its IP address) and "port" (9123). They change only from a widget with "control" on.
-  "lights": { "enabled": false, "elgato": [] },
+  // A Philips Hue bridge is connected in Settings; its address and key are in config.json.hue-bridge.json, not here.
+  // "openRgb": the devices and profiles of OpenRGB on this computer; "port" is the one of its SDK server.
+  "lights": { "enabled": false, "elgato": [], "openRgb": { "enabled": false, "port": 6742 } },
   // Computer time (Windows; off by default; Settings › General › Computer time): records how long each app is in front, for
   // the Computer time widget. The time stops after "idleMin" minutes without the keyboard or the mouse (1 to 60). "ignore":
   // apps never recorded, such as "chrome" or "Google Chrome". Kept on this computer for 30 days.
@@ -229,7 +238,7 @@
 
   // Clock seconds, return to the first page after N idle seconds (0 = never), vibrate on session events, a message when a session finishes,
   // switch pages with the phone's volume keys
-  "display": { "eInk": false, "eInkContrast": false, "fontStyle": "system", "noShadows": false, "widgetFill": 100, "approvalTextSize": 100, "toastTextSize": 100, "toastSize": 100, "toastBackground": "", "toastTextColor": "", "showSeconds": true, "computerTimeZone": false, "newYearShow": true, "weekStart": "monday", "networkSpeedUnit": "bytes", "idleReturnSec": 90, "vibrate": true, "confirmHighRiskSecondTap": true, "otherPcsAsking": false, "finishVibrationPattern": "default", "finishVibrationStrength": "default", "finishToast": true, "finishToastSec": 3, "finishStyle": "banner", "sessionTap": false, "finishSound": false, "approvalSound": false, "notifySound": false, "notifySpeak": false, "tapSound": false, "finishTone": "rising", "approvalTone": "beeps", "notifyTone": "beeps", "notifyWith": "both", "finishSoundVolume": 70, "volumeKeys": true, "volumeKeysSwap": false, "pixelShift": false, "pixelShiftDistance": 2, "lcdRetention": false, "controlsTop": false, "minimizeButton": false, "controlsSide": "none", "tabletRows": false, "phoneCardEdit": false, "pageBar": "dots", "pageBarSide": "bottom", "pageAnimation": "slide", "pageSwipe": "normal", "ringPages": false, "vibratePageWrap": true, "pageEdgesCutout": false, "idleDimMin": 0, "nightWhenUnreachable": false, "unreachableNightDelayMin": 5, "wakeOnUnlock": false, "callScreen": false, "lockPhoneWithShortcut": false, "language": "auto", "wallpaper": { "dim": 45, "blur": 0 }, "customFontWeights": null, "standby": "off", "standbyGraceSec": 30, "rotationEnabled": false, "rotationSec": 15, "rotationPages": null, "rotationPageSec": null },
+  "display": { "eInk": false, "eInkContrast": false, "fontStyle": "system", "noShadows": false, "thickSliders": false, "widgetFill": 100, "approvalTextSize": 100, "toastTextSize": 100, "toastSize": 100, "toastBackground": "", "toastTextColor": "", "showSeconds": true, "computerTimeZone": false, "newYearShow": true, "weekStart": "monday", "networkSpeedUnit": "bytes", "idleReturnSec": 90, "vibrate": true, "confirmHighRiskSecondTap": true, "otherPcsAsking": false, "finishVibrationPattern": "default", "finishVibrationStrength": "default", "finishToast": true, "finishToastSec": 3, "finishStyle": "banner", "sessionTap": false, "finishSound": false, "approvalSound": false, "notifySound": false, "notifySpeak": false, "tapSound": false, "finishTone": "rising", "approvalTone": "beeps", "notifyTone": "beeps", "notifyWith": "both", "finishSoundVolume": 70, "volumeKeys": true, "volumeKeysSwap": false, "pixelShift": false, "pixelShiftDistance": 2, "lcdRetention": false, "controlsTop": false, "minimizeButton": false, "controlsSide": "none", "tabletRows": false, "phoneCardEdit": false, "pageBar": "dots", "pageBarSide": "bottom", "pageAnimation": "slide", "pageSwipe": "normal", "ringPages": false, "vibratePageWrap": true, "pageEdgesCutout": false, "idleDimMin": 0, "nightWhenUnreachable": false, "unreachableNightDelayMin": 5, "wakeOnUnlock": false, "callScreen": false, "lockPhoneWithShortcut": false, "language": "auto", "wallpaper": { "dim": 45, "blur": 0 }, "customFontWeights": null, "standby": "off", "standbyGraceSec": 30, "rotationEnabled": false, "rotationSec": 15, "rotationPages": null, "rotationPageSec": null },
 
   // Plex music control (Caldera Amp or another Plex Companion player): the server address and token, and the player address.
   // None of these go to the phone; the token is sent only to the server, never to the player.

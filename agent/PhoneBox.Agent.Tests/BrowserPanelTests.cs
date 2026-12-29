@@ -650,6 +650,7 @@ public sealed class BrowserPanelUnitTests
     [InlineData("/api/pair/claim")]
     [InlineData("/api/wake/macs")]
     [InlineData("/api/bridge/clipboard")]
+    [InlineData("/api/bridge/battery")]
     [InlineData("/api/bridge/stream")]
     [InlineData("/api/bridge/notification")]
     [InlineData("/api/trackpad")]
@@ -684,6 +685,7 @@ public sealed class BrowserPanelUnitTests
     [InlineData("/api/volume")]
     [InlineData("/api/approvals/abc")]
     [InlineData("/api/quotas")]
+    [InlineData("/api/quotas/refresh")] // the refresh button on a Claude card
     [InlineData("/api/art")]
     [InlineData("/api/controls/state")]
     [InlineData("/api/controls/command/volume")]

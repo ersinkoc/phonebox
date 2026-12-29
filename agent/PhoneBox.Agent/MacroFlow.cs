@@ -15,16 +15,17 @@ namespace PhoneBox.Agent;
 ///   time:22:00-07:00    it is between these times
 ///   obs-recording       OBS records
 /// The last ones are read as the rules read them (<see cref="ComputerState"/>); what can't be read does not hold. A leading ! turns a condition around: <c>if:!running:obs64</c>.
+/// And <c>repeat:5</c> … <c>endrepeat</c>, which runs the steps in between that many times (MacroFlow.Repeat.cs).
 /// </summary>
-internal static class MacroFlow
+internal static partial class MacroFlow
 {
-    internal enum Word { None, If, Else, EndIf }
+    internal enum Word { None, If, Else, EndIf, Repeat, EndRepeat }
 
     /// <summary>Tests decide which programs "run" instead of asking the computer.</summary>
     internal static Func<string, bool>? TestRunning;
 
     /// <summary>
-    /// What a step is for the flow. "else" and "endif" stand alone (the colon is optional); a bare "end" is not one,
+    /// What a step is for the flow, with an if's condition or a repeat's number. "else", "endif" and "endrepeat" stand alone (the colon is optional); a bare "end" is not one,
     /// since End is a key a macro can press.
     /// </summary>
     internal static Word Classify(string step, out string condition)
@@ -34,41 +35,57 @@ internal static class MacroFlow
         var word = text.TrimEnd(':').Trim().ToLowerInvariant();
         if (word == "else") return Word.Else;
         if (word == "endif") return Word.EndIf;
+        if (word == "endrepeat") return Word.EndRepeat;
+        if (word == "repeat") return Word.Repeat; // without its number: refused by Check
+        if (text.StartsWith("repeat:", StringComparison.OrdinalIgnoreCase)) { condition = text[7..].Trim(); return Word.Repeat; }
         if (text.StartsWith("if:", StringComparison.OrdinalIgnoreCase)) { condition = text[3..].Trim(); return Word.If; }
         return Word.None;
     }
 
     /// <summary>
-    /// Checks this macro's if / else / endif structure and conditions before any of its own steps run, so a typo cannot
+    /// Checks this macro's if / else / endif and repeat / endrepeat structure and conditions before any of its own steps run, so a typo cannot
     /// leave it half done. A macro that a <c>shortcut:</c> step runs is checked when that step runs, so a typo in it
     /// shows only after the steps of the macro that called it.
     /// </summary>
     internal static void Check(IEnumerable<string> steps, AgentConfig? cfg = null)
     {
-        var open = new Stack<(int Step, bool Else)>(); // one entry per open if: its step, and whether its else has been seen
+        // one entry per open if: or repeat:, its step, and for an if whether its else has been seen
+        var open = new Stack<(int Step, bool Else, bool Repeat)>();
         var n = 0;
         foreach (var step in steps)
         {
             n++;
             switch (Classify(step, out var condition))
             {
+                case Word.Repeat:
+                    if (RepeatCount(condition) is null) throw new InvalidOperationException($"step {n}: \"repeat:\" needs a number from 1 to {MaxRepeat}");
+                    if (open.Any(o => o.Repeat)) throw new InvalidOperationException($"step {n}: a repeat: can't stand inside another one");
+                    open.Push((n, false, true));
+                    break;
+                case Word.EndRepeat:
+                    if (!open.Any(o => o.Repeat)) throw new InvalidOperationException($"step {n}: endrepeat without a matching repeat:");
+                    if (open.Pop() is { Repeat: false } inner) throw new InvalidOperationException($"step {inner.Step}: this if: has no endif before the endrepeat");
+                    break;
+                case Word.None when open.Any(o => o.Repeat):
+                    if (NotRepeatable(step, cfg) is { } why) throw new InvalidOperationException($"step {n}: {why}");
+                    break;
                 case Word.If:
                     CheckCondition(condition, n, cfg);
-                    open.Push((n, false));
+                    open.Push((n, false, false));
                     break;
                 case Word.Else:
-                    if (open.Count == 0) throw new InvalidOperationException($"step {n}: else without a matching if:");
+                    if (open.Count == 0 || open.Peek().Repeat) throw new InvalidOperationException($"step {n}: else without a matching if:");
                     var opened = open.Pop();
                     if (opened.Else) throw new InvalidOperationException($"step {n}: a second else for the same if:");
                     open.Push(opened with { Else = true });
                     break;
                 case Word.EndIf:
-                    if (open.Count == 0) throw new InvalidOperationException($"step {n}: endif without a matching if:");
+                    if (open.Count == 0 || open.Peek().Repeat) throw new InvalidOperationException($"step {n}: endif without a matching if:");
                     open.Pop();
                     break;
             }
         }
-        if (open.TryPeek(out var last)) throw new InvalidOperationException($"step {last.Step}: this if: has no endif");
+        if (open.TryPeek(out var last)) throw new InvalidOperationException($"step {last.Step}: this {(last.Repeat ? "repeat: has no endrepeat" : "if: has no endif")}");
     }
 
     private static (bool Negate, string Name, string Arg) Split(string condition)
@@ -117,7 +134,7 @@ internal static class MacroFlow
 
     private static bool Names(string arg, string app) => RuleEngine.RuleNames(arg).Any(n => app.Contains(n, StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>What is wrong with a macro's if / else / endif, naming the step, or null.</summary>
+    /// <summary>What is wrong with a macro's if / else / endif or repeat / endrepeat, naming the step, or null.</summary>
     internal static string? Problem(Shortcut s, AgentConfig cfg)
     {
         if (s.Cmd != "builtin:macro") return null;

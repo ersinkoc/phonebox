@@ -99,9 +99,12 @@ test('GPU details fits complete readings and whole meters as the card grows', as
   await expect(large.locator('.gd-chips')).toBeVisible();
   for (const card of [small, normal, large]) {
     expect(await card.locator('.gd-big').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
-    const meters = await card.locator('.gd-rows').boundingBox();
-    const track = await card.locator('.meter:visible .track').last().boundingBox();
-    expect(track.y + track.height).toBeLessThanOrEqual(meters.y + meters.height + 1);
+    // both in one go, and again if the card is being drawn anew just then
+    await expect.poll(() => card.evaluate((el) => {
+      const track = [...el.querySelectorAll('.meter .track')].filter((t) => t.getBoundingClientRect().height).pop();
+      const meters = el.querySelector('.gd-rows');
+      return !!track && !!meters && track.getBoundingClientRect().bottom <= meters.getBoundingClientRect().bottom + 1;
+    })).toBe(true);
   }
 });
 

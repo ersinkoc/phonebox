@@ -244,9 +244,8 @@
       // like MqttActions.ForPhone: the actions an MQTT widget on an enabled page lists with its control option on, without
       // their topics, payloads, QoS or retain flags
       mqttActions: mqttActionsFor(c),
-      // bridge: the agent says whether this computer has a phone bridge (macOS) and whether its switch is on; the demo has
-      // none, so only a config that sets it carries it (see bridge-overview.spec.js)
-      ...(c.bridge ? { bridge: { clipboard: !!c.bridge.clipboard, supported: c.bridge.supported === true } } : {}),
+      // Only a demo config that sets bridge capabilities advertises them (see bridge-overview.spec.js).
+      ...(c.bridge ? { bridge: { clipboard: !!c.bridge.clipboard, supported: c.bridge.supported === true, battery: c.bridge.battery === true } } : {}),
       // like AgentConfig.ToPublic: the WorkBuddy switches as booleans, so the phone can follow them (the paths and
       // timeouts stay with the agent). showProgress is the switch the sessions widget's light sits behind.
       ...(c.workBuddy ? { workBuddy: { phoneApprovals: !!c.workBuddy.phoneApprovals, sessions: !!c.workBuddy.sessions,
@@ -518,15 +517,19 @@
   // made-up calendar around the current time: one meeting is on now
   function calendar() {
     const day = new Date(new Date().toDateString()).getTime(), H = 3600e3, M = 60e3, t = now();
-    const ev = (title, start, mins, cal, color, location, allDay = false) => ({ title, start, end: start + mins * M, allDay, location, calendar: cal, color });
+    // an opaque id per event, so the open endpoint can refuse an unknown one; from the title alone, as some of these
+    // events start relative to now
+    const evId = (title) => { let hsh = 5381; for (const ch of title) hsh = ((hsh << 5) + hsh + ch.codePointAt(0)) >>> 0; return 'e' + hsh.toString(16); };
+    // the work calendar is published, so its events carry their own page; a personal export has none
+    const ev = (title, start, mins, cal, color, location, allDay = false, url = null) => ({ title, start, end: start + mins * M, allDay, location, calendar: cal, color, id: evId(title), url });
     const work = '#60a5fa', home = '#34d399';
     const utcDay = (n) => { const d = new Date(); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate() + n); };
     return { updated: t - 4 * M, errors: [], events: [
-      ev('Design review', t - 20 * M, 45, 'Work', work, 'Room 4'),
-      ev('1:1 with Sam', t + 90 * M, 30, 'Work', work, null),
+      ev('Design review', t - 20 * M, 45, 'Work', work, 'Room 4', false, 'https://work.example/events/design-review'),
+      ev('1:1 with Sam', t + 90 * M, 30, 'Work', work, null, false, 'https://work.example/events/1-1-with-sam'),
       ev('Gym', day + 18.5 * H, 60, 'Personal', home, null),
-      ev('Release day', utcDay(1), 24 * 60, 'Work', work, null, true), // all-day: UTC midnight of the date, as the agent sends it
-      ev('Sprint planning', day + 33.5 * H, 60, 'Work', work, 'Big room'),
+      ev('Release day', utcDay(1), 24 * 60, 'Work', work, null, true, 'https://work.example/events/release-day'),
+      ev('Sprint planning', day + 33.5 * H, 60, 'Work', work, 'Big room', false, 'https://work.example/events/sprint-planning'),
       ev('Lunch with Alex', day + 36 * H, 60, 'Personal', home, 'Noodle bar'),
       ev('Dentist', day + 2 * 24 * H + 10 * H, 45, 'Personal', home, null),
     ].sort((a, b) => a.start - b.start) };
@@ -729,7 +732,7 @@
       { id: 'browser', name: 'Browser', pid: 102, deviceId: 'speaker', volume: 30, muted: false, peak: .25 },
     ] },
     media: [
-      { id: 'spotify', name: 'Spotify', title: 'Midnight Circuit', playing: true, position: 61000, duration: 214000, canSeek: true, canShuffle: true, canRepeat: true, shuffle: false, repeat: 'None' },
+      { id: 'spotify', name: 'Spotify', title: 'Midnight Circuit', artworkId: '11223344556677889900aabbccddeeff', playing: true, position: 61000, duration: 214000, canSeek: true, canShuffle: true, canRepeat: true, shuffle: false, repeat: 'None' },
       { id: 'browser', name: 'Browser', title: 'Engineering session', playing: false, position: 10000, duration: 600000, canSeek: true, canShuffle: false, canRepeat: false, shuffle: false, repeat: 'None' },
     ],
     monitors: [{ id: 'display', name: 'Desk display', brightness: 60, width: 2560, height: 1440, hz: 144 }],
@@ -1257,7 +1260,7 @@
       else if (sc.toggle) toggles[sc.id] = !toggles[sc.id];
       return json({});
     }
-    if (path === '/api/quotas') return json(quotas());
+    if (path === '/api/quotas' || (path === '/api/quotas/refresh' && method === 'POST')) return json(quotas());
     // One WorkBuddy task's usage, as /api/work/usage answers it: which models answered this
     // task and what it cost today, this month and all time. The demo answers for the wb rows
     // (workbuddy:12/13/14); an unknown id says "not found", the shape the panel hides on.
@@ -1294,7 +1297,19 @@
           { tool: 'Bash', detail: 'npm', at: n - 20e3, running: true },
         ] });
     }
-    if (path === '/api/calendar') return json(calendar());
+    if (path === '/api/calendar') {
+      const c = await config();
+      // per-event canOpen, as the agent computes it: the event carries an http(s) address and the widget's option
+      // is on; the addresses themselves stay here, like the agent's
+      const openOpt = shownWidgets(c).some((w) => ['agenda', 'nextup'].includes(w.type) && w.options?.open === true);
+      const cal = calendar();
+      return json({ ...cal, events: cal.events.map(({ url, ...e }) => ({ ...e, canOpen: openOpt && /^https?:\/\//i.test(url || '') })) });
+    }
+    if (path === '/api/calendar/open' && method === 'POST') {
+      const id = q.get('id') || '';
+      const okId = calendar().events.some((e) => e.id === id);
+      return okId ? json({ ok: true }) : json({ error: 'That event is no longer in the list' }, 400);
+    }
     if (path === '/api/docker') return json({ ...docker(), control: allows(await config(), (t) => t === 'docker') });
     // the MQTT widget: the state, the time of the last message and a kind of error, as the agent answers (never the broker or a topic)
     if (path === '/api/mqtt/status') { const c = await config(); return json(c.mqtt?.enabled === false ? { state: 'off', lastMessageAt: null, errorKind: null } : { state: 'connected', lastMessageAt: now() - 4000, errorKind: null }); }
@@ -1470,22 +1485,52 @@
     // Lights: made-up Elgato lights that remember what the widget sets. A change is allowed only for a widget that shows the
     // light with its control option on, as the agent checks (LightsMonitor)
     if (path === '/api/lights/test' && method === 'POST') return json({ ok: true, errorKind: null, product: 'Elgato Key Light Air' });
-    if (path === '/api/lights' || (path.startsWith('/api/lights/set/') && method === 'POST')) {
+    // the bridge: the first Connect is before a press of its button, the next one after it
+    if (path === '/api/lights/hue') {
+      if (method === 'DELETE') store.set('pb-demo-hue', {});
+      const hue = store.get('pb-demo-hue', {});
+      if (method !== 'POST') return json({ paired: !!hue.on, host: hue.on ? hue.host : null, errorKind: null });
+      const host = q.get('host') || '';
+      if (!host) return json({ paired: !!hue.on, host: hue.on ? hue.host : null, errorKind: 'hue' });
+      store.set('pb-demo-hue', hue.asked ? { on: true, host } : { ...hue, asked: true });
+      return json(hue.asked ? { paired: true, host, errorKind: null } : { paired: !!hue.on, host: null, errorKind: 'button' });
+    }
+    if (path === '/api/lights' || (/^\/api\/lights\/(set|profile)\//.test(path) && method === 'POST')) {
       const c = await config(), l = c.lights || { enabled: true, elgato: [{ name: 'Key Light' }, { name: 'Fill Light' }] };
-      const set = { 'key-light': { on: true, brightness: 42, temperature: 4700 }, 'fill-light': { on: false, brightness: 20, temperature: 3400 }, ...store.get('pb-demo-lights', {}) };
+      const set = { 'key-light': { on: true, brightness: 42, temperature: 4700 }, 'fill-light': { on: false, brightness: 20, temperature: 3400 },
+        'hue:sofa': { on: true, brightness: 64, temperature: 2700 }, 'hue:shelf': { on: false, brightness: 30, temperature: null }, ...store.get('pb-demo-lights', {}) };
       const lights = (l.elgato || []).map((x) => {
         const id = x.id || String(x.name || 'light').toLowerCase().replace(/[^a-z0-9]+/g, '-'); // saved ones have an id
         return { id, name: x.name || 'Light', state: l.enabled ? 'connected' : 'off', errorKind: null, on: false, brightness: 50, temperature: 5000, ...set[id], target: 'demo-' + id };
       });
-      if (path === '/api/lights') return json({ enabled: !!l.enabled, configured: lights.length > 0, lights });
+      if (l.enabled && store.get('pb-demo-hue', {}).on) {
+        for (const [id, name, range] of [['hue:shelf', 'Shelf', {}], ['hue:sofa', 'Sofa', { minTemperature: 2000, maxTemperature: 6500, colors: true }]]) lights.push({ id, name, state: 'connected', errorKind: null, ...set[id], ...range, target: 'demo-' + id });
+      }
+      if (l.enabled && l.openRgb?.enabled) {
+        for (const [id, name, locked] of [['rgb:keyboard', 'Keyboard', null], ['rgb:memory', 'Memory', 'noOn']]) lights.push({ id, name, state: 'connected', errorKind: null, on: !locked, color: locked ? null : 'purple', ...set[id], brightness: null, temperature: null, locked: set[id]?.color ? null : locked, colors: true, target: '' });
+      }
+      const profiles = l.enabled && l.openRgb?.enabled ? [{ id: 'rgb:evening', name: 'Evening' }, { id: 'rgb:work', name: 'Work' }] : [];
+      if (path === '/api/lights') return json({ enabled: !!l.enabled, configured: lights.length > 0, lights, profiles });
       const w = panelWidget(c, q.get('widget'), 'lights'), want = String(w?.options?.light || '').trim().toLowerCase();
+      if (path.startsWith('/api/lights/profile/')) {
+        const profile = profiles.find((x) => x.id === decodeURIComponent(path.slice('/api/lights/profile/'.length)));
+        if (!profile || want || w?.options?.control !== true) return json({ error: 'This light is not on a Lights widget that may control it.', code: 'not-allowed' }, 403);
+        store.set('pb-demo-light-profile', profile.id);
+        return json({ ok: true });
+      }
       const light = lights.find((x) => x.id === decodeURIComponent(path.slice('/api/lights/set/'.length)) && (!want || x.name.toLowerCase() === want));
       if (!l.enabled || !light || w?.options?.control !== true) return json({ error: 'This light is not on a Lights widget that may control it.', code: 'not-allowed' }, 403);
       if (q.get('target') !== light.target) return json({ error: 'This is not the light the panel showed.', code: 'changed' }, 409);
-      const now = { on: light.on, brightness: light.brightness, temperature: light.temperature };
-      if (q.has('on')) now.on = q.get('on') === 'true';
+      const now = { on: light.on, brightness: light.brightness, temperature: light.temperature, color: light.color };
+      if (['on', 'brightness', 'temperature', 'color'].filter((k) => q.has(k)).length !== 1) return json({ error: 'The value is not one this light takes.', code: 'value' }, 400);
+      if (q.has('color')) {
+        const color = q.get('color'), white = color === 'white' && !!light.minTemperature; // a lamp with its own white uses that one
+        if (!light.colors || !['red', 'orange', 'yellow', 'green', 'cyan', 'blue', 'purple', 'white'].includes(color))
+          return json({ error: 'The value is not one this light takes.', code: 'value' }, 400);
+        Object.assign(now, { on: true, color: white ? null : color, temperature: white ? 4000 : null });
+      } else if (q.has('on')) now.on = q.get('on') === 'true';
       else if (q.has('brightness')) now.brightness = +q.get('brightness');
-      else now.temperature = +q.get('temperature');
+      else Object.assign(now, { temperature: +q.get('temperature'), color: null });
       store.set('pb-demo-lights', { ...set, [light.id]: now });
       return json({ ok: true });
     }
@@ -1520,19 +1565,24 @@
         : view === 'important' ? c.star : view === 'planned' ? c.date : true));
       return json({ enabled: true, snapshot: { connected: true, cards } });
     }
-    // Task board with Jira: made-up issues (an overdue one, one due today, one in six days, one without a date)
-    if (path === '/api/jira' || path === '/api/jira/open') {
+    // Task board with Jira or Linear: made-up issues (an overdue one, one due today, one in six days, one without a date)
+    const tracker = (path.match(/^\/api\/(jira|linear)(?:\/open)?$/) || [])[1];
+    if (tracker) {
       const c = await config(), board = panelWidget(c, q.get('widget'), 'trello');
-      if (board?.options?.source !== 'jira') return json({}, 404);
+      if (board?.options?.source !== tracker) return json({}, 404);
       const canOpen = board.options.openIssue === true;
-      if (path === '/api/jira/open') return json({ ok: canOpen }, canOpen ? 200 : 400);
+      if (path.endsWith('/open')) return json({ ok: canOpen }, canOpen ? 200 : 400);
       const day = (offset) => {
         const d = new Date(now());
         d.setDate(d.getDate() + offset);
         return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
       };
       const issue = (key, summary, status, priority, due = null) => ({ key, summary, status, priority, due });
-      return json({ enabled: c.jira?.enabled !== false, canOpen, list: 'demo', snapshot: { connected: true, errorKind: null, updated: now() - 60000, issues: [
+      return json({ enabled: c[tracker]?.enabled !== false, canOpen, list: 'demo', snapshot: { connected: true, errorKind: null, updated: now() - 60000, issues: tracker === 'linear' ? [
+        issue('ENG-81', 'Search forgets the last filter', 'In Progress', 'Urgent', day(-1)),
+        issue('ENG-93', 'Plan the next cycle', 'Todo', 'Medium', day(0)),
+        issue('DES-12', 'New icons for the menu', 'Backlog', null),
+      ] : [
         issue('SHOP-118', 'Checkout keeps an expired voucher', 'In Progress', 'High', day(-1)),
         issue('SHOP-124', 'Write the release notes', 'To Do', 'Medium', day(0)),
         issue('APP-37', 'Dark theme for the order list', 'In Review', 'Medium', day(6)),
@@ -1545,7 +1595,7 @@
       const day = 86_400_000, t0 = new Date(); t0.setHours(17, 0, 0, 0);
       const card = (id, name, due, board, list, labels = [], done = false) => ({ id: id.repeat(24), name, due, done, board, list, labels });
       // as the agent: a tap opens a card only while a Task board widget has "Open cards on the PC" on
-      const canOpen = shownWidgets(await config()).some((w) => w.type === 'trello' && !['todo', 'github', 'jira'].includes(w.options?.source) && w.options?.open === true);
+      const canOpen = shownWidgets(await config()).some((w) => w.type === 'trello' && !['todo', 'github', 'jira', 'linear'].includes(w.options?.source) && w.options?.open === true);
       return json({ enabled: true, canOpen, snapshot: { connected: true, error: null, updated: now() - 60000, checked: now() - 60000, cards: [
         card('a', 'Send the invoice', t0.getTime() - 2 * day, 'Work', 'Doing', [{ name: 'Urgent', color: 'red' }]),
         card('b', 'Review the release notes', t0.getTime(), 'Work', 'Review', [{ name: 'Docs', color: 'blue' }]),
@@ -1675,6 +1725,7 @@
     // Settings › NAS servers › Test: a server with a pinned certificate and a key that logs in
     if (path === '/api/truenas/test' && method === 'POST') return json((parse(body) || {}).type === 'unraid'
       ? { ok: true, errorKind: null, fingerprint: null, hostname: 'tower', version: '7.2.0' }
+      : (parse(body) || {}).type === 'proxmox' ? { ok: true, errorKind: null, fingerprint: null, hostname: 'pve1, pve2', version: '9.1.2' }
       : { ok: true, errorKind: null, fingerprint: null, hostname: 'nas', version: '25.04.2.6' });
     // NAS servers: the agent's last read of each server (made up; never an address, a user, a key or a serial number).
     // A TrueNAS server's live figures wander a little, as TrueNAS pushes them every few seconds; an Unraid server has none
@@ -1702,7 +1753,18 @@
         docker: [app('backup', 'EXITED', null, false, null, 9 * 86400, 0), app('database', 'RUNNING', true, true, 2 * 86400), app('downloads', 'RUNNING', null, true, 47 * 3600),
           app('streaming', 'RUNNING', true, true, 2 * 86400), app('photos', 'RUNNING', false, true, 10 * 3600), app('web', 'RUNNING', null, true, 300)],
       };
-      return json({ enabled: on, at: t, servers: (k.servers || []).slice(0, 4).map((s, i) => s.type === 'unraid' ? unraid(s) : !on ? { name: String(s.name || '').trim() || 'TrueNAS', type: 'truenas', state: 'off', errorKind: null, updated: null, info: null, pools: null, boot: null, live: null } : {
+      // Proxmox VE: a cluster of two nodes with a few machines, a storage on each node and a shared one
+      const node = (name, cpu, mem, memTotal, uptimeSec) => ({ name, up: true, cpu, mem: mem * 2 ** 30, memTotal: memTotal * 2 ** 30, uptimeSec, uptimeAt: t - 10000 });
+      const guest = (name, kind, on, cpu, mem, memTotal) => ({ name, kind, node: on, state: cpu == null ? 'STOPPED' : 'RUNNING', cpu: cpu ?? null,
+        mem: cpu == null ? null : mem * 2 ** 30, memTotal: cpu == null ? null : memTotal * 2 ** 30, uptimeSec: cpu == null ? null : 172800 });
+      const machines = [guest('database', 'vm', 'pve1', 18, 5.2, 8), guest('dns', 'ct', 'pve2', 1, 0.1, 0.5), guest('git', 'ct', 'pve1', 3, 0.9, 2),
+        guest('home', 'vm', 'pve2', 12, 2.8, 4), guest('web', 'ct', 'pve1', 7, 0.4, 1), guest('desktop', 'vm', 'pve1'), guest('test', 'vm', 'pve2')];
+      const proxmox = (s) => ({ name: String(s.name || '').trim() || 'Proxmox', type: 'proxmox', state: on ? 'connected' : 'off', errorKind: null, updated: on ? t - 10000 : null,
+        ...(on ? { version: '9.1.2', nodes: [node('pve1', 24, 38.4, 64, 2160000), node('pve2', 9, 11.2, 32, 777600)], guests: machines, guestCount: 7, guestsRunning: 5,
+          storages: [{ name: 'backup', node: null, shared: true, used: 5.1 * TB, size: 8 * TB }, { name: 'local', node: 'pve1', shared: false, used: 212 * GB, size: 960 * GB },
+            { name: 'local', node: 'pve2', shared: false, used: 96 * GB, size: 480 * GB }],
+          totals: { cpu: 24, cpuNode: 'pve1', mem: 49.6 * 2 ** 30, memTotal: 96 * 2 ** 30, used: 5.1 * TB + 308 * GB, size: 8 * TB + 1440 * GB, nodes: 2, storages: 3, nodesUp: 2, cpus: 16 } } : {}) });
+      return json({ enabled: on, at: t, servers: (k.servers || []).slice(0, 4).map((s, i) => s.type === 'unraid' ? unraid(s) : s.type === 'proxmox' ? proxmox(s) : !on ? { name: String(s.name || '').trim() || 'TrueNAS', type: 'truenas', state: 'off', errorKind: null, updated: null, info: null, pools: null, boot: null, live: null } : {
         name: String(s.name || '').trim() || 'TrueNAS', type: 'truenas', state: 'connected', errorKind: null, updated: t - 20000,
         info: { hostname: i ? 'backup' : 'nas', version: '25.04.2.6', uptimeSec: 1714065 - i * 86400, uptimeAt: t - 20000, model: 'AMD Ryzen 7 5700G with Radeon Graphics', cores: 16, load: [0.57, 0.7, 0.7] },
         pools: [
@@ -1912,10 +1974,10 @@
       return (demoClipboard || []).some((it) => it.id === id) ? json({ ok: true }) : json({ error: 'That copy is gone' }, 404);
     }
     if (path === '/api/batteries') return json({ devices: [
-      { name: 'WH-1000XM5', level: 64, kind: 'headphones', charging: null },
-      { name: 'MX Master 3S', level: 85, kind: 'mouse', charging: null },
-      { name: 'MX Keys', level: 18, kind: 'keyboard', charging: null },
-      { name: 'Xbox Wireless Controller', level: 40, kind: 'controller', charging: null },
+      { id: 'demo-battery-1', name: 'WH-1000XM5', level: 64, kind: 'headphones', charging: null },
+      { id: 'demo-battery-2', name: 'MX Master 3S', level: 85, kind: 'mouse', charging: null },
+      { id: 'demo-battery-3', name: 'MX Keys', level: 18, kind: 'keyboard', charging: null },
+      { id: 'demo-battery-4', name: 'Xbox Wireless Controller', level: 40, kind: 'controller', charging: null },
     ] });
     // photo frame: like the agent, ids from an enabled page's widget, then one image by id (generated pictures here)
     if (path === '/api/photos') { const c = await config(); return json(photosOn(c) ? { ids: DEMO_PHOTOS.map((p) => p[0]), error: null, scanning: false } : { ids: [], error: 'Add a Photo frame widget to a page to show photos', scanning: false }); }

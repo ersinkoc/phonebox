@@ -294,5 +294,6 @@ public sealed class LightsTests
         Assert.DoesNotContain("192.168.1.3", JsonSerializer.Serialize(c.ToPublic()));
         Assert.True(Lan.AllowedOverLan("/api/lights") && Lan.AllowedOverLan("/api/lights/set/left"));
         Assert.False(Lan.AllowedOverLan("/api/lights/test"));
+        Assert.False(Lan.AllowedOverLan("/api/lights/hue")); // connecting a bridge
     }
 }

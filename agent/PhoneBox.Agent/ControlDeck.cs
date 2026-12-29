@@ -68,8 +68,9 @@ public sealed partial class ControlDeck : BackgroundService
     private readonly IVirtualCamera? _camera;
     internal StreamerBot StreamerBot { get; init; } = new();
     private Task _silenceRecovery = Task.CompletedTask;
-    public ControlDeck(ConfigStore config, AudioControl audio, MediaMonitor media, ILogger<ControlDeck> log, SpotifyControl spotify, PlexControl plex, PushStore push, ObsMonitor obs)
-        : this(config, CreateNative(audio, media, log), log, null, push, audio, spotify, plex: plex, camera: obs) { }
+    private readonly AppCatalog? _apps;
+    public ControlDeck(ConfigStore config, AudioControl audio, MediaMonitor media, ILogger<ControlDeck> log, SpotifyControl spotify, PlexControl plex, PushStore push, ObsMonitor obs, AppCatalog? apps = null)
+        : this(config, CreateNative(audio, media, log), log, null, push, audio, spotify, plex: plex, camera: obs) { _apps = apps; }
 
     private static IDeckNative CreateNative(AudioControl audio, MediaMonitor media, ILogger log)
     {
@@ -261,7 +262,15 @@ public sealed partial class ControlDeck : BackgroundService
         var c = _config.Get();
         IReadOnlyList<DeckMedia> media = [];
         string? mediaError = null;
-        try { media = await _native.Media(ct); } catch { mediaError = "Media sessions are unavailable"; }
+        var artwork = c.Widgets(enabledPagesOnly: true).Any(w => w.Type == "media-remote" && w.Bool("showArtwork") == true);
+        var sequence = _covers.BeginRead();
+        try { media = await _native.PanelMedia(ct, artwork); }
+        catch { mediaError = "Media sessions are unavailable"; }
+        media = _covers.Publish(sequence, media, _config.Get());
+        if (OperatingSystem.IsWindows() && _apps is not null && media.Count > 1 &&
+            _config.Get().Widgets(enabledPagesOnly: true).Any(w => w.Type == "media-remote" &&
+                w.Bool("showSources") == true && string.IsNullOrEmpty(w.Str("player"))))
+            media = _apps.WithMediaIcons(media);
         object[] sleep;
         lock (_state) sleep = _sleep.Select(p => (object)new { id = p.Key, at = p.Value }).ToArray();
         return new
@@ -691,12 +700,12 @@ public sealed partial class ControlDeck : BackgroundService
                 if (!action.StartsWith("shortcut:", StringComparison.Ordinal)
                     && configuredActions.FirstOrDefault(a => a.Id == action) is { Enabled: false })
                     continue;
-                var result = await Action(action, "", null, ct);
+                var result = await Action(action, "", null, ct, press: false); // a step that did not run ends the profile
                 if (!result.Ok) return result;
             }
-            Invalidate(); return new(true);
+            return new(true);
         }
-        finally { _profiles.Release(); }
+        finally { Invalidate(); _profiles.Release(); } // read again also after a profile that ended half way
         static bool audioRole(string text, out int role)
         {
             var pieces = text.Split(':'); role = -1;
@@ -716,11 +725,11 @@ public sealed partial class ControlDeck : BackgroundService
         Invalidate();
     }
 
-    private async Task<DeckResult> Action(string id, string op, int? value, CancellationToken ct)
+    private async Task<DeckResult> Action(string id, string op, int? value, CancellationToken ct, bool press = true)
     {
         var c = _config.Get();
         if (id.StartsWith("shortcut:", StringComparison.Ordinal))
-            return await ShortcutAction(c, id[9..], op, ct);
+            return await ShortcutAction(c, id[9..], op, press, ct);
         var action = c.Controls.Actions.FirstOrDefault(a => a.Id == id);
         if (action is null) return new(false, "Choose a configured control in desktop settings");
         if (!action.Enabled && !(op == "stop" && action.Kind is "task" or "server" or "sound" or "radio"))
@@ -729,7 +738,7 @@ public sealed partial class ControlDeck : BackgroundService
         {
             case "task": case "server": return _tasks.Start(action, op == "stop");
             case var kind when RunsShortcut(kind):
-                return await ShortcutAction(c, action.Target, op, ct);
+                return await ShortcutAction(c, action.Target, op, press, ct);
             case "keys": KeySender.SendKeys(action.Target); return new(true);
             case "text": KeySender.TypeText(action.Target); return new(true);
             case "sound":
@@ -831,7 +840,7 @@ public sealed partial class ControlDeck : BackgroundService
     /// <summary>The kinds of action whose target is a shortcut.</summary>
     private static bool RunsShortcut(string kind) => kind is "shortcut" or "macro" or "snippet" or "meeting" or "discord" or "project" or "app" or "focus";
 
-    private async Task<DeckResult> ShortcutAction(AgentConfig config, string id, string op, CancellationToken ct)
+    private async Task<DeckResult> ShortcutAction(AgentConfig config, string id, string op, bool press, CancellationToken ct)
     {
         var shortcut = config.Shortcuts.FirstOrDefault(s => s.Id == id);
         if (shortcut is null) return new(false, "Configured shortcut is missing");
@@ -840,7 +849,7 @@ public sealed partial class ControlDeck : BackgroundService
             var focused = await _native.PlatformAction("focus", shortcut.Cmd, null, 0, ct);
             return new(focused, focused ? null : "Windows could not focus the running application");
         }
-        var error = Shortcuts.Run(config, id, _log, _push, _master);
+        var error = Shortcuts.Run(config, id, _log, _push, _master, press: press);
         return new(error is null, error is null ? null : "Configured shortcut failed");
     }
 
