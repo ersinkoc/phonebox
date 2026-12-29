@@ -889,11 +889,14 @@ body.offline .w-media.phone-song .offline-msg { display: none; }
 body:not(.e-ink) .w.w-media.media-look-cover { --text: #fff; --accent: #fff; --muted: #e4dfdb; --card-hi: rgba(255, 255, 255, .18); color: var(--text); }
 .media-look-cover .art-wrap { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: auto; height: auto; aspect-ratio: auto; border-radius: 0; box-shadow: none; }
 .media-look-cover .art-wrap img { object-fit: cover; }
-.media-look-cover .art-wrap::after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: linear-gradient(rgba(0, 0, 0, .62), rgba(0, 0, 0, .68) 40%, rgba(0, 0, 0, .8)); }
+.w.w-media.media-look-cover .art-wrap::after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 0; mix-blend-mode: normal; background: linear-gradient(rgba(0, 0, 0, .62), rgba(0, 0, 0, .68) 40%, rgba(0, 0, 0, .8)); }
 .media-look-cover .art-ph { display: none; }
 body.e-ink .media-look-cover .art-wrap { display: none; } /* a dark picture under text is hard to read there */
 .media-look-cover .m-top, .media-look-cover .m-lyric, .media-look-cover .m-progress, .media-look-cover .m-skips, .media-look-cover .m-controls { position: relative; }
-.media-look-cover .m-top { align-items: flex-end; }
+.media-look-cover { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: minmax(0, 1fr); }
+.media-look-cover .m-top, .media-look-cover .m-lyric, .media-look-cover .m-progress, .media-look-cover .m-skips, .media-look-cover .m-controls { grid-column: 1 / -1; }
+.media-look-cover .m-top { align-items: flex-end; height: 100%; }
+.w-media.media-look-cover.media-centered .m-progress { justify-self: center; }
 body:not(.e-ink) .w.w-media.media-look-cover .m-app { color: var(--muted); }
 body:not(.e-ink) .w.w-media.media-look-cover .ic.play { background: #fff; color: #0b0d10; }
 body:not(.e-ink) .w.w-media.media-look-cover .bar::before { background: rgba(255, 255, 255, .28); }
@@ -912,18 +915,17 @@ body:not(.e-ink) .w.w-media.media-look-cover .volr::-webkit-slider-runnable-trac
 @container (max-height: 150px) { .w-media.media-look-row .m-progress { display: block; } }
 @container (max-height: 110px) { .w-media.media-look-row .m-top { display: flex; } }
 @container (max-height: 84px) { .w-media.media-look-row .m-progress { display: none; } }
-@container (max-width: 300px) { .media-look-row [data-media=prev] { display: none; } }
-@container (max-width: 250px) { .media-look-row .art-wrap { display: none; } }
+@container (max-width: 300px) { .media-look-row .art-wrap { display: none; } }
+@container (max-width: 250px) { .media-look-row [data-media=prev] { display: none; } }
 /* a low card with the cover behind: the names and the buttons side by side */
 @container (max-height: 150px) {
-  .w-media.media-look-cover .m-top { display: flex; justify-content: flex-start; padding-inline-end: 156px; }
+  .w-media.media-look-cover .m-top { display: flex; justify-content: flex-start; grid-column: 1; }
   .w-media.media-look-cover .vol { display: none; }
-  .media-look-cover .m-controls { position: absolute; right: clamp(10px, 3cqw, 18px); bottom: clamp(8px, 8cqh, 16px); }
-  [dir="rtl"] .media-look-cover .m-controls { right: auto; left: clamp(10px, 3cqw, 18px); }
+  .media-look-cover .m-controls { grid-column: 2; grid-row: 1; align-self: end; }
   .media-look-cover .m-title { -webkit-line-clamp: 1; font-size: clamp(13px, 14cqh, 22px); }
   .media-look-cover .m-artist { font-size: clamp(11px, 10cqh, 15px); }
 }
-@container (max-height: 150px) and (max-width: 300px) { .media-look-cover [data-media=prev] { display: none; } .w-media.media-look-cover .m-top { padding-inline-end: 108px; } }
+@container (max-height: 150px) and (max-width: 300px) { .media-look-cover [data-media=prev] { display: none; } }
 .w-media.media-btn-large [data-media] svg, .w-media.media-btn-xlarge [data-media] svg { width: 54%; height: 54%; }
 .w-media.media-btn-large .m-skip { font-size: max(11px, min(14px, 4cqw)); padding: 7px max(4px, min(12px, 3cqw)); }
 .w-media.media-btn-xlarge .m-skip { font-size: max(11px, min(17px, 4.6cqw)); padding: 9px max(4px, min(14px, 3cqw)); }
