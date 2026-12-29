@@ -2603,7 +2603,7 @@ W.github = {
         return c;
       }))));
       let month = -1, right = -1;
-      const base = calDays.offsetWidth ? calDays.offsetWidth + gap : 0, labels = [];
+      const base = calDays.offsetWidth + gap, labels = [];
       [...weeks.keys()].forEach((sunday, i) => {
         const at = day(sunday), x = base + i * (side + gap);
         if (at.getUTCMonth() === month) return;
