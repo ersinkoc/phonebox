@@ -1358,6 +1358,8 @@ public sealed partial class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log,
         {
             _ruleSeenAt.Clear();
             _reverseSet.Clear();
+            // The other account may have pinned its own certificate while we were away.
+            if (active) _keyTriedAt.Clear();
             foreach (var d in devices) _stepRefused.Remove($"{d}:reverse");
         }
         _lastAtConsole = active;
@@ -1455,8 +1457,9 @@ public sealed partial class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log,
             }
             var listable = sdk is <= 0 or > 23;
             var list = "";
-            // its rule was there a moment ago and nothing since says it went: not asked again yet (#1620)
-            var seen = listable && _ruleSeenAt.TryGetValue(d, out var seenAt) && Fresh(seenAt);
+            var keyed = usb is null || KeyAskedRecently(d, usb.HasKey(d) && !refreshKeys ? KeyRefreshMs : KeyRetryMs);
+            // A background refresh writes the certificate pin. Check ownership again before trusting a cached rule.
+            var seen = listable && (active || keyed) && _ruleSeenAt.TryGetValue(d, out var seenAt) && Fresh(seenAt);
             if (listable && !seen)
             {
                 try { list = await Adb(adb, ["-s", d, "reverse", "--list"], ct); }
@@ -1494,7 +1497,6 @@ public sealed partial class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log,
                 unreachable.Add(d);
                 continue;
             }
-            var keyed = usb is null || KeyAskedRecently(d, usb.HasKey(d) && !refreshKeys ? KeyRefreshMs : KeyRetryMs);
             if (ruled && keyed && !_missingApp.Contains(d))
             {
                 // A re-plug inside one live agent keeps the adb server's cached rules, so "rule missing" never
@@ -1506,8 +1508,12 @@ public sealed partial class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log,
             var installed = (await Adb(adb, ["-s", d, "shell", "pm", "path", "net.oxog.phonebox.deskpanel"], ct, anyExit: true)).Contains("package:");
             _missingApp = installed ? _missingApp.Where(x => x != d).ToArray() : _missingApp.Union([d]).ToArray();
             if (!installed) { Report($"{d}: the PhoneBox app is not installed (Settings › General › Install the phone app)"); continue; }
-            if (!keyed) await ReadKeyAsync(adb, d, ct);
-            if (ruled) { await LightIfNew(d, adb, "phone reconnected", ct); continue; }
+            if (ruled)
+            {
+                if (!keyed) await ReadKeyAsync(adb, d, ct);
+                await LightIfNew(d, adb, "phone reconnected", ct);
+                continue;
+            }
             // the phone had a rule already: this agent restarted (its USB port changed), the phone was not plugged in now
             var moved = HasAnyRule(list);
             if (_stopping) return false; // the agent is closing: a rule set now would be left behind (RemoveBeforeThePortCloses)
@@ -1538,6 +1544,8 @@ public sealed partial class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log,
             _setHere[d] = sdk;
             if (listable) _ruleSeenAt[d] = Clock();
             if (transports?.TryGetValue(d, out var transport) == true) _transport[d] = transport;
+            // ReadKeyAsync also publishes our pin. A refused bind must leave the current owner's pin intact.
+            if (!keyed) await ReadKeyAsync(adb, d, ct);
             if (moved) { log.LogInformation("{Device}: adb reverse moved to this agent", d); await LightIfNew(d, adb, "phone reconnected", ct); continue; }
             // the adb server was restarted: the phone was set up already, and is left as it is
             if (_quiet.Remove(d) && Environment.TickCount64 < _quietUntil)

@@ -46,6 +46,7 @@ public sealed class AdbReverseTests : IDisposable
                 "if \"%1\"==\"devices\" (echo List of devices attached" + string.Concat(devices.Select(d => "& echo " + d + "\tdevice")) + "& exit /b 0)",
                 "if \"%2\"==\"" + reverseRefused + "\" if \"%3\"==\"reverse\" if \"%4\"==\"--list\" (exit /b 1)",
                 "if \"%2\"==\"" + reverseSetRefusedOn + "\" if \"%3\"==\"reverse\" if \"%4\"==\"tcp:8765\" (exit /b 1)",
+                "if \"%2\"==\"" + reverseSetRefusedOn + "\" if \"%3\"==\"reverse\" if \"%4\"==\"--no-rebind\" (exit /b 1)",
                 "if \"%4\"==\"settings\" if \"%5\"==\"put\" if \"%7\"==\"stay_on_while_plugged_in\" if \"%8\"==\"" + stayOnPutRefused + "\" (exit /b 255)",
                 "if \"%3\"==\"reverse\" if \"%4\"==\"tcp:8765\" " + (reverseSet switch { "hang" => "goto hold", "fail" => "(exit /b 1)", _ => "(exit /b 0)" }),
                 "if \"%4\"==\"getprop\" (" + (sdk is null ? "exit /b 0)" : "echo " + sdk + "& exit /b 0)"),
@@ -73,6 +74,7 @@ public sealed class AdbReverseTests : IDisposable
             "if [ \"$1\" = devices ]; then printf 'List of devices attached\\n" + string.Concat(devices.Select(d => d + "\\tdevice\\n")) + "'; exit 0; fi",
             "if [ \"$2\" = '" + reverseRefused + "' ] && [ \"$3\" = reverse ] && [ \"$4\" = --list ]; then exit 1; fi",
             "if [ \"$2\" = '" + reverseSetRefusedOn + "' ] && [ \"$3\" = reverse ] && [ \"$4\" = tcp:8765 ]; then exit 1; fi",
+            "if [ \"$2\" = '" + reverseSetRefusedOn + "' ] && [ \"$3\" = reverse ] && [ \"$4\" = --no-rebind ]; then exit 1; fi",
             "if [ \"$4\" = settings ] && [ \"$5\" = put ] && [ \"$7\" = stay_on_while_plugged_in ] && [ \"$8\" = '" + stayOnPutRefused + "' ]; then exit 255; fi",
             "if [ \"$3\" = reverse ] && [ \"$4\" = tcp:8765 ]; then " + (reverseSet switch
             {
@@ -124,15 +126,49 @@ public sealed class AdbReverseTests : IDisposable
         await (Task)ensure.Invoke(adb, [CancellationToken.None])!;
     }
 
-    private AdbReverse SessionAgent(string rules, AdbReverse.ConsoleSession atConsole, int sdk = 30)
+    private AdbReverse SessionAgent(string rules, AdbReverse.ConsoleSession atConsole, int sdk = 30,
+        UsbLink? usb = null, bool refuseBind = false)
     {
-        var fake = FakeAdb(["FAKE1"], rules, null, sdk: sdk);
+        var fake = FakeAdb(["FAKE1"], rules, null, sdk: sdk, usbKey: usb is null ? null : UsbKey,
+            reverseSetRefusedOn: refuseBind ? "FAKE1" : null);
         var path = Path.Combine(_dir, "config.json");
         File.WriteAllText(path, JsonSerializer.Serialize(new
         {
             adbPath = fake, display = new { homeScreen = false, keepAwake = false }
         }));
-        return new AdbReverse(new ConfigStore(path), NullLogger<AdbReverse>.Instance, atConsole: atConsole);
+        return new AdbReverse(new ConfigStore(path), NullLogger<AdbReverse>.Instance, usb: usb, atConsole: atConsole);
+    }
+
+    [Fact]
+    public async Task ReturningToTheConsoleRepinsEvenWithARecentlyReadKey()
+    {
+        var active = true;
+        const string own = "UsbFfs tcp:8765 tcp:45678";
+        using var adb = SessionAgent(own, () => active, usb: new UsbLink(45678, Pin));
+        await Pass(adb);
+        Assert.Single(Calls(), c => c == PinWrite);
+        active = false;
+        await Pass(adb);
+        Assert.Single(Calls(), c => c == PinWrite);
+
+        FakeAdb(["FAKE1"], "UsbFfs tcp:8765 tcp:9999", null, sdk: 30, usbKey: UsbKey);
+        active = true;
+        await Pass(adb);
+        var calls = Calls();
+        Assert.Equal(2, calls.Count(c => c == PinWrite));
+        Assert.Contains("-s FAKE1 reverse tcp:8765 tcp:45678", calls);
+        Assert.True(Array.LastIndexOf(calls, PinWrite) > Array.IndexOf(calls, "-s FAKE1 reverse tcp:8765 tcp:45678"));
+    }
+
+    [Theory]
+    [InlineData(23)]
+    [InlineData(30)]
+    public async Task RefusedBackgroundBindLeavesTheOtherAgentsPinAlone(int sdk)
+    {
+        using var adb = SessionAgent("", () => false, sdk, new UsbLink(45678, Pin), refuseBind: true);
+        await Pass(adb);
+        Assert.Contains("-s FAKE1 reverse --no-rebind tcp:8765 tcp:45678", Calls());
+        Assert.DoesNotContain(PinWrite, Calls());
     }
 
     [Fact]
