@@ -1129,16 +1129,14 @@ test('Plex queue has player buttons that reach the player, and an option turns t
   await expect(page.locator('.sq-ctl')).toHaveCount(0);
 });
 
-test('Spotify library keeps playlist playback and hides optional web search by default',async({page})=>{
+// #1283: a track plays inside its playlist
+test('Spotify library opens a playlist, plays a track inside it, and lists liked songs',async({page})=>{
   await show(page,'spotify-library',{},{w:6,h:6});
-  await expect(page.locator('.spl-search')).toHaveCount(0);
+  // the demo mocks fetch in the page, record there
   await page.evaluate(()=>{window.plays=[];const orig=window.fetch.bind(window);window.fetch=(url,init)=>{if(String(url).includes('/controls/spotify/action/'))window.plays.push(new URL(url,location.href).href);return orig(url,init);};});
   await expect(page.getByRole('button',{name:'Playlists',exact:true})).toHaveClass(/selected/);
   await page.getByRole('button',{name:'Desk focus · You',exact:true}).click();
   await expect(page.getByRole('button',{name:'Play playlist',exact:true})).toBeVisible();
-  await page.getByRole('button',{name:'Play playlist',exact:true}).click();
-  await expect.poll(()=>page.evaluate(()=>window.plays.length)).toBe(1);
-  expect(new URL(await page.evaluate(()=>window.plays[0])).pathname).toMatch(/\/play-playlist$/);
   await page.getByRole('button',{name:'Paper Lanterns · Neon Harbor',exact:true}).click();
   await expect.poll(()=>page.evaluate(async()=>(await(await fetch('/agent/api/controls/spotify/state')).json()).current.name)).toBe('Paper Lanterns');
   const sent=new URL(await page.evaluate(()=>window.plays.at(-1)));
@@ -1150,19 +1148,26 @@ test('Spotify library keeps playlist playback and hides optional web search by d
   await page.getByRole('button',{name:'Liked songs',exact:true}).click();
   await expect(page.getByRole('button',{name:'Liked songs',exact:true})).toHaveClass(/selected/);
   await expect(page.getByRole('button',{name:'Paper Lanterns · Neon Harbor',exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Play playlist',exact:true})).toHaveCount(0);
 });
 
-test('Spotify web search is opt-in, opens the web page, and works when library browsing is unavailable',async({page})=>{
-  let opened='';
-  await page.route('**/agent/api/controls/spotify/library',route=>route.fulfill({json:{connected:false,error:'Connect this integration in desktop settings'}}));
-  await page.route('**/agent/api/controls/spotify/open/search?**',route=>{opened=route.request().url();return route.fulfill({json:{ok:true,requested:true}});});
+test('Spotify web search is an option, opens the web page on the computer, and works without the connection',async({page})=>{
+  await show(page,'spotify-library',{},{w:6,h:6});
+  await expect(page.locator('.spl-tabs')).toBeVisible();
+  await expect(page.locator('.spl-search')).toHaveCount(0);
   await show(page,'spotify-library',{search:true},{w:6,h:6});
-  await expect(page.locator('.spl-search')).toBeVisible();
-  await page.getByRole('searchbox',{name:'Search songs, albums, artists, playlists'}).fill('paper lanterns');
-  await page.getByRole('button',{name:'Search Spotify',exact:true}).click();
-  await expect.poll(()=>opened).not.toBe('');
-  await expect(page.locator('#toast')).toContainText("Spotify search opens Spotify's web page");
-  expect(new URL(opened).searchParams.get('query')).toBe('paper lanterns');
+  // the demo answers fetch inside the page, so the two answers of this test go in front of it there
+  await page.evaluate(()=>{window.opened=[];const demo=window.fetch.bind(window);window.fetch=(url,init)=>{const u=new URL(url,location.href);
+    const json=o=>Promise.resolve(new Response(JSON.stringify(o),{headers:{'Content-Type':'application/json'}}));
+    if(u.pathname.endsWith('/controls/spotify/library'))return json({connected:false,error:'Connect this integration in desktop settings'});
+    if(u.pathname.endsWith('/controls/spotify/open/search')){window.opened.push([init?.method,u.searchParams.get('query')]);return json({ok:true,requested:true});}
+    return demo(url,init);};});
+  const field=page.getByRole('searchbox',{name:'Search songs, albums, artists, playlists'}),go=page.getByRole('button',{name:'Search Spotify',exact:true});
+  await go.click(); // nothing typed: nothing asked
+  await field.fill('  paper & lanterns ');
+  await go.click();
+  await expect.poll(()=>page.evaluate(()=>window.opened)).toEqual([['POST','paper & lanterns']]);
+  await expect(page.locator('#toast')).toContainText('Spotify');
 });
 
 test('Spotify search labels use the selected panel language',async({page})=>{

@@ -1847,6 +1847,7 @@ W['spotify-library'] = { needs: ['tick'], create(box, {o}) {
     for (const item of items) {
       const b = h('button', 'sq-item', spotifyCover(item.image, o), text(item));
       b.type = 'button'; b.setAttribute('aria-label', item.name + (item.artist ? ' · ' + item.artist : ''));
+      // tap a playlist to open it, a track to play it
       b.onclick = view === 'playlists' && !playlist ? () => { haptic(); playlist = item; open('playlists'); }
         : () => play('play-track', playlist ? { id: item.id, playlist: playlist.id } : { id: item.id });
       nodes.push(b);
