@@ -185,6 +185,19 @@ test('a drop tries every origin covering the cell before shrinking the widget (#
   expect(result.none).toBeNull();
 });
 
+test('while a search is typed the list stays in ranked order instead of being regrouped by category (#1681)', async ({ page }) => {
+  await open(page, { height: 1500 });
+  const types = () => page.locator('#palette .pal').evaluateAll((els) => els.map((e) => e.dataset.type));
+  await page.locator('#palSearch').fill('battery');
+  // ranked: Battery care (Computer), Battery & power (Personal), Device batteries (Computer) — regrouping by
+  // category would pull Device batteries up into the Computer group ahead of Battery & power
+  await expect.poll(async () => (await types()).slice(0, 3)).toEqual(['chargecare', 'battery', 'batteries']);
+  await expect(page.locator('#palette .pal-cat')).toHaveCount(0);
+  // clearing the query brings the category groups (and their headers) back
+  await page.locator('#palSearch').fill('');
+  await expect(page.locator('#palette .pal-cat').first()).toBeVisible();
+});
+
 test('in a narrow window the editor is one column in the order canvas, inspector, list, with no sideways scroll', async ({ page }) => {
   await open(page, { n: 12, width: 800, height: 900 });
   const [canvas, inspector, list, head] = [await box(page, '#canvas'), await box(page, '#inspector'), await box(page, '#palCard'), await box(page, '#peHead')];

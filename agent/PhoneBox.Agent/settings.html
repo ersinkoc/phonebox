@@ -3887,9 +3887,12 @@ function renderPalette() {
     const name = categoryOf(d);
     (groups.find((g) => g.name === name) || (groups[groups.length] = { name, list: [] })).list.push(d);
   }
+  // while a query is active the list is the ranked one searchWidgets returned: regrouping it by category
+  // would pull same-category hits together and bury the best match of another category under them (#1681)
+  const searching = !!palQuery.trim();
   box.replaceChildren(...(shown.length ? [
     ...(recent.length ? [h('div', { class: 'pal-cat' }, t('s.js.palRecent')), ...recent.map((d) => row(d, 'recent'))] : []),
-    ...groups.flatMap((g) => [h('div', { class: 'pal-cat' }, g.name), ...g.list.map((d) => row(d))]),
+    ...(searching ? shown.map(({ d }) => row(d)) : groups.flatMap((g) => [h('div', { class: 'pal-cat' }, g.name), ...g.list.map((d) => row(d))])),
   ] : [h('p', { class: 'hint' }, t('s.js.noWidgetMatch'))]));
   box.onkeydown = (e) => {
     if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
