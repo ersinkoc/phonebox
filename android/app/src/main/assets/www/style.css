@@ -59,6 +59,9 @@ body[data-theme="umber"] .card, body[data-theme="slate"] .card, body[data-palett
 * { box-sizing: border-box; margin: 0; padding: 0; }
 [hidden] { display: none !important; }
 
+/* The panel never zooms. Without this, Android's WebView holds back every tap after a cold start to see if a double tap
+   (zoom) follows, and two quick taps on a button give no click at all. */
+html { touch-action: manipulation; }
 html, body {
   --card: rgba(var(--card-rgb), var(--card-alpha));
   height: 100%;
