@@ -90,6 +90,8 @@ curl -fsSL https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.sh | b
 
 설치 스크립트는 릴리스 체크섬을 확인하고 설정 페이지를 엽니다. USB로 휴대전화 앱을 설치할 수도 있습니다. 설정과 페어링을 유지하면서 업데이트하거나 복구하려면 스크립트를 다시 실행하세요.
 
+> **공식 다운로드만 사용하세요:** PhoneBox는 무료이며 이 저장소의 [릴리스 페이지](https://github.com/ersinkoc/phonebox/releases)에서만 배포됩니다. 다른 웹사이트는 없습니다. 모방 사이트가 변조된 "PhoneBox" 파일을 제공한 적이 있습니다. 다른 곳에서 받은 에이전트를 실행했다면 [SECURITY.md](../SECURITY.md#official-downloads)를 읽어 보세요.
+
 ### 2. 휴대폰 연결
 
 Windows 트레이에서 설정 페이지를 열거나 아래 주소를 방문하십시오. <http://127.0.0.1:8765>

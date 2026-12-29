@@ -115,6 +115,8 @@ Chạy lại trình cài đặt để cập nhật hoặc sửa chữa bản cà
 Hãy đọc các script trước khi chạy chúng: [Windows](../setup.ps1) · [Linux/macOS](../setup.sh).
 [Hướng dẫn cài đặt](SETUP.md) bao gồm các tùy chọn, thành phần phụ thuộc, đường dẫn cài đặt, khắc phục sự cố và gỡ cài đặt.
 
+> **Chỉ tải bản chính thức:** PhoneBox miễn phí và chỉ được phát hành trên [trang phát hành](https://github.com/ersinkoc/phonebox/releases) của kho mã này. PhoneBox không có trang web nào khác. Một trang giả mạo đã đưa ra bản tải "PhoneBox" bị sửa đổi. Nếu bạn đã chạy tác nhân lấy từ nơi khác, hãy đọc [SECURITY.md](../SECURITY.md#official-downloads).
+
 ### 2. Kết nối điện thoại
 
 | USB | Chỉ Wi-Fi |

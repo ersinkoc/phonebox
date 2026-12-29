@@ -90,6 +90,8 @@ curl -fsSL https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.sh | b
 
 安裝指令碼會驗證發行檔的總和檢查碼並開啟設定頁面，也能透過 USB 安裝手機應用程式。再次執行可更新或修復安裝，並保留設定與配對。
 
+> **僅限官方下載：** PhoneBox 免費，且只在本儲存庫的[發行頁面](https://github.com/ersinkoc/phonebox/releases)發布，沒有其他網站。曾有仿冒網站提供遭竄改的「PhoneBox」下載。如果您執行過從其他地方取得的代理程式，請閱讀 [SECURITY.md](../SECURITY.md#official-downloads)。
+
 ### 2. 連接電話
 
 從 Windows 托盤打開設定頁面或訪問下方的地址。 <http://127.0.0.1:8765>

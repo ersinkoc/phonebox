@@ -90,6 +90,8 @@ curl -fsSL https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.sh | b
 
 セットアップは配布ファイルのチェックサムを検証して設定画面を開きます。USB 経由でスマートフォンアプリをインストールすることもできます。再実行すると、設定やペアリング情報を保持したまま更新や修復ができます。
 
+> **公式のダウンロードのみ:** PhoneBox は無料で、このリポジトリの[リリースページ](https://github.com/ersinkoc/phonebox/releases)でのみ公開しています。ほかに Web サイトはありません。偽サイトが改変された「PhoneBox」を配布していたことがあります。別の場所から入手したエージェントを実行した場合は、[SECURITY.md](../SECURITY.md#official-downloads) をお読みください。
+
 ### 2. スマートフォンを接続する
 
 Windows のシステムトレイから設定を開くか、次のアドレスにアクセスします。 <http://127.0.0.1:8765>

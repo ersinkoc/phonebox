@@ -90,6 +90,8 @@ curl -fsSL https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.sh | b
 
 Skrip pemasangan memeriksa checksum rilis dan membuka halaman pengaturan. Skrip juga dapat memasang aplikasi ponsel melalui USB. Jalankan lagi untuk memperbarui atau memperbaiki pemasangan sambil mempertahankan pengaturan dan perangkat yang tersanding.
 
+> **Hanya unduhan resmi:** PhoneBox gratis dan hanya diterbitkan di [halaman rilis](https://github.com/ersinkoc/phonebox/releases) repositori ini. Tidak ada situs web lain. Sebuah situs tiruan pernah menawarkan unduhan "PhoneBox" yang sudah diubah. Jika Anda menjalankan agen dari tempat lain, baca [SECURITY.md](../SECURITY.md#official-downloads).
+
 ### 2. Sambungkan telepon
 
 Buka halaman pengaturan dari tray Windows atau kunjungi alamat di bawah ini. <http://127.0.0.1:8765>

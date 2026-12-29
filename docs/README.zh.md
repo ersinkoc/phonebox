@@ -100,6 +100,8 @@ curl -fsSL https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.sh | b
 
 安装完成后会自动打开设置页面 <http://127.0.0.1:8765>。详见[安装指南](SETUP.md)。
 
+> **仅限官方下载：** PhoneBox 免费，且只在本仓库的[发布页面](https://github.com/ersinkoc/phonebox/releases)发布，没有其他网站。曾有仿冒网站提供被篡改的“PhoneBox”下载。如果您运行过从其他地方获取的代理程序，请阅读 [SECURITY.md](../SECURITY.md#official-downloads)。
+
 ### 2. 连接手机
 
 | USB | 仅 Wi-Fi |
