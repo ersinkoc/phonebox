@@ -66,6 +66,9 @@ their own layouts, or switch one phone between paired computers.
 | **Everyday use** | Now Playing, internet radio, clocks, weather, calendars, Slack mentions, prayer times, notes, checklists, pomodoro and timers |
 | **Automation** | Webhook values and notifications, MQTT, Home Assistant controls and dashboards, and rules that react to activity on the computer |
 
+The phone can also be a microphone for a Windows or Linux computer, over USB or Wi-Fi ADB, with Android 11 or later
+([Phone mic](docs/GUIDE.md#phone-mic)).
+
 No Android phone at hand? Turn on the **browser panel** and open the panel in Safari on an iPhone or iPad, an old
 tablet or any computer's browser over Wi-Fi or Tailscale, then add it to the home screen
 ([Browser panel](docs/GUIDE.md#browser-panel-any-phone-tablet-or-computer)).
