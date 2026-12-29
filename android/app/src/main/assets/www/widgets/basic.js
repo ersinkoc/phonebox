@@ -1015,7 +1015,7 @@ W.stat = {
         setBdi(sub, line || ' ');
         // The GPU tile can carry a second line: the memory (VRAM) use next to the computation load,
         // both percent on the same scale. Off, the tile is the plain single-series one.
-        const dual = shown === 'gpu' && o.gpuMemGraph !== false;
+        const dual = shown === 'gpu' && o.gpuMemGraph === true;
         chart(canvas, dual ? [
           { data: hist.gpu || [], color: c, max: Math.max(floor, m.max(s)) },
           { data: hist.vram || [], color: color('--ram'), max: 100 },

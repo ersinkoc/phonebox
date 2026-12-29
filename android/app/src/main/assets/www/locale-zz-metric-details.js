@@ -3,7 +3,7 @@
 window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData || {}, {
   "en": { "catalog": { "Show the model and more sensors": "Show the model and more sensors", "Show the GPU memory graph": "Show the GPU memory graph" } },
   "tr": { "catalog": { "Show the model and more sensors": "Modeli ve daha fazla sensörü göster", "Show the GPU memory graph": "GPU bellek grafiğini göster" } },
-  "de": { "catalog": { "Show the model and more sensors": "Modell und weitere Sensoren anzeigen", "Show the GPU memory graph": "GPU-Speichergraphik anzeigen" } },
+  "de": { "catalog": { "Show the model and more sensors": "Modell und weitere Sensoren anzeigen", "Show the GPU memory graph": "GPU-Speicherdiagramm anzeigen" } },
   "fr": { "catalog": { "Show the model and more sensors": "Afficher le modèle et plus de capteurs", "Show the GPU memory graph": "Afficher le graphique de la mémoire GPU" } },
   "es": { "catalog": { "Show the model and more sensors": "Mostrar el modelo y más sensores", "Show the GPU memory graph": "Mostrar el gráfico de memoria de la GPU" } },
   "it": { "catalog": { "Show the model and more sensors": "Mostra il modello e altri sensori", "Show the GPU memory graph": "Mostra il grafico della memoria GPU" } },
