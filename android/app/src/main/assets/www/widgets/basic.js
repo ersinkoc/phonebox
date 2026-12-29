@@ -156,6 +156,32 @@ function fitClockStatus(status) {
 /** A text in its own direction (a <bdi>), replaced only when it is another one. */
 const setBdi = (el, text) => { if (el.firstChild?.nodeName !== 'BDI') el.replaceChildren(h('bdi', null, text)); else setText(el.firstChild, text); };
 
+/** The clock's other looks: the hour over a bar that fills through its four quarters, or each digit as four dots (8, 4, 2, 1). */
+function clockFace(look, time, hh, ap) {
+  let set;
+  if (look === 'hour') {
+    const parts = [0, 1, 2, 3].map(() => h('i'));
+    time.append(hh, ap, h('div', 'ck-bar', parts.map((i) => h('span', null, i))));
+    set = (H, M) => { setText(hh, H); parts.forEach((i, n) => { i.style.width = Math.min(1, Math.max(0, M / 15 - n)) * 100 + '%'; }); };
+  } else {
+    const cols = Array.from({ length: cfg.display?.showSeconds === false ? 4 : 6 }, () => ({ dots: [8, 4, 2, 1].map(() => h('i')), digit: h('small') }));
+    time.append(...cols.map((c) => h('span', 'ck-col', c.dots, c.digit)));
+    set = (H, M, S) => cols.forEach((c, n) => {
+      const digit = (pad(H) + pad(M) + pad(S))[n];
+      setText(c.digit, digit);
+      c.dots.forEach((dot, i) => dot.classList.toggle('on', !!(digit & (8 >> i))));
+    });
+  }
+  time.classList.add('clock-' + look);
+  time.setAttribute('role', 'img');
+  return (now, h12) => {
+    const H = now.getHours();
+    set(h12 ? String(H % 12 || 12) : pad(H), now.getMinutes(), now.getSeconds());
+    const said = now.toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit', hour12: h12 });
+    if (time.getAttribute('aria-label') !== said) time.setAttribute('aria-label', said);
+  };
+}
+
 W.clock = {
   bare: true, needs: ['tick', 'state', 'weather', 'quotas', 'work'],
   create(box, { o }) {
@@ -165,7 +191,9 @@ W.clock = {
     const wx = o.weather !== false ? wxBlock() : null;
     box.classList.toggle('clock-centered', o.align === 'center');
     box.classList.toggle('no-colon-blink', o.blinkColon === false);
-    const time = h('div', 'clock', hh, colon, mm, ss, ap);
+    const look = ['hour', 'binary'].includes(o.look) ? o.look : '';
+    const time = look ? h('div', 'clock') : h('div', 'clock', hh, colon, mm, ss, ap);
+    const face = look ? clockFace(look, time, hh, ap) : null;
     // Side by side: the time on one side, the date and the weather on the other; with neither there is nothing to put there.
     // With the weather, the date sits above the time and the weather has its column to itself (#2276): a narrow card gives
     // the weather's lines the whole column, not what is left beside the date.
@@ -177,7 +205,7 @@ W.clock = {
     else if (side) box.append(status || '', h('div', 'clock-row', time, h('div', 'clock-info', date)));
     else box.append(status || '', time, date || '', wx || '');
     // the date above the time side by side takes its height from the time, as in the stacked layout
-    box.style.setProperty('--tf', (0.84 - (status ? 0.1 : 0) - (date && (!side || wx) ? 0.11 : 0) - (wx && !side ? 0.2 : 0)).toFixed(2));
+    box.style.setProperty('--tf', (0.84 - (look === 'hour' ? 0.14 : 0) - (status ? 0.1 : 0) - (date && (!side || wx) ? 0.11 : 0) - (wx && !side ? 0.2 : 0)).toFixed(2));
     const fit = date || wx ? fitClockLines(box, date, wx) : () => {};
     // a card that changes width draws its status line again, the quota readings first: what it gave up may fit now, or
     // more may have to go (renderStatus, then fitClockStatus)
@@ -198,7 +226,8 @@ W.clock = {
         if (kind === 'tick') {
           const now = wallNow();
           const H = now.getHours(), h12 = hour12();
-          setText(hh, h12 ? String(H % 12 || 12) : pad(H));
+          if (face) face(now, h12);
+          else setText(hh, h12 ? String(H % 12 || 12) : pad(H));
           setText(ap, h12 ? clockPeriod(now) : '');
           mm.textContent = pad(now.getMinutes());
           ss.textContent = cfg.display?.showSeconds === false ? '' : pad(now.getSeconds());
