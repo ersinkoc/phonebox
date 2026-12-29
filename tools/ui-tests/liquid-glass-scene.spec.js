@@ -70,3 +70,36 @@ test('a wallpaper, album art colours, e-ink and safe graphics take its place', a
   }
   await expect(scene(page)).toHaveCount(1);
 });
+
+test('without a 2D context the glow stays and the panel is built', async ({ page }) => {
+  await page.addInitScript(() => {
+    const get = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (...a) { return this.id === 'lgScene' ? null : get.apply(this, a); };
+  });
+  await show(page);
+  await expect(scene(page)).toHaveCount(0);
+  await expect(page.locator('body')).not.toHaveClass(/lg-scene/);
+  expect(await page.evaluate(() => getComputedStyle(document.body, '::before').display)).not.toBe('none');
+});
+
+test('at the start it is never drawn when e-ink takes its place', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.scenes = 0;
+    new MutationObserver((all) => { for (const m of all) for (const n of m.addedNodes) if (n.id === 'lgScene') window.scenes += 1; })
+      .observe(document, { childList: true, subtree: true });
+  });
+  await show(page);
+  expect(await page.evaluate(() => window.scenes)).toBe(1);
+  await show(page, { eInk: true });
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => window.scenes)).toBe(0);
+});
+
+test('with reduced transparency the near cards stay opaque', async ({ page }) => {
+  const session = await page.context().newCDPSession(page);
+  await session.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-transparency', value: 'reduce' }] });
+  await show(page);
+  await expect(page.locator('body')).toHaveClass(/lg-scene/);
+  const alpha = await page.evaluate(() => ['--lg-near-alpha', '--card-alpha'].map((n) => getComputedStyle(document.body).getPropertyValue(n).trim()));
+  expect(alpha).toEqual(['1', '1']);
+});
