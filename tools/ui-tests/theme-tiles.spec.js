@@ -86,3 +86,55 @@ test('the phone can switch sides while the page is open', async ({ page }) => {
   expect(await card()).not.toBe(light);
   await expect.poll(() => gauge.evaluate((el) => el.style.getPropertyValue('--q'))).not.toBe(arc);
 });
+
+test('two accents that differ only in their readable shade repaint the gauge', async ({ page }) => {
+  await show(page, { themeMode: 'light', accent: '#007878' });
+  const [arc, accent] = await page.evaluate(async () => {
+    const { cfg, buildLayout, applyDisplay } = await import('/panel/main.js');
+    cfg.display.accent = '#008080';
+    buildLayout(); applyDisplay();
+    return [document.querySelector('.w-gauge').style.getPropertyValue('--q'), document.documentElement.style.getPropertyValue('--accent')];
+  });
+  expect(arc).toBe(accent);
+});
+
+test('by the sun: the place the phone reports comes before the saved city', async ({ page }) => {
+  await page.addInitScript(() => {
+    const noon = (12 - new Date().getUTCHours() - new Date().getUTCMinutes() / 60) * 15; // where the sun is highest now
+    window.noon = noon;
+    window.Android = { weatherLocation: () => JSON.stringify(window.nowhere ? null : { lat: 0, lon: noon > 180 ? noon - 360 : noon }) };
+  });
+  await show(page, { themeMode: 'sun' });
+  const side = () => page.evaluate(async () => {
+    const { cfg, buildLayout, applyDisplay } = await import('/panel/main.js');
+    cfg.weather = { city: 'Elsewhere', lat: 0, lon: window.noon > 0 ? window.noon - 180 : window.noon + 180 }; // midnight there
+    buildLayout(); applyDisplay();
+    return document.body.dataset.theme;
+  });
+  expect(await side()).toBe('white');
+  await page.evaluate(() => { window.nowhere = true; });
+  expect(await side()).toBe('tiles');
+});
+
+for (const themeMode of ['dark', 'light']) test(`the start button of the timer and a ticked box are easy to see: ${themeMode}`, async ({ page }) => {
+  await page.goto('/panel/style.css');
+  await page.evaluate((themeMode) => { localStorage.clear(); localStorage.setItem('pb-demo-config', JSON.stringify({ night: { enabled: false }, display: { idleReturnSec: 0, theme: 'tiles', themeMode },
+    pages: [{ id: 'a', title: 'A', widgets: [{ id: 'p', type: 'pomodoro', x: 0, y: 0, w: 4, h: 6, options: {} }, { id: 'c', type: 'checklist', x: 4, y: 0, w: 4, h: 6, options: { items: 'One\nTwo' } }] }] })); }, themeMode);
+  await page.goto('/panel/');
+  await page.locator('.w-checklist .cl-i').first().click();
+  await expect(page.locator('.cl-i.done')).toHaveCount(1);
+  for (const part of ['.w-pomodoro .pb.main', '.cl-i.done .cl-box']) {
+    const ratio = await page.locator(part).evaluate(async (el) => {
+      const { contrast } = await import('/panel/theme-engine.js');
+      const hex = (c) => '#' + c.match(/\d+/g).slice(0, 3).map((v) => Number(v).toString(16).padStart(2, '0')).join('');
+      return contrast(hex(getComputedStyle(el).color), hex(getComputedStyle(el).backgroundColor));
+    });
+    expect(ratio, part).toBeGreaterThanOrEqual(4.5);
+  }
+});
+
+test('Settings shows Dark while the settings file has no side yet', async ({ page }) => {
+  await page.goto('/settings/#general');
+  await page.locator('select[data-bind="display.theme"]').selectOption('tiles');
+  await expect(page.locator('#themeMode')).toHaveValue('dark');
+});
