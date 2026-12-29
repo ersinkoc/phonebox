@@ -3273,7 +3273,8 @@ body[data-theme="white"] .ap-logo.codex { color: var(--text); }
 .ap-count:empty { display: none; }
 .ap-count { margin-inline-start: auto; font-size: calc(12px * var(--approval-scale, 1)); padding: calc(2px * var(--approval-scale, 1)) calc(8px * var(--approval-scale, 1)); border-radius: 8px; background: rgba(255, 255, 255, .08); }
 .ap-tool { font-size: calc(26px * var(--approval-scale, 1)); font-weight: 600; letter-spacing: -0.01em; overflow-wrap: anywhere; }
-.ap-desc { font-size: calc(13px * var(--approval-scale, 1)); color: var(--muted); }
+/* DSH's whole reason can be longer than the screen; scroll it here so the answer buttons stay inside the card. */
+.ap-desc { min-height: 0; overflow: auto; font-size: calc(13px * var(--approval-scale, 1)); color: var(--muted); overflow-wrap: anywhere; touch-action: pan-y; }
 .ap-desc:empty { display: none; }
 .ap-risk { padding: calc(6px * var(--approval-scale, 1)) calc(10px * var(--approval-scale, 1)); border-radius: 10px; background: rgba(239, 68, 68, .12); border: 1px solid rgba(239, 68, 68, .4); color: #fca5a5; font-size: calc(12px * var(--approval-scale, 1)); font-weight: 600; }
 .ap-detail { flex: 1; min-height: 0; overflow: auto; margin: 0; padding: calc(10px * var(--approval-scale, 1)) calc(12px * var(--approval-scale, 1)); border-radius: 12px; background: #06080b; border: 1px solid var(--line);

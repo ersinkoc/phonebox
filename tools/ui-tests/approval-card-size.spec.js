@@ -198,3 +198,28 @@ test('a tool name with no break in it wraps inside the card at 200 %', async ({ 
   });
   expect(fit).toEqual({ wide: true, inside: true });
 });
+
+// DSH puts its whole reason in the approval description. It can be longer than the screen: the description must
+// scroll inside the card instead of pushing the answer buttons out of the card. The button row is the only way to answer.
+for (const size of [null, 200]) {
+  test(`a long DSH reason scrolls in the description and leaves both answer buttons inside the card (${size ?? 100} %)`, async ({ page }) => {
+    const description = 'A DSH approval reason long enough to need its own scroll. '.repeat(150);
+    await show(page, size, { width: 900, height: 500, card: { ...CARD, source: 'DSH', highRisk: true, detail: '', description } });
+    const card = await page.locator('#approval .ap-card').boundingBox();
+    for (const id of ['apDeny', 'apAllow']) {
+      const b = await page.locator('#' + id).boundingBox();
+      expect(b.y, id).toBeGreaterThanOrEqual(card.y - 1);
+      expect(b.y + b.height, id).toBeLessThanOrEqual(card.y + card.height + 1);
+      expect(b.y + b.height, id).toBeLessThanOrEqual(501);
+    }
+    const desc = await page.locator('#apDesc').evaluate((el) => ({
+      scroll: el.scrollHeight, client: el.clientHeight, overflow: getComputedStyle(el).overflowY,
+    }));
+    expect(desc.client).toBeGreaterThan(0);
+    expect(desc.scroll).toBeGreaterThan(desc.client + 1);
+    expect(desc.overflow).toBe('auto');
+    await page.locator('#apDesc').evaluate((el) => { el.scrollTop = el.scrollHeight; });
+    expect(await page.locator('#apDesc').evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+    expect(await page.locator('#approval .ap-card').evaluate((el) => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
+  });
+}
