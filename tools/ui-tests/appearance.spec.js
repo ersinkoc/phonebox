@@ -70,6 +70,21 @@ test('flat appearance has independent rounded corners, spacing and padding',asyn
   expect(await css(page.locator('.w-note'),'backgroundImage')).toBe('none');
 });
 
+test('the corners of controls follow the corner radius and padding of their card',async({page})=>{
+  const pages=[{id:'appearance',title:'Appearance',widgets:[
+    {id:'keys',type:'numpad',x:0,y:0,w:4,h:6,options:{}},
+    {id:'pad',type:'trackpad',x:4,y:0,w:4,h:6,options:{}},
+    {id:'note',type:'note',x:8,y:0,w:4,h:6,options:{text:'Appearance sample'}}
+  ]}];
+  const key=page.locator('.np-key').first(),pad=page.locator('.deck-trackpad');
+  // [radius, padding, border, the corner inside]
+  for (const [radius,padding,border,inner] of [[32,8,true,'23px'],[32,8,false,'24px'],[20,14,true,'10px'],[12,17,true,'9px'],[8,20,true,'8px'],[0,12,true,'0px']]) {
+    await show(page,{display:{appearance:{radius,padding,border}},pages});
+    await expect.poll(()=>css(key,'borderTopLeftRadius')).toBe(inner);
+    await expect.poll(()=>css(pad,'borderTopLeftRadius')).toBe(inner);
+  }
+});
+
 test('glass appearance is opt-in, translucent and never blurs the background',async({page})=>{
   const pages=[{id:'appearance',title:'Appearance',widgets:[
     {id:'stat',type:'stat',x:0,y:0,w:6,h:6,options:{metric:'cpu'}},

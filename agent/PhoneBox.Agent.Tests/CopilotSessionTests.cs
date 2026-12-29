@@ -40,10 +40,24 @@ public sealed class CopilotSessionTests : IDisposable
     [Fact]
     public void AskingSessionIsWaitingWithQuestion()
     {
-        var s = CopilotSessions.Project(Row() with { LastActivity = "agent_asking" }, false);
+        var s = CopilotSessions.Project(Row() with { LastActivity = "agent_asking" }, false, nowMs: 1_000);
         Assert.Equal("waiting", s.Status);
         Assert.Equal("question", s.WaitingFor);
         Assert.Equal(20, s.Since);
+    }
+
+    [Fact]
+    public void AQuestionLeftForADayNoLongerWaits()
+    {
+        var asked = Row("old") with { LastActivity = "agent_asking", LastActivityAtMs = 1_000 };
+        Assert.Equal("waiting", CopilotSessions.Project(asked, false, 1_000 + CopilotSessions.QuestionOpenMs - 1).Status);
+        var s = CopilotSessions.Project(asked, false, 1_000 + CopilotSessions.QuestionOpenMs);
+        Assert.Equal("idle", s.Status);
+        Assert.Null(s.WaitingFor);
+        Assert.Equal(1_000, s.Since);
+        // nor does it keep its place above the sessions used since
+        var rows = CopilotSessions.Merge([asked with { UpdatedAtMs = 1_000 }, Row("new") with { UpdatedAtMs = 2_000 }], [], false, 1_000 + CopilotSessions.QuestionOpenMs);
+        Assert.Equal(["copilot:new", "copilot:old"], rows.Select(r => r.Id));
     }
 
     [Fact]
@@ -138,7 +152,7 @@ public sealed class CopilotSessionTests : IDisposable
         rows.Add(Row("running") with { IsRunning = true, UpdatedAtMs = 1 });
         rows.Add(Row("asking") with { LastActivity = "agent_asking", UpdatedAtMs = 2 });
         rows.Add(Row("archived") with { IsRunning = true, Archived = true });
-        var merged = CopilotSessions.Merge(rows, [], false);
+        var merged = CopilotSessions.Merge(rows, [], false, nowMs: 1_000);
         Assert.Equal(10, merged.Count);
         Assert.Equal("copilot:asking", merged[0].Id);
         Assert.Equal("copilot:running", merged[1].Id);

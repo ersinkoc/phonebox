@@ -53,7 +53,7 @@ Windows, Linux și macOS. Fără root, fără cont PhoneBox și fără serviciu 
 <sub>Exemple de layout-uri cu date demo.</sub></p>
 
 PhoneBox combină o **aplicație Android** pe tot ecranul cu un mic **agent desktop**. Îți construiești panoul într-un
-editor vizual din browser: **peste 140 de widgeturi**, **31 de șabloane**, mai multe pagini și previzualizare în timp real. Conectează mai multe
+editor vizual din browser: **peste 170 de widgeturi**, **peste 35 de șabloane**, mai multe pagini și previzualizare în timp real. Conectează mai multe
 telefoane, fiecare cu propriul layout, sau comută un telefon între mai multe computere asociate.
 
 ## Ce poți face
@@ -123,6 +123,8 @@ Rulează din nou instalarea pentru a actualiza sau repara instalarea; setările 
 
 Citește scripturile înainte să le rulezi: [Windows](../setup.ps1) · [Linux/macOS](../setup.sh).
 [Ghidul de instalare](SETUP.md) acoperă opțiunile, dependențele, căile de instalare, depanarea și dezinstalarea.
+
+> **Doar descărcări oficiale:** PhoneBox este gratuit și se publică numai pe [pagina de versiuni](https://github.com/ersinkoc/phonebox/releases) a acestui depozit. Nu are alt site web. Un site imitator a oferit o descărcare „PhoneBox” modificată. Dacă ai rulat un agent din altă parte, citește [SECURITY.md](../SECURITY.md#official-downloads).
 
 ### 2. Conectează telefonul
 

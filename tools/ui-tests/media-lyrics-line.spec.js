@@ -88,3 +88,35 @@ test('a pending computer answer does not paint on a phone track', async ({ page 
   await page.waitForTimeout(600);
   await expect(page.locator('[data-id="media-test"] .m-lyric')).toBeHidden();
 });
+
+test('a zero-duration player follows lyrics when posKnown is true and hides them when it is not', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-01-01T12:00:00Z') });
+  await page.goto('/panel/');
+  await expect(page.locator('[data-id="media-test"] .w-media')).toBeVisible();
+  await page.evaluate(() => {
+    window.onAppPause(true);
+    const original = window.fetch;
+    window.fetch = (url, opts = {}) => {
+      if (String(url).includes('/lyrics?')) {
+        return Promise.resolve(new Response(JSON.stringify({
+          status: 'ok', synced: '[00:00.00] zero line\n[00:10.00] first line\n[00:20.00] second line',
+        }), { headers: { 'Content-Type': 'application/json' } }));
+      }
+      return original(url, opts);
+    };
+  });
+  await page.clock.pauseAt(new Date('2026-01-01T12:01:00Z'));
+
+  const lyric = page.locator('[data-id="media-test"] .m-lyric');
+  // durMs == 0 without posKnown: player does not report position, so the [00:00.00] line must stay hidden
+  await apply(page, { app: 'BitChord', title: 'T', artist: 'A', album: '', playing: true, posMs: 0, durMs: 0, canSeek: false, ageMs: 0 });
+  await page.clock.runFor(500);
+  await expect(lyric).toBeHidden();
+
+  // durMs == 0 with posKnown === true: shows the active line and advances on fast ticks
+  await apply(page, { app: 'BitChord', title: 'T', artist: 'A', album: '', playing: true, posMs: 18500, durMs: 0, posKnown: true, canSeek: false, ageMs: 0 });
+  await expect(lyric).toHaveText('first line');
+  await page.clock.runFor(2000);
+  await page.evaluate(async () => (await import('/panel/main.js')).emit('fast'));
+  await expect(lyric).toHaveText('second line');
+});

@@ -76,7 +76,7 @@ Instalátor neinstaluje ani aplikaci do telefonu: po připojení telefonu přes 
 
 #### Instalační skript
 
-Ve Windows 10/11 x64 spusťte následující příkaz v PowerShellu.
+Ve Windows 10/11 x64 nebo Windows 11 ARM64 spusťte následující příkaz v PowerShellu.
 
 ```powershell
 irm https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.ps1 | iex
@@ -89,6 +89,8 @@ curl -fsSL https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.sh | b
 ```
 
 Instalační skript ověří kontrolní součet vydání a otevře nastavení. Umí také nainstalovat mobilní aplikaci přes USB. Opětovným spuštěním aktualizujete nebo opravíte instalaci a zachováte nastavení i spárování.
+
+> **Pouze oficiální soubory:** PhoneBox je zdarma a vydává se jen na [stránce vydání](https://github.com/ersinkoc/phonebox/releases) tohoto repozitáře. Jiný web nemá. Napodobující web nabízel upravený soubor „PhoneBox“. Pokud jste spustili agenta odjinud, přečtěte si [SECURITY.md](../SECURITY.md#official-downloads).
 
 ### 2. Připojení telefonu
 

@@ -52,7 +52,7 @@ Windows, Linux ve macOS. Root, PhoneBox hesabı veya bulut hizmeti gerekmez.</p>
 <p align="center"><img src="hero-0.6.png" width="900" alt="Otomasyon, ana sayfa ve planlayıcı sayfalarını gösteren üç telefonda PhoneBox"><br>
 <sub>Demo verileriyle örnek düzenler.</sub></p>
 
-PhoneBox, tam ekran bir **Android uygulamasını** küçük bir **masaüstü ajanıyla** eşleştirir. Tarayıcı tabanlı görsel düzenleyicide panelinizi oluşturun: **140+ widget**, **31 şablon**, çoklu sayfalar ve canlı önizleme. Birden fazla telefonu kendi düzenleriyle bağlayın veya tek bir telefonu eşleştirilmiş bilgisayarlar arasında değiştirin.
+PhoneBox, tam ekran bir **Android uygulamasını** küçük bir **masaüstü ajanıyla** eşleştirir. Tarayıcı tabanlı görsel düzenleyicide panelinizi oluşturun: **170+ widget**, **35+ şablon**, çoklu sayfalar ve canlı önizleme. Birden fazla telefonu kendi düzenleriyle bağlayın veya tek bir telefonu eşleştirilmiş bilgisayarlar arasında değiştirin.
 
 ## Neler yapabilirsiniz?
 
@@ -93,7 +93,7 @@ Yükleyici telefon uygulamasını da yüklemez: telefon USB ile bağlıyken ayar
 
 #### Kurulum betiği
 
-**Windows 10/11 x64** — normal bir PowerShell penceresine yapıştırın:
+**Windows 10/11 x64 veya Windows 11 ARM64** — normal bir PowerShell penceresine yapıştırın:
 
 ```powershell
 irm https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.ps1 | iex
@@ -111,6 +111,8 @@ Kurulum en son sürümü indirir, SHA-256 sağlama toplamını doğrular, eksik 
 
 Çalıştırmadan önce betikleri inceleyin: [Windows](../setup.ps1) · [Linux/macOS](../setup.sh).
 [Kurulum kılavuzu](SETUP.md) seçenekleri, bağımlılıkları, kurulum yollarını, sorun gidermeyi ve kaldırmayı kapsar.
+
+> **Yalnızca resmî indirmeler:** PhoneBox ücretsizdir ve yalnızca bu deponun [sürümler sayfasında](https://github.com/ersinkoc/phonebox/releases) yayımlanır. Başka bir web sitesi yoktur. Taklit bir site, değiştirilmiş bir "PhoneBox" indirmesi sundu. Başka bir yerden alınmış bir ajan çalıştırdıysanız [SECURITY.md](../SECURITY.md#official-downloads) dosyasını okuyun.
 
 ### 2. Telefonu bağlayın
 
@@ -144,7 +146,7 @@ Ekran görüntüleri demo verileri kullanır. [Şablon galerisi ve widget'lara g
 
 | | Windows | Linux | macOS |
 |---|---|---|---|
-| Sürüm derlemeleri | x64 | x64 / ARM64, glibc | Apple Silicon / Intel |
+| Sürüm derlemeleri | x64 / ARM64 (Windows 11) | x64 / ARM64, glibc | Apple Silicon / Intel |
 | CPU, RAM, diskler, ağ, işlemler | ✓ | ✓ | ✓ |
 | GPU verisi | Windows sayaçları; `nvidia-smi` ile NVIDIA; LibreHardwareMonitor ile ek sensörler | NVIDIA / AMD; Intel saat hızı | macOS tarafından sunulduğunda Apple Silicon |
 | Medya | Sistem medya oturumları | `playerctl` | `nowplaying-cli`; Spotify / Music yedeği |

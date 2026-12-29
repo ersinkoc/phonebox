@@ -122,7 +122,17 @@ body[data-theme="white"]:not(.has-wallpaper) .page.has-glass::before {
 .w.has-widget-radius .radio-card,
 .w.has-widget-radius .chip-btn,
 .w.has-widget-radius .sc {
-  border-radius: min(var(--widget-radius), 12px);
+  border-radius: var(--widget-inner-radius, min(var(--widget-radius), 12px));
+}
+/* The same for what fills a card to its corners and had one fixed corner of its own. */
+.w.has-widget-radius.has-widget-padding .np-key,
+.w.has-widget-radius.has-widget-padding .obs-pill,
+.w.has-widget-radius.has-widget-padding .obs-sc,
+.w.has-widget-radius.has-widget-padding .sess,
+.w.has-widget-radius.has-widget-padding .deck-trackpad,
+.w.has-widget-radius.has-widget-padding .q-card,
+.w.has-widget-radius.has-widget-padding .tn-blk {
+  border-radius: var(--widget-inner-radius);
 }
 .w[data-widget-surface="flat"] .deck-channel,
 .w[data-widget-surface="flat"] .deck-button,
