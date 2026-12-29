@@ -3,7 +3,8 @@ const { test, expect } = require('@playwright/test');
 
 const key = (id, more) => ({ id, label: id, icon: '\u25cf', color: '#6b7280', toggle: true, cmd: 'builtin:keys', ...more });
 const SHORTCUTS = [key('tap', { doubleTap: 'other', longPress: 'held' }), key('other'), key('held'), key('plain'),
-  key('sub', { doubleTap: 'other', subPage: 'chat' }), key('box', { folder: ['tap', 'plain'] })];
+  key('sub', { doubleTap: 'other', subPage: 'chat' }), key('box', { folder: ['tap', 'plain'] }),
+  key('round', { toggle: false, cmd: 'builtin:cycle', cycle: ['held', 'plain'], doubleTap: 'other' })];
 const widget = (s, i) => ({ id: 'b' + i, type: 'button', x: (i % 4) * 3, y: Math.floor(i / 4) * 5, w: 3, h: 5, options: { id: s.id } });
 
 const runs = (page) => page.evaluate(() => window.__runs);
@@ -60,6 +61,29 @@ test('the browser keeps its own double tap (zoom) off the keys', async ({ page }
   await open(page);
   // with it, a phone sends no click at all for two quick taps
   await expect(on(page, 'tap')).toHaveCSS('touch-action', 'manipulation');
+});
+
+test('Enter pressed twice runs the double tap, and once the key', async ({ page }) => {
+  await open(page);
+  await on(page, 'tap').focus();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => runs(page)).toEqual(['tap?twice=true']);
+  await page.keyboard.press('Enter');
+  await expect.poll(() => runs(page)).toEqual(['tap?twice=true', 'tap']);
+  for (let i = 0; i < 4; i++) await page.keyboard.down('Enter'); // held down: the later ones are repeats
+  await page.keyboard.up('Enter');
+  await expect.poll(() => runs(page)).toEqual(['tap?twice=true', 'tap', 'tap']);
+});
+
+test('a cycle key goes one step on a tap and none on a double tap', async ({ page }) => {
+  await open(page);
+  await on(page, 'round').dblclick();
+  await expect.poll(() => runs(page)).toEqual(['round?twice=true']);
+  await expect(on(page, 'other')).toHaveClass(/\bon\b/);
+  await expect(on(page, 'round').locator('.k-label')).toHaveText('round'); // no step: still its own face
+  await on(page, 'round').click();
+  await expect(on(page, 'round').locator('.k-label')).toHaveText('held');
 });
 
 test('two slow taps run the key twice', async ({ page }) => {
