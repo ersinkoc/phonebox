@@ -93,7 +93,7 @@ Yükleyici telefon uygulamasını da yüklemez: telefon USB ile bağlıyken ayar
 
 #### Kurulum betiği
 
-**Windows 10/11 x64** — normal bir PowerShell penceresine yapıştırın:
+**Windows 10/11 x64 veya Windows 11 ARM64** — normal bir PowerShell penceresine yapıştırın:
 
 ```powershell
 irm https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.ps1 | iex

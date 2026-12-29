@@ -93,7 +93,7 @@ Windows, Linux και macOS. Χωρίς root, λογαριασμό PhoneBox ή �
 
 #### Script εγκατάστασης
 
-**Windows 10/11 x64** — επικολλήστε σε ένα κανονικό παράθυρο PowerShell:
+**Windows 10/11 x64 ή Windows 11 ARM64** — επικολλήστε σε ένα κανονικό παράθυρο PowerShell:
 
 ```powershell
 irm https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.ps1 | iex

@@ -86,7 +86,7 @@ L'installeur n'installe pas non plus l'app du téléphone : une fois le téléph
 
 #### Script d'installation
 
-**Windows 10/11 x64** (PowerShell) :
+**Windows 10/11 x64 ou Windows 11 ARM64** (PowerShell) :
 
 ```powershell
 irm https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.ps1 | iex

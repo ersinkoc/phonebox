@@ -76,7 +76,7 @@
 
 #### Сценарій встановлення
 
-У Windows 10/11 x64 виконайте цю команду в PowerShell.
+У Windows 10/11 x64 або Windows 11 ARM64 виконайте цю команду в PowerShell.
 
 ```powershell
 irm https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.ps1 | iex

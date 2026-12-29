@@ -76,7 +76,7 @@
 
 #### اسکریپت نصب
 
-در Windows 10 یا 11 نسخه x64، این دستور را در PowerShell اجرا کنید.
+در Windows 10 یا 11 نسخه x64، یا Windows 11 نسخه ARM64، این دستور را در PowerShell اجرا کنید.
 
 ```powershell
 irm https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.ps1 | iex

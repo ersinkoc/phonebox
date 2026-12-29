@@ -76,7 +76,7 @@ O instalador também não instala o aplicativo no celular: com o celular conecta
 
 #### Script de instalação
 
-No Windows 10/11 x64, execute o comando abaixo no PowerShell.
+No Windows 10/11 x64 ou no Windows 11 ARM64, execute o comando abaixo no PowerShell.
 
 ```powershell
 irm https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.ps1 | iex

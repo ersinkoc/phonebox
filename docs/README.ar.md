@@ -76,7 +76,7 @@
 
 #### برنامج الإعداد النصي
 
-في Windows 10 أو 11 بمعمارية x64، نفّذ الأمر التالي في PowerShell.
+في Windows 10 أو 11 بمعمارية x64، أو Windows 11 بمعمارية ARM64، نفّذ الأمر التالي في PowerShell.
 
 ```powershell
 irm https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.ps1 | iex

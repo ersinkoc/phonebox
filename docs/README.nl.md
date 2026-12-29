@@ -86,7 +86,7 @@ Het installatieprogramma installeert ook de telefoon-app niet: kies met de telef
 
 #### Installatiescript
 
-**Windows 10/11 x64** (PowerShell):
+**Windows 10/11 x64 of Windows 11 ARM64** (PowerShell):
 
 ```powershell
 irm https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.ps1 | iex

@@ -76,7 +76,7 @@ Penginstal juga tidak memasang aplikasi ponsel: setelah ponsel tersambung melalu
 
 #### Skrip pemasangan
 
-Di Windows 10/11 x64, jalankan perintah berikut di PowerShell.
+Di Windows 10/11 x64 atau Windows 11 ARM64, jalankan perintah berikut di PowerShell.
 
 ```powershell
 irm https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.ps1 | iex

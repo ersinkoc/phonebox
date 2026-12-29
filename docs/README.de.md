@@ -88,7 +88,7 @@ Auch die Telefon-App installiert der Installer nicht: Wählen Sie bei per USB an
 
 #### Setup-Skript
 
-**Windows 10/11 x64** — in ein normales PowerShell-Fenster einfügen:
+**Windows 10/11 x64 oder Windows 11 ARM64** — in ein normales PowerShell-Fenster einfügen:
 
 ```powershell
 irm https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.ps1 | iex

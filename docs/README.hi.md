@@ -76,7 +76,7 @@ USB या Wi-Fi से जुड़कर PC की स्थिति, AI क�
 
 #### सेटअप स्क्रिप्ट
 
-Windows 10/11 x64 पर यह कमांड PowerShell में चलाएँ।
+Windows 10/11 x64 या Windows 11 ARM64 पर यह कमांड PowerShell में चलाएँ।
 
 ```powershell
 irm https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.ps1 | iex

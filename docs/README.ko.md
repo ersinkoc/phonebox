@@ -76,7 +76,7 @@ Android 5.0 이상의 전화(Android 6 이상이 권장됨)와 지원되는 컴�
 
 #### 설치 스크립트
 
-Windows 10/11 x64에서는 PowerShell에서 다음 명령을 실행합니다.
+Windows 10/11 x64 또는 Windows 11 ARM64에서는 PowerShell에서 다음 명령을 실행합니다.
 
 ```powershell
 irm https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.ps1 | iex

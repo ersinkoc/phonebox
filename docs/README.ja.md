@@ -76,7 +76,7 @@ Android 5.0 以降のスマートフォン（Android 6 以降を推奨）と、�
 
 #### セットアップスクリプト
 
-Windows 10/11 x64 では、PowerShell で次のコマンドを実行します。
+Windows 10/11 x64 または Windows 11 ARM64 では、PowerShell で次のコマンドを実行します。
 
 ```powershell
 irm https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.ps1 | iex

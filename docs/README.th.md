@@ -76,7 +76,7 @@
 
 #### สคริปต์ติดตั้ง
 
-สำหรับ Windows 10/11 x64 ให้รันคำสั่งต่อไปนี้ใน PowerShell
+สำหรับ Windows 10/11 x64 หรือ Windows 11 ARM64 ให้รันคำสั่งต่อไปนี้ใน PowerShell
 
 ```powershell
 irm https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.ps1 | iex

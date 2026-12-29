@@ -76,7 +76,7 @@ Instalátor neinstaluje ani aplikaci do telefonu: po připojení telefonu přes 
 
 #### Instalační skript
 
-Ve Windows 10/11 x64 spusťte následující příkaz v PowerShellu.
+Ve Windows 10/11 x64 nebo Windows 11 ARM64 spusťte následující příkaz v PowerShellu.
 
 ```powershell
 irm https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.ps1 | iex

@@ -76,7 +76,7 @@
 
 #### 安裝指令碼
 
-在 Windows 10/11 x64 上，請在 PowerShell 執行以下指令。
+在 Windows 10/11 x64 或 Windows 11 ARM64 上，請在 PowerShell 執行以下指令。
 
 ```powershell
 irm https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.ps1 | iex

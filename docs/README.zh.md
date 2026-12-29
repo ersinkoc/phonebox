@@ -86,7 +86,7 @@ PhoneBox 将全屏 **Android 应用**与轻量级**桌面代理**配对。通过
 
 #### 安装脚本
 
-**Windows 10/11 x64**（PowerShell）：
+**Windows 10/11 x64 或 Windows 11 ARM64**（PowerShell）：
 
 ```powershell
 irm https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.ps1 | iex

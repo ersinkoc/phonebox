@@ -86,7 +86,7 @@ El instalador tampoco instala la app del teléfono: con el teléfono conectado p
 
 #### Script de instalación
 
-**Windows 10/11 x64** (PowerShell):
+**Windows 10/11 x64 o Windows 11 ARM64** (PowerShell):
 
 ```powershell
 irm https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.ps1 | iex
