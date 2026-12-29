@@ -90,6 +90,8 @@ curl -fsSL https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.sh | b
 
 Instalační skript ověří kontrolní součet vydání a otevře nastavení. Umí také nainstalovat mobilní aplikaci přes USB. Opětovným spuštěním aktualizujete nebo opravíte instalaci a zachováte nastavení i spárování.
 
+> **Pouze oficiální soubory:** PhoneBox je zdarma a vydává se jen na [stránce vydání](https://github.com/ersinkoc/phonebox/releases) tohoto repozitáře. Jiný web nemá. Napodobující web nabízel upravený soubor „PhoneBox“. Pokud jste spustili agenta odjinud, přečtěte si [SECURITY.md](../SECURITY.md#official-downloads).
+
 ### 2. Připojení telefonu
 
 Otevřete stránku nastavení z panelu Windows nebo navštivte níže uvedenou adresu. <http://127.0.0.1:8765>

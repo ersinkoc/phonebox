@@ -100,6 +100,8 @@ curl -fsSL https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.sh | b
 
 Ustawienia otworzą się pod adresem <http://127.0.0.1:8765>. Zobacz [przewodnik instalacji](SETUP.md).
 
+> **Tylko oficjalne pliki:** PhoneBox jest darmowy i publikowany wyłącznie na [stronie wydań](https://github.com/ersinkoc/phonebox/releases) tego repozytorium. Nie ma innej strony internetowej. Strona podszywająca się pod projekt oferowała zmodyfikowany plik „PhoneBox”. Jeśli uruchomiono agenta z innego źródła, zobacz [SECURITY.md](../SECURITY.md#official-downloads).
+
 ### 2. Połącz telefon
 
 | USB | Tylko Wi-Fi |

@@ -112,6 +112,8 @@ Kurulum en son sürümü indirir, SHA-256 sağlama toplamını doğrular, eksik 
 Çalıştırmadan önce betikleri inceleyin: [Windows](../setup.ps1) · [Linux/macOS](../setup.sh).
 [Kurulum kılavuzu](SETUP.md) seçenekleri, bağımlılıkları, kurulum yollarını, sorun gidermeyi ve kaldırmayı kapsar.
 
+> **Yalnızca resmî indirmeler:** PhoneBox ücretsizdir ve yalnızca bu deponun [sürümler sayfasında](https://github.com/ersinkoc/phonebox/releases) yayımlanır. Başka bir web sitesi yoktur. Taklit bir site, değiştirilmiş bir "PhoneBox" indirmesi sundu. Başka bir yerden alınmış bir ajan çalıştırdıysanız [SECURITY.md](../SECURITY.md#official-downloads) dosyasını okuyun.
+
 ### 2. Telefonu bağlayın
 
 | USB | Yalnızca Wi-Fi |

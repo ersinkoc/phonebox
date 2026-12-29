@@ -115,6 +115,8 @@ curl -fsSL https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.sh | b
 Διαβάστε τα scripts πριν τα εκτελέσετε: [Windows](../setup.ps1) · [Linux/macOS](../setup.sh).
 Ο [οδηγός εγκατάστασης](SETUP.md) καλύπτει επιλογές, εξαρτήσεις, διαδρομές εγκατάστασης, αντιμετώπιση προβλημάτων και απεγκατάσταση.
 
+> **Μόνο επίσημες λήψεις:** Το PhoneBox είναι δωρεάν και δημοσιεύεται μόνο στη [σελίδα εκδόσεων](https://github.com/ersinkoc/phonebox/releases) αυτού του αποθετηρίου. Δεν έχει άλλον ιστότοπο. Ένας ιστότοπος απομίμησης έχει προσφέρει τροποποιημένη λήψη «PhoneBox». Αν εκτελέσατε πράκτορα από αλλού, διαβάστε το [SECURITY.md](../SECURITY.md#official-downloads).
+
 ### 2. Συνδέστε το τηλέφωνο
 
 | USB | Μόνο Wi-Fi |
