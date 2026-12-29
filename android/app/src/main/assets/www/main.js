@@ -7,6 +7,7 @@ import './appearance.js';
 import { depthMotion } from './theme-depth.js';
 import { setLiquidGlassMotion } from './theme-liquid-glass.js';
 import { setLiquidGlassScene } from './liquid-glass-scene.js';
+import { plan as planLens, setLiquidGlassLens } from './liquid-glass-lens.js';
 import { refreshAccess, startBrowserPanel } from './browser.js';
 import { cardEditActive, cardEditCheck, cardEditRebuilt, exitCardEdit, startCardEdit } from './card-edit.js';
 import './tones.js';
@@ -4321,6 +4322,7 @@ export function reflowPage(pi) {
     const a = area.get(m), x = swap ? m.ctx.cols - a.x - a.w : a.x;
     m.ctx.box.style.gridArea = `${a.y + 1} / ${x + 1} / span ${a.h} / span ${a.w}`;
   }
+  planLens(); // Liquid Glass draws the cards where they are
 }
 
 export function updateDots() {
@@ -6302,6 +6304,7 @@ function applyTheme() {
   cssVars.clear(); // widgets built right after this read the new colours; the observers tell only later
   depthMotion(name === 'depth');
   setLiquidGlassMotion(name === 'liquid-glass');
+  setLiquidGlassLens(name === 'liquid-glass');
   return name;
 }
 

@@ -121,6 +121,10 @@ test('renders GPU-free layered translucent specular glass surfaces and static lu
   const card = page.locator('.w-stat').first();
   const media = page.locator('.w-media').first();
 
+  // the cards' own look, for where the lens (liquid-glass-lens.js) isn't drawn
+  await expect(page.locator('.page').first()).toHaveClass(/lg-lens-on/);
+  await page.evaluate(() => document.querySelectorAll('.page').forEach((p) => p.classList.remove('lg-lens-on')));
+
   // translucent glass surface + diagonal caustic sheen + 1px optical border + top specular catchlight (no GPU blur)
   const bg = parseRgba(await style(card, 'backgroundColor'));
   expect(bg).not.toBeNull();
