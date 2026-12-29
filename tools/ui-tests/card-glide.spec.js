@@ -66,7 +66,7 @@ test('nothing glides after a rotation', async ({ page }) => {
   const wide = await page.locator('[data-wid="a"]').boundingBox();
   await count(page);
   await page.setViewportSize({ width: 420, height: 900 });
-  await expect.poll(async () => (await page.locator('[data-wid="a"]').boundingBox()).width).not.toBe(wide.width);
+  await expect.poll(async () => (await page.locator('[data-wid="a"]').boundingBox())?.width ?? wide.width).not.toBe(wide.width);
   await page.waitForTimeout(600);
   expect(await page.evaluate(() => window.glides)).toBe(0);
 });
@@ -185,5 +185,34 @@ for (const [name, from, to] of [['smaller', { x: 0, y: 0, w: 8, h: 5 }, { x: 5, 
       seen[motion] = await parts();
     }
     expect(seen['no-preference']).toEqual(seen.reduce);
+  });
+}
+
+for (const how of ['reduced motion', 'e-ink', 'another page']) {
+  test(`a glide under way stops for ${how}`, async ({ page }) => {
+    await open(page);
+    await page.evaluate(async () => {
+      const { cfg, buildLayout } = await import('/panel/main.js');
+      cfg.pages.push({ id: 'q', title: 'Q', enabled: true, widgets: [{ id: 'c', type: 'note', x: 0, y: 0, w: 4, h: 3, options: { text: 'C' } }] });
+      buildLayout();
+    });
+    const left = () => page.evaluate(() => document.querySelector('[data-wid="a"]').getAnimations().filter((x) => x.effect.getTiming().duration === 420).length);
+    const after = await page.evaluate(async (how) => {
+      const { cfg, buildLayout, goPage } = await import('/panel/main.js');
+      const glides = () => document.querySelector('[data-wid="a"]').getAnimations().filter((x) => x.effect.getTiming().duration === 420);
+      cfg.pages[0].widgets = cfg.pages[0].widgets.map((w) => (w.id === 'a' ? { ...w, y: 3 } : w));
+      buildLayout();
+      if (glides().length !== 1) return 'no glide';
+      if (how === 'another page') { goPage(1, true); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r)))); return glides().length; }
+      glides()[0].effect.updateTiming({ delay: 60000 }); // it would go on for long
+      if (how === 'e-ink') { cfg.display.eInk = true; buildLayout(); return glides().length; }
+      return 'media';
+    }, how);
+    if (how === 'reduced motion') {
+      expect(after).toBe('media');
+      expect(await left()).toBe(1);
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await expect.poll(left).toBe(0);
+    } else expect(after).toBe(0);
   });
 }
