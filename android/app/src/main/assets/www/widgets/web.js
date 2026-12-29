@@ -840,7 +840,7 @@ W.stocks = {
       const gap = parseFloat(cs.columnGap) || 8;
       // the price and every column after it that this width shows (percent, change, time) keep their room
       const fixed = gap * (cols.length - 1) + pricePx + [...first.children].slice(2, cols.length).reduce((sum, c) => sum + c.offsetWidth, 0);
-      const cap = Math.max(list.clientWidth - fixed - 4, font * 2); // never below today's ~2-character fallback
+      const cap = Math.max(list.clientWidth - fixed - 4, font * 1.25); // a name keeps its first character; a long price comes before the rest of it
       const nameCol = Math.min(Math.max(namePx + 2, Math.min(trackDefault || font * 3.6, cap)), cap);
       list.style.setProperty('--fx-name', `${Math.max(0, Math.round(nameCol))}px`);
     };
