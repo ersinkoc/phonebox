@@ -42,6 +42,7 @@ test('small steps by hand, a failed command and a change of direction are not ov
 
 test('time in which nobody looked does not count as steady light', async ({ page }) => {
   expect(await run(page, FOLLOW + `go(3, 100); now += 60000; go(10, 100); return sent`)).toEqual([]);
+  expect(await run(page, FOLLOW + `go(12, 100); f.pause(); go(10, 100); return sent`)).toEqual([]);
 });
 
 test('a late answer with the old level is not taken for a hand', async ({ page }) => {

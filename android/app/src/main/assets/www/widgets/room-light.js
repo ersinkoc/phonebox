@@ -49,6 +49,8 @@ export function roomFollower() {
       sentAt = now; from = level; unsure = null;
       return known = level + Math.max(-STEP, Math.min(STEP, off));
     },
+    /** The room can't be judged now (the flashlight, the night screen): the light has to prove itself again afterwards. */
+    pause: rest,
     /** The computer did not confirm the step. */
     failed() { if (from !== null) { unsure = known; known = from; } },
   };

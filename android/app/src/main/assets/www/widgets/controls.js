@@ -1457,7 +1457,7 @@ function equalizerView(box, options) {
 // One follower for each monitor, whichever pages show it; of two widgets for the same monitor the first one leads.
 const followers = new Map();
 function followRoom(monitors, o, owner) {
-  if (roomLux === null || torchOn || nightOn) return;
+  if (roomLux === null || torchOn || nightOn) { for (const f of followers.values()) if (f.owner === owner) f.pause(); return; }
   const now = performance.now(), low = Number(o.lightMin ?? 20), high = Number(o.lightMax ?? 100);
   for (const m of monitors) {
     if (m.brightness == null) continue;
@@ -1540,13 +1540,14 @@ export function registerDeckWidget(type, title, mode = type) {
         const follow = o.followLight === true && !PREVIEW, note = follow ? h('div', 'deck-caption') : null;
         if (note) box.append(note);
         const list = h('div', 'deck-list'); box.append(list); const rows = new Map();
-        render = data => {
+        render = (data, fresh) => {
           const items = (data.monitors || []).filter(m => !o.device || m.id === o.device);
           if (note) note.textContent = roomLux === null ? tp('This phone gives no light reading') : tp("Follows the room's light");
           if (note) note.hidden = roomLux !== null && at.h <= 2; // a low widget keeps the room for the level
           if (!items.length) { empty(list, t('w.noMonitors')); return; }
-          // the pages beside this one are updated too: only the one on the screen moves the monitor
-          if (follow && pages[curPage]?.id === page.id) followRoom(items, o, box);
+          // the pages beside this one are updated too: only the one on the screen moves the monitor. An answer from
+          // before a slider was moved says nothing about the level now.
+          if (follow && fresh && pages[curPage]?.id === page.id) followRoom(items, o, box);
           reconcile(list, items.map(m => { if (!rows.has(m.id)) { const s = slider(tpv('{name} brightness', { name: m.name }), value => deckCommand('brightness', { id: m.id, value }));
             rows.set(m.id, { ...s, el: h('div', 'deck-channel', h('div', 'deck-channel-name', m.name), s.input, s.number) }); }
             const row = rows.get(m.id); row.input.disabled = m.brightness == null; row.set(m.brightness || 0); if (m.brightness == null) row.number.textContent = tp('DDC/CI unavailable'); return row.el; }));
@@ -1559,7 +1560,7 @@ export function registerDeckWidget(type, title, mode = type) {
           if (loading || !alive || (!render && !component)) return;
           loading = true;
           const stamp = epoch;
-          try { const data = await deckState(false, !!meterView && meterShown(meterView)); /* a neighbour or dimmed page asks for no levels */ if (alive && (!muteOnly || stamp === epoch)) { render?.(data); component?.render(data); box.classList.remove('deck-offline'); if (meterView) kickLevels(); } }
+          try { const data = await deckState(false, !!meterView && meterShown(meterView)); /* a neighbour or dimmed page asks for no levels */ if (alive && (!muteOnly || stamp === epoch)) { render?.(data, stamp === epoch); component?.render(data); box.classList.remove('deck-offline'); if (meterView) kickLevels(); } }
           catch (_) { if (alive && (!muteOnly || stamp === epoch)) { if (muteOnly) render({}); else box.classList.add('deck-offline'); } }
           finally { loading = false; }
         },
