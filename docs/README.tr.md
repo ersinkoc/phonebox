@@ -144,7 +144,7 @@ Ekran görüntüleri demo verileri kullanır. [Şablon galerisi ve widget'lara g
 
 | | Windows | Linux | macOS |
 |---|---|---|---|
-| Sürüm derlemeleri | x64 | x64 / ARM64, glibc | Apple Silicon / Intel |
+| Sürüm derlemeleri | x64 / ARM64 (Windows 11) | x64 / ARM64, glibc | Apple Silicon / Intel |
 | CPU, RAM, diskler, ağ, işlemler | ✓ | ✓ | ✓ |
 | GPU verisi | Windows sayaçları; `nvidia-smi` ile NVIDIA; LibreHardwareMonitor ile ek sensörler | NVIDIA / AMD; Intel saat hızı | macOS tarafından sunulduğunda Apple Silicon |
 | Medya | Sistem medya oturumları | `playerctl` | `nowplaying-cli`; Spotify / Music yedeği |

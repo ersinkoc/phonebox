@@ -167,7 +167,7 @@ curl -fsSL https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.sh | b
 
 | | Windows | Linux | macOS |
 |---|---|---|---|
-| Εκδόσεις (builds) | x64 | x64 / ARM64, glibc | Apple silicon / Intel |
+| Εκδόσεις (builds) | x64 / ARM64 (Windows 11) | x64 / ARM64, glibc | Apple silicon / Intel |
 | CPU, RAM, δίσκοι, δίκτυο, διεργασίες | ✓ | ✓ | ✓ |
 | Δεδομένα GPU | Μετρητές Windows· NVIDIA μέσω `nvidia-smi`· επιπλέον αισθητήρες μέσω [LibreHardwareMonitor](SETUP.md#librehardwaremonitor-on-windows) | NVIDIA / AMD· ρολόι Intel | Apple silicon, όταν τα εκθέτει το macOS |
 | Πολυμέσα | Συνεδρίες πολυμέσων του συστήματος | `playerctl` | `nowplaying-cli`· εναλλακτικά Spotify / Music |
