@@ -1,0 +1,28 @@
+// The looks of the Now playing widget; "Look" itself is in the other packs. pbNightMerge: locale-zz-night.js.
+window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData || {}, {
+  "en": { "catalog": {"Classic": "Classic", "Cover behind everything": "Cover behind everything", "One row": "One row"} },
+  "tr": { "catalog": {"Classic": "Klasik", "Cover behind everything": "Kapak her şeyin arkasında", "One row": "Tek satır"} },
+  "de": { "catalog": {"Classic": "Klassisch", "Cover behind everything": "Cover hinter allem", "One row": "Eine Zeile"} },
+  "fr": { "catalog": {"Classic": "Classique", "Cover behind everything": "Pochette derrière tout", "One row": "Une seule ligne"} },
+  "es": { "catalog": {"Classic": "Clásico", "Cover behind everything": "Carátula detrás de todo", "One row": "Una fila"} },
+  "it": { "catalog": {"Classic": "Classico", "Cover behind everything": "Copertina dietro a tutto", "One row": "Una riga"} },
+  "pt": { "catalog": {"Classic": "Clássico", "Cover behind everything": "Capa atrás de tudo", "One row": "Uma linha"} },
+  "pt-BR": { "catalog": {"Classic": "Clássico", "Cover behind everything": "Capa atrás de tudo", "One row": "Uma linha"} },
+  "ro": { "catalog": {"Classic": "Clasic", "Cover behind everything": "Coperta în spatele tuturor", "One row": "Un rând"} },
+  "nl": { "catalog": {"Classic": "Klassiek", "Cover behind everything": "Hoes achter alles", "One row": "Eén rij"} },
+  "pl": { "catalog": {"Classic": "Klasyczny", "Cover behind everything": "Okładka za wszystkim", "One row": "Jeden wiersz"} },
+  "ru": { "catalog": {"Classic": "Классический", "Cover behind everything": "Обложка позади всего", "One row": "Одна строка"} },
+  "el": { "catalog": {"Classic": "Κλασικό", "Cover behind everything": "Εξώφυλλο πίσω από όλα", "One row": "Μία γραμμή"} },
+  "vi": { "catalog": {"Classic": "Cổ điển", "Cover behind everything": "Bìa phía sau tất cả", "One row": "Một hàng"} },
+  "zh": { "catalog": {"Classic": "经典", "Cover behind everything": "封面作背景", "One row": "单行"} },
+  "ja": { "catalog": {"Classic": "クラシック", "Cover behind everything": "カバーを背景に", "One row": "1行"} },
+  "ko": { "catalog": {"Classic": "클래식", "Cover behind everything": "커버를 배경으로", "One row": "한 줄"} },
+  "id": { "catalog": {"Classic": "Klasik", "Cover behind everything": "Sampul di belakang semuanya", "One row": "Satu baris"} },
+  "th": { "catalog": {"Classic": "คลาสสิก", "Cover behind everything": "ปกอยู่ด้านหลังทั้งหมด", "One row": "แถวเดียว"} },
+  "uk": { "catalog": {"Classic": "Класичний", "Cover behind everything": "Обкладинка позаду всього", "One row": "Один рядок"} },
+  "hi": { "catalog": {"Classic": "क्लासिक", "Cover behind everything": "सबके पीछे कवर", "One row": "एक पंक्ति"} },
+  "cs": { "catalog": {"Classic": "Klasický", "Cover behind everything": "Obal za vším", "One row": "Jeden řádek"} },
+  "ar": { "catalog": {"Classic": "كلاسيكي", "Cover behind everything": "الغلاف خلف كل شيء", "One row": "صف واحد"} },
+  "zh-Hant": { "catalog": {"Classic": "經典", "Cover behind everything": "封面作為背景", "One row": "單行"} },
+  "fa": { "catalog": {"Classic": "کلاسیک", "Cover behind everything": "جلد پشت همه‌چیز", "One row": "یک ردیف"} }
+}));
