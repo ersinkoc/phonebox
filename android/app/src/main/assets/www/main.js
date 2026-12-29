@@ -6262,7 +6262,7 @@ function systemIsLight() {
 }
 // Repaints in place: the widgets keep their state, only the colours they hold are read again.
 let paintedTheme = null; // the palette the mounted widgets were drawn with
-const paintOf = (theme) => theme + (highContrast() ? ' high-contrast' : '') + (theme === 'tiles' ? ' ' + tilesWorn.accent + tilesWorn.light : '');
+const paintOf = (theme) => theme + (highContrast() ? ' high-contrast' : '') + (theme === 'tiles' ? ' ' + Object.values(tilesWorn).join() : '');
 function repaintWidgets(theme) {
   if (paintOf(theme) === paintedTheme) return;
   paintedTheme = paintOf(theme);
@@ -6296,7 +6296,7 @@ function tilesLight() {
   if (mode === 'light') return true;
   if (mode === 'system') return systemIsLight();
   if (mode !== 'sun') return false;
-  const { lat, lon } = cfg.weather || {}, hour = wallNow().getHours();
+  const { lat, lon } = phonePlace || readPhonePlace() || cfg.weather || {}, hour = wallNow().getHours();
   return Number.isFinite(lat) && Number.isFinite(lon) ? sunIsUp(clockNow(), lat, lon) : hour >= 7 && hour < 19;
 }
 function wearTiles(on) {
