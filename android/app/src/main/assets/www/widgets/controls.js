@@ -718,58 +718,6 @@ function mediaView(box, options, mode, heading) {
   let seek = null, shuffle = null, repeat = null, playPause = null;
   const progress = mode === 'remote' && (options.showProgress === true || options.layout === 'strip')
     ? remoteProgress(box, controls, call) : null;
-  // The YouTube-style scrub preview: while the thumb is dragged, a card floats above it — the time
-  // under the thumb, and the track's cover, the closest a music session has to a video frame. The
-  // listeners sit on the row, not the input: a track change rebuilds the row's children.
-  let stripCover = null;
-  if (strip && progress) {
-    const preview = h('div', 'remote-strip-preview');
-    preview.hidden = true;
-    preview.setAttribute('aria-hidden', 'true');
-    const cover = h('img', '');
-    cover.alt = '';
-    cover.hidden = true;
-    const time = h('span', '');
-    preview.append(cover, time);
-    box.append(preview);
-    const rowEl = box.querySelector('.deck-progress');
-    let hideAt = 0;
-    const place = () => {
-      const input = rowEl?.querySelector('input');
-      if (!input) return;
-      const r = input.getBoundingClientRect(), br = box.getBoundingClientRect();
-      const max = +input.max || 1;
-      const pct = Math.min(1, Math.max(0, (+input.value || 0) / max));
-      const x = Math.min(br.width - 10, Math.max(10, r.left - br.left + pct * r.width));
-      preview.style.left = x + 'px';
-      // a strip at the top of the page has no room above it: the card drops below the bar instead
-      const above = br.top > 96;
-      preview.style.bottom = above ? 'calc(100% + 8px)' : 'auto';
-      preview.style.top = above ? 'auto' : 'calc(100% + 8px)';
-      time.textContent = fmtTime(+input.value || 0);
-    };
-    const show = () => { place(); preview.hidden = false; box.classList.add('previewing'); clearTimeout(hideAt); };
-    const hide = () => { hideAt = setTimeout(() => { preview.hidden = true; box.classList.remove('previewing'); }, 700); };
-    rowEl?.addEventListener('input', show);
-    rowEl?.addEventListener('change', hide);
-    rowEl?.addEventListener('pointerup', hide);
-    rowEl?.addEventListener('pointercancel', hide);
-    let artKey = '';
-    stripCover = player => {
-      const id = player?.artworkId;
-      const next = typeof id === 'string' && /^[a-f0-9]{32}$/.test(id) ? id : '';
-      if (next === artKey) return;
-      artKey = next;
-      if (!next) { cover.hidden = true; cover.removeAttribute('src'); return; }
-      cover.hidden = true;
-      cover.dataset.key = next;
-      // the demo swaps art addresses for a made-up cover, so the loaded src is not the asked-for id:
-      // the guard watches what was asked, not what arrived
-      cover.onload = () => { if (cover.dataset.key === next) cover.hidden = false; };
-      cover.onerror = () => { cover.hidden = true; };
-      cover.src = API + '/art?remote=' + next;
-    };
-  }
   if (strip) box.classList.add('remote-strip-mode');
   if (mode === 'seek') {
     // Playback keeps advancing after a seek. Only an active drag should hold the thumb in place.
@@ -808,7 +756,6 @@ function mediaView(box, options, mode, heading) {
     current = selectedPlayer(data, options);
     renderSources?.(data.media || [], current);
     progress?.(current);
-    stripCover?.(current);
     if (playPause && playPause.dataset.playing !== String(!!current?.playing)) {
       playPause.dataset.playing = String(!!current?.playing);
       playPause.replaceChildren(icon(current?.playing ? 'pause' : 'play'));
