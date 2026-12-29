@@ -60,7 +60,8 @@ export function paintWallpaper(c, w, h, img, el) {
   const x = (W - iw) * crop[0], y = (H - ih) * crop[1], ox = W * crop[0], oy = H * crop[1];
   const k = c.width / w;
   g.fillStyle = getComputedStyle(document.body).backgroundColor; g.fillRect(0, 0, c.width, c.height); // a picture can be clear in places
-  const soft = blur > 1 ? canvasOf(Math.max(8, Math.round(w / blur)), Math.max(8, Math.round(h / blur))) : c;
+  // blurred by making it small and large again: a step of twice the radius spreads an edge as far as blur() does
+  const soft = blur > 1 ? canvasOf(Math.max(8, Math.round(w / (2 * blur))), Math.max(8, Math.round(h / (2 * blur)))) : c;
   const p = soft.getContext('2d');
   p.imageSmoothingQuality = 'high';
   p.setTransform(soft.width / w, 0, 0, soft.height / h, 0, 0);
