@@ -29,10 +29,10 @@ test('a disabled page id resolves to none, an enabled numeric id to its own page
       bareNumber: m.resolvePage('3'),
       numberRef: m.resolvePage(2),
       byId: m.resolvePage('three'),
-      byTitle: m.resolvePage('home'),
+      byTitle: m.resolvePage('seven'),
       missing: m.resolvePage('nope'),
     };
   });
   // enabled pages in order: home (0), three (1), 7 (2); the disabled "2" is not among them
-  expect(resolved).toEqual({ disabledId: -1, numericId: 2, bareNumber: 2, numberRef: 1, byId: 1, byTitle: 0, missing: -1 });
+  expect(resolved).toEqual({ disabledId: -1, numericId: 2, bareNumber: 2, numberRef: 1, byId: 1, byTitle: 2, missing: -1 });
 });
