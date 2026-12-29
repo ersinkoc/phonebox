@@ -100,6 +100,8 @@ curl -fsSL https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.sh | b
 
 De instellingen openen op <http://127.0.0.1:8765>. Zie de [installatiehandleiding](SETUP.md).
 
+> **Alleen officiële downloads:** PhoneBox is gratis en verschijnt alleen op de [releasepagina](https://github.com/ersinkoc/phonebox/releases) van deze repository. Er is geen andere website. Een namaaksite heeft een gewijzigde "PhoneBox"-download aangeboden. Heb je een agent van ergens anders gestart, lees dan [SECURITY.md](../SECURITY.md#official-downloads).
+
 ### 2. Telefoon verbinden
 
 | USB | Alleen Wi-Fi |

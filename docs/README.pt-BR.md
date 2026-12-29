@@ -90,6 +90,8 @@ curl -fsSL https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.sh | b
 
 O instalador verifica a soma de verificação da versão e abre a página de configurações. Ele também pode instalar o aplicativo do celular via USB. Execute-o novamente para atualizar ou reparar a instalação, mantendo configurações e pareamentos.
 
+> **Somente downloads oficiais:** O PhoneBox é gratuito e só é publicado na [página de versões](https://github.com/ersinkoc/phonebox/releases) deste repositório. Ele não tem outro site. Um site imitador ofereceu um download modificado do "PhoneBox". Se você executou um agente de outra origem, consulte [SECURITY.md](../SECURITY.md#official-downloads).
+
 ### 2. Conecte o telefone
 
 Abra a página de configurações na bandeja Windows ou visite o endereço abaixo. <http://127.0.0.1:8765>

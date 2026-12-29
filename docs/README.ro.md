@@ -124,6 +124,8 @@ Rulează din nou instalarea pentru a actualiza sau repara instalarea; setările 
 Citește scripturile înainte să le rulezi: [Windows](../setup.ps1) · [Linux/macOS](../setup.sh).
 [Ghidul de instalare](SETUP.md) acoperă opțiunile, dependențele, căile de instalare, depanarea și dezinstalarea.
 
+> **Doar descărcări oficiale:** PhoneBox este gratuit și se publică numai pe [pagina de versiuni](https://github.com/ersinkoc/phonebox/releases) a acestui depozit. Nu are alt site web. Un site imitator a oferit o descărcare „PhoneBox” modificată. Dacă ai rulat un agent din altă parte, citește [SECURITY.md](../SECURITY.md#official-downloads).
+
 ### 2. Conectează telefonul
 
 | USB                                                                                                                                                                                                                                | Doar Wi-Fi                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
