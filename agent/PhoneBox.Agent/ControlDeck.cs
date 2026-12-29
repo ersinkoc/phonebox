@@ -788,7 +788,9 @@ public sealed partial class ControlDeck : BackgroundService
             case "dnd":
                 // the desktop's own switch, flipped as the platform does it; null = no switch here, or
                 // a flip the desktop did not take. The on/off after it comes from ActionState's read.
-                return DndHandler.Toggle() is not null ? new(true) : new(false, "This desktop has no do-not-disturb switch the agent can reach");
+                return DndHandler.Toggle(ct) is not null ? new(true)
+                    : new(false, DndHandler.HasSwitch(ct) ? "The desktop did not take the flip"
+                        : "This desktop has no do-not-disturb switch the agent can reach");
             default:
                 var ok = await _native.PlatformAction(action.Kind, action.Target, action.Argument, value ?? action.Value, ct);
                 return new(ok, ok ? null : "Integration is unavailable or requires setup on the computer");

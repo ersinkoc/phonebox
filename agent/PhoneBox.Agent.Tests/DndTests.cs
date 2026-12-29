@@ -196,8 +196,22 @@ public sealed class DndTests : IDisposable
     public void GnomeAndKdeHaveTheSwitch()
     {
         DndHandler.TestDetect = () => "gnome";
+        DndHandler.TestWhich = tool => tool == "gsettings" ? "/usr/bin/gsettings" : null;
         Assert.True(DndHandler.HasSwitch());
         DndHandler.TestDetect = () => "kde";
+        DndHandler.TestWhich = tool => tool == "qdbus" ? "/usr/bin/qdbus" : null;
         Assert.True(DndHandler.HasSwitch());
+    }
+
+    /// <summary>A session that names a desktop without the tool that reaches it is not advertised as
+    /// having a switch: the settings page would offer a kind that could never flip.</summary>
+    [Fact]
+    public void ADesktopWithoutItsToolIsNotAdvertisedAsHavingASwitch()
+    {
+        DndHandler.TestDetect = () => "gnome";
+        DndHandler.TestWhich = _ => null; // the session says GNOME, gsettings is not installed
+        Assert.False(DndHandler.HasSwitch());
+        DndHandler.TestDetect = () => "kde";
+        Assert.False(DndHandler.HasSwitch()); // and no dbus tool under any name
     }
 }

@@ -10265,7 +10265,7 @@ function renderControlSettings() {
     actions.replaceChildren(...c.actions.map((a) => {
       if (a.enabled === undefined) a.enabled = true;
       const box = h('details', {}, h('summary', {}, a.label || a.id));
-      const kind = h('select', { 'aria-label': t('s.cd.controlKind') }, ...Object.keys(hints).filter((k) => k !== 'dnd' || dndSwitch).map((k) => h('option', { value: k, selected: a.kind === k }, k)));
+      const kind = h('select', { 'aria-label': t('s.cd.controlKind') }, ...Object.keys(hints).filter((k) => k !== 'dnd' || dndSwitch || a.kind === k).map((k) => h('option', { value: k, selected: a.kind === k }, k)));
       const hint = h('p', { class: 'hint' }, hints[a.kind] || t('s.cd.selectKind'));
       const iconField = field(t('s.cd.iconUrl'), a, 'icon');
       iconField.hidden = a.kind !== 'radio';
