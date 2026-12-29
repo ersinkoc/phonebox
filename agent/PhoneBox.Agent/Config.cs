@@ -951,6 +951,10 @@ public sealed class DisplayConfig
     /// "normal".</summary>
     [JsonConverter(typeof(LenientStringJsonConverter))]
     public string PageSwipe { get; set; } = "normal";
+    /// <summary>Which way the pages lie: "sideways" (the default) or "vertical", one below the other, turned by swiping up
+    /// and down. Anything else reads as "sideways".</summary>
+    [JsonConverter(typeof(LenientStringJsonConverter))]
+    public string PageDirection { get; set; } = "sideways";
     /// <summary>Pages in a ring: past the last page the first one comes in under the finger like any other page turn, and
     /// the other way round (#1666). Off by default; with reduced motion, e-ink or fewer than three pages the ends keep
     /// today's jump. A malformed value (null, a string) reads as off.</summary>
@@ -3019,6 +3023,7 @@ public sealed partial class ConfigStore(string path)
         c.Display.PageBar = c.Display.PageBar is "dots" or "auto" or "bar" or "hidden" ? c.Display.PageBar : "dots";
         c.Display.PageBarSide = c.Display.PageBarSide is "bottom" or "left" or "right" ? c.Display.PageBarSide : "bottom";
         c.Display.PageAnimation = c.Display.PageAnimation is "fade" or "zoom" ? c.Display.PageAnimation : "slide";
+        c.Display.PageDirection = c.Display.PageDirection == "vertical" ? "vertical" : "sideways";
         c.Display.PageSwipe = c.Display.PageSwipe is "off" or "short" or "long" ? c.Display.PageSwipe : "normal";
         c.Display.ControlsSide = c.Display.ControlsSide is "left" or "right" ? c.Display.ControlsSide : "none";
         c.Display.IdleReturnSec = Math.Clamp(c.Display.IdleReturnSec, 0, 3600);
