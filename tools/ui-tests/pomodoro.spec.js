@@ -424,10 +424,12 @@ test('clicking the time starts and pauses when that option is on', async ({ page
   const p = await show(page, { focus: 1, break: 1, clickTime: true });
   await expect(p.w.locator('.pb.main')).toBeHidden();
   await expect(p.w.getByRole('button', { name: 'Restart', exact: true })).toBeVisible();
-  const time = p.w.getByRole('button', { name: /^Start, \d+:\d{2}$/ });
-  await time.click();
+  const time = p.w.locator('.g-val');
+  await expect(time).toHaveText('1:00');
+  await p.w.getByRole('button', { name: 'Start, 1:00', exact: true }).click();
   await expect(p.w).toHaveClass(/\brun\b/);
-  await p.w.getByRole('button', { name: /^Pause, \d+:\d{2}$/ }).click();
+  const running = (await time.textContent()).trim();
+  await p.w.getByRole('button', { name: `Pause, ${running}`, exact: true }).click();
   await expect(p.w).not.toHaveClass(/\brun\b/);
 });
 
