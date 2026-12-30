@@ -120,7 +120,8 @@ W.spectrum = {
 
     const level = new Float32Array(bars), peak = new Float32Array(bars), peakAt = new Float64Array(bars), peakV = new Float32Array(bars);
     let target = new Float32Array(bars);
-    let W2 = 0, H2 = 0, dpr = 1, colors = [], raf = 0, last = 0;
+    let W2 = 0, H2 = 0, dpr = 1, colors = [], raf = 0, last = 0, drawnFlat = false;
+    const ambientNow = () => document.documentElement.style.getPropertyValue('--ambient').trim() || DEFAULT_AMBIENT;
 
     const resize = () => {
       if (!box.isConnected) return ro.disconnect();
@@ -129,6 +130,7 @@ W.spectrum = {
       H2 = Math.max(1, Math.round(wrap.clientHeight * dpr));
       canvas.width = W2; canvas.height = H2;
       colors = [];
+      drawnFlat = false;
       draw();
     };
     const ro = new ResizeObserver(resize);
@@ -187,13 +189,14 @@ W.spectrum = {
       if (!box.isConnected) return;
       // neighbouring pages stay mounted and still get frames meant for the page on screen: an instance that is not
       // showing stops its loop and starts flat when it shows again (the next frame's update() kicks it)
-      if (!shows(me)) { level.fill(0); peak.fill(0); target.fill(0); last = 0; draw(); return; }
+      if (!shows(me)) { level.fill(0); peak.fill(0); peakV.fill(0); target.fill(0); last = 0; drawnFlat = true; draw(); return; }
       if (eInk) {
         // frames stopped (agent gone, capture off): the bars go flat, as they fall in the other modes
         if (Date.now() - (D.spectrumAt || 0) > 600) target.fill(0);
         level.set(target);
         peak.set(target);
         last = 0;
+        drawnFlat = target.every((v) => v <= 0);
         draw();
         return;
       }
@@ -213,9 +216,17 @@ W.spectrum = {
       }
       // frames stopped (page left, agent gone): let everything fall, then idle without burning frames
       if (Date.now() - (D.spectrumAt || 0) > FRAME_GRACE) target.fill(0);
+      if (!moving) {
+        // once bars and peak caps settle at zero, draw the idle frame once and stop even while zero-frames keep arriving (#2833)
+        const needsDraw = !drawnFlat || (style === 'album' && ambientNow() !== ambient);
+        level.fill(0); peak.fill(0); peakV.fill(0);
+        if (needsDraw) { draw(); drawnFlat = true; }
+        last = 0;
+        return;
+      }
+      drawnFlat = false;
       draw();
-      if (moving || Date.now() - (D.spectrumAt || 0) < FRAME_GRACE) raf = requestAnimationFrame(step);
-      else last = 0;
+      raf = requestAnimationFrame(step);
     };
     const kick = () => { if (!raf && shows(me)) raf = requestAnimationFrame(step); };
 
@@ -244,6 +255,8 @@ W.spectrum = {
         }
         target = next;
         msg.hidden = true;
+        const hasSignal = next.some((v) => v > 0);
+        if (!hasSignal && drawnFlat && !(style === 'album' && ambientNow() !== ambient)) return;
         kick();
       },
     };
