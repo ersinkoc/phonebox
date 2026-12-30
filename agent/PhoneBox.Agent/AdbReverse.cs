@@ -1544,13 +1544,18 @@ public sealed partial class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log,
             // the phone had a rule already: this agent restarted (its USB port changed), the phone was not plugged in now
             var moved = HasAnyRule(list);
             if (_stopping) return false; // the agent is closing: a rule set now would be left behind (RemoveBeforeThePortCloses)
+            var replace = active && atConsole?.Invoke() != false;
+            var legacyBackground = !listable && !replace;
+            // In a background session this bind is our only chance to publish the pin on Android 5/6.
+            // If key discovery needs another round, leave the port free for that round.
+            if (legacyBackground && usb is not null && key is null) { unreachable.Add(d); continue; }
             // noted before it is sent: a stop that cancels it may come after the adb server applied it
             _pending.Add(d);
             // Another agent may have filled an empty port since --list. A background session
             // (including Remote Desktop) can still establish the first rule, never replace one.
             try
             {
-                if (active && atConsole?.Invoke() != false)
+                if (replace)
                     await Adb(adb, ["-s", d, "reverse", Rule, TargetRule], ct);
                 else
                     await Adb(adb, ["-s", d, "reverse", "--no-rebind", Rule, TargetRule], ct);
@@ -1571,7 +1576,22 @@ public sealed partial class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log,
             _setHere[d] = sdk;
             if (listable) _ruleSeenAt[d] = Clock();
             if (transports?.TryGetValue(d, out var transport) == true) _transport[d] = transport;
-            if (key is not null) await PublishPinAsync(adb, d, key, ct);
+            if (key is not null)
+            {
+                try { await PublishPinAsync(adb, d, key, ct, requireSuccess: legacyBackground); }
+                catch (Exception ex) when (legacyBackground &&
+                    ex is IOException or TimeoutException or OperationCanceledException or System.ComponentModel.Win32Exception)
+                {
+                    // We still hold the claim for the bind above. Once released we cannot distinguish
+                    // this legacy rule from a replacement, so never defer removal to an unguarded round.
+                    await RollBackLegacyBindAsync(adb, d);
+                    if (ex is OperationCanceledException) throw;
+                    log.LogWarning("{Device}: initial USB pin write failed ({Message}); retrying setup", d, ex.Message);
+                    if (ex is TimeoutException) keepTracker = false;
+                    unreachable.Add(d);
+                    continue;
+                }
+            }
             if (moved) { log.LogInformation("{Device}: adb reverse moved to this agent", d); await LightIfNew(d, adb, "phone reconnected", ct); continue; }
             // the adb server was restarted: the phone was set up already, and is left as it is
             if (_quiet.Remove(d) && Environment.TickCount64 < _quietUntil)
@@ -1700,10 +1720,35 @@ public sealed partial class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log,
         return null;
     }
 
-    private async Task PublishPinAsync(string adb, string d, string key, CancellationToken ct)
+    private async Task RollBackLegacyBindAsync(string adb, string d)
+    {
+        // Bound cleanup even when the original round was cancelled. Leave the port free for
+        // --no-rebind on the next round, without monopolising the claim if adb stays down.
+        using var budget = new CancellationTokenSource(TimeSpan.FromSeconds(12));
+        for (var attempt = 1; attempt <= 3 && !SessionEnding; attempt++)
+        {
+            try
+            {
+                if (attempt > 1) await Task.Delay(250, budget.Token);
+                await Adb(adb, ["-s", d, "reverse", "--remove", Rule], budget.Token);
+                break;
+            }
+            catch (OperationCanceledException) { break; }
+            catch (Exception ex) when (ex is IOException or TimeoutException or System.ComponentModel.Win32Exception)
+            {
+                log.LogWarning("{Device}: could not roll back USB tunnel after pin failure (attempt {Attempt}): {Message}",
+                    d, attempt, ex.Message);
+            }
+        }
+        ForgetRule(d);
+        _transport.Remove(d);
+        _keyTriedAt.Remove(d);
+    }
+
+    private async Task PublishPinAsync(string adb, string d, string key, CancellationToken ct, bool requireSuccess = false)
     {
         if (usb is null) return;
-        await Adb(adb, ["-s", d, "shell", "content", "insert", "--uri", UsbLink.PinUri, "--bind", $"fp:s:{usb.Pin}"], ct, anyExit: true);
+        await Adb(adb, ["-s", d, "shell", "content", "insert", "--uri", UsbLink.PinUri, "--bind", $"fp:s:{usb.Pin}"], ct, anyExit: !requireSuccess);
         usb.SetKey(d, key);
         _keyTriedAt[d] = Clock();
         _oldApp.Remove(d);

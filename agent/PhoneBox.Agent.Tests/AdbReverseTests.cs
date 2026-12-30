@@ -51,6 +51,11 @@ public sealed class AdbReverseTests : IDisposable
                 reverseSet == "shared" ? "if \"%3\"==\"reverse\" if \"%4\"==\"tcp:8765\" (>\"%~dp0owner\" echo %5& exit /b 0)" : "",
                 reverseSet == "shared" ? "if \"%3\"==\"reverse\" if \"%4\"==\"--no-rebind\" (>\"%~dp0owner\" echo %6& exit /b 0)" : "",
                 reverseSet == "shared" ? "if \"%5\"==\"query\" if exist \"%~dp0pause\" (ren \"%~dp0pause\" paused& call :hold)" : "",
+                reverseSet == "shared" ? "if \"%5\"==\"insert\" if exist \"%~dp0stall\" goto hold" : "",
+                reverseSet == "shared" ? "if \"%5\"==\"insert\" if exist \"%~dp0reject\" exit /b 1" : "",
+                reverseSet == "shared" ? "if \"%4\"==\"--remove\" if exist \"%~dp0offline\" exit /b 1" : "",
+                reverseSet == "shared" ? "if \"%4\"==\"--remove\" if exist \"%~dp0busy\" (ren \"%~dp0busy\" retried& exit /b 1)" : "",
+                reverseSet == "shared" ? "if \"%4\"==\"--remove\" (ren \"%~dp0owner\" removed& exit /b 0)" : "",
                 "if \"%4\"==\"settings\" if \"%5\"==\"put\" if \"%7\"==\"stay_on_while_plugged_in\" if \"%8\"==\"" + stayOnPutRefused + "\" (exit /b 255)",
                 "if \"%3\"==\"reverse\" if \"%4\"==\"tcp:8765\" " + (reverseSet switch { "hang" => "goto hold", "fail" => "(exit /b 1)", _ => "(exit /b 0)" }),
                 "if \"%4\"==\"getprop\" (" + (sdk is null ? "exit /b 0)" : "echo " + sdk + "& exit /b 0)"),
@@ -82,6 +87,11 @@ public sealed class AdbReverseTests : IDisposable
             reverseSet == "shared" ? "dir=$(dirname \"$0\"); if [ \"$3\" = reverse ] && [ \"$4\" = --no-rebind ]; then [ ! -e \"$dir/owner\" ] || exit 1; echo \"$6\" > \"$dir/owner\"; exit 0; fi" : "",
             reverseSet == "shared" ? "if [ \"$3\" = reverse ] && [ \"$4\" = tcp:8765 ]; then echo \"$5\" > \"$dir/owner\"; exit 0; fi" : "",
             reverseSet == "shared" ? "if [ \"$5\" = query ] && [ -e \"$dir/pause\" ]; then mv \"$dir/pause\" \"$dir/paused\"; while [ ! -e \"$dir/gate\" ]; do sleep 0.1; done; fi" : "",
+            reverseSet == "shared" ? "if [ \"$5\" = insert ] && [ -e \"$dir/stall\" ]; then while [ ! -e \"$dir/gate\" ]; do sleep 0.1; done; fi" : "",
+            reverseSet == "shared" ? "if [ \"$5\" = insert ] && [ -e \"$dir/reject\" ]; then exit 1; fi" : "",
+            reverseSet == "shared" ? "if [ \"$4\" = --remove ] && [ -e \"$dir/offline\" ]; then exit 1; fi" : "",
+            reverseSet == "shared" ? "if [ \"$4\" = --remove ] && [ -e \"$dir/busy\" ]; then mv \"$dir/busy\" \"$dir/retried\"; exit 1; fi" : "",
+            reverseSet == "shared" ? "if [ \"$4\" = --remove ]; then mv \"$dir/owner\" \"$dir/removed\"; exit 0; fi" : "",
             "if [ \"$4\" = settings ] && [ \"$5\" = put ] && [ \"$7\" = stay_on_while_plugged_in ] && [ \"$8\" = '" + stayOnPutRefused + "' ]; then exit 255; fi",
             "if [ \"$3\" = reverse ] && [ \"$4\" = tcp:8765 ]; then " + (reverseSet switch
             {
@@ -144,6 +154,74 @@ public sealed class AdbReverseTests : IDisposable
             adbPath = fake, display = new { homeScreen = false, keepAwake = false }
         }));
         return new AdbReverse(new ConfigStore(path), NullLogger<AdbReverse>.Instance, usb: usb, atConsole: atConsole);
+    }
+
+    [Theory]
+    [InlineData("stall")]
+    [InlineData("reject")]
+    public async Task LegacyBackgroundBindRecoversFromFailedPinPublication(string failure)
+    {
+        var usb = new UsbLink(45678, Pin);
+        using var background = SessionAgent("", () => false, 23, usb);
+        FakeAdb(["FAKE1"], "", null, sdk: 23, usbKey: UsbKey, reverseSet: "shared", transportId: "1");
+        var trigger = Path.Combine(_dir, failure);
+        File.WriteAllText(trigger, "");
+        File.WriteAllText(Path.Combine(_dir, "busy"), ""); // first removal fails too
+        await Pass(background);
+        Assert.False(usb.HasKey("FAKE1"));
+        Assert.False(File.Exists(Path.Combine(_dir, "owner")));
+        Assert.Equal(2, Calls().Count(c => c == "-s FAKE1 reverse --remove tcp:8765"));
+
+        File.Delete(trigger);
+        await Pass(background);
+        Assert.True(usb.HasKey("FAKE1"));
+        Assert.Equal("tcp:45678", File.ReadAllText(Path.Combine(_dir, "owner")).Trim());
+        Assert.Equal(2, Calls().Count(c => c == PinWrite));
+        Assert.DoesNotContain("-s FAKE1 reverse --list", Calls());
+    }
+
+    [Fact]
+    public async Task AFailedLegacyRollbackCannotDeleteASubsequentConsoleBind()
+    {
+        using var background = SessionAgent("", () => false, 23, new UsbLink(45678, Pin));
+        using var console = SessionAgent("", () => true, 23, new UsbLink(45679, new string('b', 64)));
+        FakeAdb(["FAKE1"], "", null, sdk: 23, usbKey: UsbKey, reverseSet: "shared", transportId: "1");
+        var offline = Path.Combine(_dir, "offline");
+        var reject = Path.Combine(_dir, "reject");
+        File.WriteAllText(offline, "");
+        File.WriteAllText(reject, "");
+        await Pass(background);
+        Assert.Equal(3, Calls().Count(c => c == "-s FAKE1 reverse --remove tcp:8765"));
+        File.Delete(offline);
+        File.Delete(reject);
+
+        await Pass(console);
+        await Pass(background);
+        Assert.Equal("tcp:45679", File.ReadAllText(Path.Combine(_dir, "owner")).Trim());
+        Assert.Equal(3, Calls().Count(c => c == "-s FAKE1 reverse --remove tcp:8765"));
+        Assert.Single(Calls(), c => c == PinWrite); // the original failed insertion only
+    }
+
+    [Fact]
+    public async Task ALegacyBackgroundSessionWaitsForTheKeyBeforeTakingThePort()
+    {
+        var clock = AdbReverse.Clock;
+        var now = clock();
+        try
+        {
+            AdbReverse.Clock = () => now;
+            var usb = new UsbLink(45678, Pin);
+            using var background = SessionAgent("", () => false, 23, usb);
+            FakeAdb(["FAKE1"], "", null, sdk: 23, reverseSet: "shared", transportId: "1");
+            await Pass(background);
+            Assert.False(File.Exists(Path.Combine(_dir, "owner")));
+            FakeAdb(["FAKE1"], "", null, sdk: 23, usbKey: UsbKey, reverseSet: "shared", transportId: "1");
+            now += AdbReverse.KeyRetryMs + 1;
+            await Pass(background);
+            Assert.True(usb.HasKey("FAKE1"));
+            Assert.Contains(PinWrite, Calls());
+        }
+        finally { AdbReverse.Clock = clock; }
     }
 
     [Fact]
