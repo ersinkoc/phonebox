@@ -140,6 +140,19 @@ public sealed class GitHubActivityTests
     }
 
     [Fact]
+    public async Task TheWallAsksForTheTrailingYearEvenWithoutAnActivityWidget()
+    {
+        // the old widget's contributions layout shows a sliding window of up to a year; the months have to
+        // reach back that far even when no activity widget asks for them
+        var (gh, _, asked) = Create(Config("""{"layout":"contributions"}""", "github"), () => Answer);
+        using var __ = gh;
+        await gh.PollAsync(CancellationToken.None);
+        var query = asked.Single().First(a => a.StartsWith("query"));
+        Assert.Contains($"m{DateTimeOffset.UtcNow.AddDays(-365):yyyyMM}", query);
+        Assert.Contains("contributionCalendar", query);
+    }
+
+    [Fact]
     public async Task AFailedAskLeavesTheRestAndWaits()
     {
         var (gh, _, asked) = Create(Config("{}"), () => "not json");

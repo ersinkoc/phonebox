@@ -530,7 +530,11 @@ public sealed class GitHubMonitor(ILogger<GitHubMonitor> log, ConfigStore? confi
         try
         {
             var from = ContribStart(days, years, now);
-            var months = activityWanted ? ActivityMonths(new DateTimeOffset(now.Year - activityYears + 1, 1, 1, 0, 0, 0, TimeSpan.Zero), now) : [];
+            // the wall can show a trailing window of up to a year, and Year mode walks further back still;
+            // the months have to start early enough for whichever the widgets ask
+            var january = new DateTimeOffset(now.Year - activityYears + 1, 1, 1, 0, 0, 0, TimeSpan.Zero);
+            var monthsStart = days > 0 && now.AddDays(-365) < january ? now.AddDays(-365) : january;
+            var months = (activityWanted || days > 0) ? ActivityMonths(monthsStart, now) : [];
             var query = BuildContribQuery(days > 0, months);
             var args = new List<string> { "graphql", "-f", "query=" + query };
             if (days > 0) args.AddRange(["-f", "from=" + from.ToString("yyyy-MM-ddTHH:mm:ssZ", System.Globalization.CultureInfo.InvariantCulture)]);

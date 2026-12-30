@@ -9,6 +9,27 @@ async function open(page, options, w = 12, h = 6) {
   await page.goto('/panel/');
 }
 
+test('the year pager and the sliding window come with the years option', async ({ page }) => {
+  await open(page, { layout: 'contributions', years: 2 });
+  const sel = page.locator('.gh-year');
+  await expect(sel).toBeVisible();
+  const label = page.locator('.gh-range-label');
+  await expect(label).toBeHidden(); // Year mode: the pager steps years, no window to name
+  await page.locator('.gh-wall-mode button', { hasText: 'Days' }).click();
+  await expect(label).toBeVisible();
+  await expect(label).toHaveText(/\d{4}/);
+  await expect(page.locator('.gh-wall-len')).toBeVisible();
+  const before = await label.textContent();
+  await page.locator('.gh-year-nav').first().click(); // slide the window back by its own length
+  await expect(label).not.toHaveText(before);
+  // and Year mode again: the pager steps years, the window controls leave
+  await page.locator('.gh-wall-mode button', { hasText: 'Year' }).click();
+  await expect(label).toBeHidden();
+  const year = await sel.inputValue();
+  await page.locator('.gh-year-nav').first().click();
+  await expect(sel).not.toHaveValue(year);
+});
+
 test('a year is shown, a square per day, in place of the lists', async ({ page }) => {
   await open(page, { layout: 'contributions' });
   await expect(page.locator('.gh-contrib')).toBeVisible();
