@@ -4675,6 +4675,83 @@ function batteryDeviceField(label, selected, choose) {
   return h('div', { class: 'row', style: { gap: '8px' } }, select, refresh);
 }
 
+// Only the name and content hash travel with the HTML. Like output pictures, uploads
+// are queued ahead of Save, including when several files are chosen at once.
+function htmlImages(w, stack, area, set) {
+  const page = curPage(), draft = cfg;
+  const images = target => new Map(Object.entries(target.options?.assets || {}));
+  const widgetId = stack ? stack.parent.id + ':' + stack.cardId : w.id;
+  const select = h('select', { 'aria-label': 'PNG / WebP', style: { flex: '1', minWidth: '80px' }, onchange: preview });
+  const thumb = h('img', { alt: '', width: 36, height: 36, style: { objectFit: 'contain' } });
+  const button = (label, onclick) => h('button', { type: 'button', class: 'btn sm', onclick }, label);
+  const actions = h('div', { class: 'row', style: { gap: '6px', marginTop: '8px' } }, thumb, select,
+    button('+ <img>', () => {
+      const tag = h('img', { 'data-pb-asset': select.value, alt: '' }).outerHTML;
+      area.setRangeText(tag, area.selectionStart, area.selectionEnd, 'end');
+      area.dispatchEvent(new Event('input', { bubbles: true }));
+      area.focus();
+    }),
+    button(t('s.k.remove'), () => {
+      const map = images(w);
+      map.delete(select.value);
+      set('assets', map.size ? Object.fromEntries(map) : undefined);
+      refresh();
+    }));
+  function preview() {
+    const id = w.options?.assets?.[select.value];
+    thumb.removeAttribute('src');
+    if (typeof id === 'string' && /^[a-f0-9]{64}$/.test(id))
+      thumb.src = outputPreviews.get(id) || '/api/widget/' + encodeURIComponent(page.id) + '/' + encodeURIComponent(widgetId) + '/asset/' + id;
+  }
+  function refresh(name) {
+    select.replaceChildren(...[...images(w).keys()].sort().map(n => h('option', { value: n }, n)));
+    actions.hidden = !select.length;
+    if (name) select.value = name;
+    preview();
+  }
+  const progress = h('span', { class: 'hint', role: 'status' });
+  const file = h('input', { type: 'file', multiple: true, hidden: true, accept: 'image/png,image/webp',
+    'data-output-picture': '', disabled: !!saving, onchange: () => {
+      const files = Array.from(file.files);
+      file.value = '';
+      if (!files.length || saving) return;
+      queuePicture(async () => {
+        const pending = new Map();
+        for (const [index, f] of files.entries()) {
+          if (draft !== cfg) return;
+          progress.textContent = (index + 1) + ' / ' + files.length;
+          if (f.size > 512 * 1024 || !['image/png', 'image/webp'].includes(f.type)) throw new Error(t('s.k.uploadFailed') + ' ' + f.name);
+          const headers = cfgVersion ? { 'X-Config-Version': cfgVersion } : {};
+          const res = await fetch('/api/settings/html-asset', { method: 'POST', headers, body: f });
+          const result = await res.json().catch(() => ({}));
+          if (!res.ok || !/^[a-f0-9]{64}$/.test(result.id)) throw new Error(f.name + ' · ' + (result.error || t('s.k.uploadFailed')));
+          if (draft !== cfg) return;
+          if (!outputPreviews.has(result.id)) outputPreviews.set(result.id, URL.createObjectURL(f));
+          pending.set(f.name, result.id);
+        }
+        // Re-read a detached inspector's card instead of writing an old stack snapshot.
+        const owner = stack?.parent || w;
+        if (!cfg.pages.includes(page) || !page.widgets.includes(owner)) return;
+        const cards = stack && getStackItems(owner, stack.option);
+        const target = stack ? cards.find(c => c.id === stack.cardId) : owner;
+        if (target?.type !== 'html') return;
+        const next = Object.fromEntries([...images(target), ...pending]);
+        if (file.isConnected) { set('assets', next); refresh(files[0].name); }
+        else {
+          if (stack) { target.options = { ...target.options, assets: next }; setWOpt(owner, stack.option.key, cards); }
+          else setWOpt(owner, 'assets', next);
+          if (curPage()?.widgets[selWidget] === owner) renderInspector();
+        }
+      }).finally(() => { progress.textContent = ''; });
+    } });
+  const upload = button(t('s.k.upload') + '…', () => file.click());
+  upload.dataset.outputPicture = '';
+  upload.disabled = !!saving;
+  refresh();
+  return h('div', { class: 'html-images', style: { marginTop: '8px' } }, h('div', { class: 'row' }, file, upload,
+    h('span', { class: 'hint' }, 'PNG / WebP · ≤ 512 KB'), progress), actions);
+}
+
 function optionField(w, o, onValChange, stack) {
   const field = buildOptionField(w, o, onValChange, stack);
   field.dataset.inspectorField = stack ? 'card:' + o.key : 'option:' + o.key;
@@ -5088,6 +5165,10 @@ function buildOptionField(w, o, onValChange, stack) {
     case 'number':
       return field(h('input', { type: 'number', min: o.min, max: o.max, step: o.step, value: v ?? '', style: { maxWidth: '140px' }, onchange: (e) => set(o.key, e.target.value === '' ? o.default : Number(e.target.value)) }));
     case 'textarea':
+      if (w.type === 'html' && o.key === 'html') {
+        const area = h('textarea', { rows: 4, oninput: () => set(o.key, area.value) }, v ?? '');
+        return field(area, htmlImages(w, stack, area, set));
+      }
       return field(h('textarea', { rows: /^command/.test(o.key) ? 3 : 4, style: /^command/.test(o.key) ? { fontFamily: 'Consolas, monospace', fontSize: '12.5px' } : {}, oninput: (e) => set(o.key, e.target.value) }, v ?? ''),
         o.key === 'command' ? h('span', { class: 'hint' }, t('s.js.runHint'))
           : o.key === 'commandUnix' ? h('span', { class: 'hint' }, t('s.js.commandUnixHint')) : null);

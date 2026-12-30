@@ -634,6 +634,21 @@ calls `fn` with each update (and `phonebox.data` holds the latest), `phonebox.go
 `phonebox.run('shortcut-id')` runs a shortcut, `phonebox.run('shortcut-id', 37)` sends it a number, for a key
 that takes one ([Numbers for a shortcut](#numbers-for-a-shortcut)), and in a Smart Stack `phonebox.attention(true)`
 asks the stack to show the card and `phonebox.attention(false)` lets it go (see **Smart Stack** above).
+
+**Images for Custom HTML.** In **Settings › Pages**, select the widget and use **Upload** under its HTML.
+Choose one or more PNG or WebP files (up to 512 KB each). Pick a filename, place the cursor in your HTML
+and click **+ <img>** to insert an image. Save the settings. Uploading a new file with the same name replaces
+it in this widget. **Remove** removes the file reference, so remove any tags that still use that name too.
+
+```html
+<img data-pb-asset="sleeping.webp" alt="Sleeping">
+```
+
+For a picture chosen by a script, use `const url = await phonebox.asset('sleeping.webp')` inside an async
+function and assign it to an image's `src` if it isn't `null`. The URL belongs to this frame and lasts until
+it closes. The panel fetches only the pictures you use and can reuse them after a restart. The settings and
+page exports contain filenames and hashes, so upload the files again if you move the page to another computer.
+
 `phonebox.on('online', fn)` tells with `true` or `false` whether the computer answers, so a page can show that it sleeps.
 With the widget's **Can wake the computer** option on (off by default), `phonebox.wake()` then does what the panel's *Wake
 the PC* button does, with the same 10 seconds between two tries. It needs a tap in the widget: call it from a click, or at the end of a hold.

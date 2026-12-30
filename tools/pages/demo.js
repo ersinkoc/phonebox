@@ -2427,6 +2427,8 @@
     if (url.pathname.slice(i) === '/api/font') return realFetch(input, init);
     // a plugin's bundle comes from the agent's plugin store, which the demo does not have: a test answers
     if (url.pathname.slice(i) === '/api/plugin') return realFetch(input, init);
+    // Custom HTML images live on the computer. Only the read goes to the network for browser tests.
+    if (url.pathname.slice(i).startsWith('/api/widget/') && url.pathname.includes('/asset/') && (init.method || 'GET') === 'GET') return realFetch(input, init);
     // the Pet widget's characters are PNG frames on the computer: the demo has none, and the tests serve their own
     if (url.pathname.slice(i).startsWith('/api/pets')) return realFetch(input, init);
     return handle((init.method || 'GET').toUpperCase(), url.pathname.slice(i), url.searchParams, init.body, new Headers(init.headers || {}));

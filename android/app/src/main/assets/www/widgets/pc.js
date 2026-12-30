@@ -35,7 +35,24 @@ const HTML_OBS_ACTS = 4;
 export const VALUE_GAP = 300;
 export const HTML_PRELUDE = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark"><style>:root{color-scheme:dark}html,body{margin:0;height:100%;background:transparent;color:#eef2f6;font-family:Roboto,"Segoe UI",system-ui,sans-serif;overflow:hidden}</style>
-<script>(function(){var subs={},data={},pushBase=null,vals=Object.create(null),last=0,post=function(m){m.frame='__PB_FRAME__';parent.postMessage(m,'*')};window.phonebox={data:data,
+<script>(function(){var subs={},data={},pushBase=null,vals=Object.create(null),last=0,post=function(m,ports){m.frame='__PB_FRAME__';parent.postMessage(m,'*',ports||[])};
+var assets=Object.create(null);
+function asset(name){
+  if(typeof name!=='string')return Promise.resolve(null);
+  if(!assets[name])assets[name]=new Promise(function(resolve){
+    var ch=new MessageChannel();
+    ch.port1.onmessage=function(e){ch.port1.close();if(!e.data)delete assets[name];resolve(e.data?URL.createObjectURL(e.data):null)};
+    post({phonebox:'asset',name:name},[ch.port2]);
+  });
+  return assets[name];
+}
+document.addEventListener('DOMContentLoaded',function(){
+  document.querySelectorAll('img[data-pb-asset]').forEach(function(img){
+    var name=img.getAttribute('data-pb-asset');
+    asset(name).then(function(url){if(url&&img.getAttribute('data-pb-asset')===name)img.src=url});
+  });
+});
+window.phonebox={data:data,asset:asset,
 on:function(k,f){(subs[k]=subs[k]||[]).push(f);if(data[k]!==undefined)try{f(data[k])}catch(e){console.error(e)}},
 run:function(id,v){id=String(id);if(v===undefined||v===null)return post({phonebox:'run',id:id});v=Number(v);if(!isFinite(v))return;
 var now=performance.now(),q=vals[id]||(vals[id]={at:-1e9});q.v=v;q.asked=last=Math.max(performance.timeOrigin+now,last+0.001);if(q.timer)return;var wait=q.at+${VALUE_GAP}-now;
@@ -163,9 +180,55 @@ function pumpValue(id, st) {
     });
 }
 
+// The native proxies may bypass the HTTP cache. Keep a bounded, best-effort cache in the
+// panel, never in the sandbox. A frame can only ask for a name in its own saved manifest.
+let assetDb;
+function openAssetCache() {
+  if (!assetDb) assetDb = new Promise((resolve) => {
+    const db = indexedDB.open('phonebox-html-images', 1);
+    db.onupgradeneeded = () => db.result.createObjectStore('images');
+    db.onsuccess = () => resolve(db.result);
+    db.onblocked = db.onerror = () => resolve(null);
+  }).catch(() => null);
+  return assetDb;
+}
+
+async function cachedImage(path, image) {
+  const db = await openAssetCache();
+  if (!db) return null;
+  return new Promise((resolve) => {
+    const tx = db.transaction('images', image ? 'readwrite' : 'readonly');
+    const store = tx.objectStore('images');
+    const read = store.get(path);
+    tx.onabort = () => resolve(null);
+    tx.oncomplete = () => resolve(read.result);
+    if (image) read.onsuccess = () => {
+      if (read.result) return;
+      const size = store.get('bytes');
+      size.onsuccess = () => {
+        let total = size.result || 0;
+        if (total + image.size > 32 * 1024 * 1024) { store.clear(); total = 0; }
+        store.put(image, path);
+        store.put(total + image.size, 'bytes');
+      };
+    };
+  }).catch(() => null);
+}
+
+async function htmlImage(path, signal) {
+  const cached = await cachedImage(path);
+  if (cached) return cached;
+  const res = await fetch(path, { headers: PANEL_HEADERS, signal });
+  if (!res.ok) return null;
+  const image = await res.blob();
+  if (!['image/png', 'image/webp'].includes(image.type) || !image.size || image.size > 512 * 1024) return null;
+  await cachedImage(path, image);
+  return image;
+}
+
 W.html = {
   needs: HTML_KINDS,
-  create(box, { o, page, attention }) {
+  create(box, { o, page, w, attention }) {
     if (o.transparent) box.classList.add('bare-html');
     const url = httpUrl(o.url);
     if (url) {
@@ -273,11 +336,21 @@ W.html = {
       sendSpectrum();
       sendObs();
     });
+    const images = new AbortController();
     let gone = false;
     const onMsg = (e) => {
       if (!e.data || (e.source !== frame.contentWindow && e.data.frame !== token)) return;
       const m = e.data;
       if (gone && !(m.phonebox === 'run' && 'value' in m)) return;
+      if (m.phonebox === 'asset' && e.source === frame.contentWindow && m.frame === token && e.ports[0]) {
+        const port = e.ports[0];
+        const id = typeof m.name === 'string' && o.assets && Object.prototype.hasOwnProperty.call(o.assets, m.name) && o.assets[m.name];
+        const reply = image => { port.postMessage(image); port.close(); };
+        if (typeof id !== 'string' || !/^[a-f0-9]{64}$/.test(id)) return reply(null);
+        const path = API + '/widget/' + encodeURIComponent(page.id) + '/' + encodeURIComponent(w.id) + '/asset/' + id;
+        htmlImage(path, images.signal).then(reply, () => reply(null));
+        return;
+      }
       // The WindowProxy survives a reload. Seed the new listener before images finish loading.
       // A ready message may itself arrive after load, so don't roll back the load flag.
       if (m.phonebox === 'ready' && e.source === frame.contentWindow && m.frame === token && loaded) {
@@ -311,7 +384,7 @@ W.html = {
         else if (HTML_KINDS.includes(kind)) { if (kind === 'state') sendOnline(); send(kind); }
       },
       // a moment more for the value a removed frame sends as it unloads
-      destroy() { gone = true; clearTimeout(wakeTimer); unwatchSpectrum?.(); setTimeout(() => window.removeEventListener('message', onMsg), 1000); },
+      destroy() { gone = true; images.abort(); clearTimeout(wakeTimer); unwatchSpectrum?.(); setTimeout(() => window.removeEventListener('message', onMsg), 1000); },
     };
   },
 };
