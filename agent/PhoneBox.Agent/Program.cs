@@ -123,6 +123,7 @@ builder.Services.AddSingleton<AudioControl>();
 builder.Services.AddSingleton<AppCatalog>();
 builder.Services.AddSingleton(_ => new ShortcutIconUploads(Path.Combine(configDir, "icons")));
 builder.Services.AddSingleton(_ => new OutputIcons(Path.Combine(configDir, "icons", "outputs")));
+builder.Services.AddSingleton(_ => new HtmlAssets(Path.Combine(configDir, "html-assets")));
 builder.Services.AddSingleton(_ => new SoundUploads(Path.Combine(configDir, "sounds")));
 builder.Services.AddSingleton(_ => new VoiceClips());
 builder.Services.AddSingleton(_ => new WallpaperStore(configDir));
@@ -726,7 +727,7 @@ app.MapGet("/api/settings/file", (HttpRequest req, ConfigStore cfg) =>
     });
 });
 
-app.MapPut("/api/settings", async (HttpRequest req, ConfigStore cfg, ControlDeck deck, PhotoFrame photos, CameraFeeds cameras, BambuCamera bambuCameras, ShortcutIconUploads icons, OutputIcons outputIcons, PagePictures pagePictures, ILogger<Program> log, CancellationToken ct) =>
+app.MapPut("/api/settings", async (HttpRequest req, ConfigStore cfg, ControlDeck deck, PhotoFrame photos, CameraFeeds cameras, BambuCamera bambuCameras, ShortcutIconUploads icons, OutputIcons outputIcons, HtmlAssets htmlAssets, PagePictures pagePictures, ILogger<Program> log, CancellationToken ct) =>
 {
     if (req.ContentType?.StartsWith("application/json") != true) return Results.StatusCode(415);
     using var r = new StreamReader(req.Body);
@@ -771,6 +772,7 @@ app.MapPut("/api/settings", async (HttpRequest req, ConfigStore cfg, ControlDeck
         if (err is null)
         {
             outputIcons.Cleanup(cfg.Get());
+            htmlAssets.Cleanup(cfg.Get());
             // a removed page's picture goes with it, even when a new page in the same save is given its freed id
             pagePictures.SettingsSaved(pagesBefore,
                 (proposed?.Pages ?? []).Where(p => p is not null).Select(p => ConfigStore.ExplicitPageId(p.Id)).Where(id => id != ""),
@@ -2324,6 +2326,15 @@ app.MapGet("/api/spectrum", (SpectrumAnalyzer spectrum) =>
 
 // Output of a command widget (the command itself stays here).
 app.MapGet("/api/widget/{page}/{widget}", CommandRunner.Answer);
+app.MapGet("/api/widget/{page}/{widget}/asset/{id}", (string page, string widget, string id, HttpContext ctx, ConfigStore cfg, HtmlAssets assets) =>
+{
+    if (assets.Read(cfg.Get(), ctx.Request.Headers["X-PhoneBox-Device"].ToString(), page, widget, id) is not { } image)
+        return Results.NotFound();
+    ctx.Response.Headers.CacheControl = "private, max-age=31536000, immutable";
+    ctx.Response.Headers["X-Content-Type-Options"] = "nosniff";
+    ctx.Response.Headers.ContentSecurityPolicy = "default-src 'none'; sandbox";
+    return Results.File(image.Bytes, image.ContentType);
+});
 
 app.MapGet("/api/config", (ConfigStore cfg, HttpRequest req, ShortcutIconUploads icons, SoundUploads sounds, WallpaperStore wallpaper, PagePictures pagePictures, FontStore font, PluginStore pluginStore) =>
 {
@@ -2690,6 +2701,18 @@ app.MapPost("/api/settings/shortcut-icon", (string id, HttpRequest req, ConfigSt
 
 // Immutable uploads need no version bump. A successful settings save publishes the chosen pictures and
 // discards unused ones under the same lock, so a stale tab cannot upload against an already replaced config.
+app.MapPost("/api/settings/html-asset", async (HttpRequest req, ConfigStore cfg, HtmlAssets assets) =>
+{
+    var bytes = await ShortcutIconUploads.ReadBounded(req.Body);
+    lock (IconCommit)
+    {
+        if (cfg.VersionConflict(req.Headers["X-Config-Version"]))
+            return Results.Json(new { error = ConfigStore.Conflict }, statusCode: StatusCodes.Status409Conflict);
+        var err = assets.Save(req.ContentType, bytes, out var id);
+        return err is null ? Results.Ok(new { id }) : Results.BadRequest(new { error = err });
+    }
+});
+
 app.MapPost("/api/settings/output-icon", async (bool? battery, HttpRequest req, ConfigStore cfg, OutputIcons outputIcons) =>
 {
     var bytes = await ShortcutIconUploads.ReadBounded(req.Body);
