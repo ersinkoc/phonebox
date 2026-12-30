@@ -1,4 +1,4 @@
-// The Clock widget's Look: the hour over a bar of four quarters, or the digits as binary dots.
+// The Clock widget's alternate looks.
 const { test, expect } = require('@playwright/test');
 
 test.use({ timezoneId: 'UTC' });
@@ -30,12 +30,59 @@ test('binary: every column adds up to its digit, without seconds when they are o
   expect(digits).toEqual([[2, 2], [1, 1], [4, 4], [0, 0]]);
 });
 
-for (const look of ['hour', 'binary']) for (const layout of ['stacked', 'side']) for (const [w, h] of [[6, 4], [3, 2], [12, 3]]) {
+test('both digit faces fit the smallest card with seconds and a day period', async ({ page }) => {
+  await open(page, ['flip', 'seven'].map((look, i) => ({
+    ...clock(look, { weather: false, status: false, date: false, card: true, align: 'center' }),
+    id: 'w' + i, x: i * 2, w: 2, h: 1,
+  })), { hour12: true });
+  for (const dir of ['ltr', 'rtl']) {
+    await page.evaluate(value => { document.documentElement.dir = value; }, dir);
+    for (const look of ['flip', 'seven']) {
+      const face = page.locator('.clock-' + look);
+      await expect(face.locator('.ap')).toHaveText(/pm/i);
+      expect(await face.evaluate(el => {
+        const card = el.closest('.w-clock').getBoundingClientRect();
+        return [...el.querySelectorAll('.ck-digit, .sec, .ap')].every(child => {
+          const r = child.getBoundingClientRect();
+          return r.width > 0 && r.height > 0 && r.left >= card.left && r.right <= card.right && r.top >= card.top && r.bottom <= card.bottom;
+        });
+      })).toBe(true);
+    }
+  }
+});
+
+for (const look of ['flip', 'seven']) {
+  test(`${look}: 12-hour time, seconds and accessible label agree`, async ({ page }) => {
+    await open(page, [clock(look, { blinkColon: false })], { hour12: true });
+    const face = page.locator('.clock-' + look);
+    await expect(face.locator('.ap')).toHaveText(/pm/i);
+    await expect(face.locator('.sec')).toHaveText(/^\d\d$/);
+    await expect(face.locator('.colon')).not.toHaveClass(/dim/);
+    const digits = await face.locator('.ck-digit').evaluateAll(all => all.map(d => d.textContent ||
+      [...d.children].reduce((mask, bar, i) => mask + (bar.classList.contains('on') ? 1 << i : 0), 0)));
+    expect(digits).toEqual(look === 'flip' ? ['0', '9', '4', '0'] : [63, 111, 102, 63]);
+    expect((await face.getAttribute('aria-label')).replace(/\D/g, '')).toMatch(/^0940\d\d$/);
+  });
+
+  test(`${look}: updates across midnight without seconds`, async ({ page }) => {
+    await open(page, [clock(look)], { showSeconds: false });
+    const face = page.locator('.clock-' + look);
+    await expect(face.locator('.ap')).toBeEmpty();
+    await expect(face.locator('.sec')).toBeEmpty();
+    await expect(face).toHaveAttribute('aria-label', /21:40/);
+    await page.clock.fastForward('02:20:00');
+    await expect(face).toHaveAttribute('aria-label', /^(00|24):00$/);
+    if (look === 'flip') await expect(face.locator('.ck-digit')).toHaveText(['0', '0', '0', '0']);
+    else await expect(face.locator('.ck-digit i.on')).toHaveCount(24);
+  });
+}
+
+for (const look of ['hour', 'binary', 'flip', 'seven']) for (const layout of ['stacked', 'side']) for (const [w, h] of [[6, 4], [3, 2], [12, 3]]) {
   test(`${look}, ${layout}, ${w} by ${h}: stays inside its card`, async ({ page }) => {
     await open(page, [{ ...clock(look, { layout }), w, h }]);
     const out = await page.locator('[data-wid="w0"]').evaluate((el) => {
       const room = el.getBoundingClientRect();
-      return [...el.querySelectorAll('.clock, .ck-bar, .ck-col, .date')].map((e) => [e.className, e.getBoundingClientRect()]).filter(([, r]) => r.height > 0
+      return [...el.querySelectorAll('.clock, .ck-bar, .ck-col, .ck-digit, .ck-extra, .date')].map((e) => [e.className, e.getBoundingClientRect()]).filter(([, r]) => r.height > 0
         && (r.left < room.left - 1 || r.right > room.right + 1 || r.top < room.top - 1 || r.bottom > room.bottom + 1)).map(([name]) => name);
     });
     expect(out).toEqual([]);
