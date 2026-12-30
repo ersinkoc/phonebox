@@ -92,7 +92,10 @@ async function micsOn() {
   const text = r.mics === 'unmuted' ? tp('Microphones unmuted') : r.mics === 'none' ? tp('No microphone muted by PhoneBox to unmute')
     : tp('A microphone could not be unmuted');
   toast(text, r.ok ? 'ok' : 'err', '', 4);
+  return r.mics;
 }
+// Keep active Emergency Mute toggle restore cycles outside disposable widget views (#2830).
+const panicCycles = new Map();
 function slider(label, send, max = 100, followFocused = false) {
   const input = h('input', 'deck-slider'); input.type = 'range'; input.min = 0; input.max = max; input.step = 1;
   input.setAttribute('aria-label', label);
@@ -1550,40 +1553,95 @@ export function registerDeckWidget(type, title, mode = type) {
         // #2830: both off, so the two buttons stay. Toggle is one button. Icon-only keeps the same name.
         if (mode === 'panic' && (o.toggle === true || o.iconOnly === true)) {
           const toggle = o.toggle === true, iconOnly = o.iconOnly === true;
-          let armed = false, outputs = [], latest = [];
-          const name = () => armed ? tp('Unmute audio + microphones') : label;
-          const face = () => iconOnly ? icon(armed ? 'volume-2' : 'volume-x') : name();
+          const cycleKey = `${API}|${page.id}/${w.id}`;
+          let cycle = panicCycles.get(cycleKey);
+          if (!cycle) { cycle = { armed: false, outputs: [], micsPending: false, partial: false }; panicCycles.set(cycleKey, cycle); }
+          let latest = null, hasState = false;
+          const name = () => cycle.armed ? tp('Unmute audio + microphones') : label;
+          const face = () => iconOnly ? icon(cycle.armed ? 'volume-2' : 'volume-x') : name();
           const paint = (b) => {
             const shown = face();
             if (typeof shown === 'string') b.textContent = shown; else b.replaceChildren(shown);
             b.setAttribute('aria-label', name());
           };
           const run = async () => {
-            if (!armed) {
-              outputs = latest.filter(d => d.direction === 'output' && d.canControl !== false && !d.muted).map(d => d.id);
-              await action();
-              armed = true;
-              paint(main);
+            if (!cycle.armed) {
+              if (!cycle.partial) {
+                const snap = hasState ? latest : await deckState(true).then(d => d?.audio?.devices || d?.devices);
+                if (!Array.isArray(snap)) throw new Error(tp('Control is unavailable'));
+                cycle.outputs = snap.filter(d => d.direction === 'output' && d.canControl !== false && !d.muted).map(d => d.id);
+              }
+              try {
+                await action();
+                cycle.partial = false;
+                cycle.micsPending = true;
+                cycle.armed = true;
+                paint(main);
+              } catch (e) {
+                // Panic may have muted some devices before failing; preserve the original snapshot for recovery.
+                cycle.partial = true;
+                cycle.micsPending = true;
+                cycle.armed = true;
+                paint(main);
+                throw e;
+              }
               return;
             }
-            try { await micsOn(); }
-            catch (e) { if (e.result?.mics !== 'none') throw e; }
-            for (const id of outputs) await deckCommand('device', { id, muted: false });
-            outputs = [];
-            armed = false;
+            if (cycle.micsPending) {
+              let outcome;
+              try { outcome = await micsOn(); }
+              catch (e) { outcome = e.result?.mics === 'none' ? 'none' : 'failed'; }
+              if (outcome !== 'failed') cycle.micsPending = false;
+            }
+            const retryOutputs = [];
+            let outputErr = null;
+            for (const id of cycle.outputs) {
+              try { await deckCommand('device', { id, muted: false }); }
+              catch (e) {
+                if (!outputErr) outputErr = e;
+                if (!/unavailable/i.test(e?.message || '')) retryOutputs.push(id);
+              }
+            }
+            cycle.outputs = retryOutputs;
+            if (retryOutputs.length || cycle.micsPending) {
+              cycle.armed = true;
+              paint(main);
+              if (outputErr) fail(outputErr);
+              return;
+            }
+            cycle.armed = false;
+            cycle.partial = false;
             paint(main);
+            if (outputErr) fail(outputErr);
           };
-          const main = button(face(), toggle ? run : action, name());
-          box.append(main);
+          const clickHandler = toggle ? run : action;
+          const main = h('button', o.longPress === true ? 'deck-hold' : 'deck-button', face());
+          main.type = 'button';
+          main.setAttribute('aria-label', name());
+          let press = null;
+          if (o.longPress === true) {
+            let timer = 0;
+            press = watchPress(main, () => {
+              timer = setTimeout(async () => {
+                press.release(); haptic(); main.disabled = true;
+                try { await clickHandler(); } catch (e) { fail(e); } finally { main.disabled = false; }
+              }, EMERGENCY_HOLD_MS);
+            }, () => clearTimeout(timer));
+            box.append(main, h('div', 'deck-caption', tp('Hold to activate')));
+          } else {
+            main.onclick = async () => { haptic(); main.disabled = true; try { await clickHandler(); } catch (e) { fail(e); } finally { main.disabled = false; } };
+            box.append(main);
+          }
           const unmute = button(tp('Unmute microphones'), micsOn); unmute.hidden = true;
           if (!toggle) box.append(unmute);
           component = {
             render(data) {
-              latest = data.audio?.devices || data.devices || [];
+              const devices = data?.audio?.devices || data?.devices;
+              if (Array.isArray(devices)) { latest = devices; hasState = true; }
               if (!toggle) unmute.hidden = !(data.micsToUnmute > 0);
               paint(main);
             },
-            destroy() {},
+            destroy() { press?.destroy(); },
           };
         } else {
           const press = o.longPress === true ? heldButton(box, label, action) : null;

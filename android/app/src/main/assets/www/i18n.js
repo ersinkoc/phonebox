@@ -18664,6 +18664,70 @@
     });
   }
 
+  // Emergency mute toggle and icon-only options (#2830)
+  const PANIC_MUTE_CATALOG = {
+    tr: ["Sesi kapatan ve geri açan tek düğme", "Metin yerine hoparlör simgesi"],
+    de: ["Eine Taste zum Stummschalten und Wiederherstellen", "Lautsprechersymbol statt Text"],
+    fr: ["Un seul bouton pour couper et rétablir", "Icône de haut-parleur au lieu du texte"],
+    es: ["Un solo botón para silenciar y restaurar", "Icono de altavoz en lugar del texto"],
+    it: ["Un solo pulsante per disattivare e ripristinare", "Icona dell'altoparlante al posto del testo"],
+    pt: ["Um botão que silencia e restaura", "Ícone de altifalante em vez do texto"],
+    "pt-BR": ["Um botão que silencia e restaura", "Ícone de alto-falante em vez do texto"],
+    ro: ["Un buton care oprește și restabilește sunetul", "Pictogramă de difuzor în loc de text"],
+    nl: ["Eén knop om te dempen en te herstellen", "Luidsprekerpictogram in plaats van tekst"],
+    pl: ["Jeden przycisk do wyciszania i przywracania", "Ikona głośnika zamiast tekstu"],
+    ru: ["Одна кнопка для выключения и восстановления звука", "Значок динамика вместо текста"],
+    el: ["Ένα κουμπί για σίγαση και επαναφορά", "Εικονίδιο ηχείου αντί για κείμενο"],
+    vi: ["Một nút vừa tắt tiếng vừa khôi phục", "Biểu tượng loa thay cho văn bản"],
+    zh: ["一个按钮同时静音和恢复", "用扬声器图标代替文字"],
+    ja: ["ミュートと復元を1つのボタンで行う", "テキストの代わりにスピーカーアイコンを表示"],
+    ko: ["음소거와 복원을 하나의 버튼으로", "텍스트 대신 스피커 아이콘"],
+    id: ["Satu tombol untuk membisukan dan memulihkan", "Ikon speaker sebagai ganti teks"],
+    th: ["ปุ่มเดียวสำหรับปิดเสียงและคืนค่า", "ไอคอนลำโพงแทนข้อความ"],
+    uk: ["Одна кнопка для вимкнення та відновлення звуку", "Значок динаміка замість тексту"],
+    hi: ["म्यूट और रीस्टोर करने वाला एक बटन", "टेक्स्ट के बजाय स्पीकर आइकन"],
+    cs: ["Jedno tlačítko pro ztlumení a obnovení", "Ikona reproduktoru místo textu"],
+    ar: ["زر واحد للكتم والاستعادة", "أيقونة مكبر الصوت بدلًا من النص"],
+    fa: ["یک دکمه برای بی‌صدا کردن و بازگردانی", "نماد بلندگو به‌جای متن"],
+    "zh-Hant": ["一個按鈕同時靜音與恢復", "以喇叭圖示取代文字"],
+  };
+  for (const [lang, [toggleLabel, iconOnlyLabel]] of Object.entries(PANIC_MUTE_CATALOG)) {
+    CATALOG[lang] = Object.assign(CATALOG[lang] || {}, {
+      "One button that mutes and restores": toggleLabel,
+      "Speaker icon instead of the text": iconOnlyLabel,
+    });
+  }
+  const PANIC_MUTE_PANEL = {
+    tr: "Ses ve mikrofonları aç",
+    de: "Audio + Mikrofone wieder einschalten",
+    fr: "Réactiver audio + microphones",
+    es: "Reactivar audio + micrófonos",
+    it: "Riattiva audio + microfoni",
+    pt: "Reativar áudio + microfones",
+    "pt-BR": "Reativar áudio + microfones",
+    ro: "Reactivează sunetul + microfoanele",
+    nl: "Geluid + microfoons inschakelen",
+    pl: "Włącz dźwięk + mikrofony",
+    ru: "Включить звук и микрофоны",
+    el: "Ενεργοποίηση ήχου + μικροφώνων",
+    vi: "Bật lại âm thanh + micrô",
+    zh: "取消静音（音频 + 麦克风）",
+    ja: "オーディオとマイクのミュートを解除",
+    ko: "오디오 + 마이크 음소거 해제",
+    id: "Aktifkan kembali audio + mikrofon",
+    th: "เปิดเสียงและไมโครโฟนอีกครั้ง",
+    uk: "Увімкнути звук і мікрофони",
+    hi: "ऑडियो + माइक्रोफ़ोन अनम्यूट करें",
+    cs: "Zapnout zvuk + mikrofony",
+    ar: "إلغاء كتم الصوت + الميكروفونات",
+    fa: "باز کردن صدا + میکروفون‌ها",
+    "zh-Hant": "取消靜音（音訊 + 麥克風）",
+  };
+  for (const [lang, label] of Object.entries(PANIC_MUTE_PANEL)) {
+    if (!PANEL[lang]) PANEL[lang] = {};
+    PANEL[lang]["Unmute audio + microphones"] = label;
+  }
+
   // Ensure every PANEL language has a fallback for new tp() literals
   for (const lang of Object.keys(PANEL)) {
     if (!("No notifications match" in PANEL[lang])) {
