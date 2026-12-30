@@ -97,15 +97,23 @@ class AppUpdate(context: Context, private val link: AgentLink) {
             }
             this.body = null
             if (closed || !isNewerSelf(file)) return "failed"
+            // Stock Android 5-6 PackageInstaller only accepts file:// APK intents, not content:// FileProvider URIs:
+            // keep the cached file and schedule the ACTION_VIEW fallback only on Android 7+ (API 24+).
+            val canFallback = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N
+            if (canFallback) cachedApk = file
             val sessionId = install(file, attempt)
-            // keep the file until PackageInstaller answers, in case an OEM installer drops the status broadcast
-            keepForFallback = true
-            cachedApk = file
-            scheduleFallback(context, attempt, sessionId, file)
+            if (canFallback) {
+                // keep the file until PackageInstaller answers, in case an OEM installer drops the status broadcast
+                keepForFallback = true
+                scheduleFallback(context, attempt, sessionId, file)
+            }
             return "installing"
         } finally {
             body = null
-            if (!keepForFallback) file.delete()
+            if (!keepForFallback) {
+                if (cachedApk == file) cachedApk = null
+                file.delete()
+            }
         }
     }
 
@@ -221,6 +229,7 @@ class AppUpdate(context: Context, private val link: AgentLink) {
         }
 
         private fun scheduleFallback(context: Context, attempt: Int, sessionId: Int, file: File) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return
             main.postDelayed({
                 if (!attempts.fallback(attempt)) return@postDelayed
                 // abandon the hung session so it neither lingers nor pops up a second dialog later

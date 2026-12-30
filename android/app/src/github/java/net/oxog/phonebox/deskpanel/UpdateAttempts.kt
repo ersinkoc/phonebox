@@ -87,7 +87,7 @@ internal class UpdateAttempts(
         if (attempt != token) return false
         phase = Phase.IDLE
         startedAt = 0L
-        fellBack = false
+        // keep fellBack set until begin() issues the next token so a late broadcast from the abandoned session stays rejected
         return true
     }
 

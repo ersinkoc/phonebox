@@ -112,9 +112,11 @@ class UpdateAttemptsTest {
         // a late broadcast from the abandoned PackageInstaller session is ignored
         assertFalse(a.isCurrent(first))
         assertFalse(a.confirming(first))
-        // returning to the panel ends the fallback attempt cleanly
+        // returning to the panel ends the fallback attempt cleanly, while still rejecting late broadcasts for it
         assertTrue(a.end(first))
         assertEquals(UpdateAttempts.Phase.IDLE, a.current)
+        assertFalse(a.isCurrent(first))
+        assertFalse(a.confirming(first))
         // a subsequent attempt works normally with PackageInstaller again
         val second = a.begin()!!
         a.installing(second)

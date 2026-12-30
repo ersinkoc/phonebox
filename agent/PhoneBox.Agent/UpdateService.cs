@@ -245,7 +245,7 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
             else if (s.AppUpdate && !automatic && !PhoneRetryPending)
             {
                 failed = true;
-                _error = NoAdbPhoneMessage(adb.UsbProblem, WifiApk);
+                _error = NoAdbPhoneMessage(adb.UsbProblem, CanSelfUpdateOverWifi(s.AppVersion));
                 log.LogWarning("{Msg}", _error);
             }
             if (s.AgentUpdate && CanUpdateAgent && !(automatic && RunningInBundle && _bundleFailedVersion is { } failed1 && failed1 == _latest?.Version))
@@ -270,10 +270,20 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
         }
     }
 
+    /// <summary>First Android app release that includes the panel's own update bridge (<c>updateApp</c>, #1274).</summary>
+    internal const string MinWifiSelfUpdateAppVersion = "0.10.14";
+
+    /// <summary>
+    /// True when the latest release can be served over Wi-Fi (<see cref="WifiApk"/>) and the reported Android app is
+    /// new enough to have the <c>updateApp</c> bridge (0.10.14+). Older or unknown app versions still need USB / Wi-Fi ADB.
+    /// </summary>
+    internal bool CanSelfUpdateOverWifi(string? appVersion) =>
+        WifiApk && appVersion is { Length: > 0 } && !Newer(MinWifiSelfUpdateAppVersion, appVersion);
+
     /// <summary>
     /// Shown when the user clicks Update on this computer while no phone is attached over ADB. When the latest release
-    /// can be fetched by the phone itself over the paired link (<see cref="WifiApk"/>), point to the update notice on
-    /// the phone in addition to USB and Wi-Fi ADB.
+    /// can be fetched by the phone itself over the paired link (<see cref="CanSelfUpdateOverWifi"/>), point to the
+    /// update notice on the phone in addition to USB and Wi-Fi ADB.
     /// </summary>
     internal static string NoAdbPhoneMessage(string? usbProblem, bool wifiApk)
     {

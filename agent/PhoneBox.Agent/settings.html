@@ -12184,8 +12184,10 @@ function renderUpdate(u) {
   top.title = [agentUpdate && `${t('s.adv.agent')}: ${s.agentVersion} → ${s.latest}`,
     s.appUpdate && `${t('s.adv.phoneApp')}: ${s.appVersion} → ${s.latest}`,
     wifiOnlyApp && t('s.upd.wifiPhoneHint')].filter(Boolean).join('\n');
-  $('updState').textContent = wifiOnlyApp ? t('s.upd.wifiPhoneHint')
-    : s.error ? s.error : s.state !== 'idle' ? s.state + '…' : '';
+  $('updState').textContent = s.error && wifiOnlyApp ? `${s.error} — ${t('s.upd.wifiPhoneHint')}`
+    : s.error ? s.error
+    : s.state !== 'idle' ? s.state + '…'
+    : wifiOnlyApp ? t('s.upd.wifiPhoneHint') : '';
 }
 $('updCheck').onclick = async () => {
   $('updState').textContent = 'checking…';
