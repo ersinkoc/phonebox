@@ -15,7 +15,7 @@ from urllib.request import ProxyHandler, Request, build_opener
 
 
 PORT = 18766
-CONNECT_TARGETS = {"chatgpt.com:443", "auth.openai.com:443", "api.openai.com:443", "api.spotify.com:443", "accounts.spotify.com:443", "api.github.com:443", "github.com:443",
+CONNECT_TARGETS = {"chatgpt.com:443", "auth.openai.com:443", "api.openai.com:443", "api.spotify.com:443", "spotify-canva.vercel.app:443", "accounts.spotify.com:443", "api.github.com:443", "github.com:443",
                    "release-assets.githubusercontent.com:443", "objects.githubusercontent.com:443",
                    "raw.githubusercontent.com:443", "lrclib.net:443", "api.lyrics.ovh:443", "lyricsplus.binimum.org:443", "api.betterlyrics.org:443",
                    "daily-cloudcode-pa.googleapis.com:443", "oauth2.googleapis.com:443", "www.googleapis.com:443"}

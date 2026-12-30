@@ -108,48 +108,68 @@ export function installPowerMenu(api, headers) {
   const savedSens = Number(localStorage.getItem('pb.mouseSens') || '1.4') || 1.4;
   let showPcView = localStorage.getItem('pb.mouseView') !== '0';
   let bigPcView = localStorage.getItem('pb.mouseViewBig') === '1';
+  let touchMode = localStorage.getItem('pb.mouseTouch') !== '0';
   const mouseSheet = document.createElement('dialog');
   mouseSheet.id = 'pbMouseSheet';
   if (bigPcView) mouseSheet.classList.add('pc-full');
-  mouseSheet.innerHTML = `<header><h2>Desktop mouse</h2><span class="pb-mouse-status">Connecting…</span><button type="button" class="pb-pc-toggle" aria-pressed="${showPcView}" title="Toggle live PC view">🖥</button><button type="button" class="pb-kbd-focus" title="Type with your keyboard">⌨</button><label class="pb-sens"><span>${savedSens.toFixed(1)}×</span><input type="range" min="0.6" max="2.6" step="0.2" value="${savedSens}"></label><button aria-label="Close" class="close">×</button></header>
-    <div class="pb-pc-view${bigPcView ? ' big' : ''}"${showPcView ? '' : ' hidden'}>
-      <img alt="Live PC screen" decoding="async" />
-      <button type="button" class="pb-pc-size" aria-label="Toggle full view">${bigPcView ? '⤡' : '⤢'}</button>
-    </div>
-    <div class="pb-kbd-bar">
-      <input type="text" class="pb-kbd-input" placeholder="Type here with your phone keyboard…" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" />
-      <button type="button" class="pb-kbd-clear" hidden aria-label="Clear preview" title="Clear box">✕</button>
-      <button type="button" class="pb-kbd-bksp" aria-label="Backspace" title="Backspace">⌫</button>
-      <button type="button" class="pb-kbd-keys-toggle" aria-expanded="false" title="Special keys">Fn</button>
-    </div>
-    <div class="pb-kbd-extra" hidden>
-      <button type="button" data-k="esc">Esc</button>
-      <button type="button" data-k="tab">Tab</button>
-      <button type="button" data-k="backspace">⌫</button>
-      <button type="button" data-k="enter">↵</button>
-      <button type="button" data-k="left">←</button>
-      <button type="button" data-k="up">↑</button>
-      <button type="button" data-k="down">↓</button>
-      <button type="button" data-k="right">→</button>
-      <button type="button" data-k="ctrl+c">Ctrl+C</button>
-      <button type="button" data-k="ctrl+v">Ctrl+V</button>
-      <button type="button" data-k="ctrl+a">Ctrl+A</button>
-      <button type="button" data-k="ctrl+z">Ctrl+Z</button>
-      <button type="button" data-k="win">Win</button>
-    </div>
-    <div class="pb-pad" aria-label="Touchpad"><span>Drag to move · Tap left click · 2-finger tap right click · 2-finger drag scroll</span></div>
-    <div class="pb-mouse-btns">
-      <button type="button" data-m="click">Left</button>
-      <button type="button" data-m="drag" aria-pressed="false">Hold</button>
-      <button type="button" data-m="rightclick">Right</button>
-      <button type="button" data-m="scroll-up" aria-label="Scroll up">↑</button>
-      <button type="button" data-m="scroll-down" aria-label="Scroll down">↓</button>
+  mouseSheet.innerHTML = `<header><h2>Desktop mouse</h2><span class="pb-mouse-status">Connecting…</span><button type="button" class="pb-pc-toggle" aria-pressed="${showPcView}" title="Toggle live PC view">🖥</button><button type="button" class="pb-touch-mode" aria-pressed="${touchMode}" title="${touchMode ? 'Direct touch mode (tap to switch to Pan)' : 'Pan mode (tap to switch to Direct touch)'}">${touchMode ? '👆' : '✋'}</button><button type="button" class="pb-kbd-focus" title="Type with your keyboard">⌨</button><label class="pb-sens"><span>${savedSens.toFixed(1)}×</span><input type="range" min="0.6" max="2.6" step="0.2" value="${savedSens}"></label><button aria-label="Close" class="close">×</button></header>
+    <div class="pb-mouse-body">
+      <div class="pb-pc-view${bigPcView ? ' big' : ''}"${showPcView ? '' : ' hidden'}>
+        <div class="pb-pc-stage">
+          <img alt="Live PC screen" decoding="async" draggable="false" />
+        </div>
+        <span class="pb-touch-ripple" aria-hidden="true"></span>
+        <div class="pb-pc-tools">
+          <button type="button" class="pb-zoom-out" aria-label="Zoom out">−</button>
+          <button type="button" class="pb-zoom-reset" aria-label="Reset zoom">1.0×</button>
+          <button type="button" class="pb-zoom-in" aria-label="Zoom in">+</button>
+          <button type="button" class="pb-pc-size" aria-label="Toggle full view">${bigPcView ? '⤡' : '⤢'}</button>
+        </div>
+      </div>
+      <div class="pb-mouse-controls">
+        <div class="pb-kbd-bar">
+          <input type="text" class="pb-kbd-input" placeholder="Type here with your phone keyboard…" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" />
+          <button type="button" class="pb-kbd-clear" hidden aria-label="Clear preview" title="Clear box">✕</button>
+          <button type="button" class="pb-kbd-bksp" aria-label="Backspace" title="Backspace">⌫</button>
+          <button type="button" class="pb-kbd-keys-toggle" aria-expanded="false" title="Special keys">Fn</button>
+        </div>
+        <div class="pb-kbd-extra" hidden>
+          <button type="button" data-k="esc">Esc</button>
+          <button type="button" data-k="tab">Tab</button>
+          <button type="button" data-k="backspace">⌫</button>
+          <button type="button" data-k="enter">↵</button>
+          <button type="button" data-k="left">←</button>
+          <button type="button" data-k="up">↑</button>
+          <button type="button" data-k="down">↓</button>
+          <button type="button" data-k="right">→</button>
+          <button type="button" data-k="ctrl+c">Ctrl+C</button>
+          <button type="button" data-k="ctrl+v">Ctrl+V</button>
+          <button type="button" data-k="ctrl+a">Ctrl+A</button>
+          <button type="button" data-k="ctrl+z">Ctrl+Z</button>
+          <button type="button" data-k="win">Win</button>
+        </div>
+        <div class="pb-pad" aria-label="Touchpad"><span>Drag to move · Tap left click · 2-finger tap right click · 2-finger drag scroll</span></div>
+        <div class="pb-mouse-btns">
+          <button type="button" data-m="click">Left</button>
+          <button type="button" data-m="drag" aria-pressed="false">Hold</button>
+          <button type="button" data-m="rightclick">Right</button>
+          <button type="button" data-m="scroll-up" aria-label="Scroll up">↑</button>
+          <button type="button" data-m="scroll-down" aria-label="Scroll down">↓</button>
+        </div>
+      </div>
     </div>`;
   document.body.append(mouseBtn, mouseSheet);
 
   const pcViewBox = mouseSheet.querySelector('.pb-pc-view');
+  const pcStage = mouseSheet.querySelector('.pb-pc-stage');
   const pcViewImg = mouseSheet.querySelector('.pb-pc-view img');
+  const pcRipple = mouseSheet.querySelector('.pb-touch-ripple');
+  const pcTools = mouseSheet.querySelector('.pb-pc-tools');
   const pcToggleBtn = mouseSheet.querySelector('.pb-pc-toggle');
+  const touchModeBtn = mouseSheet.querySelector('.pb-touch-mode');
+  const zoomOutBtn = mouseSheet.querySelector('.pb-zoom-out');
+  const zoomResetBtn = mouseSheet.querySelector('.pb-zoom-reset');
+  const zoomInBtn = mouseSheet.querySelector('.pb-zoom-in');
   const pcSizeBtn = mouseSheet.querySelector('.pb-pc-size');
   const kbdFocusBtn = mouseSheet.querySelector('.pb-kbd-focus');
   const kbdInput = mouseSheet.querySelector('.pb-kbd-input');
@@ -158,6 +178,42 @@ export function installPowerMenu(api, headers) {
   const kbdExtraBtn = mouseSheet.querySelector('.pb-kbd-keys-toggle');
   const kbdExtraRow = mouseSheet.querySelector('.pb-kbd-extra');
   let pcTimer = 0, pcGen = 0;
+  let pcZoom = 1, pcPanX = 0, pcPanY = 0;
+
+  const clampPan = () => {
+    if (pcZoom <= 1.01) { pcPanX = 0; pcPanY = 0; return; }
+    const vw = pcViewBox.clientWidth || 1;
+    const vh = pcViewBox.clientHeight || 1;
+    const maxX = Math.max(0, (vw * (pcZoom - 1)) / 2);
+    const maxY = Math.max(0, (vh * (pcZoom - 1)) / 2);
+    pcPanX = Math.max(-maxX, Math.min(maxX, pcPanX));
+    pcPanY = Math.max(-maxY, Math.min(maxY, pcPanY));
+  };
+  const applyPcZoom = () => {
+    pcZoom = Math.max(1, Math.min(4, pcZoom));
+    clampPan();
+    pcStage.style.transform = `translate3d(${pcPanX.toFixed(1)}px, ${pcPanY.toFixed(1)}px, 0) scale(${pcZoom.toFixed(3)})`;
+    zoomResetBtn.textContent = `${pcZoom.toFixed(1)}×`;
+    pcViewBox.classList.toggle('zoomed', pcZoom > 1.02);
+  };
+  const setZoomAround = (nextZoom, clientX, clientY) => {
+    const oldZoom = pcZoom;
+    const target = Math.max(1, Math.min(4, nextZoom));
+    if (Math.abs(target - oldZoom) < 0.001) return;
+    if (clientX != null && clientY != null) {
+      const rect = pcViewBox.getBoundingClientRect();
+      const ox = clientX - (rect.left + rect.width / 2);
+      const oy = clientY - (rect.top + rect.height / 2);
+      const ratio = target / oldZoom;
+      pcPanX = ox - (ox - pcPanX) * ratio;
+      pcPanY = oy - (oy - pcPanY) * ratio;
+    } else if (target <= 1.01) {
+      pcPanX = 0; pcPanY = 0;
+    }
+    pcZoom = target;
+    applyPcZoom();
+  };
+  const resetPcZoom = () => { pcZoom = 1; pcPanX = 0; pcPanY = 0; applyPcZoom(); };
 
   const stopPcView = () => {
     pcGen++;
@@ -176,8 +232,8 @@ export function installPowerMenu(api, headers) {
       if (gen !== pcGen || mClosed || !showPcView || !mouseSheet.open) return;
       pcTimer = setTimeout(pollPcView, 1200);
     };
-    const width = bigPcView ? 1280 : 960;
-    const quality = bigPcView ? 65 : 60;
+    const width = pcZoom > 1.35 || bigPcView ? 1600 : 1080;
+    const quality = pcZoom > 1.35 || bigPcView ? 70 : 62;
     img.src = `${api}/browser/screen?w=${width}&q=${quality}&t=${Date.now()}`;
   };
   pcToggleBtn.onclick = (e) => {
@@ -189,6 +245,17 @@ export function installPowerMenu(api, headers) {
     if (showPcView) pollPcView();
     else stopPcView();
   };
+  touchModeBtn.onclick = (e) => {
+    e.stopPropagation();
+    touchMode = !touchMode;
+    try { localStorage.setItem('pb.mouseTouch', touchMode ? '1' : '0'); } catch (_) {}
+    touchModeBtn.setAttribute('aria-pressed', String(touchMode));
+    touchModeBtn.textContent = touchMode ? '👆' : '✋';
+    touchModeBtn.title = touchMode ? 'Direct touch mode (tap to switch to Pan)' : 'Pan mode (tap to switch to Direct touch)';
+  };
+  zoomOutBtn.onclick = (e) => { e.stopPropagation(); setZoomAround(pcZoom - 0.5); };
+  zoomInBtn.onclick = (e) => { e.stopPropagation(); setZoomAround(pcZoom + 0.5); };
+  zoomResetBtn.onclick = (e) => { e.stopPropagation(); resetPcZoom(); };
   pcSizeBtn.onclick = (e) => {
     e.stopPropagation();
     bigPcView = !bigPcView;
@@ -196,6 +263,7 @@ export function installPowerMenu(api, headers) {
     pcViewBox.classList.toggle('big', bigPcView);
     mouseSheet.classList.toggle('pc-full', bigPcView);
     pcSizeBtn.textContent = bigPcView ? '⤡' : '⤢';
+    requestAnimationFrame(applyPcZoom);
   };
   kbdExtraBtn.onclick = (e) => {
     e.stopPropagation();
@@ -205,6 +273,14 @@ export function installPowerMenu(api, headers) {
   };
   kbdFocusBtn.onclick = (e) => {
     e.stopPropagation();
+    if (bigPcView) {
+      bigPcView = false;
+      try { localStorage.setItem('pb.mouseViewBig', '0'); } catch (_) {}
+      pcViewBox.classList.remove('big');
+      mouseSheet.classList.remove('pc-full');
+      pcSizeBtn.textContent = '⤢';
+      requestAnimationFrame(applyPcZoom);
+    }
     kbdInput.focus();
   };
 
@@ -260,11 +336,208 @@ export function installPowerMenu(api, headers) {
     const last = mQueue[mQueue.length - 1];
     if (last?.type === 'move' && msg.type === 'move') {
       mQueue[mQueue.length - 1] = { type: 'move', dx: last.dx + msg.dx, dy: last.dy + msg.dy };
+    } else if (last?.type === 'moveto' && msg.type === 'moveto') {
+      mQueue[mQueue.length - 1] = msg;
     } else if (last?.type === 'scroll' && msg.type === 'scroll') {
       mQueue[mQueue.length - 1] = { type: 'scroll', delta: last.delta + msg.delta };
     } else mQueue.push(msg);
     mDrain();
   };
+
+  // ---- Direct Touch, Pinch-to-Zoom & Pan on Live PC Screen ----
+  const clientToPcNorm = (clientX, clientY) => {
+    const r = pcViewImg.getBoundingClientRect();
+    const nw = pcViewImg.naturalWidth || 0;
+    const nh = pcViewImg.naturalHeight || 0;
+    if (!r.width || !r.height || !nw || !nh) return null;
+    const imgRatio = nw / nh;
+    const boxRatio = r.width / r.height;
+    let dw = r.width, dh = r.height, ox = r.left, oy = r.top;
+    if (imgRatio > boxRatio) {
+      dh = r.width / imgRatio;
+      oy = r.top + (r.height - dh) / 2;
+    } else {
+      dw = r.height * imgRatio;
+      ox = r.left + (r.width - dw) / 2;
+    }
+    if (clientX < ox || clientX > ox + dw || clientY < oy || clientY > oy + dh) return null;
+    return {
+      x: Math.max(0, Math.min(1, (clientX - ox) / dw)),
+      y: Math.max(0, Math.min(1, (clientY - oy) / dh)),
+    };
+  };
+  let rippleTimer = 0;
+  const showRipple = (clientX, clientY, right = false) => {
+    const vr = pcViewBox.getBoundingClientRect();
+    pcRipple.style.left = `${clientX - vr.left}px`;
+    pcRipple.style.top = `${clientY - vr.top}px`;
+    pcRipple.classList.toggle('right', right);
+    pcRipple.classList.remove('play');
+    void pcRipple.offsetWidth;
+    pcRipple.classList.add('play');
+    clearTimeout(rippleTimer);
+    rippleTimer = setTimeout(() => pcRipple.classList.remove('play'), 380);
+  };
+  const pcPts = new Map();
+  let pcOrig = null, pcStartAt = 0, pcMoved = false, pcLongPressed = false, pcLongTimer = 0;
+  let pcMaxFingers = 0, pcPinchDist = 0, pcPinchMid = null, pcMoveRaf = 0, pcPendingNorm = null;
+  let pcTouchHeld = false, pcLastTap = { at: 0, x: 0, y: 0 };
+  const cancelPcLong = () => { if (pcLongTimer) { clearTimeout(pcLongTimer); pcLongTimer = 0; } };
+  const flushPcMove = () => {
+    pcMoveRaf = 0;
+    if (pcPendingNorm) {
+      mSend({ type: 'moveto', x: pcPendingNorm.x, y: pcPendingNorm.y });
+      pcPendingNorm = null;
+    }
+  };
+  const schedulePcMove = (norm) => {
+    pcPendingNorm = norm;
+    if (!pcMoveRaf) pcMoveRaf = requestAnimationFrame(flushPcMove);
+  };
+  pcTools.addEventListener('pointerdown', (e) => e.stopPropagation());
+  pcViewBox.addEventListener('wheel', (e) => {
+    if (e.target.closest?.('.pb-pc-tools')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    setZoomAround(pcZoom + (e.deltaY < 0 ? 0.35 : -0.35), e.clientX, e.clientY);
+  }, { passive: false });
+  pcViewBox.addEventListener('pointerdown', (e) => {
+    if (e.target.closest?.('.pb-pc-tools')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    pcViewBox.setPointerCapture?.(e.pointerId);
+    pcPts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    pcMaxFingers = Math.max(pcMaxFingers, pcPts.size);
+    if (pcPts.size === 1) {
+      pcOrig = { x: e.clientX, y: e.clientY };
+      pcStartAt = Date.now();
+      pcMoved = false;
+      pcLongPressed = false;
+      pcTouchHeld = false;
+      pcPinchDist = 0;
+      pcPinchMid = null;
+      cancelPcLong();
+      if (touchMode) {
+        const startNorm = clientToPcNorm(e.clientX, e.clientY);
+        if (startNorm) {
+          const sx = e.clientX, sy = e.clientY;
+          pcLongTimer = setTimeout(() => {
+            pcLongTimer = 0;
+            if (pcPts.size === 1 && !pcMoved && pcMaxFingers === 1) {
+              pcLongPressed = true;
+              mSend({ type: 'righttap', x: startNorm.x, y: startNorm.y });
+              showRipple(sx, sy, true);
+              navigator.vibrate?.(18);
+            }
+          }, 480);
+        }
+      }
+    } else if (pcPts.size === 2) {
+      cancelPcLong();
+      const [a, b] = [...pcPts.values()];
+      pcPinchDist = Math.hypot(b.x - a.x, b.y - a.y);
+      pcPinchMid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    }
+  });
+  pcViewBox.addEventListener('pointermove', (e) => {
+    if (!pcPts.has(e.pointerId)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const prev = pcPts.get(e.pointerId);
+    pcPts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pcPts.size === 2) {
+      cancelPcLong();
+      const [a, b] = [...pcPts.values()];
+      const dist = Math.hypot(b.x - a.x, b.y - a.y);
+      const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      if (pcPinchMid) {
+        const pdx = mid.x - pcPinchMid.x;
+        const pdy = mid.y - pcPinchMid.y;
+        if (Math.hypot(pdx, pdy) > 1.5 || Math.abs(dist - pcPinchDist) > 3) pcMoved = true;
+        pcPanX += pdx;
+        pcPanY += pdy;
+        if (pcPinchDist > 12 && dist > 12) {
+          setZoomAround(pcZoom * (dist / pcPinchDist), mid.x, mid.y);
+        } else {
+          applyPcZoom();
+        }
+      }
+      pcPinchDist = dist;
+      pcPinchMid = mid;
+      return;
+    }
+    if (pcPts.size === 1 && pcMaxFingers === 1 && pcOrig) {
+      const movedDist = Math.hypot(e.clientX - pcOrig.x, e.clientY - pcOrig.y);
+      if (!pcMoved && movedDist > 8) {
+        pcMoved = true;
+        cancelPcLong();
+        if (touchMode && mHolding) {
+          const n0 = clientToPcNorm(pcOrig.x, pcOrig.y);
+          if (n0) { pcTouchHeld = true; mSend({ type: 'touchdown', x: n0.x, y: n0.y }); }
+        }
+      }
+      if (!pcMoved || pcLongPressed) return;
+      if (!touchMode) {
+        if (pcZoom > 1.01) {
+          pcPanX += e.clientX - prev.x;
+          pcPanY += e.clientY - prev.y;
+          applyPcZoom();
+        }
+      } else {
+        const norm = clientToPcNorm(e.clientX, e.clientY);
+        if (norm) schedulePcMove(norm);
+      }
+    }
+  });
+  const onPcUp = (e) => {
+    if (!pcPts.has(e.pointerId)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const lastPt = pcPts.get(e.pointerId);
+    pcPts.delete(e.pointerId);
+    if (pcPts.size === 1) {
+      const [rem] = [...pcPts.values()];
+      pcOrig = { x: rem.x, y: rem.y };
+      pcPinchDist = 0;
+      pcPinchMid = null;
+      return;
+    }
+    if (pcPts.size === 0) {
+      cancelPcLong();
+      if (pcMoveRaf) { cancelAnimationFrame(pcMoveRaf); flushPcMove(); }
+      const dt = Date.now() - pcStartAt;
+      if (pcTouchHeld) {
+        pcTouchHeld = false;
+        const norm = clientToPcNorm(lastPt.x, lastPt.y);
+        mSend(norm ? { type: 'touchup', x: norm.x, y: norm.y } : { type: 'touchup' });
+      } else if (!pcMoved && !pcLongPressed && dt < 320) {
+        const norm = clientToPcNorm(lastPt.x, lastPt.y);
+        if (norm) {
+          if (pcMaxFingers >= 2) {
+            mSend({ type: 'righttap', x: norm.x, y: norm.y });
+            showRipple(lastPt.x, lastPt.y, true);
+          } else {
+            const now = Date.now();
+            const isDbl = now - pcLastTap.at < 280 && Math.hypot(lastPt.x - pcLastTap.x, lastPt.y - pcLastTap.y) < 26;
+            if (isDbl) {
+              pcLastTap = { at: 0, x: 0, y: 0 };
+              mSend({ type: 'doubletap', x: norm.x, y: norm.y });
+            } else {
+              pcLastTap = { at: now, x: lastPt.x, y: lastPt.y };
+              mSend({ type: 'tap', x: norm.x, y: norm.y });
+            }
+            showRipple(lastPt.x, lastPt.y, false);
+          }
+        }
+      }
+      pcOrig = null;
+      pcMaxFingers = 0;
+      pcPinchDist = 0;
+      pcPinchMid = null;
+    }
+  };
+  pcViewBox.addEventListener('pointerup', onPcUp);
+  pcViewBox.addEventListener('pointercancel', onPcUp);
 
   const pad = mouseSheet.querySelector('.pb-pad');
   const sensInput = mouseSheet.querySelector('input[type=range]');
@@ -502,6 +775,11 @@ export function installPowerMenu(api, headers) {
     }
     mClosed = true;
     stopPcView();
+    cancelPcLong();
+    if (pcMoveRaf) { cancelAnimationFrame(pcMoveRaf); pcMoveRaf = 0; }
+    pcPendingNorm = null;
+    pcPts.clear();
+    resetPcZoom();
     clearTimeout(mRetry);
     if (mws) { try { mws.close(); } catch (_) {} mws = null; }
   };

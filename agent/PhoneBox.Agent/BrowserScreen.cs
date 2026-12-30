@@ -20,12 +20,43 @@ public static class BrowserScreen
 
     [DllImport("user32.dll")]
     private static extern bool GetCursorPos(out PointStruct pt);
+
+    private sealed record BoundsBox(DisplayRect Rect);
+    private static volatile BoundsBox? _lastBounds;
 #endif
+
+    public static (int X, int Y)? MapNormalizedToScreen(double nx, double ny)
+    {
+#if WINDOWS
+        if (!double.IsFinite(nx) || !double.IsFinite(ny)) return null;
+        nx = Math.Clamp(nx, 0.0, 1.0);
+        ny = Math.Clamp(ny, 0.0, 1.0);
+        var b = _lastBounds?.Rect;
+        if (b is null || b.Value.Width <= 0 || b.Value.Height <= 0)
+        {
+            var displays = DisplayLayout.All();
+            if (displays.Count > 0) b = displays[0];
+            else
+            {
+                var fallback = System.Windows.Forms.Screen.PrimaryScreen?.Bounds;
+                if (fallback is null || fallback.Value.Width <= 0 || fallback.Value.Height <= 0) return null;
+                b = new DisplayRect(fallback.Value.X, fallback.Value.Y, fallback.Value.Width, fallback.Value.Height);
+            }
+        }
+        var r = b.Value;
+        return (
+            r.X + (int)Math.Round(nx * Math.Max(r.Width - 1, 1)),
+            r.Y + (int)Math.Round(ny * Math.Max(r.Height - 1, 1))
+        );
+#else
+        return null;
+#endif
+    }
 
     public static byte[]? CaptureJpeg(int maxWidth = 960, int quality = 62)
     {
 #if WINDOWS
-        var clampW = Math.Clamp(maxWidth, 240, 1280);
+        var clampW = Math.Clamp(maxWidth, 240, 1920);
         var clampQ = (long)Math.Clamp(quality, 25, 85);
         nint prevDpi = 0;
         try
@@ -53,6 +84,7 @@ public static class BrowserScreen
 
             var b = bounds.Value;
             if (b.Width <= 0 || b.Height <= 0) return null;
+            _lastBounds = new BoundsBox(b);
 
             var targetW = Math.Min(clampW, b.Width);
             var targetH = Math.Max(1, (int)Math.Round(b.Height * (targetW / (double)b.Width)));

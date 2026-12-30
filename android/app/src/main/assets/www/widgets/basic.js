@@ -192,7 +192,12 @@ W.clock = {
       fit();
       if (status && box.clientWidth !== statusWidth) { statusWidth = box.clientWidth; status.pbStatusMark = null; renderStatus(status, o); }
     };
-    const watch = (date || wx || status) && typeof ResizeObserver === 'function' ? new ResizeObserver(() => refit()) : null;
+    let refitRaf = 0;
+    const scheduleRefit = () => {
+      if (refitRaf) return;
+      refitRaf = requestAnimationFrame(() => { refitRaf = 0; if (box.isConnected) refit(); });
+    };
+    const watch = (date || wx || status) && typeof ResizeObserver === 'function' ? new ResizeObserver(scheduleRefit) : null;
     // the parts too: a font that arrives late, the sizes filled in for a WebView without container units (cq-units.js), a
     // longer hour or a status line's first text all change the room without changing the card. fit() decides from scratch,
     // so the size it leaves is the same the next time and this settles. Not the seconds: they would measure every second.
@@ -227,7 +232,7 @@ W.clock = {
         else if (status) renderStatus(status, o);
       },
       theme: () => fit(),   // another font or theme has other widths
-      destroy: () => watch?.disconnect(),
+      destroy: () => { if (refitRaf) { cancelAnimationFrame(refitRaf); refitRaf = 0; } watch?.disconnect(); },
     };
   },
 };
@@ -1800,10 +1805,12 @@ W.sessions = {
       const voice = createVoiceControls(ta, (msg) => { status.textContent = msg; autoGrow(); });
       const sendBtn = h('button', 'agent-compose-send', opts.sendLabel || 'Send');
       sendBtn.type = 'button';
-      const nowBtn = allowQueue ? h('button', 'agent-compose-send-now', '⚡ Now') : null;
+      const desktopChat = fixedAgent === 'codex' && sessionId && !bridge;
+      const nowBtn = allowQueue ? h('button', 'agent-compose-send-now', desktopChat ? 'Send via PC' : '⚡ Now') : null;
       if (nowBtn) {
         nowBtn.type = 'button';
-        nowBtn.title = 'Send immediately without waiting in queue';
+        nowBtn.title = desktopChat ? 'Use this open Codex chat on Windows. Text only.' : 'Send immediately without waiting in queue';
+        if (desktopChat) sendBtn.textContent = 'Queue';
       }
       if (!fixedAgent) {
         const tabs = h('div', 'agent-compose-agents', [
@@ -1885,7 +1892,7 @@ W.sessions = {
         }
       };
       sendBtn.addEventListener('click', (e) => { e.stopPropagation(); doSend(allowQueue ? 'queue' : 'now'); });
-      if (nowBtn) nowBtn.addEventListener('click', (e) => { e.stopPropagation(); doSend('now'); });
+      if (nowBtn) nowBtn.addEventListener('click', (e) => { e.stopPropagation(); doSend(desktopChat ? 'desktop' : 'now'); });
       ta.addEventListener('keydown', (e) => {
         if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); doSend(allowQueue ? 'queue' : 'now'); }
       });
@@ -2474,7 +2481,7 @@ W.sessions = {
                 load(false);
               } catch (_) { toast('Could not cancel', 'err'); cancelBtn.disabled = false; }
             });
-            nodes.push(h('div', 'chat-queued-card' + (q.state === 'failed' ? ' failed' : ''),
+            nodes.push(h('div', 'chat-queued-card' + (q.status === 'failed' ? ' failed' : ''),
               h('div', 'chat-queued-head', h('span', 'chat-queued-state', stateLabel), badge),
               textEl,
               errEl,
@@ -2666,6 +2673,14 @@ W.sessions = {
       haptic();
       if (openDetail) { const prev = openDetail; openDetail = null; prev.dismiss(); }
       let convHandle = null;
+      const viewport = window.visualViewport;
+      const fitChat = () => {
+        if (!viewport || !box.classList.contains('chat-expanded')) return;
+        box.style.setProperty('--chat-height', viewport.height + 'px');
+        box.style.setProperty('--chat-top', viewport.offsetTop + 'px');
+      };
+      viewport?.addEventListener('resize', fitChat);
+      viewport?.addEventListener('scroll', fitChat);
       let stopUsage = () => {};
       let stopVoice = () => {};
       const onKey = (e) => { if (e.key === 'Escape') dismiss(); };
@@ -2675,6 +2690,11 @@ W.sessions = {
         stopVoice();
         document.removeEventListener('keydown', onKey);
         box.classList.remove('in-detail', 'chat-expanded');
+        viewport?.removeEventListener('resize', fitChat);
+        viewport?.removeEventListener('scroll', fitChat);
+        box.style.removeProperty('--chat-height');
+        box.style.removeProperty('--chat-top');
+        window.dispatchEvent(new Event('phonebox-viewer-closed'));
         detailView.hidden = true;
         detailView.replaceChildren();
         listView.hidden = false;
@@ -2699,6 +2719,7 @@ W.sessions = {
       expandBtn.addEventListener('click', () => {
         haptic();
         const expanded = box.classList.toggle('chat-expanded');
+        fitChat();
         expandBtn.setAttribute('aria-pressed', String(expanded));
         expandBtn.textContent = expanded ? '⤡' : '⤢';
       });
@@ -3075,6 +3096,7 @@ W.sessions = {
         }
     };
     const destroy = () => {
+      openDetail?.dismiss();
       // a native request still in flight is cancelled with the widget; its promise is released so the turn ends
       if (pendingNative) {
         const id = pendingNative;
@@ -3656,10 +3678,15 @@ function showShortcutDashboard(box, list) {
     previous.onclick = () => slide(false);
     next.onclick = () => slide(true);
     rail.addEventListener('scroll', syncNav, { passive: true });
-    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(syncNav);
+    let navRaf = 0;
+    const scheduleSyncNav = () => {
+      if (navRaf) return;
+      navRaf = requestAnimationFrame(() => { navRaf = 0; if (rail.isConnected) syncNav(); });
+    };
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(scheduleSyncNav);
     observer?.observe(rail);
     requestAnimationFrame(syncNav);
-    return { update: () => applyToggles(box), destroy: () => observer?.disconnect() };
+    return { update: () => applyToggles(box), destroy: () => { if (navRaf) { cancelAnimationFrame(navRaf); navRaf = 0; } observer?.disconnect(); } };
   }
   return { update: () => applyToggles(box) };
 }
@@ -4308,10 +4335,15 @@ W.pagebuttons = {
       const value = `repeat(${best}, minmax(0, 1fr))`;
       if (value !== fitted) { fitted = value; list.style.gridTemplateColumns = value; }
     };
-    const watch = typeof ResizeObserver === 'function' ? new ResizeObserver(fit) : null;
+    let fitRaf = 0;
+    const scheduleFit = () => {
+      if (fitRaf) return;
+      fitRaf = requestAnimationFrame(() => { fitRaf = 0; if (list.isConnected) fit(); });
+    };
+    const watch = typeof ResizeObserver === 'function' ? new ResizeObserver(scheduleFit) : null;
     watch?.observe(list);
     render();
-    return { update: render, destroy() { watch?.disconnect(); } };
+    return { update: render, destroy() { if (fitRaf) { cancelAnimationFrame(fitRaf); fitRaf = 0; } watch?.disconnect(); } };
   },
 };
 

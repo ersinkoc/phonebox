@@ -333,7 +333,7 @@ function matchingTrack(song, track) {
     if (!overlap && norm(song.artist) !== norm(tArtist)) return '';
   }
   const dur = Number(track?.durationMs || track?.duration_ms || 0);
-  if (song.durMs && dur && Math.abs(song.durMs - dur) > 4000) return '';
+  if (song.durMs && dur && Math.abs(song.durMs - dur) > (song.artist && tArtist && norm(tName) === norm(song.title) ? 12500 : 4000)) return '';
   return id;
 }
 

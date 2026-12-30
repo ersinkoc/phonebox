@@ -814,12 +814,32 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 .usb-untrusted-row b { flex: 1 1 220px; overflow-wrap: anywhere; font-weight: 600; }
 /* Desktop preferences */
 :root { --r-lg: 8px; --r-md: 6px; --shadow: none; }
-#hdr { background: var(--panel); backdrop-filter: none; }
-#hdr h1 { font-size: 18px; letter-spacing: -.5px; }
-#phone { border: none; background: transparent; padding-inline: 0; }
-#phone i { box-shadow: none; }
-#hdr .pair-link { text-decoration: none; display: inline-flex; align-items: center; gap: 7px; }
-#hdr .pair-link::before { content: ''; width: 9px; height: 15px; border: 1.5px solid; border-radius: 3px; }
+#hdr {
+  min-height: 52px; padding: 8px 18px; gap: 10px;
+  background: color-mix(in srgb, var(--panel) 92%, transparent);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+}
+#hdr > img { width: 20px; height: 20px; border-radius: 5px; flex: none; }
+#hdr h1 { font-size: 15.5px; font-weight: 750; letter-spacing: -.025em; white-space: nowrap; flex: none; }
+#hdr .ver { font-size: 11px; opacity: .55; white-space: nowrap; flex: none; }
+#phone { border: none; background: transparent; padding: 0 2px; gap: 6px; font-size: 12px; color: var(--muted); white-space: nowrap; flex: none; }
+#phone i { width: 6px; height: 6px; box-shadow: none; flex: none; }
+#hdr .btn, #hdr .hdr-sel { height: 30px; padding: 0 11px; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; font-size: 12px; line-height: 1; }
+#hdr .pair-link { text-decoration: none; gap: 6px; background: transparent; color: var(--text); border: 1px solid var(--line); font-weight: 600; flex: none; }
+#hdr .pair-link:hover { background: var(--panel-2); border-color: color-mix(in srgb, var(--accent) 42%, var(--line)); }
+#hdr .pair-link::before { content: ''; width: 8px; height: 13px; border: 1.5px solid currentColor; border-radius: 2.5px; opacity: .78; }
+#hdr .hdr-field { gap: 0; flex: none; }
+#hdr .hdr-field > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#hdr .hdr-sel { padding: 0 8px; max-width: 118px; background: transparent; border-color: var(--line); color: var(--muted); cursor: pointer; }
+#hdr .hdr-sel:hover { color: var(--text); border-color: color-mix(in srgb, var(--accent) 42%, var(--line)); }
+#hdr #openPhone { background: transparent; color: var(--text); }
+#hdr #openPhone:hover { background: var(--panel-2); }
+#hdr #revert { background: transparent; border-color: transparent; color: var(--muted); }
+#hdr #revert:not(:disabled) { border-color: var(--line); color: var(--text); }
+#hdr #revert:disabled { opacity: .35; cursor: default; }
+#hdr #save { padding: 0 14px; }
+@media (max-width: 1440px) { #hdr .ver { display: none; } }
+@media (max-width: 1180px) { #hdr { flex-wrap: wrap; row-gap: 8px; } #hdr .spacer { display: none; } }
 #nav { scrollbar-width: thin; }
 #nav .idx-group a { min-height: 34px; border: 0; border-inline-start: 3px solid transparent; border-radius: 0 5px 5px 0; }
 #nav .idx-group a.on { border-inline-start-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--bg)); }
@@ -847,12 +867,12 @@ body:not(.show-all-nav) #lhmHelp { display: none !important; }
 body.show-all-nav .layout { grid-template-columns: 204px minmax(0, 1fr); }
 .layout > main { padding: 10px 16px 16px; min-width: 0; width: 100%; max-width: none; }
 
-.studio-nav { display: inline-flex; align-items: center; gap: 3px; padding: 3px; margin-inline-start: 6px; border-radius: 9px; background: #0b0b0c; border: 1px solid var(--line); }
-.studio-nav button { border: 0; background: transparent; color: var(--muted); padding: 4px 10px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; transition: background-color .12s, color .12s; }
-.studio-nav button:hover { color: var(--text); background: rgba(255,255,255,.06); }
-.studio-nav button.on { background: #ffffff; color: #000000; font-weight: 700; }
-.studio-nav .studio-sep { width: 1px; height: 14px; background: var(--line); margin: 0 2px; }
-.studio-nav #allSettingsBtn[aria-pressed="true"] { background: rgba(255,255,255,.14); color: #ffffff; }
+.studio-nav { display: inline-flex; align-items: center; gap: 2px; padding: 3px; margin-inline-start: 4px; border-radius: 9px; background: var(--panel-2); border: 1px solid var(--line); flex: none; }
+.studio-nav button { border: 0; background: transparent; color: var(--muted); height: 24px; padding: 0 9px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; transition: background-color .12s, color .12s; }
+.studio-nav button:hover { color: var(--text); background: color-mix(in srgb, var(--text) 7%, transparent); }
+.studio-nav button.on { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+.studio-nav .studio-sep { width: 1px; height: 13px; background: var(--line); margin: 0 3px; }
+.studio-nav #allSettingsBtn[aria-pressed="true"] { background: color-mix(in srgb, var(--text) 14%, transparent); color: var(--text); }
 
 #pages > h2, #pages > .lead,
 #shortcuts > h2, #shortcuts > .lead,
@@ -1020,7 +1040,7 @@ body:not(.show-all-nav) #crumb { display: none; }
     <button type="button" id="allSettingsBtn" aria-pressed="false" title="Show all upstream settings &amp; sidebar">All</button>
   </div>
   <div class="spacer"></div>
-  <a class="btn sm primary pair-link" href="/pair" target="_blank" rel="noopener">Pair phone</a>
+  <a class="btn sm pair-link" href="/pair" target="_blank" rel="noopener">Pair phone</a>
   <label class="hdr-field"><span data-i18n="s.display.theme">Theme</span>
     <select id="themeSel" class="hdr-sel" data-i18n-title="s.display.theme" data-i18n-aria="s.display.theme" title="Theme" aria-label="Theme">
       <option value="auto" data-i18n="lang.auto">Follow system</option>

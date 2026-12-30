@@ -20,12 +20,17 @@ export function wholeTitle(el, card) {
       if (!cut()) return;
     }
   };
-  const watch = typeof ResizeObserver === 'function' ? new ResizeObserver(fit) : null;
+  let raf = 0;
+  const scheduleFit = () => {
+    if (raf) return;
+    raf = requestAnimationFrame(() => { raf = 0; if (el.isConnected) fit(); });
+  };
+  const watch = typeof ResizeObserver === 'function' ? new ResizeObserver(scheduleFit) : null;
   watch?.observe(card);
   watch?.observe(el);
   window.addEventListener('phonebox-fontstyle', fit);
   const show = (text) => { if (el.textContent !== text) { el.textContent = text; fit(); } };
-  show.stop = () => { watch?.disconnect(); window.removeEventListener('phonebox-fontstyle', fit); };
+  show.stop = () => { if (raf) { cancelAnimationFrame(raf); raf = 0; } watch?.disconnect(); window.removeEventListener('phonebox-fontstyle', fit); };
   return show;
 }
 

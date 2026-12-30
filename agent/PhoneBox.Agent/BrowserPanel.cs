@@ -33,8 +33,8 @@ public static class BrowserPanel
 
     /// <summary>What <see cref="SessionPath"/> answers: the session is valid (the gate already checked), and whether it is view
     /// only, so the panel can say so when a tap is refused. The local port has no cookie and is never view only.</summary>
-    public static object SessionAnswer(BrowserSessions sessions, string? cookie, long nowMs) =>
-        new { ok = true, viewOnly = sessions.FindAccess(cookie, nowMs).ViewOnly };
+    public static object SessionAnswer(BrowserSessions sessions, string? cookie, long nowMs, bool hostPc = false) =>
+        new { ok = true, viewOnly = sessions.FindAccess(cookie, nowMs).ViewOnly, hostPc };
 
     /// <summary>The cookie's lifetime from pairing, in days (the most browsers keep a cookie). Revoke ends it sooner.</summary>
     public const int CookieDays = 400;

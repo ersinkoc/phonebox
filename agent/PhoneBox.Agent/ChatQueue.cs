@@ -138,6 +138,9 @@ public static class ChatQueue
         }
     }
 
+    internal static bool RetryCodexConflict(string agent, int status, long elapsedMs) =>
+        agent == "codex" && status == 409 && elapsedMs < 600_000;
+
     private static async Task RunLaneAsync(string sessionId, SessionLane lane)
     {
         try
@@ -148,9 +151,9 @@ public static class ChatQueue
                 long sinceLast;
                 lock (lane.Gate)
                 {
-                    // Drop failed items older than 60s automatically
+                    // Allow time to review a Codex failure even after the ten-minute wait.
                     var cutoff = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - 60_000;
-                    lane.Items.RemoveAll(x => x.Status == "failed" && x.CreatedAt < cutoff);
+                    lane.Items.RemoveAll(x => x.Status == "failed" && x.CreatedAt < cutoff - (x.Agent == "codex" ? 840_000 : 0));
                     next = lane.Items.FirstOrDefault(x => x.Status == "queued");
                     if (next is null)
                     {
@@ -166,6 +169,7 @@ public static class ChatQueue
 
                 while (await IsSessionBusyAsync(next.Agent, sessionId))
                 {
+                    if (next.Agent == "codex" && DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - next.CreatedAt >= 600_000) break;
                     bool stillQueued;
                     lock (lane.Gate)
                         stillQueued = lane.Items.Any(x => x.Id == next.Id && x.Status == "queued");
@@ -177,11 +181,18 @@ public static class ChatQueue
                 {
                     var idx = lane.Items.FindIndex(x => x.Id == next.Id && x.Status == "queued");
                     if (idx < 0) continue;
+                    if (next.Agent == "codex" && DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - next.CreatedAt >= 600_000)
+                    {
+                        lane.Items[idx] = next with { Status = "failed", Error = "Not sent after 10 minutes. Close the chat in desktop Codex, then tap Send now." };
+                        continue;
+                    }
                     next = lane.Items[idx] with { Status = "sending" };
                     lane.Items[idx] = next;
                 }
 
                 var (status, body) = await DispatchAsync(next, CancellationToken.None);
+                // Only explicit writer/busy conflicts are safe to retry. A timeout may have started a turn.
+                var retry = RetryCodexConflict(next.Agent, status, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - next.CreatedAt);
                 lock (lane.Gate)
                 {
                     if (status is >= 200 and < 300)
@@ -192,9 +203,13 @@ public static class ChatQueue
                     else
                     {
                         var idx = lane.Items.FindIndex(x => x.Id == next.Id);
-                        if (idx >= 0) lane.Items[idx] = next with { Status = "failed", Error = ExtractError(body) };
+                        if (idx >= 0) lane.Items[idx] = next with {
+                            Status = retry ? "queued" : "failed",
+                            Error = retry ? "Waiting for desktop Codex to release this chat. Close the chat on your PC. Retrying for up to 10 minutes." : ExtractError(body)
+                        };
                     }
                 }
+                if (retry) await Task.Delay(15_000);
             }
         }
         catch

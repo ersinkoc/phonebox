@@ -3,6 +3,15 @@ using Xunit;
 
 public class ChatQueueTests
 {
+    [Theory]
+    [InlineData("codex", 409, 599999, true)]
+    [InlineData("codex", 409, 600000, false)]
+    [InlineData("codex", 504, 0, false)]
+    [InlineData("codex", 200, 0, false)]
+    [InlineData("claude", 409, 0, false)]
+    public void RetryOnlyBoundedCodexConflicts(string agent, int status, long age, bool expected) =>
+        Assert.Equal(expected, ChatQueue.RetryCodexConflict(agent, status, age));
+
     [Fact]
     public void SnapshotIsEmptyWhenNothingQueued()
     {

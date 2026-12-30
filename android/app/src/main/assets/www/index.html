@@ -226,6 +226,7 @@ if (location.protocol==='https:' && location.pathname.startsWith('/panel/') && w
       }
       return;
     }
+    if (e && e.message && /^ResizeObserver loop\b/.test(e.message)) return;
     if (e && e.message) window.__pbFail('ERR ' + e.message + (e.filename ? '  ' + String(e.filename).split('/').pop() + ':' + e.lineno : ''));
   }, true);
   // a tap puts the box away (it comes back with the next new problem)

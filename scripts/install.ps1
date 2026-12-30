@@ -95,7 +95,13 @@ Write-Host '==> Starting agent'
 # A failed start must not skip the phone app below, but it is still a failure: it is raised once that step ran.
 # A slow answer from a started agent is only a warning.
 $launchError = $null
-try { Start-Process $exe -WorkingDirectory $app } catch { $launchError = $_ }
+try {
+    $rule = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Services\SharedAccess\Parameters\FirewallPolicy\FirewallRules' -ErrorAction SilentlyContinue).'PhoneBox-Require-Loopback-Proxy'
+    if ($rule -like '*Active=TRUE*' -and $rule -like "*App=$exe|*") {
+        $sidecar = Join-Path $root 'phonebox_local.py'
+        Start-Process -FilePath (Get-Command pythonw.exe).Source -ArgumentList ('"' + $sidecar + '" --ensure-agent') -WorkingDirectory $root -WindowStyle Hidden
+    } else { Start-Process $exe -WorkingDirectory $app }
+} catch { $launchError = $_ }
 if (-not $launchError) {
     # the first start of a new build can take several seconds; as many tries as setup.ps1
     $up = $false

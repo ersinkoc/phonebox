@@ -331,4 +331,4 @@ public static class TrackpadHandler
 /// <summary>Linux gestures can't work here (no write access to /dev/uinput, say): logged once, as it is, not as a failure.</summary>
 internal sealed class LinuxGesturesUnavailable(string message) : Exception(message);
 
-public record TrackpadPayload(string? Type, string? Action, double? Dx, double? Dy, double? Delta, string? Text = null, string? Key = null);
+public record TrackpadPayload(string? Type, string? Action, double? Dx, double? Dy, double? Delta, string? Text = null, string? Key = null, double? X = null, double? Y = null);

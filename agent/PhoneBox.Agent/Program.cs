@@ -633,7 +633,17 @@ app.MapPost(BrowserPanel.ClaimPath, (HttpRequest req, HttpResponse res, ConfigSt
 // The panel asks this first: 401 (from the gate) shows its pairing screen. On the local port (the live preview) it is
 // simply there.
 app.MapGet(BrowserPanel.SessionPath, (HttpRequest req) =>
-    Results.Json(BrowserPanel.SessionAnswer(browserSessions, req.Cookies[BrowserPanel.CookieName], DateTimeOffset.UtcNow.ToUnixTimeMilliseconds())));
+{
+    var rIp = req.HttpContext.Connection.RemoteIpAddress;
+    var lIp = req.HttpContext.Connection.LocalIpAddress;
+    if (rIp is { IsIPv4MappedToIPv6: true }) rIp = rIp.MapToIPv4();
+    if (lIp is { IsIPv4MappedToIPv6: true }) lIp = lIp.MapToIPv4();
+    var isHostPc = rIp is not null && (
+        IPAddress.IsLoopback(rIp)
+        || (lIp is not null && rIp.Equals(lIp))
+        || Lan.Addresses(configStore.Get().Lan.ExtraHosts).Contains(rIp.ToString(), StringComparer.OrdinalIgnoreCase));
+    return Results.Json(BrowserPanel.SessionAnswer(browserSessions, req.Cookies[BrowserPanel.CookieName], DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), isHostPc));
+});
 var mobilePower = new MobilePower();
 var mobileTarget = Path.Combine(configDir, "mobile-power-device.txt");
 app.MapPost(MobilePower.PathName, async (HttpRequest req) =>
@@ -1215,7 +1225,7 @@ app.Map("/api/speaker/ws", async (HttpContext ctx, string? id, string? name, str
 // Optional Canvas metadata lookup. Never send account credentials or accept arbitrary media hosts.
 var canvasClient = new HttpClient(new HttpClientHandler
 {
-    AllowAutoRedirect = false, UseCookies = false, UseProxy = false,
+    AllowAutoRedirect = false, UseCookies = false, UseProxy = true,
     AutomaticDecompression = DecompressionMethods.All
 })
 {
@@ -2482,6 +2492,24 @@ static void ExecuteSmoothTrackpad(TrackpadPayload msg)
         }
         return;
     }
+    if (action is "moveto" or "tap" or "doubletap" or "righttap" or "touchdown" or "touchup")
+    {
+        if (msg.X is { } nx && msg.Y is { } ny && double.IsFinite(nx) && double.IsFinite(ny))
+        {
+            if (BrowserScreen.MapNormalizedToScreen(nx, ny) is { } pt)
+            {
+                KeySender.MouseMoveTo(pt.X, pt.Y);
+                if (action == "tap") KeySender.MouseClick();
+                else if (action == "doubletap") { KeySender.MouseClick(); Thread.Sleep(45); KeySender.MouseClick(); }
+                else if (action == "righttap") KeySender.MouseRightClick();
+                else if (action == "touchdown") KeySender.MouseDown();
+                else if (action == "touchup") KeySender.MouseUp();
+            }
+            return;
+        }
+        if (action == "touchup") { KeySender.MouseUp(); return; }
+        return;
+    }
     if (action == "move")
     {
         var dx = msg.Dx is { } vx && double.IsFinite(vx) ? Math.Clamp((int)Math.Round(vx), -500, 500) : 0;
@@ -2516,6 +2544,15 @@ app.MapPost("/api/work/prompt", async (HttpRequest req, CancellationToken ct) =>
     try { body = await req.ReadFromJsonAsync<AntigravityChat.PromptRequest>(ct); }
     catch (JsonException) { return Results.BadRequest(new { error = "Invalid request." }); }
     if (body is null) return Results.BadRequest(new { error = "Empty request." });
+    if (body.Mode == "desktop")
+    {
+#if WINDOWS
+        var resultDesktop = await DesktopCodex.SendAsync(body, ct);
+        return Results.Json(resultDesktop.Body, statusCode: resultDesktop.Status);
+#else
+        return Results.BadRequest(new { error = "Desktop chat requires Windows." });
+#endif
+    }
     var (status, result) = await AntigravityChat.SendPromptAsync(body, ct);
     return Results.Json(result, statusCode: status);
 });

@@ -1022,13 +1022,120 @@ export function toolButton(name, glyph) {
 }
 
 export function themeSample(style) {
-  const sample = h('span', 'ly-sample', 'Aa');
+  const st = style || {};
+  const ts = st.textStyle || 'classic';
+  const bg = st.bg || 'wallpaper';
+  const layout = st.canvasLayout === 'triptych' ? 'triptych' : 'drift';
+  const fx = st.fx || 'none';
+  const sample = h('span', 'ly-sample');
   sample.setAttribute('aria-hidden', 'true');
-  sample.dataset.style = style.textStyle;
-  sample.dataset.effect = style.fx;
-  sample.style.setProperty('--ink', style.accent || '#f7f7f8');
-  sample.style.setProperty('--start', style.bg === 'black' ? '#101114' : style.bgColor1);
-  sample.style.setProperty('--end', style.bg === 'black' ? '#25262b' : style.bgColor2);
+  sample.dataset.style = ts;
+  sample.dataset.bg = bg;
+  sample.dataset.layout = layout;
+  sample.dataset.font = st.font || 'sans';
+  sample.dataset.case = st.textCase || 'normal';
+  sample.dataset.tfx = st.textFx || 'solid';
+  sample.dataset.effect = fx;
+  sample.dataset.sideArt = st.showSideArt ? '1' : '0';
+  sample.dataset.progress = st.showProgress ? '1' : '0';
+  sample.style.setProperty('--ink', st.accent || '#ffffff');
+  sample.style.setProperty('--start', bg === 'black' ? '#050507' : (st.bgColor1 || '#1f2a52'));
+  sample.style.setProperty('--end', bg === 'black' ? '#121318' : (st.bgColor2 || '#6a2c70'));
+
+  // Backdrop layer matching actual background + layout
+  const bgLayer = h('span', 'lys-bg');
+  if (bg === 'canvas' && layout === 'triptych') {
+    bgLayer.append(h('span', 'lys-trip', h('i'), h('i'), h('i')));
+  } else if (bg === 'canvas') {
+    bgLayer.append(h('span', 'lys-drift', h('i'), h('i'), h('i')));
+  } else if (bg === 'video' && layout === 'triptych') {
+    bgLayer.append(h('span', 'lys-trip is-vid', h('i'), h('i'), h('i')), h('span', 'lys-play'));
+  } else if (bg === 'video') {
+    bgLayer.append(h('span', 'lys-vid-bg'), h('span', 'lys-play'));
+  } else if (bg === 'spotlight') {
+    bgLayer.append(h('span', 'lys-beams', h('i'), h('i')));
+  } else if (bg === 'mesh') {
+    bgLayer.append(h('span', 'lys-orbs', h('i'), h('i')));
+  }
+  sample.append(bgLayer);
+
+  if (fx && fx !== 'none') sample.append(h('span', 'lys-fx'));
+
+  // Miniature stage reproducing each engine's real visual signature
+  const stage = h('span', 'lys-stage');
+  const txtWrap = h('span', 'lys-txt');
+  const isPill = st.textFx === 'pill';
+
+  if (ts === 'karaoke') {
+    txtWrap.append(
+      h('span', 'lys-dim', 'Feel the'),
+      h('span', 'lys-ka-main', h('span', 'lys-ka-word', 'NIGHT'), h('i', 'lys-kbar')),
+      h('span', 'lys-ka-next', 'NEXT'),
+    );
+  } else if (ts === 'cinema') {
+    stage.append(h('span', 'lys-bar top'));
+    txtWrap.append(h('span', 'lys-ci-sub', 'Under city lights'));
+    stage.append(txtWrap, h('span', 'lys-bar bot'));
+  } else if (ts === 'typewriter') {
+    txtWrap.append(
+      h('span', 'lys-ty-ts', '[01:24]'),
+      h('span', 'lys-ty-line', '> lyric', h('i', 'lys-cur')),
+    );
+  } else if (ts === 'neon') {
+    txtWrap.append(
+      h('span', 'lys-neon-main', 'GLOW'),
+      h('span', 'lys-dim', 'neon lights'),
+    );
+  } else if (ts === 'vinyl') {
+    stage.append(h('span', 'lys-disc'));
+    txtWrap.append(
+      h('span', 'lys-vy-main', 'Slow spin'),
+      h('span', 'lys-dim', 'late night'),
+    );
+  } else if (ts === 'thread') {
+    txtWrap.append(
+      h('span', 'lys-bub l', 'Hey you'),
+      h('span', 'lys-bub r', 'On my way'),
+    );
+  } else if (ts === 'poster') {
+    txtWrap.append(
+      h('span', 'lys-po-top', 'BIG'),
+      h('span', 'lys-po-bot', 'SOUND'),
+    );
+  } else if (ts === 'flash') {
+    txtWrap.append(
+      h('span', 'lys-fl-main', 'NOW!'),
+      h('span', 'lys-dim', 'right here'),
+    );
+  } else if (ts === 'brat') {
+    txtWrap.append(
+      h('span', 'lys-brat-row', 'sing it'),
+      h('span', 'lys-brat-row', 'loud'),
+    );
+  } else if (ts === 'sing') {
+    if (st.showSideArt) stage.append(h('span', 'lys-sideart'));
+    txtWrap.append(
+      h('span', 'lys-sing-line', h('b', 'lys-hi', 'Word '), h('span', 'lys-lo', 'by word')),
+      h('span', 'lys-dim', 'slow rain'),
+    );
+  } else if (ts === 'focus') {
+    txtWrap.append(
+      h('span', isPill ? 'lys-focus-main lys-pill' : 'lys-focus-main', 'Hold on'),
+      h('span', 'lys-dim', 'just a beat'),
+    );
+  } else {
+    if (st.showSideArt) stage.append(h('span', 'lys-sideart'));
+    txtWrap.append(
+      h('span', 'lys-dim', 'Feel the'),
+      h('span', isPill ? 'lys-cl-main lys-pill' : 'lys-cl-main', 'In the night'),
+      h('span', 'lys-dim', 'Fading out'),
+    );
+  }
+
+  if (ts !== 'cinema') stage.append(txtWrap);
+  sample.append(stage);
+
+  if (st.showProgress) sample.append(h('span', 'lys-prog', h('i')));
   return sample;
 }
 

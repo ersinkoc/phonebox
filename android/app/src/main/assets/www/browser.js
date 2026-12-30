@@ -81,10 +81,19 @@ function pairingScreen(api, t) {
   if (code.value) button.focus(); else code.focus();
 }
 
+function isLocalHostname() {
+  return ['127.0.0.1', 'localhost', '::1', '[::1]'].includes(location.hostname);
+}
+
 /** Asks the agent whether this browser has a session and whether it is view only (window.__pbViewOnly); gives the status. */
 export async function refreshAccess(api, headers) {
   const r = await fetch(api + '/browser/session', { cache: 'no-store', credentials: 'same-origin', headers });
-  if (r.ok) { const j = await r.json(); window.__pbViewOnly = !!(j && j.viewOnly === true); }
+  if (r.ok) {
+    const j = await r.json();
+    window.__pbViewOnly = !!(j && j.viewOnly === true);
+    window.__pbHostPc = !!(j && j.hostPc === true) || isLocalHostname();
+    document.body.classList.toggle('pb-host-pc', window.__pbHostPc);
+  }
   return r.status;
 }
 
@@ -93,6 +102,8 @@ export async function refreshAccess(api, headers) {
  * @param {{ api: string, headers: Record<string, string>, t: (key: string) => string }} env
  */
 export function startBrowserPanel({ api, headers, t }) {
+  window.__pbHostPc = isLocalHostname();
+  document.body.classList.toggle('pb-host-pc', window.__pbHostPc);
   const build = document.querySelector('meta[name="phonebox-build"]')?.content;
   let controls = false, checking = false, retry, updating = false;
   async function updateOnOpen() {

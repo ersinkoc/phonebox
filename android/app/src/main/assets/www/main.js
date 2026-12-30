@@ -3650,7 +3650,7 @@ function settleRotation() {
 window.addEventListener('orientationchange', settleRotation);
 window.visualViewport?.addEventListener('resize', settleRotation);
 function layoutResizedPanel() {
-  if (document.body.classList.contains('pb-lyrics-fullscreen') || pager.children[curPage]?.querySelector('.lyp-editing')) {
+  if (document.body.classList.contains('pb-lyrics-fullscreen') || pager.children[curPage]?.querySelector('.w-sessions.in-detail, .lyp-editing')) {
     fullscreenLayoutPending = true;
     return;
   }
@@ -4780,6 +4780,7 @@ function nextRequest() {
 
 /** Why a request has to wait, or '' when it may go. */
 function waitReason(req) {
+  if (pager.children[curPage]?.querySelector('.w-sessions.in-detail')) return 'after closing chat';
   if (document.body.classList.contains('pb-lyrics-fullscreen')) return 'after closing lyrics';
   if (!$('approval').hidden) return 'after the permission prompt';
   if (req.kind === 'home') return '';

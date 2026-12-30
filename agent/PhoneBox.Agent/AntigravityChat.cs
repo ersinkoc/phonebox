@@ -281,7 +281,8 @@ public static partial class AntigravityChat
         var mode = (req.Mode ?? "now").Trim().ToLowerInvariant();
         if (mode == "queue" && !string.IsNullOrWhiteSpace(req.SessionId))
         {
-            if (await IsChatBusyAsync(agent, req.SessionId, ct) || ChatQueue.SnapshotForPhone(req.SessionId).Count > 0)
+            // Codex may report idle while its desktop window still owns the writer.
+            if (agent == "codex" || await IsChatBusyAsync(agent, req.SessionId, ct) || ChatQueue.SnapshotForPhone(req.SessionId).Count > 0)
                 return ChatQueue.Enqueue(agent, req.SessionId, prompt, images);
         }
 

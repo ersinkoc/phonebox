@@ -306,8 +306,11 @@ export const bratLyrics = {
       });
       while (stage.children.length > index) stage.lastElementChild.remove();
     }
+    let fitRaf = 0;
     const resizeStage = stage && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(([entry]) => {
-      viewWidth = entry.contentRect.width; viewHeight = entry.contentRect.height; fitPhrase();
+      viewWidth = entry.contentRect.width; viewHeight = entry.contentRect.height;
+      if (fitRaf) return;
+      fitRaf = requestAnimationFrame(() => { fitRaf = 0; if (stage.isConnected) fitPhrase(); });
     }) : null;
     if (resizeStage) resizeStage.observe(stage);
     const wq = 'widget=' + encodeURIComponent(`${page.id}/${w.id}`);
@@ -525,7 +528,7 @@ export const bratLyrics = {
     };
     paint(); // nothing playing yet: the idle note until the first update brings a track
     return {
-      destroy() { cancelCue(); resizeStage?.disconnect(); requestGen++; },
+      destroy() { cancelCue(); if (fitRaf) { cancelAnimationFrame(fitRaf); fitRaf = 0; } resizeStage?.disconnect(); requestGen++; },
       gapState() {
         if (!media || !track || loading || !result) return null;
         if (!lines.length) return result.instrumental ? { instrumental: true } : null;

@@ -3068,11 +3068,16 @@ W.quotaring = {
 
     // On resize Auto draws again only when its layout flips (the mode is part of the signature), so the observer
     // can't feed itself; Dual only measures its names again.
+    let watchRaf = 0;
     const watch = (layoutOpt === 'auto' || layoutOpt === 'dual') && typeof ResizeObserver === 'function'
       ? new ResizeObserver(() => {
-          if (!box.isConnected) return;
-          if (layoutOpt === 'auto' && resolveMode(resolvedCount) !== lastAuto) render();
-          else if (box.classList.contains('qr-dual-mode')) fitDualNames();
+          if (watchRaf) return;
+          watchRaf = requestAnimationFrame(() => {
+            watchRaf = 0;
+            if (!box.isConnected) return;
+            if (layoutOpt === 'auto' && resolveMode(resolvedCount) !== lastAuto) render();
+            else if (box.classList.contains('qr-dual-mode')) fitDualNames();
+          });
         })
       : null;
     if (watch) watch.observe(box);
@@ -3080,7 +3085,7 @@ W.quotaring = {
     return {
       theme: paint,
       update(kind) { if (kind === 'tick' && Date.now() - last < 30_000) return; last = Date.now(); render(); },
-      destroy() { watch?.disconnect(); },
+      destroy() { if (watchRaf) { cancelAnimationFrame(watchRaf); watchRaf = 0; } watch?.disconnect(); },
     };
   },
 };
