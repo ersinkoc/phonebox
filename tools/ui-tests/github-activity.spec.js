@@ -57,6 +57,41 @@ test('the year switch drives the graph once more than a year is asked for', asyn
   await expect(page.locator('.gha-bars i').first()).toHaveAttribute('title', new RegExp('\\b' + older + '\\b'));
 });
 
+test('the year arrows step to the neighbouring year', async ({ page }) => {
+  await open(page, 'github-activity', { years: 2 });
+  const sel = page.locator('.gh-year');
+  const [prev, next] = [page.locator('.gh-year-nav').nth(0), page.locator('.gh-year-nav').nth(1)];
+  await expect(prev).toBeVisible();
+  await expect(next).toBeVisible();
+  const years = await sel.locator('option').allTextContents();
+  // newest year shown first: the forward arrow starts disabled, the backward one enabled
+  await expect(next).toBeDisabled();
+  await expect(prev).toBeEnabled();
+  // ‹ steps back to the older year and the graph follows
+  await prev.click();
+  const older = years[years.length - 1];
+  await expect(sel).toHaveValue(older);
+  await expect(page.locator('.gha-bars i').first()).toHaveAttribute('title', new RegExp('\\b' + older + '\\b'));
+  // at the oldest year the back arrow disables; › steps forward again
+  await expect(prev).toBeDisabled();
+  await next.click();
+  await expect(sel).toHaveValue(years[0]);
+  await expect(next).toBeDisabled();
+});
+
+test('the radar keeps drawing when the arrows step years', async ({ page }) => {
+  await open(page, 'github-activity', { view: 'radar', years: 2 });
+  await expect(page.locator('.gha-radar-svg')).toBeVisible();
+  const before = await page.locator('.gha-radar-svg').evaluate((el) => el.outerHTML);
+  // the agent sends numeric years and the select hands back strings — the radar must survive that mix
+  await page.locator('.gh-year-nav').first().click();
+  await expect(page.locator('.gh-year')).toHaveValue('2025');
+  await expect(page.locator('.gha-radar-svg')).toBeVisible();
+  // and it must redraw for the new year, not keep the stale shape
+  const after = await page.locator('.gha-radar-svg').evaluate((el) => el.outerHTML);
+  expect(after).not.toBe(before);
+});
+
 test('the wall switches years too, and shows exactly that year\'s days', async ({ page }) => {
   await open(page, 'github', { layout: 'contributions', years: 2 });
   const sel = page.locator('.w-github .gh-year');
