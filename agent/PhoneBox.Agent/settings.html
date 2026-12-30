@@ -94,7 +94,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 .tone-row .btn:disabled { opacity: .55; }
 .ha-row { padding: 8px 0; border-bottom: 1px solid var(--line, rgba(255,255,255,.08)); }
 .ha-row input[type=text] { min-width: 0; }
-.klipper-printer input[type=password], .octoprint-printer input[type=password], .truenas-server input[type=password], .cam-onvif input[type=password], #jellyfinKey, #jiraToken, #linearKey, #todoistToken { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; outline: none; }
+.klipper-printer input[type=password], .octoprint-printer input[type=password], .truenas-server input[type=password], .cam-onvif input[type=password], #jellyfinKey, #coachSpeechKey, #jiraToken, #linearKey, #todoistToken { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; outline: none; }
 #mqttSubs input[aria-invalid="true"] { border-color: var(--danger); }
 
 /* switch */
@@ -1824,7 +1824,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
       <div class="card" data-area="ai" id="coachCard">
         <h3 data-i18n="s.coach.title">Call coach</h3>
         <p class="hint" style="margin:0 0 12px" data-i18n="s.coach.hint">For the Call coach widget: while a call plays on this computer, the phone shows what the others said, next to the topics you want to cover. It hears only what this computer plays, starts only on a tap, and keeps nothing. It needs an OpenAI-compatible speech server, such as whisper.cpp on this computer. Tell everyone in the call first: in many places the law asks for it.</p>
-        <div class="field" style="max-width:420px;margin-bottom:8px"><label for="coachSpeechUrl" data-i18n="s.coach.speechUrl">Speech server address (empty = off)</label><input id="coachSpeechUrl" type="text" data-bind="coach.speechUrl" placeholder="http://127.0.0.1:8080" autocomplete="off" spellcheck="false"></div>
+        <div class="field" style="max-width:420px;margin-bottom:8px"><label for="coachSpeechUrl" data-i18n="s.coach.speechUrl">Speech server address (empty = off)</label><input id="coachSpeechUrl" type="text" data-bind="coach.speechUrl" placeholder="http://127.0.0.1:9102" autocomplete="off" spellcheck="false"></div>
         <div class="field" style="max-width:420px;margin-bottom:8px"><label for="coachSpeechModel" data-i18n="s.coach.model">Model</label><input id="coachSpeechModel" type="text" data-bind="coach.speechModel" autocomplete="off" spellcheck="false"></div>
         <div class="field" style="max-width:420px;margin-bottom:16px"><label for="coachSpeechKey" data-i18n="s.coach.key">API key (only if the server needs one)</label><input id="coachSpeechKey" type="password" autocomplete="new-password" spellcheck="false"><button class="btn sm" id="coachSpeechKeyRemove" hidden data-i18n="s.coach.keyRemove">Remove the saved key</button></div>
         <div class="row"><label class="switch"><input type="checkbox" data-bind="coach.allowOnline" aria-labelledby="coachOnlineLabel"><span></span></label> <span id="coachOnlineLabel" data-i18n="s.coach.allowOnline">Allow a server on the internet: the other people's voices are then sent there</span></div>
