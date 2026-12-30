@@ -470,6 +470,9 @@ public sealed class GitHubMonitor(ILogger<GitHubMonitor> log, ConfigStore? confi
     // ContributionsCollection): commits, pull requests opened, issues opened and pull request reviews left.
     private const string ActivityTotals = "totalCommitContributions totalPullRequestContributions totalIssueContributions totalPullRequestReviewContributions";
 
+    // each aliased month also answers its own calendar; GitHub's anonymous one is capped at a year from $from
+    private const string ActivityCal = "contributionCalendar { weeks { contributionDays { date contributionCount } } }";
+
     /// <summary>
     /// The contributions ask: the calendar (the green wall) and, when an activity widget wants it, one aliased
     /// collection per month carrying the four category counts — GitHub answers both in a single request. The
@@ -481,7 +484,7 @@ public sealed class GitHubMonitor(ILogger<GitHubMonitor> log, ConfigStore? confi
         foreach (var (alias, year, month) in months)
         {
             var to = new DateTimeOffset(year, month, 1, 0, 0, 0, TimeSpan.Zero).AddMonths(1);
-            sb.Append($" {alias}: contributionsCollection(from: \"{year:0000}-{month:00}-01T00:00:00Z\", to: \"{to:yyyy-MM-ddTHH:mm:ssZ}\") {{ {ActivityTotals} }}");
+            sb.Append($" {alias}: contributionsCollection(from: \"{year:0000}-{month:00}-01T00:00:00Z\", to: \"{to:yyyy-MM-ddTHH:mm:ssZ}\") {{ {ActivityTotals}{(calendar ? " " + ActivityCal : "")} }}");
         }
         return sb.Append(" } }").ToString();
     }
@@ -532,7 +535,9 @@ public sealed class GitHubMonitor(ILogger<GitHubMonitor> log, ConfigStore? confi
             var args = new List<string> { "graphql", "-f", "query=" + query };
             if (days > 0) args.AddRange(["-f", "from=" + from.ToString("yyyy-MM-ddTHH:mm:ssZ", System.Globalization.CultureInfo.InvariantCulture)]);
             using var doc = JsonDocument.Parse(await run(host, args.ToArray(), ct));
-            var list = days > 0 ? ParseContributions(doc.RootElement) : null;
+            // the stitched per-month calendars cover the whole ask; the anonymous one alone stops at a year
+            var stitched = days > 0 && months.Count > 0 ? ParseStitchedCalendar(doc.RootElement, months) : null;
+            var list = stitched ?? (days > 0 ? ParseContributions(doc.RootElement) : null);
             var activity = activityWanted ? ParseActivity(doc.RootElement, months) : null;
             lock (_snapshotLock)
             lock (_hosts.DiscoveryLock)
@@ -573,6 +578,31 @@ public sealed class GitHubMonitor(ILogger<GitHubMonitor> log, ConfigStore? confi
     }
 
     private static int Cnt(JsonElement e, string p) => e.TryGetProperty(p, out var v) && v.TryGetInt32(out var n) ? n : 0;
+
+    /// <summary>GitHub's anonymous calendar answers for at most a year from $from, so a wider ask would lose its
+    /// tail; every aliased month carries its own month's calendar and the two stitch back into the whole window.</summary>
+    internal static IReadOnlyList<GhContribDay>? ParseStitchedCalendar(JsonElement root, IReadOnlyList<(string Alias, int Year, int Month)> months)
+    {
+        var byDate = new SortedDictionary<string, int>(StringComparer.Ordinal);
+        var viewer = root.GetProperty("data").GetProperty("viewer");
+        foreach (var (alias, _, _) in months)
+        {
+            if (!viewer.TryGetProperty(alias, out var coll) || coll.ValueKind != JsonValueKind.Object) continue;
+            if (!coll.TryGetProperty("contributionCalendar", out var cal) || cal.ValueKind != JsonValueKind.Object) continue;
+            if (!cal.TryGetProperty("weeks", out var weeks) || weeks.ValueKind != JsonValueKind.Array) continue;
+            foreach (var week in weeks.EnumerateArray())
+            {
+                if (!week.TryGetProperty("contributionDays", out var days) || days.ValueKind != JsonValueKind.Array) continue;
+                foreach (var day in days.EnumerateArray())
+                    if (Str(day, "date") is { } date)
+                        byDate[date] = day.TryGetProperty("contributionCount", out var c) && c.TryGetInt32(out var n) ? n : 0;
+            }
+        }
+        if (byDate.Count == 0) return null;
+        var list = new List<GhContribDay>(byDate.Count);
+        foreach (var (date, count) in byDate) list.Add(new GhContribDay(date, count));
+        return list;
+    }
 
     private static GhCounters? MergeCounters(GhSnapshot[] successes)
     {

@@ -108,6 +108,20 @@ public sealed class GitHubActivityTests
     }
 
     [Fact]
+    public void TheStitchedCalendarsCoverWhatTheAnonymousOneCannot()
+    {
+        // the anonymous calendar stops at a year from $from; each month's own calendar keeps the tail
+        const string stitched = """{"data":{"viewer":{"m202601":{"contributionCalendar":{"weeks":[{"contributionDays":[{"date":"2026-01-30","contributionCount":1},{"date":"2026-01-31","contributionCount":2}]}]}},"m202602":{"contributionCalendar":{"weeks":[{"contributionDays":[{"date":"2026-02-01","contributionCount":3}]}]}}}}}""";
+        using var doc = JsonDocument.Parse(stitched);
+        var months = GitHubMonitor.ActivityMonths(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero), new DateTimeOffset(2026, 2, 15, 0, 0, 0, TimeSpan.Zero));
+        var list = GitHubMonitor.ParseStitchedCalendar(doc.RootElement, months);
+        Assert.Equal([new GhContribDay("2026-01-30", 1), new GhContribDay("2026-01-31", 2), new GhContribDay("2026-02-01", 3)], list);
+        // the query asks every month for its own calendar on top of the anonymous one
+        var query = GitHubMonitor.BuildContribQuery(true, months);
+        Assert.Equal(3, System.Text.RegularExpressions.Regex.Matches(query, "contributionCalendar").Count);
+    }
+
+    [Fact]
     public async Task AFailedAskLeavesTheRestAndWaits()
     {
         var (gh, _, asked) = Create(Config("{}"), () => "not json");

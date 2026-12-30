@@ -2664,9 +2664,10 @@ function drawContrib(contribWrap, calMonths, calDays, calGrid, list, o, year) {
 }
 
 // The calendar years a contributions list covers, newest first. A year switch needs more than one.
+// Years only holding empty days (the stitched tail of this month's week) are not shown as swappable.
 function yearsIn(list) {
   const years = [];
-  for (const d of list || []) if (/^\d{4}-\d\d-\d\d$/.test(d?.date)) { const y = d.date.slice(0, 4); if (!years.includes(y)) years.push(y); }
+  for (const d of list || []) if (/^\d{4}-\d\d-\d\d$/.test(d?.date) && (d.count || 0) > 0) { const y = d.date.slice(0, 4); if (!years.includes(y)) years.push(y); }
   return years.sort().reverse();
 }
 
