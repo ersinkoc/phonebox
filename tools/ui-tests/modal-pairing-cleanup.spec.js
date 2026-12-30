@@ -96,3 +96,40 @@ test('a code that has run out can be replaced in the same window', async ({ page
   await page.locator('#modalClose').click();
   await expect.poll(() => page.evaluate(() => window.__cancelled)).toEqual(['1', '2']); // it was the second one that was shown
 });
+
+test('remaining shared modal openers also run the displaced dialog cleanup (#1656 review note)', async ({ page }) => {
+  await open(page);
+  const cleaned = await page.evaluate(async () => {
+    const counts = [];
+    const arm = () => {
+      let n = 0;
+      onModalClose = () => { n++; };
+      return () => n;
+    };
+    const readPlugin = arm();
+    const title = document.createElement('h3');
+    title.id = 'pluginDlgTitle';
+    title.tabIndex = -1;
+    $('modalBody').replaceChildren(title);
+    const btn = document.createElement('button');
+    pluginDialogShell(btn, { opener: null, token: null, settled: () => true });
+    counts.push(readPlugin());
+
+    const readChangelog = arm();
+    const real = window.fetch.bind(window);
+    window.fetch = (url, init) => String(url).includes('/changelog')
+      ? Promise.resolve(new Response(JSON.stringify({ entries: [] }), { headers: { 'Content-Type': 'application/json' } }))
+      : String(url).startsWith('/api/browsers/start')
+        ? Promise.resolve(new Response(JSON.stringify({ enabled: true, code: 'ABCD-1234', expiresAt: Date.now() + 30000, attempt: 1, claims: 0, urls: ['https://192.0.2.1:8767/panel/'], qr: null, check: '00' }), { headers: { 'Content-Type': 'application/json' } }))
+        : real(url, init);
+    await openChangelog();
+    counts.push(readChangelog());
+
+    const readBrowser = arm();
+    await addBrowser();
+    counts.push(readBrowser());
+    closeModal();
+    return counts;
+  });
+  expect(cleaned).toEqual([1, 1, 1]);
+});
