@@ -5714,14 +5714,26 @@ window.onAndroidBack = () => {
   else if (curPage !== homeIndex()) goPage(homeIndex(), true);
   else openOverview();
 };
-window.addEventListener('resize', () => {
-  // the browser runs the resize steps before the fullscreen steps, so this can come before fullscreenchange
-  rememberFullscreenWebFrame();
-  if (document.fullscreenElement?.matches('iframe.html-frame') && fullscreenWebFrames.has(document.fullscreenElement)) {
-    fullscreenLayoutPending = true;
-    return;
-  }
-  layoutResizedPanel();
+// Safari 15 reports several sizes while a rotation settles, and rebuilding on the first one
+// leaves a portrait page in the landscape grid. Wait until the size stops changing.
+let layoutResizeWait = 0;
+function layoutAfterResizeSettles() {
+  clearTimeout(layoutResizeWait);
+  layoutResizeWait = setTimeout(() => requestAnimationFrame(() => {
+    rememberFullscreenWebFrame();
+    if (document.fullscreenElement?.matches('iframe.html-frame') && fullscreenWebFrames.has(document.fullscreenElement)) {
+      fullscreenLayoutPending = true;
+      return;
+    }
+    layoutResizedPanel();
+  }), 120);
+}
+window.addEventListener('resize', layoutAfterResizeSettles);
+window.addEventListener('orientationchange', layoutAfterResizeSettles);
+// A ResizeObserver that writes a size can notify itself. Safari 15 reports that loop as
+// "Script error." and the banner covers the page; the layout still settles on the next frame.
+window.addEventListener('error', (e) => {
+  if (e.message === 'Script error.' || /ResizeObserver loop/.test(e.message || '')) e.stopImmediatePropagation();
 });
 
 let lastMoveTouch = 0;
