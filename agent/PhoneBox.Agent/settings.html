@@ -1821,6 +1821,15 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <div class="field" style="max-width:420px"><label data-i18n="s.llamaswap.refresh" for="llamaSwapRefresh">Refresh every (seconds)</label><input id="llamaSwapRefresh" type="number" min="10" max="3600" data-bind="llamaSwap.refreshSeconds" data-type="int"></div>
       </div>
 
+      <div class="card" data-area="ai" id="coachCard">
+        <h3 data-i18n="s.coach.title">Call coach</h3>
+        <p class="hint" style="margin:0 0 12px" data-i18n="s.coach.hint">For the Call coach widget: while a call plays on this computer, the phone shows what the others said, next to the topics you want to cover. It hears only what this computer plays, starts only on a tap, and keeps nothing. It needs an OpenAI-compatible speech server, such as whisper.cpp on this computer. Tell everyone in the call first: in many places the law asks for it.</p>
+        <div class="field" style="max-width:420px;margin-bottom:8px"><label for="coachSpeechUrl" data-i18n="s.coach.speechUrl">Speech server address (empty = off)</label><input id="coachSpeechUrl" type="text" data-bind="coach.speechUrl" placeholder="http://127.0.0.1:8080" autocomplete="off" spellcheck="false"></div>
+        <div class="field" style="max-width:420px;margin-bottom:8px"><label for="coachSpeechModel" data-i18n="s.coach.model">Model</label><input id="coachSpeechModel" type="text" data-bind="coach.speechModel" autocomplete="off" spellcheck="false"></div>
+        <div class="field" style="max-width:420px;margin-bottom:16px"><label for="coachSpeechKey" data-i18n="s.coach.key">API key (only if the server needs one)</label><input id="coachSpeechKey" type="password" autocomplete="new-password" spellcheck="false"><button class="btn sm" id="coachSpeechKeyRemove" hidden data-i18n="s.coach.keyRemove">Remove the saved key</button></div>
+        <div class="row"><label class="switch"><input type="checkbox" data-bind="coach.allowOnline" aria-labelledby="coachOnlineLabel"><span></span></label> <span id="coachOnlineLabel" data-i18n="s.coach.allowOnline">Allow a server on the internet: the other people's voices are then sent there</span></div>
+      </div>
+
       <div class="card" data-area="ai">
         <h3 data-i18n="s.basalt.title">Basalt engine</h3>
         <p class="hint" style="margin:0 0 12px" data-i18n="s.basalt.hint">Show the local Basalt engine's status on a Basalt widget: the live decode speed, the expert map, the slot and cache pressure, the request totals and the models (off by default). The agent asks the engine over your usual PhoneBox link, USB and Wi-Fi alike, and only while a widget shows it. The API key stays on this computer.</p>
@@ -2455,6 +2464,7 @@ for (const { id, label } of window.PhoneBoxThemes.slice(1)) {
 <script src="../panel/locale-zz-antigravity-approvals.js"></script>
 <script src="../panel/locale-zz-linux-lock.js"></script>
 <script src="../panel/locale-zz-checklist-streaks.js"></script>
+<script src="../panel/locale-zz-coach.js"></script>
 <script src="../panel/locale-zz-cpu-details.js"></script>
 <script src="../panel/locale-zz-media-buttons.js"></script>
 <script src="../panel/locale-zz-media-apps.js"></script>
@@ -7055,6 +7065,19 @@ $('basaltKey').oninput = () => {
   changed();
 };
 $('basaltKeyRemove').onclick = () => { markRemoving(cfg.basalt); cfg.basalt.apiKey = ''; $('basaltKey').value = ''; renderBasaltKey(); changed(); };
+// Call coach: the speech server's key, write-only like the Basalt one
+function renderCoachKey() {
+  const saved = !!cfg.coach.speechKeySet && cfg.coach.speechKey !== '';
+  $('coachSpeechKey').value = typeof cfg.coach.speechKey === 'string' ? cfg.coach.speechKey : '';
+  $('coachSpeechKey').placeholder = saved ? '••••••••' : '';
+  $('coachSpeechKeyRemove').hidden = !saved;
+}
+$('coachSpeechKey').oninput = () => {
+  if ($('coachSpeechKey').value) cfg.coach.speechKey = $('coachSpeechKey').value;
+  else delete cfg.coach.speechKey;
+  changed();
+};
+$('coachSpeechKeyRemove').onclick = () => { cfg.coach.speechKey = ''; renderCoachKey(); changed(); };
 // Z.ai: the API key is write-only like the Ollama one ("apiKeySet" instead); "Remove" sends an empty one
 function renderZaiKey() {
   const saved = !!cfg.zai.apiKeySet && cfg.zai.apiKey !== '';
@@ -10833,6 +10856,7 @@ function bindForm() {
   renderLinear();
   renderTodoist();
   renderOllamaKey();
+  renderCoachKey();
   renderBasaltKey();
   renderZaiKey();
   renderMinimaxKey();
@@ -11399,6 +11423,7 @@ function fillDefaults() {
   cfg.jira.scoped ??= true;
   cfg.ollama ??= {};
   cfg.basalt ??= { url: '', refreshSeconds: 30 };
+  cfg.coach ??= {};
   cfg.zai ??= {};
   cfg.minimax ??= {};
   cfg.opencodeGo ??= {};

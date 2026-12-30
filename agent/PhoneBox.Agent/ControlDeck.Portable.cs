@@ -244,6 +244,9 @@ internal sealed class PortableDeckNative(
         }
     }
 
+    public async Task<string?> ListenOutputAsync(CancellationToken ct) =>
+        (HasPipeWireTools() ? (await ProbePipeWireTargetAsync(ct)).Sink : null) ?? (HasPulseTools() ? pulse?.DefaultMonitor()?.Sink : null);
+
     public string? ListenUnavailableReason() => ListenUnavailableReasonAsync(CancellationToken.None).GetAwaiter().GetResult();
 
     public async Task<string?> ListenUnavailableReasonAsync(CancellationToken ct)

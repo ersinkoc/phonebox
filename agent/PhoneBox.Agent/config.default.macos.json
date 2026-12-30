@@ -83,6 +83,9 @@
   // shows the engine's status and nothing else), the API key its /v1 and /metrics endpoints require
   // (write-only, like the Ollama key) and the poll interval in seconds
   "basalt": { "url": "", "apiKey": null, "refreshSeconds": 30 },
+  // The Call coach's OpenAI-compatible speech server (empty = off), its model and its key (write-only). A server on the
+  // internet is used only with allowOnline.
+  "coach": { "speechUrl": "", "speechModel": "", "speechKey": null, "allowOnline": false },
   // Corsair headsets, mice and keyboards, AULA / AJAZZ wireless keyboards and VGN wireless mice on their 2.4 GHz
   // dongle, and Logitech mice, keyboards and headsets on the Device batteries widget (Windows; off by default): the
   // agent asks their USB receiver, cable or dongle for the battery level. steelSeries asks SteelSeries GG on this

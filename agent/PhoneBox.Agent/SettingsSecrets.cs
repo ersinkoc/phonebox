@@ -42,6 +42,7 @@ internal static class SettingsSecrets
         SlackConfig.Redact(settings); // the Slack token too: "tokenSet" instead
         OllamaConfig.Redact(settings); // and the Ollama API key: "apiKeySet" instead
         BasaltConfig.Redact(settings); // and the Basalt engine API key: "apiKeySet" instead
+        CoachConfig.Redact(settings); // and the Call coach's: "speechKeySet" instead
         ZaiConfig.Redact(settings); // and the Z.ai API key: "apiKeySet" instead
         MiniMaxConfig.Redact(settings); // and the MiniMax subscription key: "apiKeySet" instead
         OpenCodeGoConfig.Redact(settings); // and the OpenCode Go API key: "apiKeySet" instead
