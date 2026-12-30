@@ -3041,7 +3041,7 @@ W['github-activity'] = {
     yearSel.hidden = true;
     // the four categories of the graph, in GitHub's own colours
     const cats = [['commits', 'Commits', '#3fb950'], ['pullRequests', 'Pull requests', '#a371f7'], ['issues', 'Issues', '#d29922'], ['reviews', 'Reviews', '#58a6ff']];
-    const chart = h('div', 'gha-chart'), legend = h('div', 'gha-legend');
+    const chart = h('div', 'gha-chart'), radar = h('div', 'gha-radar'), legend = h('div', 'gha-legend');
     for (const [, label, colour] of cats) {
       const dot = h('i'); dot.style.background = colour;
       legend.appendChild(h('span', 'gha-key', dot, tp(label)));
@@ -3107,9 +3107,42 @@ W['github-activity'] = {
       calDrawn = key;
       drawContrib(contribWrap, calMonths, calDays, calGrid, list, o, selYear);
     };
+    // the radar view: four axes (commits, pull requests, issues, reviews) as shares of the
+    // selected year's activity, green on the dark theme like GitHub's own graph
+    const drawRadar = () => {
+      const list = (actList || []).filter((m) => m && m.year > 0 && m.month >= 1 && m.month <= 12);
+      const year = selYear != null ? selYear : (list.length ? Math.max(...list.map((m) => m.year)) : new Date().getUTCFullYear());
+      const tot = { commits: 0, prs: 0, issues: 0, reviews: 0 };
+      for (const m of list) if (m.year === year) {
+        tot.commits += m.commits || 0; tot.prs += m.pullRequests || 0;
+        tot.issues += m.issues || 0; tot.reviews += m.reviews || 0;
+      }
+      const grand = tot.commits + tot.prs + tot.issues + tot.reviews;
+      if (!grand) { radar.replaceChildren(h('div', 'empty', actList ? tp('No activity data') : t('w.loading'))); return; }
+      const axes = [['commits', 'Commits', 180], ['prs', 'Pull requests', 90], ['issues', 'Issues', 0], ['reviews', 'Reviews', 270]];
+      const cx = 50, cy = 50, R = 34;
+      const rad = (deg) => (deg * Math.PI) / 180;
+      const pt = (deg, frac) => [cx + frac * R * Math.cos(rad(deg)), cy + frac * R * Math.sin(rad(deg))];
+      const share = (k) => tot[k] / grand;
+      let svg = '<svg class="gha-radar-svg" viewBox="0 0 100 100" role="img">';
+      for (const a of axes) { const p = pt(a[2], 1); svg += `<line x1="${cx}" y1="${cy}" x2="${p[0].toFixed(1)}" y2="${p[1].toFixed(1)}" class="gha-axis"/>`; }
+      svg += `<polygon points="${axes.map((a) => { const p = pt(a[2], share(a[0])); return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ')}" class="gha-shape"/>`;
+      for (const a of axes) { const p = pt(a[2], share(a[0])); svg += `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="1.6" class="gha-dot"/>`; }
+      for (const a of axes) {
+        const lp = pt(a[2], 1.32);
+        svg += `<text x="${lp[0].toFixed(1)}" y="${lp[1].toFixed(1)}" class="gha-alabel" text-anchor="middle" dominant-baseline="middle">${tp(a[1])}</text>`;
+        const pct = Math.round(share(a[0]) * 100);
+        if (pct > 0) { const dp = pt(a[2], share(a[0])); svg += `<text x="${dp[0].toFixed(1)}" y="${(dp[1] - 3).toFixed(1)}" class="gha-pct" text-anchor="middle">${pct}%</text>`; }
+      }
+      svg += '</svg>';
+      radar.replaceChildren();
+      const wrap = h('div', 'gha-radar-wrap');
+      wrap.innerHTML = svg;
+      radar.appendChild(wrap);
+    };
     const calSize = new ResizeObserver(() => { if (o.wall === true && contribWrap.style.display !== 'none') drawWall(calList); });
     calSize.observe(calGrid);
-    box.append(h('div', 'w-head', h('span', 's-label', tp('GitHub activity')), user, yearSel), contribWrap, chart, legend, err);
+    box.append(h('div', 'w-head', h('span', 's-label', tp('GitHub activity')), user, yearSel), contribWrap, chart, radar, legend, err);
     return {
       update() {
         const g = D.work?.github;
@@ -3122,6 +3155,15 @@ W['github-activity'] = {
           : g.user ? '@' + g.user : '';
         actList = g.activity || null;
         syncYears();
+        const radarOn = o.view === 'radar';
+        chart.style.display = radarOn ? 'none' : '';
+        radar.style.display = radarOn ? '' : 'none';
+        legend.style.display = radarOn ? 'none' : '';
+        if (radarOn) {
+          contribWrap.style.display = 'none';
+          drawRadar();
+          return;
+        }
         drawGraph();
         const wallOn = o.wall === true;
         contribWrap.style.display = wallOn ? 'flex' : 'none';

@@ -10,6 +10,16 @@ async function open(page, type, options, w = 8, h = 5) {
   await page.goto('/panel/');
 }
 
+test('the radar view draws four axes with each share labelled', async ({ page }) => {
+  await open(page, 'github-activity', { view: 'radar' });
+  await expect(page.locator('.gha-radar-svg')).toBeVisible();
+  await expect(page.locator('.gha-axis')).toHaveCount(4);
+  await expect(page.locator('.gha-shape')).toBeVisible();
+  await expect(page.locator('.gha-dot')).toHaveCount(4);
+  await expect(page.locator('.gha-chart')).toBeHidden();
+  await expect(page.locator('.gha-legend')).toBeHidden();
+});
+
 test('the graph: twelve month columns, four keys, a bar per month and category', async ({ page }) => {
   await open(page, 'github-activity', {});
   await expect(page.locator('.gha-chart')).toBeVisible();
