@@ -175,9 +175,9 @@ public sealed class ApprovalWaitingListTests : IAsyncLifetime
     public void ThePhonesBannerSwitchIsOffByDefaultAndReachesThePhone()
     {
         Assert.False(new DisplayConfig().OtherPcsAsking);
-        foreach (var name in new[] { "config.default.json", "config.default.linux.json", "config.default.macos.json" })
+        foreach (var name in new[] { "windows", "linux", "macos" })
         {
-            using var stream = typeof(ConfigStore).Assembly.GetManifestResourceStream(name);
+            using var stream = DefaultSettings.Open(name);
             Assert.NotNull(stream);
             var display = JsonDocument.Parse(stream, new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true }).RootElement.GetProperty("display");
             Assert.False(display.GetProperty("otherPcsAsking").GetBoolean());

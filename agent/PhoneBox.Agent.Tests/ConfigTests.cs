@@ -1272,9 +1272,9 @@ public class ConfigTests
         Assert.False(Load("{}").Display.TabletRows);
         Assert.True(Load("""{ "display": { "tabletRows": true } }""").Display.TabletRows);
         // the default files are embedded in the agent, not copied next to the tests
-        foreach (var name in new[] { "config.default.json", "config.default.linux.json", "config.default.macos.json" })
+        foreach (var name in new[] { "windows", "linux", "macos" })
         {
-            using var stream = typeof(AgentConfig).Assembly.GetManifestResourceStream(name);
+            using var stream = DefaultSettings.Open(name);
             Assert.NotNull(stream);
             using var doc = System.Text.Json.JsonDocument.Parse(stream, new() { CommentHandling = System.Text.Json.JsonCommentHandling.Skip, AllowTrailingCommas = true });
             Assert.Equal(System.Text.Json.JsonValueKind.False, doc.RootElement.GetProperty("display").GetProperty("tabletRows").ValueKind);

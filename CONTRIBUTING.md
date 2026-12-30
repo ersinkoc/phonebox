@@ -60,8 +60,9 @@ open the issue for a new widget or setting.
 
 ## Settings, widgets and the phone app
 
-- **A new setting** goes in `Config.cs` (with a default and normalization of bad values), in all three
-  `config.default*.json` files, and in the settings page. Decide whether the phone needs it; if not, keep it out of
+- **A new setting** goes in `Config.cs` (with a default and normalization of bad values), in
+  `config.default.json` (one file for all systems; lines for some of them only stand between `//@only linux macos` and
+  `//@end`), and in the settings page. Decide whether the phone needs it; if not, keep it out of
   `ToPublic()`.
 - **A new service the agent connects to** goes into a folder of its own, `agent/PhoneBox.Agent/Integrations/<Name>/`, with a
   line in `Integrations.cs`; `Integrations/Todoist` is the example. Its settings, secrets, reader and routes are wired up from

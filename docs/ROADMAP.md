@@ -16,8 +16,8 @@ people who proposed or prototyped something are credited in the [changelog](../C
     phone route that `BrowserPanel` does not take out.
   - *One folder per integration in the agent*, as [#2261](https://github.com/ersinkoc/phonebox/issues/2261) does for the
     panel's widgets. Jira, Linear and Todoist have one each (`Integrations/`): settings, write-only secrets, reader
-    and routes. The older ones follow one at a time, when few pull requests are open. The three default files become
-    one base and what differs per system. (The connection to an address on the local network, once copied in six readers,
+    and routes. The older ones follow one at a time, when few pull requests are open. (The three default
+    files are one, `config.default.json`, with what differs per system marked in it. The connection to an address on the local network, once copied in six readers,
     is one now: `LocalNetwork.cs`.)
   - *`settings.html` and `main.js` in modules*: one per Settings area; the player, the approval card, navigation and the
     night screen out of `main.js`. Commits that only move code, one file at a time, when few pull requests are open.

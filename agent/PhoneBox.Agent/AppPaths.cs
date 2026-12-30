@@ -89,16 +89,15 @@ public static class AppPaths
     {
         if (File.Exists(configPath)) return;
         Directory.CreateDirectory(Path.GetDirectoryName(configPath)!);
-        var name = OperatingSystem.IsMacOS() ? "config.default.macos.json" : OperatingSystem.IsLinux() ? "config.default.linux.json" : "config.default.json";
-        using var src = Assembly.GetExecutingAssembly().GetManifestResourceStream(name)!;
+        var text = DefaultSettings.For(DefaultSettings.Platform);
         if (!OperatingSystem.IsLinux())
         {
             using var dst = CreatePrivate(configPath);
-            src.CopyTo(dst);
+            dst.Write(System.Text.Encoding.UTF8.GetBytes(text));
             return;
         }
         // look for the programs before the file exists, so an interrupted lookup leaves no empty settings file behind
-        var text = LinuxDefaultShortcuts.Filter(new StreamReader(src).ReadToEnd(),
+        text = LinuxDefaultShortcuts.Filter(text,
             programExists ?? (program => ShortcutValues.Program(program) is not null),
             Environment.GetEnvironmentVariable("TERMINAL"));
         // create-if-absent: another start (the installer saving a port, say) may have written the file during the lookup,

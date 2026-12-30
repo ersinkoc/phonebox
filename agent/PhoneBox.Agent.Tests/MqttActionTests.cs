@@ -91,12 +91,12 @@ public sealed class MqttActionTests : IDisposable
     }
 
     [Theory]
-    [InlineData("config.default.json")]
-    [InlineData("config.default.linux.json")]
-    [InlineData("config.default.macos.json")]
+    [InlineData("windows")]
+    [InlineData("linux")]
+    [InlineData("macos")]
     public void TheDefaultSettingsFilesDefineNoAction(string name)
     {
-        using var stream = typeof(AgentConfig).Assembly.GetManifestResourceStream(name)!;
+        using var stream = DefaultSettings.Open(name);
         Assert.Empty(JsonSerializer.Deserialize<AgentConfig>(stream, ConfigStore.ReadOpts)!.Mqtt.Actions);
     }
 

@@ -320,9 +320,9 @@ public sealed class AdbUsbReconnectTests : IDisposable
     public void ItIsOptInAndStaysOnTheComputer()
     {
         Assert.False(new AgentConfig().Usb.Reconnect);
-        foreach (var name in new[] { "config.default.json", "config.default.macos.json", "config.default.linux.json" })
+        foreach (var name in new[] { "windows", "macos", "linux" })
         {
-            using var stream = AppPaths.Resource(name)!;
+            using var stream = DefaultSettings.Open(name);
             using var doc = JsonDocument.Parse(stream, new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
             Assert.False(doc.RootElement.GetProperty("usb").GetProperty("reconnect").GetBoolean());
         }
