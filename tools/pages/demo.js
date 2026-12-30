@@ -134,7 +134,7 @@
   const ruleUses = (cond, trigger) => cond?.when === trigger || (cond?.conditions || []).some((x) => ruleUses(x, trigger));
   // Mirrors GitHubMonitor.WantedBy for the demo's /api/settings response header.
   const githubWanted = (c) => widgets({ ...c, pages: (c.pages || []).filter((p) => p.enabled !== false) }).some((w) =>
-      w.type === 'github' || w.type === 'html' || (w.type === 'pet' && w.options?.reactCi !== false))
+      w.type === 'github' || w.type === 'github-activity' || w.type === 'html' || (w.type === 'pet' && w.options?.reactCi !== false))
     || (c.rules || []).some((r) => r.enabled !== false && (ruleUses(r, 'review-requested') || ruleUses(r, 'ci-failed')));
   const allows = (c, test) => widgets(c).some((w) => test(w.type) && w.options?.control === true);
   const isObs = (type) => type === 'obs' || type.startsWith('obs-');
@@ -619,6 +619,19 @@
             const d = new Date(start);
             d.setUTCDate(d.getUTCDate() + i);
             out.push({ date: d.toISOString().slice(0, 10), count: (d.getUTCDate() * 3 + d.getUTCMonth()) % 5 });
+          }
+          return out;
+        })(),
+        // the activity graph (GitHubMonitor.ParseActivity): monthly commits, pull requests, issues and reviews
+        // for the last two years — the agent asks one aliased collection per month; the demo sends them all
+        activity: (() => {
+          const out = [];
+          const at = new Date(n);
+          for (let i = 23; i >= 0; i--) {
+            const d = new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth() - i, 1));
+            const k = d.getUTCFullYear() * 12 + d.getUTCMonth();
+            out.push({ year: d.getUTCFullYear(), month: d.getUTCMonth() + 1,
+              commits: (k * 7) % 41 + 2, pullRequests: (k * 3) % 7, issues: (k * 5) % 11, reviews: (k * 11) % 13 });
           }
           return out;
         })() },
