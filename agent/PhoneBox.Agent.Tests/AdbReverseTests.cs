@@ -47,6 +47,10 @@ public sealed class AdbReverseTests : IDisposable
                 "if \"%2\"==\"" + reverseRefused + "\" if \"%3\"==\"reverse\" if \"%4\"==\"--list\" (exit /b 1)",
                 "if \"%2\"==\"" + reverseSetRefusedOn + "\" if \"%3\"==\"reverse\" if \"%4\"==\"tcp:8765\" (exit /b 1)",
                 "if \"%2\"==\"" + reverseSetRefusedOn + "\" if \"%3\"==\"reverse\" if \"%4\"==\"--no-rebind\" (exit /b 1)",
+                reverseSet == "shared" ? "if \"%3\"==\"reverse\" if \"%4\"==\"--no-rebind\" if exist \"%~dp0owner\" (exit /b 1)" : "",
+                reverseSet == "shared" ? "if \"%3\"==\"reverse\" if \"%4\"==\"tcp:8765\" (>\"%~dp0owner\" echo %5& exit /b 0)" : "",
+                reverseSet == "shared" ? "if \"%3\"==\"reverse\" if \"%4\"==\"--no-rebind\" (>\"%~dp0owner\" echo %6& exit /b 0)" : "",
+                reverseSet == "shared" ? "if \"%5\"==\"query\" if exist \"%~dp0pause\" (ren \"%~dp0pause\" paused& call :hold)" : "",
                 "if \"%4\"==\"settings\" if \"%5\"==\"put\" if \"%7\"==\"stay_on_while_plugged_in\" if \"%8\"==\"" + stayOnPutRefused + "\" (exit /b 255)",
                 "if \"%3\"==\"reverse\" if \"%4\"==\"tcp:8765\" " + (reverseSet switch { "hang" => "goto hold", "fail" => "(exit /b 1)", _ => "(exit /b 0)" }),
                 "if \"%4\"==\"getprop\" (" + (sdk is null ? "exit /b 0)" : "echo " + sdk + "& exit /b 0)"),
@@ -75,6 +79,9 @@ public sealed class AdbReverseTests : IDisposable
             "if [ \"$2\" = '" + reverseRefused + "' ] && [ \"$3\" = reverse ] && [ \"$4\" = --list ]; then exit 1; fi",
             "if [ \"$2\" = '" + reverseSetRefusedOn + "' ] && [ \"$3\" = reverse ] && [ \"$4\" = tcp:8765 ]; then exit 1; fi",
             "if [ \"$2\" = '" + reverseSetRefusedOn + "' ] && [ \"$3\" = reverse ] && [ \"$4\" = --no-rebind ]; then exit 1; fi",
+            reverseSet == "shared" ? "dir=$(dirname \"$0\"); if [ \"$3\" = reverse ] && [ \"$4\" = --no-rebind ]; then [ ! -e \"$dir/owner\" ] || exit 1; echo \"$6\" > \"$dir/owner\"; exit 0; fi" : "",
+            reverseSet == "shared" ? "if [ \"$3\" = reverse ] && [ \"$4\" = tcp:8765 ]; then echo \"$5\" > \"$dir/owner\"; exit 0; fi" : "",
+            reverseSet == "shared" ? "if [ \"$5\" = query ] && [ -e \"$dir/pause\" ]; then mv \"$dir/pause\" \"$dir/paused\"; while [ ! -e \"$dir/gate\" ]; do sleep 0.1; done; fi" : "",
             "if [ \"$4\" = settings ] && [ \"$5\" = put ] && [ \"$7\" = stay_on_while_plugged_in ] && [ \"$8\" = '" + stayOnPutRefused + "' ]; then exit 255; fi",
             "if [ \"$3\" = reverse ] && [ \"$4\" = tcp:8765 ]; then " + (reverseSet switch
             {
@@ -137,6 +144,55 @@ public sealed class AdbReverseTests : IDisposable
             adbPath = fake, display = new { homeScreen = false, keepAwake = false }
         }));
         return new AdbReverse(new ConfigStore(path), NullLogger<AdbReverse>.Instance, usb: usb, atConsole: atConsole);
+    }
+
+    [Fact]
+    public async Task ABackgroundRefreshCannotRepinAfterALegacyPhoneChangesHands()
+    {
+        var clock = AdbReverse.Clock;
+        var now = clock();
+        try
+        {
+            AdbReverse.Clock = () => now;
+            using var background = SessionAgent("", () => false, 23, new UsbLink(45678, Pin));
+            using var console = SessionAgent("", () => true, 23, new UsbLink(45679, new string('b', 64)));
+            FakeAdb(["FAKE1"], "", null, sdk: 23, usbKey: UsbKey, reverseSet: "shared", transportId: "1");
+            await Pass(background);
+            Assert.Contains(PinWrite, Calls());
+            await Pass(console);
+            now += AdbReverse.KeyRefreshMs + 1;
+            await Pass(background);
+            Assert.Equal("tcp:45679", File.ReadAllText(Path.Combine(_dir, "owner")).Trim());
+            Assert.Single(Calls(), c => c == PinWrite);
+            Assert.Contains(PinWrite.Replace(Pin, new string('b', 64)), Calls());
+            Assert.DoesNotContain("-s FAKE1 reverse --list", Calls());
+        }
+        finally { AdbReverse.Clock = clock; }
+    }
+
+    [Fact]
+    public async Task AConsoleTakeoverDuringKeyDiscoveryKeepsTheConsolePin()
+    {
+        using var background = SessionAgent("", () => false, 23, new UsbLink(45678, Pin));
+        using var console = SessionAgent("", () => true, 23, new UsbLink(45679, new string('b', 64)));
+        FakeAdb(["FAKE1"], "", null, sdk: 23, usbKey: UsbKey, reverseSet: "shared");
+        var pause = Path.Combine(_dir, "pause");
+        File.WriteAllText(pause, "");
+        var pending = Pass(background);
+        try
+        {
+            for (var i = 0; i < 400 && File.Exists(pause); i++) await Task.Delay(25);
+            Assert.False(File.Exists(pause));
+            await Pass(console);
+        }
+        finally
+        {
+            File.WriteAllText(Path.Combine(_dir, "gate"), "");
+            await pending;
+        }
+        Assert.Equal("tcp:45679", File.ReadAllText(Path.Combine(_dir, "owner")).Trim());
+        Assert.Contains(PinWrite.Replace(Pin, new string('b', 64)), Calls());
+        Assert.DoesNotContain(PinWrite, Calls());
     }
 
     [Fact]

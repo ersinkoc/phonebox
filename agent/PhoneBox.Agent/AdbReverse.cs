@@ -1458,8 +1458,7 @@ public sealed partial class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log,
             var listable = sdk is <= 0 or > 23;
             var list = "";
             var keyed = usb is null || KeyAskedRecently(d, usb.HasKey(d) && !refreshKeys ? KeyRefreshMs : KeyRetryMs);
-            // A background refresh writes the certificate pin. Check ownership again before trusting a cached rule.
-            var seen = listable && (active || keyed) && _ruleSeenAt.TryGetValue(d, out var seenAt) && Fresh(seenAt);
+            var seen = listable && _ruleSeenAt.TryGetValue(d, out var seenAt) && Fresh(seenAt);
             if (listable && !seen)
             {
                 try { list = await Adb(adb, ["-s", d, "reverse", "--list"], ct); }
@@ -1497,6 +1496,9 @@ public sealed partial class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log,
                 unreachable.Add(d);
                 continue;
             }
+            // A remembered Android 5/6 bind cannot prove ownership after another session takes over.
+            // Only a fresh successful bind below can publish a background pin on those phones.
+            if (!active && !listable && ruled && !keyed) { unreachable.Add(d); continue; }
             if (ruled && keyed && !_missingApp.Contains(d))
             {
                 // A re-plug inside one live agent keeps the adb server's cached rules, so "rule missing" never
@@ -1508,9 +1510,34 @@ public sealed partial class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log,
             var installed = (await Adb(adb, ["-s", d, "shell", "pm", "path", "net.oxog.phonebox.deskpanel"], ct, anyExit: true)).Contains("package:");
             _missingApp = installed ? _missingApp.Where(x => x != d).ToArray() : _missingApp.Union([d]).ToArray();
             if (!installed) { Report($"{d}: the PhoneBox app is not installed (Settings › General › Install the phone app)"); continue; }
+            // Discovery can block. Do it before claiming the port, without changing the phone's pin.
+            // Reclaiming a port can also mean another account changed the pin within KeyRefreshMs.
+            var reclaim = !ruled && atConsole is not null && usb?.HasKey(d) == true;
+            var key = !keyed || reclaim ? await DiscoverKeyAsync(adb, d, ct) : null;
+            var coordinate = atConsole is not null && OperatingSystem.IsWindows();
+            using var claim = coordinate ? TryClaimTunnel(d) : null;
+            if (coordinate && claim is null)
+            {
+                // Another session is binding and publishing. Retry from a fresh snapshot next round.
+                _ruleSeenAt.Remove(d);
+                unreachable.Add(d);
+                continue;
+            }
             if (ruled)
             {
-                if (!keyed) await ReadKeyAsync(adb, d, ct);
+                if (key is not null)
+                {
+                    // Ownership may have changed during discovery. Never list rules on Android 5/6.
+                    if (atConsole is not null && (listable
+                        ? !HasOwnRule(await Adb(adb, ["-s", d, "reverse", "--list"], ct))
+                        : !atConsole()))
+                    {
+                        _ruleSeenAt.Remove(d);
+                        unreachable.Add(d);
+                        continue;
+                    }
+                    await PublishPinAsync(adb, d, key, ct);
+                }
                 await LightIfNew(d, adb, "phone reconnected", ct);
                 continue;
             }
@@ -1544,8 +1571,7 @@ public sealed partial class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log,
             _setHere[d] = sdk;
             if (listable) _ruleSeenAt[d] = Clock();
             if (transports?.TryGetValue(d, out var transport) == true) _transport[d] = transport;
-            // ReadKeyAsync also publishes our pin. A refused bind must leave the current owner's pin intact.
-            if (!keyed) await ReadKeyAsync(adb, d, ct);
+            if (key is not null) await PublishPinAsync(adb, d, key, ct);
             if (moved) { log.LogInformation("{Device}: adb reverse moved to this agent", d); await LightIfNew(d, adb, "phone reconnected", ct); continue; }
             // the adb server was restarted: the phone was set up already, and is left as it is
             if (_quiet.Remove(d) && Environment.TickCount64 < _quietUntil)
@@ -1659,35 +1685,54 @@ public sealed partial class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log,
         return keepTracker;
     }
 
+    // A named handle's lifetime spans awaits without thread-affine WaitOne/ReleaseMutex. Only the
+    // creator proceeds. A competing Windows session may see access denied instead of an existing handle.
+    private static Mutex? TryClaimTunnel(string serial)
+    {
+        var id = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(serial)));
+        try
+        {
+            var claim = new Mutex(false, @"Global\PhoneBox.UsbTunnel." + id, out var created);
+            if (created) return claim;
+            claim.Dispose();
+        }
+        catch (UnauthorizedAccessException) { }
+        return null;
+    }
+
+    private async Task PublishPinAsync(string adb, string d, string key, CancellationToken ct)
+    {
+        if (usb is null) return;
+        await Adb(adb, ["-s", d, "shell", "content", "insert", "--uri", UsbLink.PinUri, "--bind", $"fp:s:{usb.Pin}"], ct, anyExit: true);
+        usb.SetKey(d, key);
+        _keyTriedAt[d] = Clock();
+        _oldApp.Remove(d);
+    }
+
     /// <summary>
-    /// Reads the phone app's USB key and gives the app this agent's certificate fingerprint (see <see cref="UsbLink"/>),
+    /// Reads the phone app's USB key (see <see cref="UsbLink"/>),
     /// once the key provider is known to be the app's own. An app from before the key has no provider: it can't use
     /// USB until it is updated, which the settings page offers once it knows the app's version.
     /// </summary>
-    private async Task ReadKeyAsync(string adb, string d, CancellationToken ct)
+    private async Task<string?> DiscoverKeyAsync(string adb, string d, CancellationToken ct)
     {
-        if (usb is null) return;
-        _keyTriedAt[d] = Environment.TickCount64;
+        if (usb is null) return null;
         var dump = await Adb(adb, ["-s", d, "shell", "dumpsys", "package", UsbLink.Package], ct, anyExit: true);
         var key = UsbLink.OwnsKeyProvider(dump)
             ? UsbLink.ParseKey(await Adb(adb, ["-s", d, "shell", "content", "query", "--uri", UsbLink.KeyUri], ct, anyExit: true))
             : null;
-        if (key is not null)
-        {
-            await Adb(adb, ["-s", d, "shell", "content", "insert", "--uri", UsbLink.PinUri, "--bind", $"fp:s:{usb.Pin}"], ct, anyExit: true);
-            usb.SetKey(d, key);
-            _oldApp.Remove(d);
-            return;
-        }
+        if (key is not null) return key;
+        _keyTriedAt[d] = Clock();
         usb.Forget(d);
-        if (!_oldApp.Add(d)) return;
+        if (!_oldApp.Add(d)) return null;
         log.LogWarning("{Device}: the PhoneBox app on the phone is too old for this agent's USB connection; update it from the settings page", d);
         // it can't report its version over USB any more, so the update check takes it from here
         if (UsbLink.ParseVersionName(dump) is { } version && !UpdateService.AppFromPlayOn(dump)) UpdateService.AppVersion ??= version;
+        return null;
     }
 
     private bool KeyAskedRecently(string d, long window) =>
-        _keyTriedAt.TryGetValue(d, out var at) && Environment.TickCount64 - at < window;
+        _keyTriedAt.TryGetValue(d, out var at) && Clock() - at < window;
 
     internal const long ChargeLimitMs = 30_000;
     private readonly SemaphoreSlim _chargeLimitGate = new(1, 1);
