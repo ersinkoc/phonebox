@@ -71,7 +71,8 @@ public sealed class QuotaConnectTests
         await using var stream = await QuotaMonitor.ConnectInOrder(addresses, port, budget, async (socket, endpoint, token) =>
         {
             tried.Add(endpoint.Address);
-            if (IPAddress.IsLoopback(endpoint.Address)) await socket.ConnectAsync(endpoint, token);
+            // the last one's turn must come before its time is over; the connection itself can outlast that on a busy CI runner
+            if (IPAddress.IsLoopback(endpoint.Address)) { token.ThrowIfCancellationRequested(); await socket.ConnectAsync(endpoint, CancellationToken.None); }
             else await Task.Delay(Timeout.Infinite, token); // pending until this attempt's share of the budget ends
         }, CancellationToken.None);
 
