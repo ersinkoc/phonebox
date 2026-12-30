@@ -308,21 +308,34 @@ public static partial class AntigravityChat
         return (400, new { error = "Unsupported agent." });
     }
 
+    private static readonly TimeSpan ProbeTimeout = TimeSpan.FromMilliseconds(2500);
+
     internal static async Task<bool> IsConversationBusyAsync(string sessionId, CancellationToken ct)
     {
         var convId = sessionId.StartsWith("antigravity:", StringComparison.Ordinal)
             ? sessionId["antigravity:".Length..]
             : sessionId;
         if (!ConvIdPattern().IsMatch(convId)) return false;
-        foreach (var ep in QuotaMonitor.FindAntigravityEndpoints().Distinct().Take(12))
+        var endpoints = QuotaMonitor.FindAntigravityEndpoints().Distinct().Take(12).ToArray();
+        if (endpoints.Length == 0) return false;
+
+        var pending = endpoints.Select(async ep =>
         {
-            using var conv = await CallConversationServiceAsync(ep, "GetConversation", new { conversationId = convId }, ct);
-            if (conv is null) continue;
-            if (conv.RootElement.TryGetProperty("state", out var st)
+            using var probeCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            probeCts.CancelAfter(ProbeTimeout);
+            using var conv = await CallConversationServiceAsync(ep, "GetConversation", new { conversationId = convId }, probeCts.Token);
+            if (conv is null) return (bool?)null;
+            return conv.RootElement.TryGetProperty("state", out var st)
                 && st.TryGetProperty("runState", out var rs)
-                && rs.GetString() == "RUN_STATE_RUNNING")
-                return true;
-            return false;
+                && rs.GetString() == "RUN_STATE_RUNNING";
+        }).ToList();
+
+        while (pending.Count > 0)
+        {
+            var done = await Task.WhenAny(pending);
+            pending.Remove(done);
+            var res = await done;
+            if (res is { } busy) return busy;
         }
         return false;
     }
@@ -347,24 +360,39 @@ public static partial class AntigravityChat
         QuotaMonitor.AntigravityEndpoint? active = null;
         string? projectId = null;
 
-        foreach (var ep in endpoints)
+        var probes = endpoints.Select(async ep =>
         {
-            var listDoc = await CallConversationServiceAsync(ep, "ListConversations", new { pageSize = 5 }, ct);
-            if (listDoc is null) continue;
+            using var probeCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            probeCts.CancelAfter(ProbeTimeout);
+            var listDoc = await CallConversationServiceAsync(ep, "ListConversations", new { pageSize = 5 }, probeCts.Token);
+            if (listDoc is null) return ((QuotaMonitor.AntigravityEndpoint Ep, string? ProjectId)?)null;
             using (listDoc)
             {
-                active = ep;
+                string? pidFound = null;
                 if (listDoc.RootElement.TryGetProperty("conversations", out var convs) && convs.ValueKind == JsonValueKind.Array)
                 {
                     foreach (var c in convs.EnumerateArray())
                     {
                         if (c.TryGetProperty("metadata", out var md) && md.TryGetProperty("projectId", out var pid) && pid.GetString() is { Length: > 0 } found)
                         {
-                            projectId = found;
+                            pidFound = found;
                             break;
                         }
                     }
                 }
+                return (ep, pidFound);
+            }
+        }).ToList();
+
+        while (probes.Count > 0)
+        {
+            var done = await Task.WhenAny(probes);
+            probes.Remove(done);
+            var hit = await done;
+            if (hit is { } found)
+            {
+                active = found.Ep;
+                projectId = found.ProjectId;
                 break;
             }
         }
@@ -407,21 +435,19 @@ public static partial class AntigravityChat
     private static async Task<(int Status, object Body)> SendToExistingAntigravityAsync(
         QuotaMonitor.AntigravityEndpoint[] endpoints, string convId, string prompt, IReadOnlyList<SavedImage> images, CancellationToken ct)
     {
-        var candidates = new List<QuotaMonitor.AntigravityEndpoint>();
-        foreach (var ep in endpoints)
+        var probeTasks = endpoints.Select(async ep =>
         {
-            using var trajectory = await CallLanguageServerAsync(ep, "GetCascadeTrajectory", new { cascadeId = convId }, ct);
-            if (trajectory is not null)
-            {
-                candidates.Add(ep);
-                continue;
-            }
-            using var conv = await CallConversationServiceAsync(ep, "GetConversation", new { conversationId = convId }, ct);
-            if (conv is not null)
-                candidates.Add(ep);
-        }
-
-        var targets = candidates.Count > 0 ? candidates.ToArray() : endpoints;
+            using var probeCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            probeCts.CancelAfter(ProbeTimeout);
+            var trajTask = CallLanguageServerAsync(ep, "GetCascadeTrajectory", new { cascadeId = convId }, probeCts.Token);
+            var convTask = CallConversationServiceAsync(ep, "GetConversation", new { conversationId = convId }, probeCts.Token);
+            using var traj = await trajTask;
+            using var conv = await convTask;
+            var rank = traj is not null ? 0 : conv is not null ? 1 : 2;
+            return (Ep: ep, Rank: rank);
+        });
+        var probed = await Task.WhenAll(probeTasks);
+        var targets = probed.OrderBy(x => x.Rank).Select(x => x.Ep).ToArray();
         string? lastError = null;
         foreach (var ep in targets)
         {
@@ -456,7 +482,10 @@ public static partial class AntigravityChat
             };
             msg.Headers.TryAddWithoutValidation("Connect-Protocol-Version", "1");
             if (!string.IsNullOrEmpty(ep.CsrfToken))
+            {
                 msg.Headers.TryAddWithoutValidation("X-Codeium-Csrf-Token", ep.CsrfToken);
+                msg.Headers.TryAddWithoutValidation("x-antigravity-csrf-token", ep.CsrfToken);
+            }
             using var resp = await client.SendAsync(msg, ct);
             if (!resp.IsSuccessStatusCode) return null;
             var text = await resp.Content.ReadAsStringAsync(ct);
@@ -471,6 +500,21 @@ public static partial class AntigravityChat
     private static async Task<(bool Ok, string? Error)> SendCascadeMessageAsync(
         QuotaMonitor.AntigravityEndpoint ep, string convId, string prompt, IReadOnlyList<SavedImage> images, CancellationToken ct)
     {
+        var (ok, error, httpError) = await PostCascadeMessageOnceAsync(ep, convId, prompt, images, includeInlineMedia: images.Count > 0, ct);
+        if (ok) return (true, null);
+        if (images.Count > 0 && httpError)
+        {
+            var fallbackPrompt = prompt + "\n\n[Attached photo(s): " + string.Join(", ", images.Select(i => i.FilePath)) + "]";
+            var retry = await PostCascadeMessageOnceAsync(ep, convId, fallbackPrompt, [], includeInlineMedia: false, ct);
+            if (retry.Ok) return (true, null);
+            return (false, retry.Error ?? error);
+        }
+        return (false, error);
+    }
+
+    private static async Task<(bool Ok, string? Error, bool HttpError)> PostCascadeMessageOnceAsync(
+        QuotaMonitor.AntigravityEndpoint ep, string convId, string prompt, IReadOnlyList<SavedImage> images, bool includeInlineMedia, CancellationToken ct)
+    {
         var host = ep.Host.Contains(':') && !ep.Host.StartsWith('[') ? $"[{ep.Host}]" : ep.Host;
         var url = $"{ep.Scheme}://{host}:{ep.Port}/exa.language_server_pb.LanguageServerService/SendUserCascadeMessage";
         var client = string.Equals(ep.Scheme, "https", StringComparison.OrdinalIgnoreCase) ? LoopbackTlsHttp : Http;
@@ -481,7 +525,7 @@ public static partial class AntigravityChat
                 ["cascadeId"] = convId,
                 ["items"] = new[] { new { text = prompt } },
             };
-            if (images.Count > 0)
+            if (includeInlineMedia && images.Count > 0)
             {
                 payload["media"] = images.Select(img => new
                 {
@@ -495,22 +539,25 @@ public static partial class AntigravityChat
             };
             msg.Headers.TryAddWithoutValidation("Connect-Protocol-Version", "1");
             if (!string.IsNullOrEmpty(ep.CsrfToken))
+            {
                 msg.Headers.TryAddWithoutValidation("X-Codeium-Csrf-Token", ep.CsrfToken);
+                msg.Headers.TryAddWithoutValidation("x-antigravity-csrf-token", ep.CsrfToken);
+            }
             using var resp = await client.SendAsync(msg, ct);
-            if (resp.IsSuccessStatusCode) return (true, null);
+            if (resp.IsSuccessStatusCode) return (true, null, false);
             var body = await resp.Content.ReadAsStringAsync(ct);
             try
             {
                 using var doc = JsonDocument.Parse(body);
                 if (doc.RootElement.TryGetProperty("message", out var m) && m.ValueKind == JsonValueKind.String)
-                    return (false, m.GetString());
+                    return (false, m.GetString(), true);
             }
             catch (JsonException) { }
-            return (false, $"Antigravity returned HTTP {(int)resp.StatusCode}.");
+            return (false, $"Antigravity returned HTTP {(int)resp.StatusCode}.", true);
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
-            return (false, null);
+            return (false, null, false);
         }
     }
 

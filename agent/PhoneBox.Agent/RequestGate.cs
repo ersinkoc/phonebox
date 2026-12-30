@@ -145,6 +145,15 @@ internal sealed class RequestGate(int localPort, string[] sameOrigins, UsbLink u
             // The phone's key opens the panel API; the separate webhook key opens only the webhook endpoints, in a header
             // or, for senders that cannot set headers, in ?token= (URLs end up in logs, so it must not be the phone's key).
             var lan = config.Get().Lan;
+            // Short-lived direct-LAN WebSocket token for low-latency PC screen & trackpad streaming.
+            if (ctx.WebSockets.IsWebSocketRequest
+                && (ctx.Request.Path == "/api/browser/trackpad" || ctx.Request.Path == "/api/browser/screen-ws")
+                && BrowserScreen.ValidateLanToken(ctx.Request.Query["lt"]))
+            {
+                ctx.Items["pb.lanDirect"] = true;
+                await next();
+                return;
+            }
             // The Apple Shortcut key is write-only and never grants panel or phone access.
             if (ctx.Request.Path == "/api/iphone-level" && HttpMethods.IsPost(ctx.Request.Method))
             {

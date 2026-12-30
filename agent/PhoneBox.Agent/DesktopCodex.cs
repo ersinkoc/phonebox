@@ -63,7 +63,7 @@ internal static class DesktopCodex
         for (var i = 0; i < nodes.Length - 1; ++i)
             if (nodes[i].Cached.Name == "You said:" && nodes[i+1].Cached.ControlType == ControlType.Text)
                 messages.Add(Clean(nodes[i+1].Cached.Name));
-        return recent.Length == 2 && recent.Sum(x => x.Length) >= 32 && messages.TakeLast(2).SequenceEqual(recent);
+        return recent.Length >= 1 && recent.Sum(x => x.Length) >= 16 && messages.TakeLast(recent.Length).SequenceEqual(recent);
     }
 
     internal static string? Deliver(string[] recent, string prompt, CancellationToken ct, bool probe = false)

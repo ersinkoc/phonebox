@@ -463,7 +463,7 @@ app.Use((ctx, next) =>
 var timings = new RequestTimings();
 app.Use(async (ctx, next) =>
 {
-    if (!ctx.Request.Path.StartsWithSegments("/api") || ctx.Request.Path.StartsWithSegments("/api/stream") || ctx.Request.Path == "/api/bridge/stream") { await next(ctx); return; }
+    if (!ctx.Request.Path.StartsWithSegments("/api") || ctx.Request.Path.StartsWithSegments("/api/stream") || ctx.Request.Path == "/api/bridge/stream" || ctx.Request.Path == "/api/browser/screen-ws" || ctx.Request.Path == "/api/browser/trackpad") { await next(ctx); return; }
     var started = System.Diagnostics.Stopwatch.GetTimestamp();
     try { await next(ctx); }
     finally
@@ -665,9 +665,12 @@ app.Map("/api/browser/trackpad", async (HttpContext ctx, IHostApplicationLifetim
     if (isLan)
     {
         if (!ctx.Request.IsHttps) { ctx.Response.StatusCode = StatusCodes.Status404NotFound; return; }
-        var auth = BrowserPanel.Decide(configStore.Get().Lan, browserSessions, BrowserOwnHosts(),
-            BrowserPanel.Request.From(ctx.Request), DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
-        if (auth.Verdict != BrowserPanel.Verdict.Session) { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
+        if (!ctx.Items.ContainsKey("pb.lanDirect"))
+        {
+            var auth = BrowserPanel.Decide(configStore.Get().Lan, browserSessions, BrowserOwnHosts(),
+                BrowserPanel.Request.From(ctx.Request), DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+            if (auth.Verdict != BrowserPanel.Verdict.Session) { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
+        }
     }
     if (ctx.WebSockets.IsWebSocketRequest)
     {
@@ -739,6 +742,156 @@ app.MapGet("/api/browser/screen", (int? w, int? q, HttpRequest req, HttpResponse
     return Results.Bytes(jpeg, "image/jpeg");
 });
 
+// Direct local-LAN discovery + short-lived WebSocket token for fast screen & trackpad streaming
+app.MapGet("/api/browser/lan-direct", (HttpRequest req) =>
+{
+    if (req.HttpContext.Connection.LocalPort == activeLanPort)
+    {
+        if (!req.IsHttps) return Results.NotFound();
+        var auth = BrowserPanel.Decide(configStore.Get().Lan, browserSessions, BrowserOwnHosts(),
+            BrowserPanel.Request.From(req), DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+        if (auth.Verdict != BrowserPanel.Verdict.Session) return Results.StatusCode(401);
+    }
+    return Results.Json(new
+    {
+        port = activeLanPort,
+        hosts = Lan.Addresses(configStore.Get().Lan.ExtraHosts),
+        token = BrowserScreen.IssueLanToken(),
+    });
+});
+
+// Low-latency credit-paced binary JPEG WebSocket stream for the paired browser's Desktop Mouse view
+app.Map("/api/browser/screen-ws", async (HttpContext ctx, IHostApplicationLifetime life) =>
+{
+    if (ctx.Connection.LocalPort == activeLanPort)
+    {
+        if (!ctx.Request.IsHttps) { ctx.Response.StatusCode = StatusCodes.Status404NotFound; return; }
+        if (!ctx.Items.ContainsKey("pb.lanDirect"))
+        {
+            var auth = BrowserPanel.Decide(configStore.Get().Lan, browserSessions, BrowserOwnHosts(),
+                BrowserPanel.Request.From(ctx.Request), DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+            if (auth.Verdict != BrowserPanel.Verdict.Session) { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
+        }
+    }
+    if (!ctx.WebSockets.IsWebSocketRequest) { ctx.Response.StatusCode = StatusCodes.Status400BadRequest; return; }
+
+    using var ws = await ctx.WebSockets.AcceptWebSocketAsync();
+    using var linked = CancellationTokenSource.CreateLinkedTokenSource(ctx.RequestAborted, life.ApplicationStopping);
+    var ct = linked.Token;
+
+    int targetW = 960, targetQ = 54, targetFps = 24, credits = 2;
+    bool forceNext = true;
+    var signal = new SemaphoreSlim(1, 1);
+
+    var recvTask = Task.Run(async () =>
+    {
+        var buf = new byte[1024];
+        try
+        {
+            while (ws.State == System.Net.WebSockets.WebSocketState.Open && !ct.IsCancellationRequested)
+            {
+                var res = await ws.ReceiveAsync(buf, ct);
+                if (res.MessageType == System.Net.WebSockets.WebSocketMessageType.Close)
+                {
+                    if (ws.State == System.Net.WebSockets.WebSocketState.CloseReceived)
+                        await ws.CloseOutputAsync(System.Net.WebSockets.WebSocketCloseStatus.NormalClosure, "Closing", ct);
+                    linked.Cancel();
+                    break;
+                }
+                if (res.MessageType != System.Net.WebSockets.WebSocketMessageType.Text || res.Count <= 0) continue;
+                try
+                {
+                    using var doc = JsonDocument.Parse(buf.AsMemory(0, res.Count));
+                    var root = doc.RootElement;
+                    if (root.ValueKind != JsonValueKind.Object) continue;
+                    var changed = false;
+                    if (root.TryGetProperty("w", out var wEl) && wEl.ValueKind == JsonValueKind.Number && wEl.TryGetInt32(out var nw))
+                    {
+                        var clamped = Math.Clamp(nw, 320, 1920);
+                        if (clamped != targetW) { Volatile.Write(ref targetW, clamped); changed = true; }
+                    }
+                    if (root.TryGetProperty("q", out var qEl) && qEl.ValueKind == JsonValueKind.Number && qEl.TryGetInt32(out var nq))
+                    {
+                        var clamped = Math.Clamp(nq, 30, 80);
+                        if (clamped != targetQ) { Volatile.Write(ref targetQ, clamped); changed = true; }
+                    }
+                    if (root.TryGetProperty("fps", out var fEl) && fEl.ValueKind == JsonValueKind.Number && fEl.TryGetInt32(out var nf))
+                    {
+                        Volatile.Write(ref targetFps, Math.Clamp(nf, 5, 30));
+                    }
+                    if (changed) Volatile.Write(ref forceNext, true);
+                    if (changed || (root.TryGetProperty("next", out var nEl) && nEl.ValueKind == JsonValueKind.True))
+                    {
+                        int cur;
+                        do { cur = Volatile.Read(ref credits); }
+                        while (cur < 2 && Interlocked.CompareExchange(ref credits, cur + 1, cur) != cur);
+                        if (signal.CurrentCount == 0) signal.Release();
+                    }
+                }
+                catch (JsonException) { }
+            }
+        }
+        catch (OperationCanceledException) { }
+        catch (System.Net.WebSockets.WebSocketException) { }
+        finally
+        {
+            linked.Cancel();
+            try { if (signal.CurrentCount == 0) signal.Release(); } catch { }
+        }
+    }, CancellationToken.None);
+
+    ulong lastHash = 0;
+    long lastSentAt = 0;
+    try
+    {
+        while (ws.State == System.Net.WebSockets.WebSocketState.Open && !ct.IsCancellationRequested)
+        {
+            if (Volatile.Read(ref credits) <= 0)
+            {
+                await signal.WaitAsync(250, ct);
+                continue;
+            }
+            var fps = Volatile.Read(ref targetFps);
+            var minInterval = Math.Max(33, 1000 / Math.Max(5, fps));
+            var sinceLast = Environment.TickCount64 - lastSentAt;
+            if (sinceLast < minInterval)
+            {
+                await Task.Delay((int)(minInterval - sinceLast), ct);
+                continue;
+            }
+
+            var w = Volatile.Read(ref targetW);
+            var q = Volatile.Read(ref targetQ);
+            var force = Interlocked.Exchange(ref forceNext, false) || (Environment.TickCount64 - lastSentAt >= 2000);
+            var hash = lastHash;
+            var capture = await Task.Run(() =>
+            {
+                var hLocal = hash;
+                var bytes = BrowserScreen.CaptureJpegIfChanged(w, q, ref hLocal, force);
+                return (Bytes: bytes, Hash: hLocal);
+            }, ct);
+            lastHash = capture.Hash;
+            if (capture.Bytes is null)
+            {
+                await Task.Delay(20, ct);
+                continue;
+            }
+
+            await ws.SendAsync(capture.Bytes, System.Net.WebSockets.WebSocketMessageType.Binary, true, ct);
+            Interlocked.Decrement(ref credits);
+            lastSentAt = Environment.TickCount64;
+        }
+    }
+    catch (OperationCanceledException) { }
+    catch (System.Net.WebSockets.WebSocketException) { }
+    finally
+    {
+        linked.Cancel();
+        try { await recvTask; } catch { }
+        signal.Dispose();
+    }
+});
+
 // Switch screens on the connected Android PhoneBox app from the paired PWA without moving the PWA itself
 app.MapPost("/api/browser/android-page", (HttpRequest req, PushStore push) =>
 {
@@ -794,6 +947,72 @@ app.MapPost("/api/shortcuts/windows-apps/remove", (string id, HttpRequest req, C
     if (req.Headers["X-PhoneBox-Panel"] != "1") return Results.StatusCode(403);
     var (status, body) = WindowsAppsCatalog.RemoveShortcut(id, cfg, push);
     return Results.Json(body, statusCode: status);
+});
+
+// Antigravity IDE project / folder shortcuts for opening or pinning specific folders from the phone/PWA
+app.MapGet("/api/shortcuts/antigravity-projects", (ConfigStore cfg) =>
+    Results.Json(AntigravityProjects.ListForPhone(cfg.Get())));
+app.MapPost("/api/shortcuts/antigravity-projects/open", async (HttpRequest req, ConfigStore cfg, CancellationToken ct) =>
+{
+    if (req.Headers["X-PhoneBox-Panel"] != "1") return Results.StatusCode(403);
+    AntigravityProjects.FolderRequest? body = null;
+    try { if (req.ContentLength is > 0) body = await req.ReadFromJsonAsync<AntigravityProjects.FolderRequest>(ct); }
+    catch (JsonException) { return Results.BadRequest(new { error = "Invalid request." }); }
+    var id = body?.Id ?? req.Query["id"].ToString();
+    var path = body?.Path ?? req.Query["path"].ToString();
+    var (status, result) = AntigravityProjects.OpenFolder(id, path, cfg.Get());
+    return Results.Json(result, statusCode: status);
+});
+app.MapPost("/api/shortcuts/antigravity-projects/add", async (HttpRequest req, ConfigStore cfg, PushStore push, CancellationToken ct) =>
+{
+    if (req.Headers["X-PhoneBox-Panel"] != "1") return Results.StatusCode(403);
+    AntigravityProjects.FolderRequest? body = null;
+    try { if (req.ContentLength is > 0) body = await req.ReadFromJsonAsync<AntigravityProjects.FolderRequest>(ct); }
+    catch (JsonException) { return Results.BadRequest(new { error = "Invalid request." }); }
+    var id = body?.Id ?? req.Query["id"].ToString();
+    var path = body?.Path ?? req.Query["path"].ToString();
+    var label = body?.Label ?? req.Query["label"].ToString();
+    var (status, result) = AntigravityProjects.AddShortcut(id, path, label, cfg, push);
+    return Results.Json(result, statusCode: status);
+});
+app.MapPost("/api/shortcuts/antigravity-projects/remove", (string id, HttpRequest req, ConfigStore cfg, PushStore push) =>
+{
+    if (req.Headers["X-PhoneBox-Panel"] != "1") return Results.StatusCode(403);
+    var (status, result) = AntigravityProjects.RemoveShortcut(id, cfg, push);
+    return Results.Json(result, statusCode: status);
+});
+
+// Codex project / folder shortcuts for opening or pinning specific folders from the phone/PWA
+app.MapGet("/api/shortcuts/codex-projects", (ConfigStore cfg) =>
+    Results.Json(CodexProjects.ListForPhone(cfg.Get())));
+app.MapPost("/api/shortcuts/codex-projects/open", async (HttpRequest req, ConfigStore cfg, CancellationToken ct) =>
+{
+    if (req.Headers["X-PhoneBox-Panel"] != "1") return Results.StatusCode(403);
+    CodexProjects.FolderRequest? body = null;
+    try { if (req.ContentLength is > 0) body = await req.ReadFromJsonAsync<CodexProjects.FolderRequest>(ct); }
+    catch (JsonException) { return Results.BadRequest(new { error = "Invalid request." }); }
+    var id = body?.Id ?? req.Query["id"].ToString();
+    var path = body?.Path ?? req.Query["path"].ToString();
+    var (status, result) = CodexProjects.OpenFolder(id, path, cfg.Get());
+    return Results.Json(result, statusCode: status);
+});
+app.MapPost("/api/shortcuts/codex-projects/add", async (HttpRequest req, ConfigStore cfg, PushStore push, CancellationToken ct) =>
+{
+    if (req.Headers["X-PhoneBox-Panel"] != "1") return Results.StatusCode(403);
+    CodexProjects.FolderRequest? body = null;
+    try { if (req.ContentLength is > 0) body = await req.ReadFromJsonAsync<CodexProjects.FolderRequest>(ct); }
+    catch (JsonException) { return Results.BadRequest(new { error = "Invalid request." }); }
+    var id = body?.Id ?? req.Query["id"].ToString();
+    var path = body?.Path ?? req.Query["path"].ToString();
+    var label = body?.Label ?? req.Query["label"].ToString();
+    var (status, result) = CodexProjects.AddShortcut(id, path, label, cfg, push);
+    return Results.Json(result, statusCode: status);
+});
+app.MapPost("/api/shortcuts/codex-projects/remove", (string id, HttpRequest req, ConfigStore cfg, PushStore push) =>
+{
+    if (req.Headers["X-PhoneBox-Panel"] != "1") return Results.StatusCode(403);
+    var (status, result) = CodexProjects.RemoveShortcut(id, cfg, push);
+    return Results.Json(result, statusCode: status);
 });
 
 app.MapGet("/api/lan", (ConfigStore cfg) => Results.Json(new
@@ -2515,24 +2734,8 @@ static void ExecuteSmoothTrackpad(TrackpadPayload msg)
         var dx = msg.Dx is { } vx && double.IsFinite(vx) ? Math.Clamp((int)Math.Round(vx), -500, 500) : 0;
         var dy = msg.Dy is { } vy && double.IsFinite(vy) ? Math.Clamp((int)Math.Round(vy), -500, 500) : 0;
         if (dx == 0 && dy == 0) return;
-        var maxDelta = Math.Max(Math.Abs(dx), Math.Abs(dy));
-        if (maxDelta > 14)
-        {
-            var steps = Math.Clamp((maxDelta + 11) / 12, 2, 5);
-            int prevX = 0, prevY = 0;
-            for (var i = 1; i <= steps; i++)
-            {
-                var curX = (int)Math.Round(dx * (i / (double)steps));
-                var curY = (int)Math.Round(dy * (i / (double)steps));
-                var sx = curX - prevX;
-                var sy = curY - prevY;
-                prevX = curX;
-                prevY = curY;
-                if (sx != 0 || sy != 0) KeySender.MouseMove(sx, sy);
-                if (i < steps) Thread.Sleep(2);
-            }
-            return;
-        }
+        KeySender.MouseMove(dx, dy);
+        return;
     }
     TrackpadHandler.Execute(msg);
 }

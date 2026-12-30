@@ -177,8 +177,50 @@ export function installPowerMenu(api, headers) {
   const kbdBkspBtn = mouseSheet.querySelector('.pb-kbd-bksp');
   const kbdExtraBtn = mouseSheet.querySelector('.pb-kbd-keys-toggle');
   const kbdExtraRow = mouseSheet.querySelector('.pb-kbd-extra');
-  let pcTimer = 0, pcGen = 0;
+  let pcTimer = 0, pcGen = 0, sws = null, swsRetry = 0, lastBlobUrl = '';
+  let pcFpsCount = 0, pcFps = 0, pcFpsTimer = 0, pcLastWantedKey = '';
   let pcZoom = 1, pcPanX = 0, pcPanY = 0;
+
+  const isPrivateLanHost = (h) => {
+    const host = String(h || '').toLowerCase().replace(/^\[|\]$/g, '');
+    if (host === 'localhost' || host === '127.0.0.1' || host === '::1' || host.endsWith('.local')) return true;
+    if (/^192\.168\.\d+\.\d+$/.test(host)) return true;
+    if (/^10\.\d+\.\d+\.\d+$/.test(host)) return true;
+    const m172 = host.match(/^172\.(\d+)\.\d+\.\d+$/);
+    if (m172) {
+      const oct = Number(m172[1]);
+      if (oct >= 16 && oct <= 31) return true;
+    }
+    return false;
+  };
+  const currentWsBase = () => `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}`;
+  let lanTarget = { wsBase: currentWsBase(), wsQuery: '', usingLan: isPrivateLanHost(location.hostname) };
+  let lanResolveId = 0;
+  let lastLiveLabel = 'Live';
+
+  const paintLiveStatus = () => {
+    const base = lanTarget.usingLan ? 'LAN' : lastLiveLabel;
+    if (showPcView && pcFps > 0 && (sws && sws.readyState === WebSocket.OPEN)) {
+      setMouseStatus(`${base} · ${pcFps} fps`, 'live');
+    } else if (mOpen() || (sws && sws.readyState === WebSocket.OPEN)) {
+      setMouseStatus(base, 'live');
+    }
+  };
+  const wantedPcQuality = () => (pcZoom > 1.35 || bigPcView)
+    ? { w: 1440, q: 62, fps: 24 }
+    : { w: 960, q: 54, fps: 24 };
+  const sendSwsConfig = (forceNext = true) => {
+    if (!sws || sws.readyState !== WebSocket.OPEN) return;
+    const cfg = wantedPcQuality();
+    pcLastWantedKey = `${cfg.w}:${cfg.q}`;
+    sws.send(JSON.stringify({ w: cfg.w, q: cfg.q, fps: cfg.fps, next: forceNext }));
+  };
+  const maybeUpdateSwsQuality = () => {
+    if (!sws || sws.readyState !== WebSocket.OPEN) return;
+    const cfg = wantedPcQuality();
+    const key = `${cfg.w}:${cfg.q}`;
+    if (key !== pcLastWantedKey) sendSwsConfig(true);
+  };
 
   const clampPan = () => {
     if (pcZoom <= 1.01) { pcPanX = 0; pcPanY = 0; return; }
@@ -195,6 +237,7 @@ export function installPowerMenu(api, headers) {
     pcStage.style.transform = `translate3d(${pcPanX.toFixed(1)}px, ${pcPanY.toFixed(1)}px, 0) scale(${pcZoom.toFixed(3)})`;
     zoomResetBtn.textContent = `${pcZoom.toFixed(1)}×`;
     pcViewBox.classList.toggle('zoomed', pcZoom > 1.02);
+    maybeUpdateSwsQuality();
   };
   const setZoomAround = (nextZoom, clientX, clientY) => {
     const oldZoom = pcZoom;
@@ -218,23 +261,106 @@ export function installPowerMenu(api, headers) {
   const stopPcView = () => {
     pcGen++;
     if (pcTimer) { clearTimeout(pcTimer); pcTimer = 0; }
+    if (swsRetry) { clearTimeout(swsRetry); swsRetry = 0; }
+    if (pcFpsTimer) { clearInterval(pcFpsTimer); pcFpsTimer = 0; }
+    pcFps = 0;
+    pcFpsCount = 0;
+    pcLastWantedKey = '';
+    if (sws) {
+      const closing = sws;
+      sws = null;
+      closing.onopen = closing.onmessage = closing.onerror = closing.onclose = null;
+      try { closing.close(); } catch (_) {}
+    }
+    if (lastBlobUrl) {
+      const u = lastBlobUrl;
+      lastBlobUrl = '';
+      setTimeout(() => { try { URL.revokeObjectURL(u); } catch (_) {} }, 250);
+    }
   };
   const pollPcView = () => {
     if (mClosed || !showPcView || !mouseSheet.open) return;
+    if (sws && sws.readyState === WebSocket.OPEN) return;
     const gen = ++pcGen;
     const img = new Image();
     img.onload = () => {
       if (gen !== pcGen || mClosed || !showPcView || !mouseSheet.open) return;
+      if (sws && sws.readyState === WebSocket.OPEN) return;
       pcViewImg.src = img.src;
-      pcTimer = setTimeout(pollPcView, 160);
+      pcTimer = setTimeout(pollPcView, 40);
     };
     img.onerror = () => {
       if (gen !== pcGen || mClosed || !showPcView || !mouseSheet.open) return;
-      pcTimer = setTimeout(pollPcView, 1200);
+      pcTimer = setTimeout(pollPcView, 900);
     };
-    const width = pcZoom > 1.35 || bigPcView ? 1600 : 1080;
-    const quality = pcZoom > 1.35 || bigPcView ? 70 : 62;
-    img.src = `${api}/browser/screen?w=${width}&q=${quality}&t=${Date.now()}`;
+    const cfg = wantedPcQuality();
+    img.src = `${api}/browser/screen?w=${cfg.w}&q=${cfg.q}&t=${Date.now()}`;
+  };
+  const startPcStream = () => {
+    if (mClosed || !showPcView || !mouseSheet.open) return;
+    if (sws && (sws.readyState === WebSocket.OPEN || sws.readyState === WebSocket.CONNECTING)) return;
+    if (swsRetry) { clearTimeout(swsRetry); swsRetry = 0; }
+    if (!pcFpsTimer) {
+      pcFpsTimer = setInterval(() => {
+        pcFps = pcFpsCount;
+        pcFpsCount = 0;
+        if (!mClosed && mouseSheet.open) paintLiveStatus();
+      }, 1000);
+    }
+    try {
+      const url = `${lanTarget.wsBase}/api/browser/screen-ws${lanTarget.wsQuery}`;
+      const sock = new WebSocket(url);
+      sock.binaryType = 'blob';
+      sws = sock;
+      sock.onopen = () => {
+        if (sock !== sws || mClosed || !showPcView || !mouseSheet.open) {
+          try { sock.close(); } catch (_) {}
+          return;
+        }
+        if (pcTimer) { clearTimeout(pcTimer); pcTimer = 0; }
+        pcGen++;
+        lastLiveLabel = 'Live';
+        sendSwsConfig(true);
+        paintLiveStatus();
+      };
+      sock.onmessage = (e) => {
+        if (sock !== sws || mClosed || !showPcView || !mouseSheet.open) return;
+        if (!(e.data instanceof Blob) || !e.data.size) return;
+        const nextUrl = URL.createObjectURL(e.data);
+        const oldUrl = lastBlobUrl;
+        lastBlobUrl = nextUrl;
+        if (oldUrl) {
+          const revokeOld = () => { try { URL.revokeObjectURL(oldUrl); } catch (_) {} };
+          pcViewImg.addEventListener('load', revokeOld, { once: true });
+          pcViewImg.addEventListener('error', revokeOld, { once: true });
+        }
+        pcViewImg.src = nextUrl;
+        pcFpsCount++;
+        const cfg = wantedPcQuality();
+        const key = `${cfg.w}:${cfg.q}`;
+        if (key !== pcLastWantedKey) {
+          sendSwsConfig(true);
+        } else if (sock.readyState === WebSocket.OPEN) {
+          sock.send('{"next":true}');
+        }
+      };
+      const onDrop = () => {
+        if (sock !== sws) return;
+        sws = null;
+        pcFps = 0;
+        pcFpsCount = 0;
+        if (!mClosed && showPcView && mouseSheet.open) {
+          pollPcView();
+          swsRetry = setTimeout(startPcStream, 2000);
+        }
+      };
+      sock.onerror = () => { try { sock.close(); } catch (_) {} };
+      sock.onclose = onDrop;
+    } catch (_) {
+      sws = null;
+      pollPcView();
+      if (!mClosed && showPcView && mouseSheet.open) swsRetry = setTimeout(startPcStream, 2000);
+    }
   };
   pcToggleBtn.onclick = (e) => {
     e.stopPropagation();
@@ -242,8 +368,8 @@ export function installPowerMenu(api, headers) {
     try { localStorage.setItem('pb.mouseView', showPcView ? '1' : '0'); } catch (_) {}
     pcToggleBtn.setAttribute('aria-pressed', String(showPcView));
     pcViewBox.hidden = !showPcView;
-    if (showPcView) pollPcView();
-    else stopPcView();
+    if (showPcView) startPcStream();
+    else { stopPcView(); paintLiveStatus(); }
   };
   touchModeBtn.onclick = (e) => {
     e.stopPropagation();
@@ -263,6 +389,7 @@ export function installPowerMenu(api, headers) {
     pcViewBox.classList.toggle('big', bigPcView);
     mouseSheet.classList.toggle('pc-full', bigPcView);
     pcSizeBtn.textContent = bigPcView ? '⤡' : '⤢';
+    maybeUpdateSwsQuality();
     requestAnimationFrame(applyPcZoom);
   };
   kbdExtraBtn.onclick = (e) => {
@@ -292,23 +419,108 @@ export function installPowerMenu(api, headers) {
   let mws = null, mClosed = true, mRetry = null, mDraining = false, mHolding = false;
   const mQueue = [];
   const mOpen = () => mws && mws.readyState === WebSocket.OPEN;
+  const bindTrackpadSocket = (sock) => {
+    mws = sock;
+    sock.onopen = () => {
+      if (sock !== mws || mClosed) return;
+      lastLiveLabel = 'Live';
+      paintLiveStatus();
+    };
+    sock.onclose = () => {
+      if (sock !== mws) return;
+      mws = null;
+      if (!mClosed) {
+        setMouseStatus('Reconnecting…');
+        mRetry = setTimeout(mConnect, 1200);
+      }
+    };
+    sock.onerror = () => { try { sock.close(); } catch (_) {} };
+  };
   const mConnect = () => {
     if (mClosed) return;
+    if (mws && (mws.readyState === WebSocket.OPEN || mws.readyState === WebSocket.CONNECTING)) return;
     setMouseStatus('Connecting…');
     try {
-      const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-      mws = new WebSocket(`${proto}//${location.host}/api/browser/trackpad`);
-      mws.onopen = () => setMouseStatus('Live', 'live');
-      mws.onclose = () => {
-        if (!mClosed) {
-          setMouseStatus('Reconnecting…');
-          mRetry = setTimeout(mConnect, 1500);
-        }
-      };
-      mws.onerror = () => { try { mws.close(); } catch (_) {} };
+      const sock = new WebSocket(`${lanTarget.wsBase}/api/browser/trackpad${lanTarget.wsQuery}`);
+      bindTrackpadSocket(sock);
     } catch (_) {
       if (!mClosed) { setMouseStatus('HTTP'); mRetry = setTimeout(mConnect, 1500); }
     }
+  };
+  const probeLanWs = (host, port, token) => new Promise((resolve) => {
+    const cleanHost = host.includes(':') && !host.startsWith('[') ? `[${host}]` : host;
+    const wsBase = `wss://${cleanHost}:${port}`;
+    const wsQuery = `?lt=${encodeURIComponent(token)}`;
+    let settled = false;
+    let sock = null;
+    const finish = (ok) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (ok) resolve({ wsBase, wsQuery, sock });
+      else {
+        if (sock) { try { sock.close(); } catch (_) {} }
+        resolve(null);
+      }
+    };
+    const timer = setTimeout(() => finish(false), 1500);
+    try {
+      sock = new WebSocket(`${wsBase}/api/browser/trackpad${wsQuery}`);
+      sock.onopen = () => finish(true);
+      sock.onerror = () => finish(false);
+      sock.onclose = () => finish(false);
+    } catch (_) {
+      finish(false);
+    }
+  });
+  const resolveLanTarget = async () => {
+    const myId = ++lanResolveId;
+    if (isPrivateLanHost(location.hostname)) {
+      lanTarget = { wsBase: currentWsBase(), wsQuery: '', usingLan: true };
+      mConnect();
+      if (showPcView) startPcStream();
+      return;
+    }
+    lanTarget = { wsBase: currentWsBase(), wsQuery: '', usingLan: false };
+    mConnect();
+    if (showPcView) startPcStream();
+    try {
+      const r = await fetch(`${api}/browser/lan-direct`, {
+        credentials: 'same-origin', cache: 'no-store', headers: { ...headers },
+      });
+      if (!r.ok || mClosed || myId !== lanResolveId) return;
+      const d = await r.json();
+      if (!d?.port || !d?.token || !Array.isArray(d.hosts) || !d.hosts.length) return;
+      const candidates = d.hosts.filter((h) => h && h !== location.hostname).slice(0, 4);
+      for (const host of candidates) {
+        if (mClosed || myId !== lanResolveId) return;
+        const hit = await probeLanWs(host, d.port, d.token);
+        if (!hit) continue;
+        if (mClosed || myId !== lanResolveId) {
+          try { hit.sock.close(); } catch (_) {}
+          return;
+        }
+        lanTarget = { wsBase: hit.wsBase, wsQuery: hit.wsQuery, usingLan: true };
+        if (mws) {
+          const oldMws = mws;
+          mws = null;
+          oldMws.onopen = oldMws.onclose = oldMws.onerror = null;
+          try { oldMws.close(); } catch (_) {}
+        }
+        bindTrackpadSocket(hit.sock);
+        if (hit.sock.readyState === WebSocket.OPEN) paintLiveStatus();
+        if (showPcView) {
+          if (sws) {
+            const oldSws = sws;
+            sws = null;
+            oldSws.onopen = oldSws.onmessage = oldSws.onerror = oldSws.onclose = null;
+            try { oldSws.close(); } catch (_) {}
+          }
+          startPcStream();
+        }
+        return;
+      }
+    } catch (_) { /* stay on current origin */ }
   };
   const mDrain = async () => {
     if (mDraining) return;
@@ -774,6 +986,7 @@ export function installPowerMenu(api, headers) {
       }).catch(() => {});
     }
     mClosed = true;
+    lanResolveId++;
     stopPcView();
     cancelPcLong();
     if (pcMoveRaf) { cancelAnimationFrame(pcMoveRaf); pcMoveRaf = 0; }
@@ -781,12 +994,17 @@ export function installPowerMenu(api, headers) {
     pcPts.clear();
     resetPcZoom();
     clearTimeout(mRetry);
-    if (mws) { try { mws.close(); } catch (_) {} mws = null; }
+    if (mws) {
+      const closing = mws;
+      mws = null;
+      closing.onopen = closing.onclose = closing.onerror = null;
+      try { closing.close(); } catch (_) {}
+    }
   };
   mouseSheet.onclose = closeMouse;
   mouseSheet.addEventListener('click', (e) => { if (e.target === mouseSheet) mouseSheet.close(); });
   mouseSheet.querySelector('.close').onclick = () => mouseSheet.close();
-  mouseBtn.onclick = () => { mClosed = false; mConnect(); mouseSheet.showModal(); if (showPcView) pollPcView(); };
+  mouseBtn.onclick = () => { mClosed = false; mouseSheet.showModal(); resolveLanTarget(); };
 
   // ---- Switch Android Screens from PWA ----
   const androidBtn = document.createElement('button');

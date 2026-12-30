@@ -2712,17 +2712,29 @@ W.sessions = {
       const subEl = h('div', 'sess-chat-sub', subText(s));
       const headMain = h('div', 'sess-chat-head-main', titleEl, subEl);
 
+      const isCompactViewport = () => !!window.matchMedia?.('(max-width: 819px), (pointer: coarse)')?.matches;
+      const syncExpandBtn = (expanded) => {
+        expandBtn.setAttribute('aria-pressed', String(expanded));
+        expandBtn.textContent = expanded ? '⤡' : '⤢';
+      };
+      const setChatExpanded = (expanded) => {
+        box.classList.toggle('chat-expanded', expanded);
+        if (expanded) fitChat();
+        else {
+          box.style.removeProperty('--chat-height');
+          box.style.removeProperty('--chat-top');
+        }
+        syncExpandBtn(expanded);
+      };
       const expandBtn = h('button', 'sess-chat-icon-btn', '⤢');
       expandBtn.type = 'button';
       expandBtn.setAttribute('aria-label', 'Expand chat on page');
       expandBtn.setAttribute('aria-pressed', 'false');
       expandBtn.addEventListener('click', () => {
         haptic();
-        const expanded = box.classList.toggle('chat-expanded');
-        fitChat();
-        expandBtn.setAttribute('aria-pressed', String(expanded));
-        expandBtn.textContent = expanded ? '⤡' : '⤢';
+        setChatExpanded(!box.classList.contains('chat-expanded'));
       });
+      if (isCompactViewport()) setChatExpanded(true);
 
       const infoDrawer = h('div', 'sess-chat-info');
       infoDrawer.hidden = true;
@@ -2808,6 +2820,12 @@ W.sessions = {
           onError: () => convHandle?.dropOptimistic?.(),
         });
         stopVoice = replyComp.stop;
+        const replyInput = replyComp.el.querySelector('.agent-compose-input');
+        replyInput?.addEventListener('focus', () => {
+          if (isCompactViewport() && !box.classList.contains('chat-expanded')) setChatExpanded(true);
+          fitChat();
+          setTimeout(fitChat, 120);
+        });
         detailView.append(h('div', 'sess-chat-composer', replyComp.el));
       } else if (s.tool === 'opencode' && cfg.opencode?.chat === true && bridge?.postOpencodeChat) {
         const sessionId = s.id.startsWith('opencode:') ? s.id.slice('opencode:'.length) : s.id;
@@ -3523,7 +3541,7 @@ function isPcControl(shortcut) {
   return shortcut.isControl ?? (shortcut.toggle || shortcut.cycle || legacyControls.test(shortcut.id));
 }
 
-const winAppPickerState = { open: false, query: '', scrollTop: 0 };
+const winAppPickerState = { open: false, mode: 'apps', projectTool: 'antigravity', query: '', customPath: '', customLabel: '', scrollTop: 0 };
 
 function showShortcutDashboard(box, list) {
   const apps = list.filter(s => !isPcControl(s));
@@ -3534,26 +3552,80 @@ function showShortcutDashboard(box, list) {
   previous.setAttribute('aria-label', tp('Previous apps'));
   next.setAttribute('aria-label', tp('More apps'));
 
-  const addBtn = h('button', 'shortcut-add-btn', winAppPickerState.open ? 'Done' : '+ Add app');
+  const addBtn = h('button', 'shortcut-add-btn', winAppPickerState.open && winAppPickerState.mode === 'apps' ? 'Done' : '+ Add app');
   addBtn.type = 'button';
-  addBtn.setAttribute('aria-expanded', String(winAppPickerState.open));
+  addBtn.setAttribute('aria-expanded', String(winAppPickerState.open && winAppPickerState.mode === 'apps'));
+  const projBtn = h('button', 'shortcut-add-btn', winAppPickerState.open && winAppPickerState.mode === 'projects' ? 'Done' : '+ Project');
+  projBtn.type = 'button';
+  projBtn.title = 'Open or pin an Antigravity or Codex project folder';
+  projBtn.setAttribute('aria-expanded', String(winAppPickerState.open && winAppPickerState.mode === 'projects'));
+
+  const projectApiBase = () => winAppPickerState.projectTool === 'codex' ? '/shortcuts/codex-projects' : '/shortcuts/antigravity-projects';
+  const projectToolName = () => winAppPickerState.projectTool === 'codex' ? 'Codex' : 'Antigravity';
+
   const picker = h('div', 'shortcut-winapps-picker');
   picker.hidden = !winAppPickerState.open;
+  const projTabs = h('div', 'shortcut-proj-tabs', [
+    ['antigravity', '✦ Antigravity'],
+    ['codex', '◎ Codex'],
+  ].map(([id, label]) => {
+    const b = h('button', 'agent-pill', label);
+    b.type = 'button';
+    b.dataset.tool = id;
+    b.setAttribute('aria-pressed', String(winAppPickerState.projectTool === id));
+    b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (winAppPickerState.projectTool === id) return;
+      haptic();
+      winAppPickerState.projectTool = id;
+      winAppPickerState.scrollTop = 0;
+      pickerStatus.textContent = '';
+      syncPickerLayout();
+      if (projectCache[id]) renderPicker();
+      loadProjects(id);
+    });
+    return b;
+  }));
+  projTabs.hidden = winAppPickerState.mode !== 'projects';
+
+  const customRow = h('div', 'shortcut-proj-custom');
+  customRow.hidden = winAppPickerState.mode !== 'projects';
+  const customPathInp = document.createElement('input');
+  customPathInp.type = 'text';
+  customPathInp.className = 'shortcut-winapps-search shortcut-proj-inp';
+  customPathInp.placeholder = 'D:\\Projects\\MyApp';
+  customPathInp.setAttribute('aria-label', 'Project folder path');
+  customPathInp.value = winAppPickerState.customPath;
+  const customLabelInp = document.createElement('input');
+  customLabelInp.type = 'text';
+  customLabelInp.className = 'shortcut-winapps-search shortcut-proj-label';
+  customLabelInp.placeholder = 'Label (optional)';
+  customLabelInp.setAttribute('aria-label', 'Shortcut label');
+  customLabelInp.value = winAppPickerState.customLabel;
+  const customOpenBtn = h('button', 'shortcut-winapps-action', 'Open');
+  customOpenBtn.type = 'button';
+  const customAddBtn = h('button', 'shortcut-winapps-action', '+ Add');
+  customAddBtn.type = 'button';
+  customRow.append(customPathInp, customLabelInp, customOpenBtn, customAddBtn);
+
   const search = document.createElement('input');
   search.type = 'search';
   search.className = 'shortcut-winapps-search';
-  search.placeholder = 'Search installed Windows apps…';
-  search.setAttribute('aria-label', 'Search installed Windows apps');
+  search.placeholder = winAppPickerState.mode === 'projects' ? `Search ${projectToolName()} projects…` : 'Search installed Windows apps…';
+  search.setAttribute('aria-label', 'Search shortcuts');
   search.value = winAppPickerState.query;
   const pickerList = h('div', 'shortcut-winapps-list');
   const pickerStatus = h('div', 'shortcut-winapps-status');
-  picker.append(search, pickerStatus, pickerList);
+  picker.append(projTabs, customRow, search, pickerStatus, pickerList);
   for (const ev of ['pointerdown', 'touchstart', 'click']) picker.addEventListener(ev, (e) => e.stopPropagation());
 
   let winApps = null;
   let loadingApps = false;
-  const renderPicker = () => {
-    winAppPickerState.query = search.value;
+  const projectCache = { antigravity: null, codex: null };
+  const projectExeFound = { antigravity: true, codex: true };
+  const loadingProjects = { antigravity: false, codex: false };
+
+  const renderAppsPicker = () => {
     const q = search.value.trim().toLowerCase();
     const items = (winApps || []).filter(a => !q || a.name.toLowerCase().includes(q));
     if (!items.length) {
@@ -3604,6 +3676,89 @@ function showShortcutDashboard(box, list) {
     pickerList.replaceChildren(...rows);
     if (winAppPickerState.scrollTop) pickerList.scrollTop = winAppPickerState.scrollTop;
   };
+
+  const renderProjectsPicker = () => {
+    const tool = winAppPickerState.projectTool;
+    const toolName = projectToolName();
+    const apiBase = projectApiBase();
+    const listData = projectCache[tool];
+    const q = search.value.trim().toLowerCase();
+    const items = (listData || []).filter(p => !q || p.name.toLowerCase().includes(q) || String(p.path || '').toLowerCase().includes(q));
+    if (!projectExeFound[tool] && listData !== null) {
+      pickerStatus.textContent = `${toolName} executable was not found on this PC.`;
+    }
+    if (!items.length) {
+      pickerList.replaceChildren(h('div', 'shortcut-winapps-empty',
+        listData ? 'No matching recent folders. Enter a folder path above.' : `Loading ${toolName} projects…`));
+      return;
+    }
+    const rows = items.map(proj => {
+      const btn = h('button', 'shortcut-winapps-action' + (proj.removable ? ' remove' : proj.added ? ' added' : ''),
+        proj.removable ? 'Remove' : proj.added ? 'Added' : '+ Add');
+      btn.type = 'button';
+      btn.disabled = proj.added && !proj.removable;
+      btn.addEventListener('click', async () => {
+        haptic();
+        pickerStatus.textContent = '';
+        btn.disabled = true;
+        const op = proj.removable ? 'remove' : 'add';
+        btn.textContent = op === 'add' ? 'Adding…' : 'Removing…';
+        try {
+          const url = op === 'remove'
+            ? API + apiBase + '/remove?id=' + encodeURIComponent(proj.id)
+            : API + apiBase + '/add';
+          const r = await fetch(url, {
+            method: 'POST', credentials: 'same-origin', cache: 'no-store',
+            headers: op === 'remove' ? { ...PANEL_HEADERS } : { ...PANEL_HEADERS, 'Content-Type': 'application/json' },
+            body: op === 'remove' ? undefined : JSON.stringify({ id: proj.id, path: proj.path, label: proj.name }),
+          });
+          const d = await r.json().catch(() => ({}));
+          if (!r.ok) throw new Error(d.error || 'Could not update project shortcut.');
+          if (op === 'add') { proj.added = true; proj.removable = true; toast('Added ' + proj.name, 'ok'); }
+          else { proj.added = false; proj.removable = false; toast('Removed ' + proj.name, 'ok'); }
+          renderPicker();
+        } catch (e) {
+          pickerStatus.textContent = e.message || 'Could not update project shortcut.';
+          renderPicker();
+        }
+      });
+      const launch = h('button', 'shortcut-winapps-action', 'Open');
+      launch.type = 'button';
+      launch.setAttribute('aria-label', `Open ${proj.name} in ${toolName}`);
+      launch.addEventListener('click', async () => {
+        launch.disabled = true;
+        try {
+          const r = await fetch(API + apiBase + '/open', {
+            method: 'POST', credentials: 'same-origin', cache: 'no-store',
+            headers: { ...PANEL_HEADERS, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: proj.id, path: proj.path }),
+          });
+          const d = await r.json().catch(() => ({}));
+          if (!r.ok) throw new Error(d.error || 'Could not open project.');
+          toast(`Opening ${proj.name} in ${toolName}`, 'ok');
+        } catch (e) {
+          toast(e.message || 'Could not open ' + proj.name, 'err');
+        } finally {
+          launch.disabled = false;
+        }
+      });
+      const info = h('div', 'shortcut-proj-info',
+        h('span', 'shortcut-winapps-name', proj.name),
+        h('span', 'shortcut-proj-path', proj.path || ''));
+      return h('div', 'shortcut-winapps-row', info, launch, btn);
+    });
+    pickerList.replaceChildren(...rows);
+    if (winAppPickerState.scrollTop) pickerList.scrollTop = winAppPickerState.scrollTop;
+  };
+
+  const renderPicker = () => {
+    winAppPickerState.query = search.value;
+    winAppPickerState.customPath = customPathInp.value;
+    winAppPickerState.customLabel = customLabelInp.value;
+    if (winAppPickerState.mode === 'projects') renderProjectsPicker();
+    else renderAppsPicker();
+  };
+
   pickerList.addEventListener('scroll', () => { winAppPickerState.scrollTop = pickerList.scrollTop; }, { passive: true });
   const loadWinApps = async () => {
     if (loadingApps) return;
@@ -3617,7 +3772,7 @@ function showShortcutDashboard(box, list) {
         return;
       }
       winApps = d.apps || [];
-      renderPicker();
+      if (winAppPickerState.mode === 'apps') renderPicker();
     } catch (_) {
       pickerStatus.textContent = 'Could not load installed Windows apps.';
       const retry = h('button', 'shortcut-add-btn', 'Retry');
@@ -3628,12 +3783,94 @@ function showShortcutDashboard(box, list) {
       loadingApps = false;
     }
   };
+  const loadProjects = async (tool = winAppPickerState.projectTool) => {
+    if (loadingProjects[tool]) return;
+    loadingProjects[tool] = true;
+    pickerStatus.textContent = '';
+    const toolName = tool === 'codex' ? 'Codex' : 'Antigravity';
+    const apiBase = tool === 'codex' ? '/shortcuts/codex-projects' : '/shortcuts/antigravity-projects';
+    if (!projectCache[tool]) pickerList.replaceChildren(h('div', 'shortcut-winapps-empty', `Loading ${toolName} projects…`));
+    try {
+      const d = await api(apiBase, 'GET', 8000);
+      if (!d.supported) {
+        if (winAppPickerState.mode === 'projects' && winAppPickerState.projectTool === tool)
+          pickerList.replaceChildren(h('div', 'shortcut-winapps-empty', `${toolName} project shortcuts are only available on Windows PCs.`));
+        return;
+      }
+      projectExeFound[tool] = d.ideFound !== false;
+      projectCache[tool] = d.projects || [];
+      if (winAppPickerState.mode === 'projects' && winAppPickerState.projectTool === tool) renderPicker();
+    } catch (_) {
+      if (winAppPickerState.mode === 'projects' && winAppPickerState.projectTool === tool) {
+        pickerStatus.textContent = `Could not load ${toolName} projects.`;
+        const retry = h('button', 'shortcut-add-btn', 'Retry');
+        retry.type = 'button';
+        retry.addEventListener('click', () => loadProjects(tool));
+        pickerList.replaceChildren(h('div', 'shortcut-winapps-empty', retry));
+      }
+    } finally {
+      loadingProjects[tool] = false;
+    }
+  };
+
+  customPathInp.addEventListener('input', () => { winAppPickerState.customPath = customPathInp.value; });
+  customLabelInp.addEventListener('input', () => { winAppPickerState.customLabel = customLabelInp.value; });
+  customOpenBtn.addEventListener('click', async () => {
+    const folder = customPathInp.value.trim();
+    pickerStatus.textContent = '';
+    if (!folder) { pickerStatus.textContent = 'Enter a folder path first.'; customPathInp.focus(); return; }
+    customOpenBtn.disabled = true;
+    const toolName = projectToolName();
+    try {
+      const r = await fetch(API + projectApiBase() + '/open', {
+        method: 'POST', credentials: 'same-origin', cache: 'no-store',
+        headers: { ...PANEL_HEADERS, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ path: folder }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || 'Could not open folder.');
+      toast(`Opening in ${toolName}`, 'ok');
+    } catch (e) {
+      pickerStatus.textContent = e.message || 'Could not open folder.';
+    } finally {
+      customOpenBtn.disabled = false;
+    }
+  });
+  customAddBtn.addEventListener('click', async () => {
+    const folder = customPathInp.value.trim();
+    const label = customLabelInp.value.trim();
+    const tool = winAppPickerState.projectTool;
+    pickerStatus.textContent = '';
+    if (!folder) { pickerStatus.textContent = 'Enter a folder path first.'; customPathInp.focus(); return; }
+    customAddBtn.disabled = true;
+    try {
+      const r = await fetch(API + projectApiBase() + '/add', {
+        method: 'POST', credentials: 'same-origin', cache: 'no-store',
+        headers: { ...PANEL_HEADERS, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ path: folder, label: label || undefined }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || 'Could not add project shortcut.');
+      customPathInp.value = '';
+      customLabelInp.value = '';
+      winAppPickerState.customPath = '';
+      winAppPickerState.customLabel = '';
+      toast('Added ' + (d.name || 'project'), 'ok');
+      projectCache[tool] = null;
+      loadProjects(tool);
+    } catch (e) {
+      pickerStatus.textContent = e.message || 'Could not add project shortcut.';
+    } finally {
+      customAddBtn.disabled = false;
+    }
+  });
+
   search.addEventListener('input', renderPicker);
 
   const rail = h('div', 'shortcut-apps-rail', ...apps.map(keyButton));
   rail.setAttribute('role', 'region');
   rail.setAttribute('aria-label', tp('Apps'));
-  const headTools = h('div', 'shortcut-rail-tools', addBtn, apps.length ? previous : null, apps.length ? next : null);
+  const headTools = h('div', 'shortcut-rail-tools', projBtn, addBtn, apps.length ? previous : null, apps.length ? next : null);
   const appsShelf = h('section', 'shortcut-shelf shortcut-apps-shelf',
     h('header', 'shortcut-shelf-head', h('h2', null, tp('Apps')), headTools),
     picker,
@@ -3644,23 +3881,51 @@ function showShortcutDashboard(box, list) {
       : h('div', 'empty', tp('Add PC controls in Settings.')));
   const panels = h('div', 'shortcut-dashboard' + (winAppPickerState.open ? ' picker-open' : ''), appsShelf, controlsShelf);
   const syncPickerLayout = () => {
-    panels.classList.toggle('picker-open', winAppPickerState.open);
-    picker.hidden = !winAppPickerState.open;
-    addBtn.setAttribute('aria-expanded', String(winAppPickerState.open));
-    addBtn.textContent = winAppPickerState.open ? 'Done' : '+ Add app';
+    const isOpen = winAppPickerState.open;
+    const isProj = isOpen && winAppPickerState.mode === 'projects';
+    const isApps = isOpen && winAppPickerState.mode === 'apps';
+    panels.classList.toggle('picker-open', isOpen);
+    picker.hidden = !isOpen;
+    projTabs.hidden = !isProj;
+    customRow.hidden = !isProj;
+    for (const x of projTabs.children) x.setAttribute('aria-pressed', String(x.dataset.tool === winAppPickerState.projectTool));
+    search.placeholder = isProj ? `Search ${projectToolName()} projects…` : 'Search installed Windows apps…';
+    addBtn.setAttribute('aria-expanded', String(isApps));
+    addBtn.textContent = isApps ? 'Done' : '+ Add app';
+    projBtn.setAttribute('aria-expanded', String(isProj));
+    projBtn.textContent = isProj ? 'Done' : '+ Project';
   };
-  addBtn.addEventListener('click', (e) => {
-    e.stopPropagation();
+  const toggleMode = (mode) => {
     haptic();
-    winAppPickerState.open = !winAppPickerState.open;
-    if (!winAppPickerState.open) { winAppPickerState.query = ''; winAppPickerState.scrollTop = 0; search.value = ''; }
+    if (winAppPickerState.open && winAppPickerState.mode === mode) {
+      winAppPickerState.open = false;
+      winAppPickerState.query = '';
+      winAppPickerState.scrollTop = 0;
+      search.value = '';
+    } else {
+      winAppPickerState.open = true;
+      winAppPickerState.mode = mode;
+      winAppPickerState.scrollTop = 0;
+      pickerStatus.textContent = '';
+    }
     syncPickerLayout();
     if (winAppPickerState.open) {
-      loadWinApps();
+      if (winAppPickerState.mode === 'projects') {
+        if (projectCache[winAppPickerState.projectTool]) renderPicker();
+        loadProjects(winAppPickerState.projectTool);
+      } else {
+        if (winApps) renderPicker();
+        loadWinApps();
+      }
       if (window.matchMedia?.('(hover: hover) and (pointer: fine)').matches) search.focus();
     }
-  });
-  if (winAppPickerState.open) loadWinApps();
+  };
+  addBtn.addEventListener('click', (e) => { e.stopPropagation(); toggleMode('apps'); });
+  projBtn.addEventListener('click', (e) => { e.stopPropagation(); toggleMode('projects'); });
+  if (winAppPickerState.open) {
+    if (winAppPickerState.mode === 'projects') loadProjects(winAppPickerState.projectTool);
+    else loadWinApps();
+  }
   box.append(panels);
   if (apps.length) {
     const syncNav = () => {

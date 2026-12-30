@@ -5341,6 +5341,14 @@ body[data-theme="white"] .chat-queued-btn.cancel { background: rgba(0, 0, 0, .06
 
 .shortcut-winapps-row { display:flex; gap:8px; align-items:center }
 .shortcut-winapps-row .shortcut-winapps-name { flex:1; min-width:0; overflow-wrap:anywhere }
+.shortcut-proj-custom { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+.shortcut-proj-custom[hidden] { display:none; }
+.shortcut-proj-tabs { display:flex; gap:6px; }
+.shortcut-proj-tabs[hidden] { display:none; }
+.shortcut-proj-inp { flex:2 1 180px; min-width:0; }
+.shortcut-proj-label { flex:1 1 110px; min-width:0; }
+.shortcut-proj-info { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+.shortcut-proj-path { font-size:11px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; direction:ltr; text-align:start; }
 .w-spotify-library .spl-tabs { display:flex; flex-wrap:nowrap; overflow-x:auto; flex-shrink:0 }
 .w-spotify-library .spl-tabs button { flex-shrink:0 }
 .w-spotify-library .deck-list { min-height:0; overflow-y:auto; overscroll-behavior:contain }

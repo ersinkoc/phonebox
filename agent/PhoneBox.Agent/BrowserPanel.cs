@@ -69,9 +69,15 @@ public static class BrowserPanel
         (path == MobilePower.PathName && HttpMethods.IsPost(method))
         || (path == "/api/browser/trackpad" && (HttpMethods.IsGet(method) || HttpMethods.IsPost(method)))
         || (path == "/api/browser/screen" && HttpMethods.IsGet(method))
+        || (path == "/api/browser/screen-ws" && HttpMethods.IsGet(method))
+        || (path == "/api/browser/lan-direct" && HttpMethods.IsGet(method))
         || (path == "/api/browser/android-page" && HttpMethods.IsPost(method))
         || (path == "/api/shortcuts/windows-apps" && HttpMethods.IsGet(method))
         || ((path == "/api/shortcuts/windows-apps/open" || path == "/api/shortcuts/windows-apps/add" || path == "/api/shortcuts/windows-apps/remove") && HttpMethods.IsPost(method))
+        || (path == "/api/shortcuts/antigravity-projects" && HttpMethods.IsGet(method))
+        || ((path == "/api/shortcuts/antigravity-projects/open" || path == "/api/shortcuts/antigravity-projects/add" || path == "/api/shortcuts/antigravity-projects/remove") && HttpMethods.IsPost(method))
+        || (path == "/api/shortcuts/codex-projects" && HttpMethods.IsGet(method))
+        || ((path == "/api/shortcuts/codex-projects/open" || path == "/api/shortcuts/codex-projects/add" || path == "/api/shortcuts/codex-projects/remove") && HttpMethods.IsPost(method))
         || IsPushRead(path, method)
         || AllowedForBrowser(path);
 
