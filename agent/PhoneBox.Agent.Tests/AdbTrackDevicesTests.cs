@@ -561,6 +561,25 @@ public sealed class AdbTrackDevicesTests : IDisposable
     }
 
     [Fact]
+    public async Task TheLockShortcutStillSleepsThePhoneWhileTheEndedLoopWaitsToStartAgain()
+    {
+        using var listener = Listen();
+        var fake = FakeAdb([]);
+        using var adb = Agent(fake, Endpoint(listener));
+        using var run = new CancellationTokenSource();
+        await adb.StartAsync(run.Token);
+        using var tracker = await AcceptTrackerAsync(listener);
+        await SendHandshakeAsync(tracker, "FAKE1\tdevice\n");
+        await WaitUntilAsync(() => Calls().Contains("-s FAKE1 reverse --list") && adb.DeviceList.Contains("FAKE1"));
+
+        run.Cancel(); // the loop ends, but nobody stops the service: as between two runs of Supervised
+        await adb.ExecuteTask!.WaitAsync(TimeSpan.FromSeconds(20));
+        await adb.SleepPhonesAsync();
+        Assert.Contains("-s FAKE1 shell input keyevent KEYCODE_SLEEP", Calls());
+        await adb.StopAsync(default);
+    }
+
+    [Fact]
     public async Task ALegacyTransportTimeoutDropsTheTrackerAndReconnectsAfterRecovery()
     {
         using var listener = Listen();

@@ -49,6 +49,7 @@ internal sealed class Supervised<T>(T service, ILogger<T> log, CancellationToken
             log.LogError(error, "{Service} failed; it starts again in {Seconds} s", typeof(T).Name, Math.Round(wait.TotalSeconds));
             try { await Task.Delay(wait, _stopping.Token); }
             catch (OperationCanceledException) { return; }
+            if (_stopping.IsCancellationRequested) return; // the stop came just as the wait ended
             wait = SupervisedWait.After(wait);
 
             _run = new CancellationTokenSource();

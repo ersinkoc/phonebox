@@ -1185,7 +1185,9 @@ public sealed partial class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log,
             // the rule off before the port closes (RemoveBeforeThePortCloses)
             CancellationToken stop;
             try { stop = _rounds?.Token ?? CancellationToken.None; }
-            catch (ObjectDisposedException) { return; } // the loop has ended: the agent is stopping
+            // the loop has ended: the agent is stopping (_stopping below), or the loop failed and starts again soon (Supervised),
+            // and then the lock shortcut still works
+            catch (ObjectDisposedException) { stop = lifetime?.ApplicationStopping ?? CancellationToken.None; }
             using var calls = CancellationTokenSource.CreateLinkedTokenSource(ct, stop);
             foreach (var d in _devices)
             {
