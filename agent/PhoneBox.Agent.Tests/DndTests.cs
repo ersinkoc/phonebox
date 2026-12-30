@@ -245,13 +245,14 @@ public sealed class DndTests : IDisposable
                 _calls.Add((timeout, tool, args));
                 return args.Any(a => a.Contains("GetNameOwner")) ? "    string \"\"" : "";
             };
-            Assert.Null(DndHandler.Platform()); // the tool is there, Plasma is not on the bus
+            Assert.Null(DndHandler.DetectLinux(CancellationToken.None)); // the tool is there, Plasma is not on the bus
             DndHandler.TestRun = (timeout, tool, args) =>
             {
                 _calls.Add((timeout, tool, args));
-                return args.Any(a => a.Contains("GetNameOwner")) ? "    string \"org.kde.kglobalaccel\"" : "";
+                // the owner of a name comes back as its unique connection name, ":1.23", not as the name
+                return args.Any(a => a.Contains("GetNameOwner")) ? "    string \":1.23\"" : "";
             };
-            Assert.Equal("kde", DndHandler.Platform());
+            Assert.Equal("kde", DndHandler.DetectLinux(CancellationToken.None));
             Assert.Contains(_calls, c => c.args.Any(a => a.Contains("GetNameOwner")));
         }
         finally

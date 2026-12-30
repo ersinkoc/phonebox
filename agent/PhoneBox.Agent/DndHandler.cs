@@ -65,6 +65,13 @@ public static class DndHandler
     {
         if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows)) return null;
         if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX)) return null;
+        return DetectLinux(ct);
+    }
+
+    /// <summary>The Linux and BSD half of detection on its own, so the tests can pin it without the
+    /// operating-system gate that ends the answer before a fake runner ever sees a call.</summary>
+    internal static string? DetectLinux(CancellationToken ct)
+    {
         // Linux and the BSDs: the desktop names itself when the session says; else the tools decide
         var desktop = Environment.GetEnvironmentVariable("XDG_CURRENT_DESKTOP") ?? "";
         if (desktop.Contains("GNOME", StringComparison.OrdinalIgnoreCase)) return "gnome";
@@ -86,7 +93,10 @@ public static class DndHandler
             ? new[] { "--print-reply", "--session", "--dest=org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus.GetNameOwner", "string:org.kde.kglobalaccel" }
             : new[] { "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus.GetNameOwner", "org.kde.kglobalaccel" };
         var output = Run(2000, ct, tool, args);
-        return output?.Contains("org.kde.kglobalaccel", StringComparison.Ordinal) == true;
+        // GetNameOwner answers with the owner's unique name (":1.23"), not the name asked for: a reply
+        // that came back means Plasma is on the bus; an error means nobody owns the name.
+        var o = output ?? "";
+        return o.Contains("method return", StringComparison.Ordinal) || o.Contains(":1.", StringComparison.Ordinal);
     }
 
     /// <summary>Whether the platform has a switch the agent can reach: GNOME's banners setting and KDE's
