@@ -67,33 +67,16 @@ public sealed class KlipperConfig
         return c;
     }
 
-    /// <summary>
-    /// An address a printer can have: loopback, the private IPv4 ranges (10/8, 172.16/12, 192.168/16), link-local
-    /// (169.254/16, fe80::/10) or an IPv6 unique local address (fc00::/7). Everything else is refused, including what is
-    /// neither public nor local, such as NAT64 (64:ff9b::/96, which reaches internet addresses) or carrier-grade NAT.
-    /// </summary>
-    internal static bool IsLocal(System.Net.IPAddress ip)
-    {
-        if (ip.IsIPv4MappedToIPv6) ip = ip.MapToIPv4();
-        if (System.Net.IPAddress.IsLoopback(ip)) return true;
-        var b = ip.GetAddressBytes();
-        if (ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)
-            return b[0] == 10 || (b[0] == 172 && b[1] is >= 16 and <= 31) || (b[0] == 192 && b[1] == 168) || (b[0] == 169 && b[1] == 254);
-        if (ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6)
-            return ip.IsIPv6LinkLocal || (b[0] & 0xFE) == 0xFC;
-        return false;
-    }
-
     /// <summary>True for a typed IP address that is not on the local network (a name is checked when it connects).</summary>
     internal static bool IsPublicLiteral(string? host) =>
-        MqttConfig.CleanHost(host) is { } h && System.Net.IPAddress.TryParse(h, out var ip) && !IsLocal(ip);
+        MqttConfig.CleanHost(host) is { } h && System.Net.IPAddress.TryParse(h, out var ip) && !LocalNetwork.IsLocal(ip);
 
     /// <summary>A usable printer (an address on the local network), cleaned; null when it is not one.</summary>
     internal static KlipperPrinter? Normalized(KlipperPrinter p)
     {
         var host = MqttConfig.CleanHost(p.Host);
         // the printer is on the local network: any other address is never one (a name is checked when it connects)
-        if (host is null || (System.Net.IPAddress.TryParse(host, out var ip) && !IsLocal(ip))) return null;
+        if (host is null || (System.Net.IPAddress.TryParse(host, out var ip) && !LocalNetwork.IsLocal(ip))) return null;
         var key = p.ApiKey?.Trim();
         return new KlipperPrinter
         {

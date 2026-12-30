@@ -231,17 +231,6 @@ public sealed class KlipperMonitor(ConfigStore config, ILogger<KlipperMonitor> l
     /// <summary>The client the monitor asks printers with; a test passes one with its own resolver.</summary>
     internal HttpClient Client { get; init; } = Http;
 
-    /// <summary>
-    /// The local addresses of <paramref name="host"/>: a literal is checked as it is, a name is resolved once. With none,
-    /// <see cref="NotLocalException"/> is thrown before anything is sent.
-    /// </summary>
-    internal static async Task<List<IPAddress>> LocalAddressesAsync(string host, Func<string, CancellationToken, Task<IPAddress[]>> resolve, CancellationToken ct)
-    {
-        var addresses = IPAddress.TryParse(host, out var literal) ? [literal] : await resolve(host, ct);
-        var local = addresses.Where(KlipperConfig.IsLocal).ToList();
-        return local.Count > 0 ? local : throw new NotLocalException();
-    }
-
     internal static HttpClient NewClient(Func<string, CancellationToken, Task<IPAddress[]>> resolve)
     {
         var handler = new SocketsHttpHandler
@@ -253,35 +242,12 @@ public sealed class KlipperMonitor(ConfigStore config, ILogger<KlipperMonitor> l
             // the printer is on the local network: a name that resolves to no local address is refused before anything is
             // sent. Its local addresses are tried in turn (an unreachable IPv6 one before the IPv4 one that answers), all
             // within ConnectTimeout
-            ConnectCallback = async (ctx, token) =>
-            {
-                var local = await LocalAddressesAsync(ctx.DnsEndPoint.Host, resolve, token);
-                for (var i = 0; ; i++)
-                {
-                    var socket = new Socket(local[i].AddressFamily, SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
-                    try
-                    {
-                        await socket.ConnectAsync(new IPEndPoint(local[i], ctx.DnsEndPoint.Port), token);
-                        return new NetworkStream(socket, ownsSocket: true);
-                    }
-                    catch (SocketException) when (i < local.Count - 1)
-                    {
-                        socket.Dispose(); // the next address; a cancel or the timeout ends it
-                    }
-                    catch
-                    {
-                        socket.Dispose();
-                        throw;
-                    }
-                }
-            },
+            ConnectCallback = LocalNetwork.Connect(resolve),
         };
         var http = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(6), MaxResponseContentBufferSize = MaxBodyBytes };
         http.DefaultRequestHeaders.UserAgent.ParseAdd("PhoneBox/" + AppPaths.Version);
         return http;
     }
-
-    internal sealed class NotLocalException() : IOException("not a local address");
 
     /// <summary>The widget's answer: every printer in the settings, in their order.</summary>
     public IReadOnlyList<KlipperPrinterStatus> Snapshot() => Snapshot(config.Get().Klipper);
@@ -453,7 +419,7 @@ public sealed class KlipperMonitor(ConfigStore config, ILogger<KlipperMonitor> l
     {
         HttpRequestException { StatusCode: HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden } => "auth",
         HttpRequestException { StatusCode: not null } => "http",
-        _ when Find<NotLocalException>(e) is not null => "notLocal",
+        _ when Find<LocalNetwork.NotLocalException>(e) is not null => "notLocal",
         _ when Find<SocketException>(e) is { } s => s.SocketErrorCode switch
         {
             SocketError.HostNotFound or SocketError.TryAgain or SocketError.NoData => "dns",

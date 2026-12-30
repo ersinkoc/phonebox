@@ -89,19 +89,9 @@ public sealed partial class FreeboxMonitor : IDisposable
     {
         ConnectCallback = async (ctx, token) =>
         {
-            var local = (gateways ?? Gateways)().Where(KlipperConfig.IsLocal).Distinct().ToList();
-            if (local.Count == 0) throw new KlipperMonitor.NotLocalException(); // before anything is sent
-            for (var i = 0; ; i++)
-            {
-                var socket = new Socket(local[i].AddressFamily, SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
-                try
-                {
-                    await socket.ConnectAsync(new IPEndPoint(local[i], ctx.DnsEndPoint.Port), token);
-                    return new NetworkStream(socket, ownsSocket: true);
-                }
-                catch (SocketException) when (i < local.Count - 1) { socket.Dispose(); } // the next way out, of a computer on two networks
-                catch { socket.Dispose(); throw; }
-            }
+            var local = (gateways ?? Gateways)().Where(LocalNetwork.IsLocal).Distinct().ToList();
+            if (local.Count == 0) throw new LocalNetwork.NotLocalException(); // before anything is sent
+            return await LocalNetwork.ConnectAsync(local, ctx.DnsEndPoint.Port, token); // in turn: a computer on two networks has two ways out
         },
         AllowAutoRedirect = false,
         UseCookies = false,
@@ -702,7 +692,7 @@ public sealed partial class FreeboxMonitor : IDisposable
     private static string KindOf(Exception e, CancellationToken limit)
     {
         if (e is FreeboxException f) return f.Kind;
-        for (Exception? x = e; x is not null; x = x.InnerException) if (x is KlipperMonitor.NotLocalException) return "notLocal";
+        for (Exception? x = e; x is not null; x = x.InnerException) if (x is LocalNetwork.NotLocalException) return "notLocal";
         if (limit.IsCancellationRequested) return "timeout";
         if (e is JsonException) return "notFreebox";
         return WebsiteMonitor.ErrorKind(e) is "dns" or "refused" ? "network" : WebsiteMonitor.ErrorKind(e);

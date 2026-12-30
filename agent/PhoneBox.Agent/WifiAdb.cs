@@ -234,7 +234,7 @@ internal static partial class WifiAdb
             return false;
         // Wireless debugging answers on the phone's own network: an internet address is refused (and with it 0.0.0.0,
         // broadcast and multicast), Tailscale's 100.64.0.0/10 is not
-        if (!KlipperConfig.IsLocal(ip) && !IsTailscale(ip)) return false;
+        if (!LocalNetwork.IsLocal(ip) && !IsTailscale(ip)) return false;
         address = new IPEndPoint(ip, port).ToString();
         return true;
     }

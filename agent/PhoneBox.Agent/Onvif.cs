@@ -63,21 +63,7 @@ public static partial class Onvif
         UseProxy = false,
         ConnectTimeout = TimeSpan.FromSeconds(4),
         // cameras are on the local network: a name is resolved once and the connection goes to an address that passed
-        ConnectCallback = async (ctx, ct) =>
-        {
-            var local = await KlipperMonitor.LocalAddressesAsync(ctx.DnsEndPoint.Host, resolve, ct);
-            for (var i = 0; ; i++)
-            {
-                var socket = new Socket(local[i].AddressFamily, SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
-                try
-                {
-                    await socket.ConnectAsync(new IPEndPoint(local[i], ctx.DnsEndPoint.Port), ct);
-                    return new NetworkStream(socket, ownsSocket: true);
-                }
-                catch (SocketException) when (i < local.Count - 1) { socket.Dispose(); }
-                catch { socket.Dispose(); throw; }
-            }
-        },
+        ConnectCallback = LocalNetwork.Connect(resolve),
         // A camera makes its own certificate, which names no address a system could check, and there is no saved setting to
         // pin it in. So it is accepted, as BambuCamera does for a printer's: the connection never leaves the local network
         // (above) and carries a digest, not the password.
@@ -122,7 +108,7 @@ public static partial class Onvif
         HttpClient http, Func<string, CancellationToken, Task<IPAddress[]>> resolve, CancellationToken ct)
     {
         if (ServiceUrl(address) is not { } device) return (null, "address");
-        if (IPAddress.TryParse(device.DnsSafeHost, out var typed) && !KlipperConfig.IsLocal(typed)) return (null, "notLocal");
+        if (IPAddress.TryParse(device.DnsSafeHost, out var typed) && !LocalNetwork.IsLocal(typed)) return (null, "notLocal");
         var login = new Login((user ?? "").Trim(), password ?? "");
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
         limit.CancelAfter(AskLimit);
@@ -154,7 +140,7 @@ public static partial class Onvif
             return found.Count > 0 ? (found, null) : (null, "noStream");
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return (null, "noAnswer"); }
-        catch (HttpRequestException ex) { return (null, ex.InnerException is KlipperMonitor.NotLocalException ? "notLocal" : "noAnswer"); }
+        catch (HttpRequestException ex) { return (null, ex.InnerException is LocalNetwork.NotLocalException ? "notLocal" : "noAnswer"); }
         catch (Exception ex) when (ex is IOException or SocketException) { return (null, "noAnswer"); }
     }
 
@@ -364,7 +350,7 @@ public static partial class Onvif
             while (found.Count < MaxFound)
             {
                 var received = await socket.ReceiveFromAsync(buffer, SocketFlags.None, any, ct);
-                if (received.RemoteEndPoint is IPEndPoint sender && KlipperConfig.IsLocal(sender.Address)
+                if (received.RemoteEndPoint is IPEndPoint sender && LocalNetwork.IsLocal(sender.Address)
                     && ParseProbeMatch(buffer.AsSpan(0, received.ReceivedBytes), sender.Address) is { } hit)
                     found.TryAdd(hit.Address, hit);
             }

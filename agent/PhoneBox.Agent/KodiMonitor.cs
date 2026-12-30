@@ -227,7 +227,7 @@ public sealed class KodiMonitor : BackgroundService
     {
         KodiException k => k.Kind,
         JsonException => "notKodi",
-        _ when e is KlipperMonitor.NotLocalException || e.InnerException is KlipperMonitor.NotLocalException => "config",
+        _ when e is LocalNetwork.NotLocalException || e.InnerException is LocalNetwork.NotLocalException => "config",
         _ => "unreachable",
     };
 

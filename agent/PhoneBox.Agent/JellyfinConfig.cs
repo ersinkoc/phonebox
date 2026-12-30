@@ -35,7 +35,7 @@ public sealed class JellyfinConfig
         if (text.Length is 0 or > MaxUrl || text.Any(c => c <= ' ' || c is '?' or '#' or '\\')) return null;
         if (!Uri.TryCreate(text.TrimEnd('/') + "/", UriKind.Absolute, out var u)) return null;
         if (u.Scheme is not ("http" or "https") || u.Host.Length == 0 || u.UserInfo.Length > 0) return null;
-        return u.Scheme == "http" && IPAddress.TryParse(u.IdnHost, out var ip) && !KlipperConfig.IsLocal(ip) ? null : u;
+        return u.Scheme == "http" && IPAddress.TryParse(u.IdnHost, out var ip) && !LocalNetwork.IsLocal(ip) ? null : u;
     }
 
     /// <summary>A key that can be sent in the header's quotes as it is. Jellyfin's own are 32 hex digits.</summary>
