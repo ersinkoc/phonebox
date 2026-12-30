@@ -16,6 +16,7 @@ test('the year pager and the sliding window come with the years option', async (
   const label = page.locator('.gh-range-label');
   await expect(label).toBeHidden(); // Year mode: the pager steps years, no window to name
   await page.locator('.gh-wall-mode button', { hasText: 'Days' }).click();
+  await expect(page.locator('.gh-wall-mode button', { hasText: 'Days' })).toHaveClass(/on/);
   await expect(label).toBeVisible();
   await expect(label).toHaveText(/\d{4}/);
   await expect(page.locator('.gh-wall-len')).toBeVisible();

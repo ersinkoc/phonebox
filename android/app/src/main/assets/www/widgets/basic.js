@@ -2654,6 +2654,8 @@ function wallRangeControl(o) {
   return {
     group, state, modes, lens,
     sync() {
+      yearBtn.classList.toggle('on', state.mode === 'year');
+      dayBtn.classList.toggle('on', state.mode === 'days');
       lens.hidden = state.mode !== 'days' || o.wallOn() === false;
       label.hidden = state.mode !== 'days';
       modes.style.display = o.wallOn() === false ? 'none' : '';
