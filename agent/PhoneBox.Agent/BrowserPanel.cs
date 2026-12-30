@@ -53,7 +53,6 @@ public static class BrowserPanel
     /// (keypad keys into the front window),
     /// <c>/api/dictate</c> (typing text into the front window) and <c>/api/conversation/process</c> (free text to Home
     /// Assistant);</item>
-    /// <item><c>/api/coach</c> (what the others in a call say: the paired phone's only);</item>
     /// <item><c>/api/controls/listen</c> (the computer's sound; the phone app plays it natively, and an open capture is not
     /// cut when a browser is revoked);</item>
     /// <item><c>/api/camera/video</c> and <c>/api/camera/displays</c>: the screen to control, which a browser may not (it
@@ -85,7 +84,7 @@ public static class BrowserPanel
         if (path == SessionPath) return true;
         if (!Lan.AllowedOverLan(path) || Lan.IsWebhook(path) || RequestGate.IsBridgePath(path) || IsPlaceEdit(path)) return false;
         return !(path.StartsWithSegments("/api/console") || path.StartsWithSegments("/api/trackpad") || path.StartsWithSegments("/api/numpad")
-            || path.StartsWithSegments("/api/clipboard") || path.StartsWithSegments("/api/dictate") || path.StartsWithSegments("/api/coach") || path == "/api/conversation/process"
+            || path.StartsWithSegments("/api/clipboard") || path.StartsWithSegments("/api/dictate") || path == "/api/conversation/process"
             || path == "/api/opencode/chat"
             || path.StartsWithSegments("/api/camera/video") || path.StartsWithSegments("/api/camera/displays")
             || path == "/api/controls/listen" || path == "/api/pair/claim" || path == "/api/app/apk"
@@ -190,6 +189,8 @@ public static class BrowserPanel
         if (id is null) return (Verdict.Denied, StatusCodes.Status401Unauthorized, null, false);
         // a view-only browser reads: everything that changes something on this computer is a write
         if (viewOnly && !HttpMethods.IsGet(r.Method) && !HttpMethods.IsHead(r.Method)) return (Verdict.Denied, StatusCodes.Status403Forbidden, null, false);
+        // what the others in a call say is not for a screen anyone can walk up to
+        if (viewOnly && r.Path.StartsWithSegments("/api/coach")) return (Verdict.Denied, StatusCodes.Status403Forbidden, null, false);
         return AllowedForBrowser(r.Path, r.Method) ? (Verdict.Session, 0, id, viewOnly) : (Verdict.Denied, StatusCodes.Status403Forbidden, null, false);
     }
 

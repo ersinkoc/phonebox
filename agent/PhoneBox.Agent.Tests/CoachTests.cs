@@ -259,12 +259,12 @@ public sealed class CoachTests : IDisposable
     }
 
     [Fact]
-    public void OnlyThePairedPhoneReachesIt()
+    public void APhoneAndABrowserWithFullControlReachIt()
     {
         foreach (var path in (string[])["/api/coach", "/api/coach/start", "/api/coach/stop", "/api/coach/tick"])
         {
             Assert.True(Lan.AllowedOverLan(new PathString(path)));
-            Assert.False(BrowserPanel.AllowedForBrowser(new PathString(path), "GET"));
+            Assert.True(BrowserPanel.AllowedForBrowser(new PathString(path)));
         }
         Assert.False(Lan.AllowedOverLan(new PathString("/api/coach/other")));
     }

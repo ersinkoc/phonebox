@@ -545,12 +545,14 @@ app.MapGet("/api/coach", (HttpRequest req, string? widget, Coach coach) =>
     coach.State(req.Headers["X-PhoneBox-Device"].ToString(), widget) is { } state ? Results.Json(state) : Results.StatusCode(403));
 app.MapPost("/api/coach/{action}", async (string action, string? widget, bool? told, int? topic, bool? on, HttpRequest req, Coach coach, CancellationToken ct) =>
 {
-    // like listening: the gate saw only this request, so a key revoked or Wi-Fi access turned off later ends the session
+    // like listening: the gate saw only this request, so a key or a browser revoked, or Wi-Fi turned off, ends the session
+    var browser = BrowserPanel.Request.From(req);
     var (port, https, method, path, origin, auth, device) = (req.HttpContext.Connection.LocalPort, req.IsHttps, req.Method, req.Path,
         req.Headers.Origin.ToString(), req.Headers.Authorization.ToString(), req.Headers["X-PhoneBox-Device"].ToString());
     if (action == "start")
     {
-        var (status, error) = await coach.Start(device, widget, told == true, () => port == Port || gate.PhoneAllowed(port, https, method, path, origin, auth, device), ct);
+        var (status, error) = await coach.Start(device, widget, told == true, () => port == Port
+            || gate.PhoneAllowed(port, https, method, path, origin, auth, device) || gate.BrowserAllowed(port, https, browser), ct);
         return error is null ? Results.Ok(new { ok = true }) : Results.Json(new { error }, statusCode: status);
     }
     return action switch

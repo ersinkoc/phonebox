@@ -77,7 +77,7 @@ W.coach = {
         where.textContent = data ? place(data) : '';
         where.classList.toggle('out', !!data?.online);
         start.disabled = state !== 'ready';
-        why.textContent = failed ? t('w.offline') : { off: t('w.coach.off'), setup: t('w.coach.setup'), online: t('w.coach.blocked'), busy: t('w.coach.busy') }[state] || '';
+        why.textContent = window.__pbViewOnly ? t('bp.viewOnly') : failed ? t('w.offline') : { off: t('w.coach.off'), setup: t('w.coach.setup'), online: t('w.coach.blocked'), busy: t('w.coach.busy') }[state] || '';
         ready.classList.toggle('blocked', !!why.textContent);
       }
     };

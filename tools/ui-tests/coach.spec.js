@@ -66,6 +66,13 @@ for (const [state, text] of [['off', 'Let this phone start listening'], ['setup'
   });
 }
 
+test('a view-only browser says so and cannot start', async ({ page }) => {
+  await page.addInitScript(() => { window.__pbViewOnly = true; });
+  await layout(page, idle('off'));
+  await expect(page.locator('.co-why')).toHaveText('This screen is view only.');
+  await expect(page.locator('.co-ready .co-start')).toBeDisabled();
+});
+
 test('after Stop only the topics stay, and Done clears them', async ({ page }) => {
   await layout(page, live());
   await expect(page.locator('.co-stop')).toBeVisible();

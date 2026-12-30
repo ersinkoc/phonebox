@@ -984,6 +984,9 @@ Windows, and on Linux with PipeWire; not on macOS.
 4. Tell everyone on the call and ask if it is fine, then tap **Everyone agreed. Start**. **Stop** ends it; so does
    leaving the widget for 45 seconds. Nothing of the call is kept.
 
+It works in the phone app and in a [browser panel](#browser-panel-any-phone-tablet-or-computer) with **Full control**. A
+**View only** browser does not get the words.
+
 ### Widgets that hide when they have nothing to show
 
 **Agenda** has a **Show end time for ongoing events** switch on each card, including in a Smart Stack.
