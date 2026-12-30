@@ -519,6 +519,7 @@ var gate = new RequestGate(Port, SameOrigins, usb, activeLanPort, configStore,
 app.UseWebSockets();
 app.UseRouting();
 app.Use(gate.InvokeAsync);
+app.Use(PhoneRoutes.RefuseUnmarked(Port, app.Logger)); // on top of the gate: it can only close
 
 // How a phone's request came: the screen's Wi-Fi switch applies to everything a Camera widget does with the screen
 CameraRoute RouteOf(HttpRequest req)

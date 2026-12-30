@@ -102,6 +102,26 @@ public sealed class PhoneRoutesTests
         Assert.Equal("a test", route.Metadata.GetMetadata<PhoneRoute>()?.Why);
     }
 
+    [Theory]
+    [InlineData(8765, "/api/widget/a/b/option", false, true)] // this computer's own port
+    [InlineData(8766, "/api/widget/a/b/option", false, false)] // a phone's port: allowed by its prefix, but not marked
+    [InlineData(8766, "/api/widget/a/b/option", true, true)]
+    [InlineData(8766, "/panel/main.js", false, true)] // the browser panel's files are the gate's business
+    [InlineData(8766, "/api/none", null, true)] // no route: the answer stays 404
+    public async Task AnUnmarkedRouteIsRefusedOnAPhonePort(int port, string path, bool? marked, bool goesOn)
+    {
+        var ctx = new DefaultHttpContext();
+        ctx.Connection.LocalPort = port;
+        ctx.Request.Path = path;
+        if (marked is { } m) ctx.SetEndpoint(Assert.Single(Routes(app => (m ? app.ForPhone("a test") : app).MapGet(path, () => ""))));
+        var log = new ListLogger<PhoneRoutesTests>();
+        var went = false;
+        await PhoneRoutes.RefuseUnmarked(8765, log)(ctx, _ => { went = true; return Task.CompletedTask; });
+        Assert.Equal(goesOn, went);
+        Assert.Equal(goesOn ? 200 : 403, ctx.Response.StatusCode);
+        Assert.Equal(goesOn ? 0 : 1, log.Lines.Count);
+    }
+
     [Fact]
     public void TheCommandListsTheRoutesOrFails()
     {

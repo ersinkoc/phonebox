@@ -10,10 +10,10 @@ people who proposed or prototyped something are credited in the [changelog](../C
 - **Fewer files that every feature touches** (code review of 2026-12-30). In 30 days `settings.html` changed in 405 of
   1501 commits, `main.js` in 259, `Config.cs` in 222 and `Program.cs` in 203. In this order, each step its own pull request:
   - *A phone path is marked where it is defined*: `app.ForPhone("why")` on the route, and a check in CI against
-    `Lan.AllowedOverLan` (`PhoneRoutes.cs`), are in. Next, the agent itself refuses an unmarked route on the phone's ports:
-    the loopback-only option route of [#1931](https://github.com/ersinkoc/phonebox/issues/1931), under `/api/widget`, needs
-    that first. After that, the mark also says whether a paired browser may use the route: today a browser gets every phone
-    route that `BrowserPanel` does not take out.
+    `Lan.AllowedOverLan` (`PhoneRoutes.cs`), are in, and the agent refuses an unmarked route on the phone's ports: the
+    loopback-only option route of [#1931](https://github.com/ersinkoc/phonebox/issues/1931), under `/api/widget`, stays
+    local without a mark. Next, the mark also says whether a paired browser may use the route: today a browser gets every
+    phone route that `BrowserPanel` does not take out.
   - *One folder per integration in the agent*, as [#2261](https://github.com/ersinkoc/phonebox/issues/2261) does for the
     panel's widgets: its settings class, write-only secrets, routes, registration and defaults together. Pilot: Todoist,
     Jira and Linear (`IssueMonitor`). The three default files become one base and what differs per system, and the
