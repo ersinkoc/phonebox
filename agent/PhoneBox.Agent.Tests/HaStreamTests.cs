@@ -190,7 +190,7 @@ public sealed class HaStreamTests : IAsyncDisposable
         _fake.MutePongs = true;
         _fake.BlockSockets = true;
         _fake.SetState("light.desk", "off"); // only REST knows
-        await Until(() => !ha.Stream.Current);
+        await Until(() => !ha.Stream.Current && ha.Stream.Connects > 1); // dropped, and a new one tried
         Assert.Equal("off", StateOf(await States(ha, "light.desk"), "light.desk"));
         Assert.True(_fake.ListReads > 0);
     }
