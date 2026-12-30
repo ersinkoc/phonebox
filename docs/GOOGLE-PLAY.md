@@ -23,12 +23,14 @@ when the keys differ, and removing the app first loses the pairing.
 2. Change the signing key as above, and compare the SHA-256.
 3. Get the bundle: the run of the `release` workflow for the version › Artifacts › `play-bundle`. It is signed with PhoneBox's key,
    which is then the upload key too. Google recommends a different upload key; it can be changed later.
-4. Upload it to **internal testing** and install it from there on a phone that has an older APK from GitHub: it must install over it and
+4. Turn **automatic protection** off (Protected with Play): it needs Android 7, PhoneBox runs from Android 5, and the app is also
+   given out on GitHub. Upload the bundle to **internal testing** and install it from there on a phone that has an older APK from GitHub: it must install over it and
    stay paired. Then the other way round, with a newer APK.
 5. Fill in the store page, data safety, permissions and the foreground service. Google asks for a video of that service: turn on
    Phone bridge, the notification appears, copy on the Mac, paste on the phone.
 6. For the reviewer, who has no computer with PhoneBox: the App access text from the discussion, and a video of pairing and the panel.
-7. Send it to production. The first release goes to everyone in the countries chosen; choose few at first to start small.
+7. Send it to production. The first release goes to everyone in the countries chosen. Take the EU as a
+   whole or not at all: Google points to its rules against geo-blocking.
 
 ## Each release after that
 
