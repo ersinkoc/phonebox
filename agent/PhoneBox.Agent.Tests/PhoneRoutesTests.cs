@@ -126,7 +126,8 @@ public sealed class PhoneRoutesTests
     public void TheCommandListsTheRoutesOrFails()
     {
         var ok = new StringWriter();
-        Assert.Equal(0, PhoneRoutes.Check(Routes(app => { app.ForPhone("the state").MapGet("/api/state", () => ""); app.ForPhone("keys").MapPost("/api/numpad/{key}", () => ""); }), ok));
+        Assert.Equal(0, PhoneRoutes.Check(Routes(app => { app.ForPhone("the state").MapGet("/api/state", () => ""); app.ForPhone("keys").MapPost("/api/numpad/{key}", () => ""); app.ForPhone("any").MapGet("/api/{section}/debug", () => ""); }), ok));
+        Assert.Contains("GET /api/{section}/debug [browser too]: any", ok.ToString()); // as /api/state/debug
         Assert.Contains("GET /api/state [browser too]: the state", ok.ToString());
         Assert.Contains("POST /api/numpad/{key}: keys", ok.ToString());
         Assert.Equal(1, PhoneRoutes.Check(Routes(app => app.MapGet("/api/state", () => "")), new StringWriter()));

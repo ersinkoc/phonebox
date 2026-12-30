@@ -50,8 +50,7 @@ public static class PhoneRoutes
     {
         var problems = new List<string>();
         var all = Api(endpoints).ToList();
-        // what stands at each place of the paths: a parameter there also takes these, "/api/{section}/debug" is "/api/media/debug"
-        var words = all.SelectMany(r => r.Path.Value!.Split('/').Select((word, at) => (word, at))).Distinct().ToLookup(w => w.at, w => w.word);
+        var words = Words(all.Select(r => r.Path));
         foreach (var (route, methods, _) in all)
         {
             var marked = route.Metadata.GetMetadata<PhoneRoute>() is not null;
@@ -74,11 +73,12 @@ public static class PhoneRoutes
         foreach (var p in problems) output.WriteLine(p);
         if (problems.Count > 0) return 1;
         var marked = 0;
-        foreach (var (route, methods, path) in Api(all).OrderBy(r => r.Route.RoutePattern.RawText, StringComparer.Ordinal))
+        var words = Words(Api(all).Select(r => r.Path));
+        foreach (var (route, methods, _) in Api(all).OrderBy(r => r.Route.RoutePattern.RawText, StringComparer.Ordinal))
         {
             if (route.Metadata.GetMetadata<PhoneRoute>() is not { } mark) continue;
             marked++;
-            var browser = methods.Any(m => BrowserPanel.AllowedForBrowser(path, m)) ? " [browser too]" : "";
+            var browser = Samples(route.RoutePattern, words).Any(p => methods.Any(m => BrowserPanel.AllowedForBrowser(p, m))) ? " [browser too]" : "";
             output.WriteLine($"{string.Join(',', methods)} {route.RoutePattern.RawText}{browser}: {mark.Why}");
         }
         output.WriteLine($"phone routes: {marked} marked, all as the lists have them");
@@ -96,6 +96,10 @@ public static class PhoneRoutes
             yield return (route, methods, path);
         }
     }
+
+    /// <summary>What stands at each place of the paths: a parameter there also takes these, "/api/{section}/debug" is "/api/media/debug".</summary>
+    private static ILookup<int, string> Words(IEnumerable<PathString> paths) =>
+        paths.SelectMany(p => p.Value!.Split('/').Select((word, at) => (word, at))).Distinct().ToLookup(w => w.at, w => w.word);
 
     /// <summary>
     /// The paths the route answers with each parameter as "1" and as every word another route has at its place. A parameter
