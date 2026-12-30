@@ -258,10 +258,14 @@ class AppUpdate(context: Context, private val link: AgentLink) {
 
         /**
          * The panel is back in front: the installer's dialog was answered or left (on success Android ends this
-         * process first), so "confirm on the screen" goes.
+         * process first), so "confirm on the screen" goes. Also removes any fallback APK left on disk after a
+         * successful replacement in a previous process, only when no update is active.
          */
-        fun onPanelResumed() {
+        fun onPanelResumed(context: Context) {
             attempts.confirmingAttempt()?.let { finish("idle", it) }
+            if (attempts.current == UpdateAttempts.Phase.IDLE) {
+                runCatching { File(File(context.cacheDir, APK_DIR), APK_NAME).delete() }
+            }
         }
 
         @Suppress("DEPRECATION")
