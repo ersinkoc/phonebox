@@ -211,7 +211,7 @@ public sealed partial class ControlDeck
             NativeLibrary.Free(_mixerLibrary); _mixerLibrary = 0; _mixerPath = null; _vmGet = null; _vmSet = null; _vmLogout = null; _vmDirty = null;
         }
     }
-    internal DeckItem Describe(DeckAction action)
+    internal DeckItem Describe(DeckAction action, CancellationToken ct = default)
     {
         var state = action.Kind is "task" or "server" ? _tasks.State(action.Id) : _actionResults.GetValueOrDefault(action.Id);
         var available = true;
@@ -240,8 +240,8 @@ public sealed partial class ControlDeck
         {
             // the desktop's own switch, shown on the row like any other binding's state: On/Off when
             // the platform answers, Unknown when it does not, and no switch at all where none exists
-            state = DndHandler.State() switch { true => "On", false => "Off", _ => null };
-            available = DndHandler.HasSwitch();
+            state = DndHandler.State(ct) switch { true => "On", false => "Off", _ => null };
+            available = DndHandler.HasSwitch(ct);
             state ??= available ? "Unknown" : "No switch on this desktop";
         }
         if (action.Kind == StreamerBot.Kind && (!Guid.TryParse(action.Target, out _) || StreamerBot.Port(action.Device) is null)) { available = false; state = "Unavailable"; }

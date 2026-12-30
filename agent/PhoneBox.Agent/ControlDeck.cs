@@ -281,7 +281,7 @@ public sealed partial class ControlDeck : BackgroundService
             // now, not as they were before the media await above)
             monitors = BrightnessShown(_config.Get()) ? _monitors : _monitors.Select(m => m with { Brightness = null }).ToArray(),
             powerPlans = _plans, midi = _midi, hardwareLoading = _hardwareJob?.IsCompleted == false,
-            actions = c.Controls.Actions.Where(a => a.Enabled).Select(Describe).ToArray(),
+            actions = c.Controls.Actions.Where(a => a.Enabled).Select(a => Describe(a, ct)).ToArray(),
             shortcuts = c.Shortcuts.Select(DescribeShortcut),
             profiles = c.Controls.Profiles.Select(p => new DeckItem(p.Id, p.Label, "profile")),
             allowListening = ListeningAllowed(c), allowPower = c.Controls.AllowPower,
