@@ -956,7 +956,7 @@ app.ForPhone("the Stocks widget's chart of the day").MapGet("/api/stocks/minutes
 // computer never agreed to watch.
 app.ForPhone("opens a symbol's quote page on the computer").MapPost("/api/open/quote", (string? symbol, ConfigStore cfg) =>
 {
-    if (!cfg.Get().Widgets(enabledPagesOnly: true).Any(w => w.Type == "stocks" && w.Bool("open") == true))
+    if (!cfg.Get().Widgets(enabledPagesOnly: true).Any(w => w.Type == "stocks" && w.OpenTarget() is "computer" or "ask"))
         return Results.BadRequest(new { error = "Opening on the computer is off for this widget" });
     if (!StockService.InWatchlist(cfg, symbol)) return Results.BadRequest(new { error = "Not a watchlist symbol" });
     return StockService.QuotePage(symbol) is not { } page
@@ -1046,7 +1046,7 @@ app.ForPhone("opens a pushed entry's page on the computer by its key").MapPost("
 
 /// <summary>Whether an enabled page shows a Pushed value widget for this key whose opening option is on (the feeds' rule).</summary>
 static bool OpenPushWidgetAllowed(ConfigStore cfg, string? key) =>
-    cfg.Get().Widgets(enabledPagesOnly: true).Any(w => w.Type == "push" && w.Str("key") == (key ?? "") && w.Bool("open") == true);
+    cfg.Get().Widgets(enabledPagesOnly: true).Any(w => w.Type == "push" && w.Str("key") == (key ?? "") && w.OpenTarget() is "computer" or "ask");
 
 static IResult OpenOnPc(Uri url)
 {
@@ -1054,6 +1054,27 @@ static IResult OpenOnPc(Uri url)
     catch (Exception) { return Results.BadRequest(new { error = "Could not open it on the computer" }); }
     return Results.Ok(new { ok = true });
 }
+
+static bool OpenTargetChosen(ConfigStore cfg, string type, string? key = null) =>
+    cfg.Get().Widgets(enabledPagesOnly: true).Any(w => w.Type == type && (key is null || w.Str("key") == key) && w.OpenTarget() is "phone" or "ask");
+
+// POST /api/open/resolve hands the paired phone the address of one of its own widgets' links — a
+// stocks quote, a feed article, a pushed entry's page, a trello card — and only when that widget's
+// open target chose phone or ask: the phone opens it on itself. The address never leaves for a
+// widget that did not ask for it, and only for links the agent already holds itself.
+app.ForPhone("hands the paired phone the address of one of its own widgets' links").MapPost("/api/open/resolve", (string? kind, string? symbol, string? id, string? key, long? at, ConfigStore cfg, PushStore push, FeedMonitor feeds, TrelloMonitor trello) =>
+{
+    Uri? url = kind switch
+    {
+        "quote" => OpenTargetChosen(cfg, "stocks") && StockService.InWatchlist(cfg, symbol) ? StockService.QuotePage(symbol) : null,
+        "feed" => OpenTargetChosen(cfg, "feeds") ? feeds.ResolveLink(id) : null,
+        "push" => OpenTargetChosen(cfg, "push", key) && push.Get(key ?? "") is { } item && item.At == (at ?? -1)
+            ? PushStore.ResolveUrl(item.Data, int.TryParse(id, out var entry) ? entry : -1) : null,
+        "trello" => OpenTargetChosen(cfg, "trello") ? trello.ResolveLink(id) : null,
+        _ => null,
+    };
+    return url is null ? Results.BadRequest(new { error = "No link to give this phone" }) : Results.Ok(new { url = url.AbsoluteUri });
+});
 
 app.ForPhone("webhook: a notification").MapPost("/api/notify", async (HttpRequest req, PushStore push) =>
 {

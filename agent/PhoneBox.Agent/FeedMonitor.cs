@@ -59,11 +59,20 @@ public sealed class FeedMonitor(ConfigStore config, ILogger<FeedMonitor> log) : 
 
     public FeedSnapshot Snapshot() => _snap;
 
+    /// <summary>The article address of one item, for a widget whose open target chose the phone: the
+    /// address leaves for a widget that asked for it, and for no other reason.</summary>
+    public Uri? ResolveLink(string? id)
+    {
+        if (string.IsNullOrEmpty(id)) return null;
+        var link = _snap.Items.FirstOrDefault(i => i.Id == id)?.Link;
+        return Uri.TryCreate(link ?? "", UriKind.Absolute, out var uri) ? uri : null;
+    }
+
     /// <summary>Feeds are fetched only while an enabled page (or an enabled Smart Stack child) shows the widget.</summary>
     public bool Shown() => config.Get().Widgets(enabledPagesOnly: true).Any(w => w.Type == WidgetType);
 
     /// <summary>Opening an article starts the browser on this computer: only with the widget's "open" option on (off by default).</summary>
-    public bool OpenAllowed() => config.Get().Widgets(enabledPagesOnly: true).Any(w => w.Type == WidgetType && w.Bool("open") == true);
+    public bool OpenAllowed() => config.Get().Widgets(enabledPagesOnly: true).Any(w => w.Type == WidgetType && w.OpenTarget() is "computer" or "ask");
 
     protected override async Task ExecuteAsync(CancellationToken ct)
     {

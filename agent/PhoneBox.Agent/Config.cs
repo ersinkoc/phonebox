@@ -1686,6 +1686,18 @@ public sealed class WidgetConfig
     public string? Str(string key) => Opt(key) is { ValueKind: JsonValueKind.String } v ? v.GetString() : null;
     public int? Int(string key) => Opt(key) is { ValueKind: JsonValueKind.Number } v && v.TryGetDouble(out var d) ? (int)d : null;
     public bool? Bool(string key) => Opt(key) is { } v ? v.ValueKind switch { JsonValueKind.True => true, JsonValueKind.False => false, _ => null } : null;
+    /// <summary>Where a tap on this widget's link opens: the openTarget option's choice
+    /// ("computer", "phone" or "ask"), or — when that option is absent or set to "off" — what the
+    /// legacy open bool says: true means "computer", false means off. Null when neither speaks:
+    /// nothing to open. The agent's opening gates accept computer and ask; phone never calls the
+    /// agent, it opens on the phone itself.</summary>
+    public string? OpenTarget()
+    {
+        var t = Str("openTarget");
+        if (t is "computer" or "phone" or "ask") return t;
+        if (t == "off") return null; // an explicit off wins over the legacy option
+        return Bool("open") == true ? "computer" : null;
+    }
     public void Set(string key, object? value) => (Options ??= [])[key] = JsonSerializer.SerializeToElement(value);
     public WidgetConfig Clone() => new() { Id = Id, Type = Type, X = X, Y = Y, W = W, H = H, Appearance = Appearance?.Clone(), Options = Options?.ToDictionary(kv => kv.Key, kv => kv.Value.Clone()), Upright = Upright?.Clone(), LandscapeHidden = LandscapeHidden };
 }

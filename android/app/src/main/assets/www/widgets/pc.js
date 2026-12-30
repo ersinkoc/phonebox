@@ -1,4 +1,4 @@
-import { $, API, BROWSER, D, setText, degText, pcDeg, cpuModel, curPage, pages, PANEL_HEADERS, PREVIEW, LOCALE, Q_STYLE, providerLogo, agentClock, ago, api, openOnPc, bridge, cfg, cfgVersion, configMark, configReadSince, localWriteStored, loadConfig, loadPanelPicture, ringSvg, noteFrameTouch, frameSwipe, online, wakeComputer, color, cssVar, rulesPaused, toggleRulesPause, fillIcon, fmtDur, fmtHM, fmtMem, fmtReset, gotoPageRef, gpuMem, gpusOf, h, en, haptic, icon, openSheet, paceInfo, pad, pairedPcs, quotaProviders, r1, shortDur, shortGpu, store, switchPc, t, tick, toast, transport, emo, labelled, rich, tp, tpv, quotaText, clockNow, wallNow, wallTime } from '../main.js';
+import { $, API, BROWSER, D, setText, degText, pcDeg, cpuModel, curPage, pages, PANEL_HEADERS, PREVIEW, LOCALE, Q_STYLE, providerLogo, agentClock, ago, api, openOnPc, openTargetFor, askOpen, bridge, cfg, cfgVersion, configMark, configReadSince, localWriteStored, loadConfig, loadPanelPicture, ringSvg, noteFrameTouch, frameSwipe, online, wakeComputer, color, cssVar, rulesPaused, toggleRulesPause, fillIcon, fmtDur, fmtHM, fmtMem, fmtReset, gotoPageRef, gpuMem, gpusOf, h, en, haptic, icon, openSheet, paceInfo, pad, pairedPcs, quotaProviders, r1, shortDur, shortGpu, store, switchPc, t, tick, toast, transport, emo, labelled, rich, tp, tpv, quotaText, clockNow, wallNow, wallTime } from '../main.js';
 import { W } from '../registry.js';
 import { batteryStep, batteryTime } from './battery-pace.js';
 import { bindCpuDetails } from './basic.js';
@@ -2776,7 +2776,14 @@ const wallEvents = (cal) => (cal?.events || []).map((e) => (e.allDay ? e : { ...
 
 // Tapping a calendar row (Agenda) or the title (Next up) opens that event's own page on the computer, by its
 // opaque id; the agent refuses an id that is no longer in its list, so a stale tap cannot open a different event.
-function openEvent(id) { openOnPc('/calendar/open?id=' + encodeURIComponent(id)).catch((e) => toast(e && e.message ? e.message : t('panel.pcNoAnswer'), 'err')); }
+function openEvent(id, o) {
+  const computer = () => openOnPc('/calendar/open?id=' + encodeURIComponent(id))
+    .catch((e) => toast(e && e.message ? e.message : t('panel.pcNoAnswer'), 'err'));
+  // an event has no address for the phone, so "ask" here is a confirmation, not a choice of device
+  const target = openTargetFor(o || {});
+  if (target === 'ask') askOpen(computer, null);
+  else computer();
+}
 
 // Upcoming events from the calendars set up in the agent (ICS feeds). Small: the current / next event; larger: a
 // list grouped by day, with the event that is happening now highlighted.
@@ -2852,7 +2859,7 @@ W.agenda = {
         // widget's option and the event's own canOpen both allow it
         if (o.open === true && e.canOpen === true) {
           row.classList.add('link');
-          row.onclick = () => { haptic(); openEvent(e.id); };
+          row.onclick = () => { haptic(); openEvent(e.id, o); };
         }
         if (isNow) row.style.setProperty('--p', Math.min(1, (now - e.start) / Math.max(1, e.end - e.start)));
         rows.push(row);
@@ -3374,7 +3381,7 @@ W.nextup = {
         const openable = !!ev && o.open === true && ev.canOpen === true;
         if (openable) {
           title.classList.add('link');
-          title.onclick = () => { haptic(); openEvent(ev.id); };
+          title.onclick = () => { haptic(); openEvent(ev.id, o); };
         } else {
           // no event, or no opening here: the previous event's handler must not linger on the title
           title.onclick = null;

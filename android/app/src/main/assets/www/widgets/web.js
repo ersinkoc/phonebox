@@ -1,4 +1,4 @@
-import { $, API, I18n, LOCALE, PANEL_HEADERS, ago, api, h, haptic, highContrast, icon, openOnPc, safeFetch, sizeCanvas, store, t, tick, toast, tp } from '../main.js';
+import { $, API, I18n, LOCALE, PANEL_HEADERS, ago, api, h, haptic, highContrast, icon, openOnPc, openResolvedPhone, openTargetFor, askOpen, safeFetch, sizeCanvas, store, t, tick, toast, tp } from '../main.js';
 import { W } from '../registry.js';
 import { cached, cachedDaily, cachedText, changeColor, dailyFresh, every, fmtNum, fresh, lines, pctSpan, sparkLine } from './helpers.js';
 
@@ -67,10 +67,7 @@ W.feeds = {
     if (o.title !== '') box.append(h('div', 'w-title', o.title || tp('News'), sub));
     box.append(list);
     let data = null, lastKey = '', busy = null;
-    const open = async (it) => {
-      if (!it.openable || busy) return;
-      // this widget's own option, not just whether some widget allows it (the agent checks the latter)
-      if (o.open !== true || !data?.canOpen) { toast(t('w.feeds.openOff'), 'err'); return; }
+    const openOnComputer = async (it) => {
       haptic();
       busy = it.id;
       // one deadline for the request and its body, so a stalled answer can't leave the widget refusing taps
@@ -83,6 +80,18 @@ W.feeds = {
         else toast(j.error || t('w.feeds.openFailed'), 'err');
       } catch (_) { toast(t('panel.pcNoAnswer'), 'err'); }
       finally { clearTimeout(timer); busy = null; }
+    };
+    const open = (it) => {
+      if (!it.openable || busy) return;
+      const target = openTargetFor(o);
+      if (target === 'phone') { openResolvedPhone('feed', { id: it.id }, t('panel.pcNoAnswer')); return; }
+      if (target === 'ask') {
+        askOpen(() => openOnComputer(it), () => openResolvedPhone('feed', { id: it.id }, t('panel.pcNoAnswer')));
+        return;
+      }
+      // this widget's own option, not just whether some widget allows it (the agent checks the latter)
+      if (target !== 'computer' || !data?.canOpen) { toast(t('w.feeds.openOff'), 'err'); return; }
+      openOnComputer(it);
     };
     const render = () => {
       const items = (data?.items || []).filter((i) => {
@@ -868,16 +877,20 @@ W.stocks = {
             // with "open on the computer" on, the row is a button that opens the symbol's own quote
             // page on the PC; the agent resolves the code to one of its two fixed pages, so the tap
             // never forms an address here
-            const tap = o.open === true;
-            const row = h(tap ? 'button' : 'div', 'fx-i', name,
+            const target = openTargetFor(o);
+            const row = h(target ? 'button' : 'div', 'fx-i', name,
               h('span', 'fx-v', money(q)), pct,
               h('span', 'fx-c', (q.change > 0 ? '+' : '') + (q.change || 0).toFixed(2)), h('span', 'fx-t', quoteTime(q)));
-            if (tap) row.type = 'button';
+            if (target) row.type = 'button';
             row.style.color = col;
-            if (tap) row.onclick = () => {
+            if (target) row.onclick = () => {
               haptic();
-              openOnPc('/open/quote?symbol=' + encodeURIComponent(q.code))
+              const computer = () => openOnPc('/open/quote?symbol=' + encodeURIComponent(q.code))
                 .catch((e) => toast(e && e.message ? e.message : t('panel.pcNoAnswer'), 'err'));
+              const phone = () => openResolvedPhone('quote', { symbol: q.code }, t('panel.pcNoAnswer'));
+              if (target === 'phone') phone();
+              else if (target === 'ask') askOpen(computer, phone);
+              else computer();
             };
             els.push(row);
           }
