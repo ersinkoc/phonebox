@@ -51,17 +51,34 @@ test('both digit faces fit the smallest card with seconds and a day period', asy
   }
 });
 
+for (const theme of ['terminal', 'white']) {
+  test(`seven-segment uses the ${theme === 'white' ? 'text' : 'accent'} colour in ${theme}`, async ({ page }) => {
+    await open(page, [clock('seven')], { theme });
+    await expect(page.locator('body')).toHaveAttribute('data-theme', theme);
+    const face = page.locator('.clock-seven');
+    await face.evaluate(el => {
+      el.style.setProperty('--accent', '#dd8844');
+      el.style.setProperty('--text', '#224466');
+    });
+    await expect(face.locator('.ck-digit i.on').first()).toHaveCSS('background-color',
+      theme === 'white' ? 'rgb(34, 68, 102)' : 'rgb(221, 136, 68)');
+  });
+}
+
 for (const look of ['flip', 'seven']) {
   test(`${look}: 12-hour time, seconds and accessible label agree`, async ({ page }) => {
     await open(page, [clock(look, { blinkColon: false })], { hour12: true });
     const face = page.locator('.clock-' + look);
     await expect(face.locator('.ap')).toHaveText(/pm/i);
-    await expect(face.locator('.sec')).toHaveText(/^\d\d$/);
     await expect(face.locator('.colon')).not.toHaveClass(/dim/);
     const digits = await face.locator('.ck-digit').evaluateAll(all => all.map(d => d.textContent ||
       [...d.children].reduce((mask, bar, i) => mask + (bar.classList.contains('on') ? 1 << i : 0), 0)));
     expect(digits).toEqual(look === 'flip' ? ['0', '9', '4', '0'] : [63, 111, 102, 63]);
-    expect((await face.getAttribute('aria-label')).replace(/\D/g, '')).toMatch(/^0940\d\d$/);
+    const [seconds, label] = await face.evaluate(el => [
+      el.querySelector('.sec').textContent, el.getAttribute('aria-label').replace(/\D/g, ''),
+    ]);
+    expect(seconds).toMatch(/^\d\d$/);
+    expect(label).toBe('0940' + seconds);
   });
 
   test(`${look}: updates across midnight without seconds`, async ({ page }) => {

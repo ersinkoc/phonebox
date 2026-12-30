@@ -141,6 +141,7 @@ html[data-theme="terminal"] .clock {
   color: var(--phos-hi);
   text-shadow: 0 0 3px rgba(182, 255, 200, .9), 0 0 16px rgba(51, 255, 102, .6);
 }
+html[data-theme="terminal"] .clock-seven { color: var(--accent, #2dd4bf); }
 html[data-theme="terminal"] .clock .hh,
 html[data-theme="terminal"] .clock .mm { font-weight: 400; }
 html[data-theme="terminal"] .clock .colon,
