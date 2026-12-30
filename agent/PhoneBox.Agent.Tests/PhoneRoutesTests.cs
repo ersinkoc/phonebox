@@ -34,6 +34,14 @@ public sealed class PhoneRoutesTests
             app.MapGet("/api/settings/{section}", () => ""); // no phone path starts like this
         })));
         Assert.Contains("/api/{section}/debug", problem);
+
+        // the mark it asks for settles it, and a number cannot be "media"
+        Assert.Empty(PhoneRoutes.Problems(Routes(app =>
+        {
+            app.ForPhone("a test").MapGet("/api/media", () => "");
+            app.ForPhone("a test").MapGet("/api/{section}/debug", () => "");
+            app.MapGet("/api/{id:int}/debug", () => "");
+        })));
     }
 
     [Fact]
@@ -71,6 +79,9 @@ public sealed class PhoneRoutesTests
     [InlineData("GET", "/api/hooks/copilot/permission/history", false)]
     [InlineData("GET", "/api/media-apps", false)]
     [InlineData(null, "/api/trackpad", true)]
+    [InlineData(null, "/api/pair/browser", true)] // any method, so POST as well
+    [InlineData(null, "/api/hooks/claude/stop", true)]
+    [InlineData(null, "/api/settings", false)]
     public void EveryKeyOnAPhonePortCounts(string? method, string path, bool reachable) =>
         Assert.Equal(reachable ? 1 : 0, PhoneRoutes.Problems(Routes(app =>
             _ = method is null ? app.Map(path, () => "") : app.MapMethods(path, [method], () => ""))).Count);

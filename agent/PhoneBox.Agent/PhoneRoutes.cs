@@ -37,11 +37,10 @@ public static class PhoneRoutes
         var all = Api(endpoints).ToList();
         // what stands at each place of the paths: a parameter there also takes these, "/api/{section}/debug" is "/api/media/debug"
         var words = all.SelectMany(r => r.Path.Value!.Split('/').Select((word, at) => (word, at))).Distinct().ToLookup(w => w.at, w => w.word);
-        foreach (var (route, methods, path) in all)
+        foreach (var (route, methods, _) in all)
         {
             var marked = route.Metadata.GetMetadata<PhoneRoute>() is not null;
-            var paths = marked ? [path.Value!] : Samples(route.RoutePattern, words);
-            var reachable = paths.Any(p => methods.Any(m => Reachable(m, p)));
+            var reachable = Samples(route.RoutePattern, words).Any(p => methods.Any(m => Reachable(m, p)));
             var name = $"{string.Join(',', methods)} {route.RoutePattern.RawText}";
             if (reachable && !marked)
                 problems.Add($"{name}: the phone can reach it (Lan.AllowedOverLan or a list beside it), but it is not marked. "
@@ -77,20 +76,23 @@ public static class PhoneRoutes
         {
             var path = new PathString(Sample(route.RoutePattern));
             if (!path.StartsWithSegments("/api")) continue;
-            // a route without methods (a WebSocket) answers any of them
-            var methods = route.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods is { Count: > 0 } m ? m : [HttpMethods.Get];
+            // a route without methods (a WebSocket) answers any of them; the lists tell GET and POST apart
+            var methods = route.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods is { Count: > 0 } m ? m : [HttpMethods.Get, HttpMethods.Post];
             yield return (route, methods, path);
         }
     }
 
-    /// <summary>The paths the route answers with each parameter as "1" and as every word another route has at its place.</summary>
+    /// <summary>
+    /// The paths the route answers with each parameter as "1" and as every word another route has at its place. A parameter
+    /// with a constraint (int, guid) is only "1": it does not take the words.
+    /// </summary>
     private static IEnumerable<string> Samples(RoutePattern pattern, ILookup<int, string> words)
     {
         IEnumerable<string> paths = [""];
         for (var i = 0; i < pattern.PathSegments.Count; i++)
         {
             var parts = pattern.PathSegments[i].Parts;
-            string[] here = parts is [RoutePatternParameterPart] ? [.. words[i + 1].Append("1").Distinct()] : [Text(pattern.PathSegments[i])];
+            string[] here = parts is [RoutePatternParameterPart { ParameterPolicies.Count: 0 }] ? [.. words[i + 1].Append("1").Distinct()] : [Text(pattern.PathSegments[i])];
             paths = paths.SelectMany(p => here.Select(h => p + "/" + h));
         }
         return paths;

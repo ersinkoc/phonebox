@@ -70,7 +70,7 @@ WorkBuddyHistory.ObserveSettings(configStore);
 configStore.PersistGenerated(); // keep the Wi-Fi token stable across restarts
 // People who do not use DSH should not get a DSH discovery file or an extracted bundle at every start. Existing
 // installs (a bundle folder) still refresh so a new PhoneBox build can update the files their profiles link to.
-if (DshPlugin.ShouldEnsureFiles(configStore.Get().Dsh.PhoneApprovals, DshPlugin.BundleDir))
+if (!checkRoutes && DshPlugin.ShouldEnsureFiles(configStore.Get().Dsh.PhoneApprovals, DshPlugin.BundleDir))
 {
     DshBridgeDiscovery.Write(configDir, Port);
     DshPlugin.RefreshExtractedBundle();
