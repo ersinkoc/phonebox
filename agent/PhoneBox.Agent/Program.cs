@@ -6,6 +6,9 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using PhoneBox.Agent;
 
+var checkRoutes = args.Contains(PhoneRoutes.CheckArgument);
+if (checkRoutes) args = PhoneRoutes.CheckArguments();
+
 // absolute from here on: a bare file name ("--config profile.json") has no folder, and the files kept next to the
 // config (the Spotify login, backups) need one
 var configPath = Path.GetFullPath(args.SkipWhile(a => a != "--config").Skip(1).FirstOrDefault() ?? AppPaths.ConfigPath);
@@ -341,8 +344,11 @@ Shortcuts.OnLocked = cfgNow =>
 
 ControlDeck.MapState(app);
 ControlDeck.MapLevels(app);
-app.Services.GetRequiredService<ControlDeck>().RestoreEqualizer();
-app.Services.GetRequiredService<ControlDeck>().RecoverSilenceSink();
+if (!checkRoutes) // these put the computer's sound back as it was
+{
+    app.Services.GetRequiredService<ControlDeck>().RestoreEqualizer();
+    app.Services.GetRequiredService<ControlDeck>().RecoverSilenceSink();
+}
 app.ForPhone("the Control Deck widgets act by id").MapPost("/api/controls/command/{kind}", async (string kind, string? id, string? op, int? value, bool? muted,
     string? lease, string? output, string? widget, HttpRequest req, ControlDeck deck, CancellationToken ct) =>
     Results.Json(await deck.Act(kind, id, op, value, muted, lease, ct, output, widget,
@@ -2799,9 +2805,10 @@ app.Lifetime.ApplicationStarted.Register(() =>
 // --open-settings: the Linux package's launcher starts the agent with it, so a start from the applications menu opens the
 // settings page as a second launch does, once the agent listens (#1955). The systemd service does not pass it.
 // CI: whether each route the phone can reach is marked where it is defined. Nothing is started for it.
-if (args.Contains(PhoneRoutes.CheckArgument))
+if (checkRoutes)
 {
     Environment.ExitCode = PhoneRoutes.Check(((IEndpointRouteBuilder)app).DataSources.SelectMany(d => d.Endpoints), Console.Out);
+    try { Directory.Delete(configDir, recursive: true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     return;
 }
 

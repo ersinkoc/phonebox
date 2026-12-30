@@ -25,6 +25,32 @@ public sealed class PhoneRoutesTests
     }
 
     [Fact]
+    public void AParameterWhereAnAllowedPrefixFitsCounts()
+    {
+        var problem = Assert.Single(PhoneRoutes.Problems(Routes(app =>
+        {
+            app.ForPhone("a test").MapGet("/api/media", () => "");
+            app.MapGet("/api/{section}/debug", () => "");
+            app.MapGet("/api/settings/{section}", () => ""); // no phone path starts like this
+        })));
+        Assert.Contains("/api/{section}/debug", problem);
+    }
+
+    [Fact]
+    public void ACheckHasSettingsAndAPortOfItsOwn()
+    {
+        var args = PhoneRoutes.CheckArguments();
+        var config = args[Array.IndexOf(args, "--config") + 1];
+        try
+        {
+            Assert.Contains(PhoneRoutes.CheckArgument, args);
+            Assert.StartsWith(Path.GetFullPath(Path.GetTempPath()), config);
+            Assert.True(int.Parse(args[Array.IndexOf(args, "--port") + 1]) > 0);
+        }
+        finally { Directory.Delete(Path.GetDirectoryName(config)!, recursive: true); }
+    }
+
+    [Fact]
     public void AMarkedRouteThatNoListAllowsIsAProblem() =>
         Assert.Contains("no list", Assert.Single(PhoneRoutes.Problems(Routes(app => app.ForPhone("a test").MapGet("/api/settings", () => "")))));
 
@@ -40,6 +66,8 @@ public sealed class PhoneRoutesTests
     [InlineData("POST", "/api/pair/browser", true)]
     [InlineData("POST", "/api/pair/start", false)]
     [InlineData("POST", "/api/hooks/claude/permission", true)]
+    [InlineData("GET", "/api/pair/browser", false)]
+    [InlineData("GET", "/api/hooks/claude/permission", false)]
     [InlineData("GET", "/api/hooks/copilot/permission/history", false)]
     [InlineData("GET", "/api/media-apps", false)]
     [InlineData(null, "/api/trackpad", true)]

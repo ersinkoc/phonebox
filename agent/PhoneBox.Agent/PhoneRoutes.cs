@@ -27,17 +27,21 @@ public static class PhoneRoutes
     /// machine's hook key, or a one-time pairing code.
     /// </summary>
     internal static bool Reachable(string method, PathString path) =>
-        UsbLink.Allowed(method, path) || Lan.IsRemoteHook(path) || Lan.IsPairingClaim(method, path)
-        || path == BrowserPanel.ClaimPath || BrowserPanel.AllowedForBrowser(path, method);
+        UsbLink.Allowed(method, path) || Lan.IsPairingClaim(method, path)
+        || (HttpMethods.IsPost(method) && (Lan.IsRemoteHook(path) || path == BrowserPanel.ClaimPath)) || BrowserPanel.AllowedForBrowser(path, method);
 
     /// <summary>The <c>/api</c> routes whose mark and reach differ, one line each; empty when all agree.</summary>
     internal static IReadOnlyList<string> Problems(IEnumerable<Endpoint> endpoints)
     {
         var problems = new List<string>();
-        foreach (var (route, methods, path) in Api(endpoints))
+        var all = Api(endpoints).ToList();
+        // what stands at each place of the paths: a parameter there also takes these, "/api/{section}/debug" is "/api/media/debug"
+        var words = all.SelectMany(r => r.Path.Value!.Split('/').Select((word, at) => (word, at))).Distinct().ToLookup(w => w.at, w => w.word);
+        foreach (var (route, methods, path) in all)
         {
-            var reachable = methods.Any(m => Reachable(m, path));
             var marked = route.Metadata.GetMetadata<PhoneRoute>() is not null;
+            var paths = marked ? [path.Value!] : Samples(route.RoutePattern, words);
+            var reachable = paths.Any(p => methods.Any(m => Reachable(m, p)));
             var name = $"{string.Join(',', methods)} {route.RoutePattern.RawText}";
             if (reachable && !marked)
                 problems.Add($"{name}: the phone can reach it (Lan.AllowedOverLan or a list beside it), but it is not marked. "
@@ -79,13 +83,38 @@ public static class PhoneRoutes
         }
     }
 
+    /// <summary>The paths the route answers with each parameter as "1" and as every word another route has at its place.</summary>
+    private static IEnumerable<string> Samples(RoutePattern pattern, ILookup<int, string> words)
+    {
+        IEnumerable<string> paths = [""];
+        for (var i = 0; i < pattern.PathSegments.Count; i++)
+        {
+            var parts = pattern.PathSegments[i].Parts;
+            string[] here = parts is [RoutePatternParameterPart] ? [.. words[i + 1].Append("1").Distinct()] : [Text(pattern.PathSegments[i])];
+            paths = paths.SelectMany(p => here.Select(h => p + "/" + h));
+        }
+        return paths;
+    }
+
     /// <summary>A path the route answers. "1" fits a parameter with or without a constraint such as int.</summary>
     internal static string Sample(RoutePattern pattern) =>
-        "/" + string.Join('/', pattern.PathSegments.Select(s =>
-            string.Concat(s.Parts.Select(p => p switch
-            {
-                RoutePatternLiteralPart l => l.Content,
-                RoutePatternSeparatorPart d => d.Content,
-                _ => "1",
-            }))));
+        "/" + string.Join('/', pattern.PathSegments.Select(Text));
+
+    private static string Text(RoutePatternPathSegment segment) => string.Concat(segment.Parts.Select(p => p switch
+    {
+        RoutePatternLiteralPart l => l.Content,
+        RoutePatternSeparatorPart d => d.Content,
+        _ => "1",
+    }));
+
+    /// <summary>
+    /// The arguments of a check: settings of its own in a new folder and a free port, whatever else was given. So it neither
+    /// meets the running agent (which would answer for it) nor changes the user's settings.
+    /// </summary>
+    internal static string[] CheckArguments()
+    {
+        var config = Path.Combine(Directory.CreateTempSubdirectory("phonebox-routes-").FullName, "config.json");
+        File.WriteAllText(config, "{}");
+        return [CheckArgument, "--config", config, "--port", UsbLink.FreeLoopbackPort().ToString(System.Globalization.CultureInfo.InvariantCulture)];
+    }
 }

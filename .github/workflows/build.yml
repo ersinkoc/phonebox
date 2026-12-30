@@ -277,10 +277,9 @@ jobs:
       - name: Phone routes are marked
         shell: bash
         run: |
-          mkdir -p "$RUNNER_TEMP/phone-routes" && echo '{}' > "$RUNNER_TEMP/phone-routes/config.json"
           chmod +x out/PhoneBoxAgent* || true
           code=0
-          out/PhoneBoxAgent --config "$RUNNER_TEMP/phone-routes/config.json" --port 18799 --check-phone-routes > phone-routes.txt 2>&1 || code=$?
+          out/PhoneBoxAgent --check-phone-routes > phone-routes.txt 2>&1 || code=$?
           cat phone-routes.txt
           test "$code" = 0 && grep -q 'all as the lists have them' phone-routes.txt
       # The release signs with PhoneBox's own certificate (#269); here the same action signs with a throwaway one, so
