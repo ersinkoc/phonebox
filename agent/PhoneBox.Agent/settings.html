@@ -4715,7 +4715,7 @@ function htmlImages(w, stack, area, set) {
     preview();
   }
   const progress = h('span', { class: 'hint', role: 'status' });
-  const file = h('input', { type: 'file', multiple: true, hidden: true, accept: 'image/png,image/webp',
+  const file = h('input', { type: 'file', multiple: true, hidden: true, accept: 'image/png,image/webp,.png,.webp',
     'data-output-picture': '', disabled: !!saving, onchange: () => {
       const files = Array.from(file.files);
       file.value = '';

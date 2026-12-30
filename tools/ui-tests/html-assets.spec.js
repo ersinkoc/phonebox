@@ -19,7 +19,9 @@ test('Settings uploads images separately and inserts a filename at the cursor', 
       ? Promise.resolve(new Response(JSON.stringify({ id }))) : original(url, init);
   }, id);
   const field = page.locator('#asset-field');
-  await field.locator('input[type=file]').setInputFiles([
+  const picker = field.locator('input[type=file]');
+  expect((await picker.getAttribute('accept')).split(',')).toEqual(expect.arrayContaining(['image/png', 'image/webp', '.png', '.webp']));
+  await picker.setInputFiles([
     { name: 'cat.png', mimeType: 'application/octet-stream', buffer: png },
     { name: 'dog.png', mimeType: 'image/png', buffer: png },
   ]);
