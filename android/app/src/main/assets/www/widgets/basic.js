@@ -3404,7 +3404,8 @@ W.pomodoro = {
       if (svg) svg.remove();
       dial.insertAdjacentHTML('afterbegin', ringSvg(100 * (1 - left / total())));
       svg = dial.firstElementChild;
-      time.textContent = fmtTime(left + 999);
+      const shown = fmtTime(left + 999);
+      time.textContent = shown;
       phase.textContent = label();
       const tomatoes = st.count ? '🍅'.repeat(Math.min(st.count, 6)) + (st.count > 6 ? ` ×${st.count}` : '') : t('w.noSessionsToday');
       count.replaceChildren(rich(custom.bad ? tpv('Sequence not understood: "{seq}"', { seq: custom.bad })
@@ -3413,7 +3414,7 @@ W.pomodoro = {
       if (st.count && !custom.bad) count.append(h('span', 'sr-only', ' ' + t('w.a.sessionsToday', { n: st.count })));
       play.replaceChildren(icon(st.endsAt ? 'pause' : 'play'));
       labelled(play, t(st.endsAt ? 'w.a.pause' : 'w.a.start'));
-      if (clickTime) labelled(time, t(st.endsAt ? 'w.a.pause' : 'w.a.start'));
+      if (clickTime) labelled(time, `${t(st.endsAt ? 'w.a.pause' : 'w.a.start')}, ${shown}`);
     };
     play.addEventListener('click', () => {
       haptic();
