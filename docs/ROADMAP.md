@@ -15,9 +15,11 @@ people who proposed or prototyped something are credited in the [changelog](../C
     local without a mark. Next, the mark also says whether a paired browser may use the route: today a browser gets every
     phone route that `BrowserPanel` does not take out.
   - *One folder per integration in the agent*, as [#2261](https://github.com/ersinkoc/phonebox/issues/2261) does for the
-    panel's widgets: its settings class, write-only secrets, routes, registration and defaults together. Pilot: Todoist,
-    Jira and Linear (`IssueMonitor`). The three default files become one base and what differs per system. (The connection
-    to an address on the local network, once copied in six readers, is one now: `LocalNetwork.cs`.)
+    panel's widgets. Jira, Linear and Todoist describe themselves in one place each (`Integrations/`): repairing their
+    settings, their write-only secrets, their reader and their routes. Next, their settings classes and readers move into
+    those folders, then the older ones follow one at a time, when few pull requests are open. The three default files become
+    one base and what differs per system. (The connection to an address on the local network, once copied in six readers,
+    is one now: `LocalNetwork.cs`.)
   - *`settings.html` and `main.js` in modules*: one per Settings area; the player, the approval card, navigation and the
     night screen out of `main.js`. Commits that only move code, one file at a time, when few pull requests are open.
   - *Translations built into one file per language*: 216 scripts (10.9 MB) are read at a first start, and by Settings every
