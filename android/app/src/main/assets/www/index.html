@@ -186,7 +186,12 @@
       if (tag === 'SCRIPT' || tag === 'LINK') window.__pbFail('LOAD FAIL ' + (t.src || t.href));
       return;
     }
-    if (e && e.message) window.__pbFail('ERR ' + e.message + (e.filename ? '  ' + String(e.filename).split('/').pop() + ':' + e.lineno : ''));
+    // A ResizeObserver that writes a size can notify itself. Safari 15 reports that loop as
+    // "Script error." and the banner covers the page; the layout still settles on the next frame.
+    if (e && e.message) {
+      if (e.message === 'Script error.' || /ResizeObserver loop/.test(e.message)) return;
+      window.__pbFail('ERR ' + e.message + (e.filename ? '  ' + String(e.filename).split('/').pop() + ':' + e.lineno : ''));
+    }
   }, true);
   // a tap puts the box away (it comes back with the next new problem)
   if (box) box.addEventListener('click', function () { lines = []; box.hidden = true; box.style.display = 'none'; });

@@ -5730,11 +5730,6 @@ function layoutAfterResizeSettles() {
 }
 window.addEventListener('resize', layoutAfterResizeSettles);
 window.addEventListener('orientationchange', layoutAfterResizeSettles);
-// A ResizeObserver that writes a size can notify itself. Safari 15 reports that loop as
-// "Script error." and the banner covers the page; the layout still settles on the next frame.
-window.addEventListener('error', (e) => {
-  if (e.message === 'Script error.' || /ResizeObserver loop/.test(e.message || '')) e.stopImmediatePropagation();
-});
 
 let lastMoveTouch = 0;
 function noteMove() {
