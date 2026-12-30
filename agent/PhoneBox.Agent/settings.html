@@ -12148,17 +12148,27 @@ $('openPhone').onclick = async () => {
   } else toast(t('s.js.openingPanel'));
 };
 $('cityBtn').onclick = () => searchCity();
+let lastUpdateInfo = null;
+function isWifiOnlyAppUpdate(u) {
+  const s = u?.status;
+  if (!s) return false;
+  const agentUpdate = !!(s.agentUpdate && u.installed);
+  return !agentUpdate && !!s.appUpdate && u.adbConnected === false && !!u.wifiApk;
+}
 function renderUpdate(u) {
+  lastUpdateInfo = u;
   const s = u.status;
   $('updRepo').textContent = cfg.updates?.repo || 'ersinkoc/phonebox';
   const line = (k, v) => [h('dt', {}, k), h('dd', {}, v)];
+  const appNeedsHint = u.wifiApk && u.adbConnected === false ? t('s.adv.needsUsbOrWifi') : t('s.adv.needsUsb');
   $('updInfo').replaceChildren(
     ...line(t('s.adv.agent'), s.agentVersion + (s.agentUpdate ? ` → ${s.latest}` : ' ' + t('s.adv.upToDate')) + (u.installed || u.managedBy ? '' : ' · ' + t('s.adv.notInstalledCopy'))),
-    ...line(t('s.adv.phoneApp'), s.appVersion ? s.appVersion + (s.appFromPlay ? ' · ' + t('s.adv.fromPlay') : s.appUpdate ? ` → ${s.latest} ` + t('s.adv.needsUsb') : ' ' + t('s.adv.upToDate')) : t('s.adv.notSeenYet')),
+    ...line(t('s.adv.phoneApp'), s.appVersion ? s.appVersion + (s.appFromPlay ? ' · ' + t('s.adv.fromPlay') : s.appUpdate ? ` → ${s.latest} ` + appNeedsHint : ' ' + t('s.adv.upToDate')) : t('s.adv.notSeenYet')),
     ...line(t('s.adv.latestRelease'), s.latest ? s.latest : '—'),
     ...line(t('s.adv.lastCheck'), s.lastCheck ? new Date(s.lastCheck).toLocaleString() : t('s.adv.notYet')));
   // a copy outside the installed folder never updates itself (the line above says so): no button that does nothing (#497)
   const agentUpdate = s.agentUpdate && u.installed;
+  const wifiOnlyApp = isWifiOnlyAppUpdate(u);
   $('updApply').hidden = !(agentUpdate || s.appUpdate);
   // a package manager updates a packaged agent (#1934): say so where the button would be
   const managedUpdate = !!(s.agentUpdate && u.managedBy);
@@ -12172,8 +12182,10 @@ function renderUpdate(u) {
   top.replaceChildren(icon('download', 'm'), h('span', { class: 'lbl' }, label));
   top.setAttribute('aria-label', label);
   top.title = [agentUpdate && `${t('s.adv.agent')}: ${s.agentVersion} → ${s.latest}`,
-    s.appUpdate && `${t('s.adv.phoneApp')}: ${s.appVersion} → ${s.latest}`].filter(Boolean).join('\n');
-  $('updState').textContent = s.error ? s.error : s.state !== 'idle' ? s.state + '…' : '';
+    s.appUpdate && `${t('s.adv.phoneApp')}: ${s.appVersion} → ${s.latest}`,
+    wifiOnlyApp && t('s.upd.wifiPhoneHint')].filter(Boolean).join('\n');
+  $('updState').textContent = wifiOnlyApp ? t('s.upd.wifiPhoneHint')
+    : s.error ? s.error : s.state !== 'idle' ? s.state + '…' : '';
 }
 $('updCheck').onclick = async () => {
   $('updState').textContent = 'checking…';
@@ -12187,6 +12199,12 @@ $('updTop').onclick = () => {
 };
 let updateRun = 0; // a newer click's wait owns the toast
 $('updApply').onclick = async () => {
+  if (isWifiOnlyAppUpdate(lastUpdateInfo)) {
+    const hint = t('s.upd.wifiPhoneHint');
+    $('updState').textContent = hint;
+    toast(hint);
+    return;
+  }
   const run = ++updateRun;
   await fetch('/api/update/apply', { method: 'POST' });
   toast(t('s.js.updating'));

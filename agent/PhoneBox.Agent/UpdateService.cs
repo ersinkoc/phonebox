@@ -245,8 +245,7 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
             else if (s.AppUpdate && !automatic && !PhoneRetryPending)
             {
                 failed = true;
-                _error = "The phone app was not updated. "
-                    + (adb.UsbProblem ?? "Connect the phone over USB, or choose its Wi-Fi ADB address under Phone to use (a phone over Wi-Fi is used only when it is picked there), then try again.");
+                _error = NoAdbPhoneMessage(adb.UsbProblem, WifiApk);
                 log.LogWarning("{Msg}", _error);
             }
             if (s.AgentUpdate && CanUpdateAgent && !(automatic && RunningInBundle && _bundleFailedVersion is { } failed1 && failed1 == _latest?.Version))
@@ -269,6 +268,23 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
             if (_state != "restarting") _state = "idle";
             _gate.Release();
         }
+    }
+
+    /// <summary>
+    /// Shown when the user clicks Update on this computer while no phone is attached over ADB. When the latest release
+    /// can be fetched by the phone itself over the paired link (<see cref="WifiApk"/>), point to the update notice on
+    /// the phone in addition to USB and Wi-Fi ADB.
+    /// </summary>
+    internal static string NoAdbPhoneMessage(string? usbProblem, bool wifiApk)
+    {
+        if (!wifiApk)
+            return "The phone app was not updated. "
+                + (usbProblem ?? "Connect the phone over USB, or choose its Wi-Fi ADB address under Phone to use (a phone over Wi-Fi is used only when it is picked there), then try again.");
+        if (usbProblem is not null)
+            return $"The phone app was not updated from this computer. {usbProblem} "
+                + "To update over Wi-Fi without USB, tap the update notice on the phone, or pair Wi-Fi ADB and choose it under Settings › Phone connection › Phone to use.";
+        return "The phone app was not updated from this computer (no ADB connection). "
+            + "To update over Wi-Fi, tap the update notice on the phone, or connect the phone over USB / choose its Wi-Fi ADB address under Settings › Phone connection › Phone to use.";
     }
 
     /// <summary>

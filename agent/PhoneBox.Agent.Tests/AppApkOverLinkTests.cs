@@ -228,6 +228,23 @@ public class AppApkOverLinkTests
         finally { try { Directory.Delete(dir, true); } catch { } }
     }
 
+    [Fact(DisplayName = "No-ADB update message guides Wi-Fi-only phones to tap the update notice on the phone")]
+    public void NoAdbPhoneMessageMentionsPhoneTapWhenWifiApkAvailable()
+    {
+        var withUsbProblem = UpdateService.NoAdbPhoneMessage("Cable only carries power.", wifiApk: true);
+        Assert.Contains("Cable only carries power.", withUsbProblem);
+        Assert.Contains("tap the update notice on the phone", withUsbProblem);
+        Assert.Contains("Wi-Fi ADB", withUsbProblem);
+
+        var withoutUsbProblem = UpdateService.NoAdbPhoneMessage(null, wifiApk: true);
+        Assert.Contains("no ADB connection", withoutUsbProblem);
+        Assert.Contains("tap the update notice on the phone", withoutUsbProblem);
+
+        var withoutWifiApk = UpdateService.NoAdbPhoneMessage(null, wifiApk: false);
+        Assert.DoesNotContain("tap the update notice on the phone", withoutWifiApk);
+        Assert.Contains("Connect the phone over USB", withoutWifiApk);
+    }
+
     /// <summary>Answers the APK's headers at once and then never sends its body, until the request is cancelled.</summary>
     private sealed class StallingApkHandler(string relJson, string sums) : HttpMessageHandler
     {

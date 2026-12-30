@@ -11,7 +11,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "appUpdate.failed": "The app update failed. Try again, or plug in USB to update",
       "appUpdate.confirm": "⬆ Confirm the install on the screen",
       "appUpdate.pinned": "Unpin the panel to update: Android hides the install screens while it is pinned",
-      "appUpdate.preparing": "The computer is still preparing the update. Tap again in a minute"
+      "appUpdate.preparing": "The computer is still preparing the update. Tap again in a minute",
+      "s.adv.needsUsbOrWifi": "(update on phone over Wi-Fi, or via USB)",
+      "s.upd.wifiPhoneHint": "This phone is connected over Wi-Fi without ADB. Tap the update notice on the phone to update, or connect USB / pair Wi-Fi ADB under Phone connection › Phone to use."
     }
   },
   "tr": {
@@ -24,7 +26,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "appUpdate.failed": "Uygulama güncellenemedi. Yeniden deneyin veya güncellemek için USB takın",
       "appUpdate.confirm": "⬆ Yüklemeyi ekranda onaylayın",
       "appUpdate.pinned": "Güncellemek için panelin sabitlemesini kaldırın: Android, sabitliyken yükleme ekranlarını gizler",
-      "appUpdate.preparing": "Bilgisayar güncellemeyi hâlâ hazırlıyor. Bir dakika sonra yeniden dokunun"
+      "appUpdate.preparing": "Bilgisayar güncellemeyi hâlâ hazırlıyor. Bir dakika sonra yeniden dokunun",
+      "s.adv.needsUsbOrWifi": "(telefondan Wi-Fi ile veya USB ile güncelle)",
+      "s.upd.wifiPhoneHint": "Bu telefon ADB olmadan yalnızca Wi-Fi üzerinden bağlı. Güncellemek için telefondaki güncelleme bildirimine dokunun veya USB bağlayın / Telefon bağlantısı › Kullanılacak telefon altından Wi-Fi ADB seçin."
     }
   },
   "de": {
@@ -37,7 +41,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "appUpdate.failed": "Das App-Update ist fehlgeschlagen. Versuche es erneut oder stecke USB an, um zu aktualisieren",
       "appUpdate.confirm": "⬆ Bestätige die Installation auf dem Bildschirm",
       "appUpdate.pinned": "Löse die Fixierung des Panels, um zu aktualisieren: Android blendet die Installationsbildschirme aus, solange es fixiert ist",
-      "appUpdate.preparing": "Der Computer bereitet das Update noch vor. Tippe in einer Minute erneut"
+      "appUpdate.preparing": "Der Computer bereitet das Update noch vor. Tippe in einer Minute erneut",
+      "s.adv.needsUsbOrWifi": "(auf dem Handy per WLAN oder per USB aktualisieren)",
+      "s.upd.wifiPhoneHint": "Dieses Handy ist ohne ADB nur per WLAN verbunden. Tippe auf dem Handy auf den Update-Hinweis, oder verbinde USB bzw. wähle unter Telefonverbindung › Zu verwendendes Telefon eine WLAN-ADB-Verbindung."
     }
   },
   "fr": {
@@ -50,7 +56,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "appUpdate.failed": "La mise à jour de l’appli a échoué. Réessayez, ou branchez l’USB pour mettre à jour",
       "appUpdate.confirm": "⬆ Confirmez l’installation à l’écran",
       "appUpdate.pinned": "Désépinglez le panneau pour mettre à jour : Android masque les écrans d’installation tant qu’il est épinglé",
-      "appUpdate.preparing": "L’ordinateur prépare encore la mise à jour. Touchez de nouveau dans une minute"
+      "appUpdate.preparing": "L’ordinateur prépare encore la mise à jour. Touchez de nouveau dans une minute",
+      "s.adv.needsUsbOrWifi": "(mettre à jour sur le téléphone en Wi-Fi ou via USB)",
+      "s.upd.wifiPhoneHint": "Ce téléphone est connecté uniquement en Wi-Fi sans ADB. Touchez l’avis de mise à jour sur le téléphone, ou branchez l’USB / choisissez son ADB Wi-Fi dans Connexion du téléphone › Téléphone à utiliser."
     }
   },
   "es": {
@@ -63,7 +71,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "appUpdate.failed": "No se pudo actualizar la app. Inténtalo de nuevo o conecta el USB para actualizar",
       "appUpdate.confirm": "⬆ Confirma la instalación en la pantalla",
       "appUpdate.pinned": "Desfija el panel para actualizar: Android oculta las pantallas de instalación mientras está fijado",
-      "appUpdate.preparing": "El ordenador aún está preparando la actualización. Vuelve a tocar en un minuto"
+      "appUpdate.preparing": "El ordenador aún está preparando la actualización. Vuelve a tocar en un minuto",
+      "s.adv.needsUsbOrWifi": "(actualizar en el teléfono por Wi-Fi o por USB)",
+      "s.upd.wifiPhoneHint": "Este teléfono está conectado solo por Wi-Fi sin ADB. Toca el aviso de actualización en el teléfono, o conecta el USB / elige su ADB por Wi-Fi en Conexión del teléfono › Teléfono a usar."
     }
   },
   "it": {
@@ -76,7 +86,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "appUpdate.failed": "Aggiornamento dell’app non riuscito. Riprova o collega l’USB per aggiornare",
       "appUpdate.confirm": "⬆ Conferma l’installazione sullo schermo",
       "appUpdate.pinned": "Sblocca il pannello per aggiornare: Android nasconde le schermate di installazione finché è bloccato",
-      "appUpdate.preparing": "Il computer sta ancora preparando l’aggiornamento. Tocca di nuovo tra un minuto"
+      "appUpdate.preparing": "Il computer sta ancora preparando l’aggiornamento. Tocca di nuovo tra un minuto",
+      "s.adv.needsUsbOrWifi": "(aggiorna sul telefono via Wi-Fi o tramite USB)",
+      "s.upd.wifiPhoneHint": "Questo telefono è connesso solo via Wi-Fi senza ADB. Tocca l’avviso di aggiornamento sul telefono, oppure collega l’USB o seleziona ADB Wi-Fi in Connessione telefono › Telefono da usare."
     }
   },
   "pt": {
@@ -89,7 +101,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "appUpdate.failed": "A atualização da app falhou. Tente novamente ou ligue o USB para atualizar",
       "appUpdate.confirm": "⬆ Confirme a instalação no ecrã",
       "appUpdate.pinned": "Desafixe o painel para atualizar: o Android esconde os ecrãs de instalação enquanto está fixado",
-      "appUpdate.preparing": "O computador ainda está a preparar a atualização. Toque novamente daqui a um minuto"
+      "appUpdate.preparing": "O computador ainda está a preparar a atualização. Toque novamente daqui a um minuto",
+      "s.adv.needsUsbOrWifi": "(atualizar no telemóvel por Wi-Fi ou por USB)",
+      "s.upd.wifiPhoneHint": "Este telemóvel está ligado apenas por Wi-Fi sem ADB. Toque no aviso de atualização no telemóvel, ou ligue por USB / escolha o ADB Wi-Fi em Ligação do telemóvel › Telemóvel a usar."
     }
   },
   "pt-BR": {
@@ -102,7 +116,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "appUpdate.failed": "A atualização do app falhou. Tente de novo ou conecte o USB para atualizar",
       "appUpdate.confirm": "⬆ Confirme a instalação na tela",
       "appUpdate.pinned": "Desafixe o painel para atualizar: o Android esconde as telas de instalação enquanto ele está fixado",
-      "appUpdate.preparing": "O computador ainda está preparando a atualização. Toque de novo daqui a um minuto"
+      "appUpdate.preparing": "O computador ainda está preparando a atualização. Toque de novo daqui a um minuto",
+      "s.adv.needsUsbOrWifi": "(atualizar no celular por Wi-Fi ou via USB)",
+      "s.upd.wifiPhoneHint": "Este celular está conectado apenas por Wi-Fi sem ADB. Toque no aviso de atualização no celular, ou conecte via USB / escolha o ADB Wi-Fi em Conexão do celular › Celular a usar."
     }
   },
   "ro": {
@@ -115,7 +131,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "appUpdate.failed": "Actualizarea aplicației a eșuat. Încearcă din nou sau conectează USB pentru actualizare",
       "appUpdate.confirm": "⬆ Confirmă instalarea pe ecran",
       "appUpdate.pinned": "Anulează fixarea panoului pentru actualizare: Android ascunde ecranele de instalare cât timp este fixat",
-      "appUpdate.preparing": "Computerul încă pregătește actualizarea. Atinge din nou peste un minut"
+      "appUpdate.preparing": "Computerul încă pregătește actualizarea. Atinge din nou peste un minut",
+      "s.adv.needsUsbOrWifi": "(actualizează pe telefon prin Wi-Fi sau prin USB)",
+      "s.upd.wifiPhoneHint": "Acest telefon este conectat doar prin Wi-Fi, fără ADB. Atinge notificarea de actualizare de pe telefon sau conectează USB / alege ADB Wi-Fi în Conexiune telefon › Telefon de folosit."
     }
   },
   "nl": {
@@ -128,7 +146,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "appUpdate.failed": "Bijwerken van de app is mislukt. Probeer het opnieuw of sluit USB aan om bij te werken",
       "appUpdate.confirm": "⬆ Bevestig de installatie op het scherm",
       "appUpdate.pinned": "Maak het paneel los om bij te werken: Android verbergt de installatieschermen zolang het is vastgezet",
-      "appUpdate.preparing": "De computer is de update nog aan het voorbereiden. Tik over een minuut opnieuw"
+      "appUpdate.preparing": "De computer is de update nog aan het voorbereiden. Tik over een minuut opnieuw",
+      "s.adv.needsUsbOrWifi": "(op de telefoon via wifi of via USB bijwerken)",
+      "s.upd.wifiPhoneHint": "Deze telefoon is alleen via wifi zonder ADB verbonden. Tik op de updatemelding op de telefoon, of sluit USB aan / kies Wi-Fi ADB onder Telefoonverbinding › Te gebruiken telefoon."
     }
   },
   "pl": {
@@ -141,7 +161,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "appUpdate.failed": "Aktualizacja aplikacji nie powiodła się. Spróbuj ponownie lub podłącz USB, aby zaktualizować",
       "appUpdate.confirm": "⬆ Potwierdź instalację na ekranie",
       "appUpdate.pinned": "Odepnij panel, aby zaktualizować: Android ukrywa ekrany instalacji, gdy jest przypięty",
-      "appUpdate.preparing": "Komputer wciąż przygotowuje aktualizację. Dotknij ponownie za minutę"
+      "appUpdate.preparing": "Komputer wciąż przygotowuje aktualizację. Dotknij ponownie za minutę",
+      "s.adv.needsUsbOrWifi": "(zaktualizuj na telefonie przez Wi-Fi lub przez USB)",
+      "s.upd.wifiPhoneHint": "Ten telefon jest połączony tylko przez Wi-Fi bez ADB. Stuknij powiadomienie o aktualizacji na telefonie albo podłącz USB / wybierz Wi-Fi ADB w Połączenie telefonu › Telefon do użycia."
     }
   },
   "ru": {
@@ -154,7 +176,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "appUpdate.failed": "Не удалось обновить приложение. Повторите попытку или подключите USB для обновления",
       "appUpdate.confirm": "⬆ Подтвердите установку на экране",
       "appUpdate.pinned": "Открепите панель, чтобы обновить: пока она закреплена, Android скрывает экраны установки",
-      "appUpdate.preparing": "Компьютер ещё готовит обновление. Нажмите снова через минуту"
+      "appUpdate.preparing": "Компьютер ещё готовит обновление. Нажмите снова через минуту",
+      "s.adv.needsUsbOrWifi": "(обновите на телефоне по Wi-Fi или по USB)",
+      "s.upd.wifiPhoneHint": "Этот телефон подключён только по Wi-Fi без ADB. Нажмите уведомление об обновлении на телефоне либо подключите USB / выберите Wi-Fi ADB в «Подключение телефона › Используемый телефон»."
     }
   },
   "el": {
@@ -167,7 +191,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "appUpdate.failed": "Η ενημέρωση της εφαρμογής απέτυχε. Δοκιμάστε ξανά ή συνδέστε USB για ενημέρωση",
       "appUpdate.confirm": "⬆ Επιβεβαιώστε την εγκατάσταση στην οθόνη",
       "appUpdate.pinned": "Ξεκαρφιτσώστε τον πίνακα για ενημέρωση: το Android κρύβει τις οθόνες εγκατάστασης όσο είναι καρφιτσωμένος",
-      "appUpdate.preparing": "Ο υπολογιστής ετοιμάζει ακόμα την ενημέρωση. Πατήστε ξανά σε ένα λεπτό"
+      "appUpdate.preparing": "Ο υπολογιστής ετοιμάζει ακόμα την ενημέρωση. Πατήστε ξανά σε ένα λεπτό",
+      "s.adv.needsUsbOrWifi": "(ενημέρωση στο τηλέφωνο μέσω Wi-Fi ή USB)",
+      "s.upd.wifiPhoneHint": "Αυτό το τηλέφωνο είναι συνδεδεμένο μόνο μέσω Wi-Fi χωρίς ADB. Πατήστε την ειδοποίηση ενημέρωσης στο τηλέφωνο ή συνδέστε USB / επιλέξτε Wi-Fi ADB στη Σύνδεση τηλεφώνου › Τηλέφωνο προς χρήση."
     }
   },
   "vi": {
@@ -180,7 +206,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "appUpdate.failed": "Cập nhật ứng dụng thất bại. Hãy thử lại hoặc cắm USB để cập nhật",
       "appUpdate.confirm": "⬆ Xác nhận cài đặt trên màn hình",
       "appUpdate.pinned": "Bỏ ghim bảng điều khiển để cập nhật: Android ẩn các màn hình cài đặt khi đang ghim",
-      "appUpdate.preparing": "Máy tính vẫn đang chuẩn bị bản cập nhật. Hãy chạm lại sau một phút"
+      "appUpdate.preparing": "Máy tính vẫn đang chuẩn bị bản cập nhật. Hãy chạm lại sau một phút",
+      "s.adv.needsUsbOrWifi": "(cập nhật trên điện thoại qua Wi-Fi hoặc qua USB)",
+      "s.upd.wifiPhoneHint": "Điện thoại này chỉ kết nối qua Wi-Fi mà không có ADB. Hãy chạm thông báo cập nhật trên điện thoại, hoặc cắm USB / chọn Wi-Fi ADB trong Kết nối điện thoại › Điện thoại sử dụng."
     }
   },
   "zh": {
@@ -193,7 +221,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "appUpdate.failed": "应用更新失败。请重试，或连接 USB 进行更新",
       "appUpdate.confirm": "⬆ 请在屏幕上确认安装",
       "appUpdate.pinned": "请取消固定面板后再更新：固定期间 Android 会隐藏安装界面",
-      "appUpdate.preparing": "电脑仍在准备更新。请一分钟后再点按"
+      "appUpdate.preparing": "电脑仍在准备更新。请一分钟后再点按",
+      "s.adv.needsUsbOrWifi": "（在手机上点按更新，或连接 USB）",
+      "s.upd.wifiPhoneHint": "该手机目前仅通过 Wi-Fi 连接（未启用 ADB）。请在手机面板上点按更新提示直接更新，或连接 USB 数据线 / 在「手机连接 › 要使用的手机」中配对并选择 Wi-Fi ADB 后再由电脑推送。"
     }
   },
   "ja": {
@@ -206,7 +236,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "appUpdate.failed": "アプリを更新できませんでした。もう一度試すか、USB を接続して更新してください",
       "appUpdate.confirm": "⬆ 画面でインストールを確認してください",
       "appUpdate.pinned": "更新するにはパネルの固定を解除してください。固定中は Android がインストール画面を表示しません",
-      "appUpdate.preparing": "コンピューターはまだ更新を準備中です。1 分後にもう一度タップしてください"
+      "appUpdate.preparing": "コンピューターはまだ更新を準備中です。1 分後にもう一度タップしてください",
+      "s.adv.needsUsbOrWifi": "（スマホで Wi-Fi 更新、または USB 接続）",
+      "s.upd.wifiPhoneHint": "このスマートフォンは ADB なしの Wi-Fi のみで接続されています。スマホの更新通知をタップして更新するか、USB 接続または「スマートフォンの接続 › 使用するスマートフォン」で Wi-Fi ADB を選択してください。"
     }
   },
   "ko": {
@@ -219,7 +251,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "appUpdate.failed": "앱을 업데이트하지 못했습니다. 다시 시도하거나 USB를 연결해 업데이트하세요",
       "appUpdate.confirm": "⬆ 화면에서 설치를 확인하세요",
       "appUpdate.pinned": "업데이트하려면 패널 고정을 해제하세요. 고정 중에는 Android가 설치 화면을 숨깁니다",
-      "appUpdate.preparing": "컴퓨터가 아직 업데이트를 준비하고 있습니다. 1분 뒤에 다시 탭하세요"
+      "appUpdate.preparing": "컴퓨터가 아직 업데이트를 준비하고 있습니다. 1분 뒤에 다시 탭하세요",
+      "s.adv.needsUsbOrWifi": "(휴대폰에서 Wi-Fi로 업데이트 또는 USB 연결)",
+      "s.upd.wifiPhoneHint": "이 휴대폰은 ADB 없이 Wi-Fi로만 연결되어 있습니다. 휴대폰의 업데이트 알림을 탭해 업데이트하거나, USB를 연결 또는 ‘휴대폰 연결 › 사용할 휴대폰’에서 Wi-Fi ADB를 선택하세요."
     }
   },
   "id": {
@@ -232,7 +266,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "appUpdate.failed": "Pembaruan aplikasi gagal. Coba lagi, atau colokkan USB untuk memperbarui",
       "appUpdate.confirm": "⬆ Konfirmasi pemasangan di layar",
       "appUpdate.pinned": "Lepas sematan panel untuk memperbarui: Android menyembunyikan layar pemasangan selama disematkan",
-      "appUpdate.preparing": "Komputer masih menyiapkan pembaruan. Ketuk lagi dalam semenit"
+      "appUpdate.preparing": "Komputer masih menyiapkan pembaruan. Ketuk lagi dalam semenit",
+      "s.adv.needsUsbOrWifi": "(perbarui di ponsel lewat Wi-Fi, atau lewat USB)",
+      "s.upd.wifiPhoneHint": "Ponsel ini hanya terhubung lewat Wi-Fi tanpa ADB. Ketuk pemberitahuan pembaruan di ponsel untuk memperbarui, atau sambungkan USB / pilih Wi-Fi ADB di Sambungan ponsel › Ponsel yang digunakan."
     }
   },
   "th": {
@@ -245,7 +281,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "appUpdate.failed": "อัปเดตแอปไม่สำเร็จ ลองอีกครั้ง หรือเสียบ USB เพื่ออัปเดต",
       "appUpdate.confirm": "⬆ ยืนยันการติดตั้งบนหน้าจอ",
       "appUpdate.pinned": "เลิกปักหมุดแผงเพื่ออัปเดต: Android จะซ่อนหน้าจอติดตั้งขณะปักหมุดอยู่",
-      "appUpdate.preparing": "คอมพิวเตอร์ยังเตรียมอัปเดตอยู่ แตะอีกครั้งในอีกหนึ่งนาที"
+      "appUpdate.preparing": "คอมพิวเตอร์ยังเตรียมอัปเดตอยู่ แตะอีกครั้งในอีกหนึ่งนาที",
+      "s.adv.needsUsbOrWifi": "(อัปเดตบนโทรศัพท์ผ่าน Wi-Fi หรือผ่าน USB)",
+      "s.upd.wifiPhoneHint": "โทรศัพท์นี้เชื่อมต่อผ่าน Wi-Fi เท่านั้นโดยไม่มี ADB แตะการแจ้งเตือนอัปเดตบนโทรศัพท์เพื่ออัปเดต หรือต่อสาย USB / เลือก Wi-Fi ADB ในการเชื่อมต่อโทรศัพท์ › โทรศัพท์ที่ใช้"
     }
   },
   "uk": {
@@ -258,7 +296,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "appUpdate.failed": "Не вдалося оновити застосунок. Спробуйте ще раз або під’єднайте USB для оновлення",
       "appUpdate.confirm": "⬆ Підтвердьте встановлення на екрані",
       "appUpdate.pinned": "Відкріпіть панель, щоб оновити: поки її закріплено, Android приховує екрани встановлення",
-      "appUpdate.preparing": "Комп’ютер ще готує оновлення. Торкніться знову за хвилину"
+      "appUpdate.preparing": "Комп’ютер ще готує оновлення. Торкніться знову за хвилину",
+      "s.adv.needsUsbOrWifi": "(оновіть на телефоні через Wi-Fi або через USB)",
+      "s.upd.wifiPhoneHint": "Цей телефон підключено лише через Wi-Fi без ADB. Торкніться сповіщення про оновлення на телефоні або під’єднайте USB / виберіть Wi-Fi ADB у «Підключення телефону › Телефон для використання»."
     }
   },
   "hi": {
@@ -271,7 +311,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "appUpdate.failed": "ऐप अपडेट नहीं हो सका। फिर से कोशिश करें, या अपडेट करने के लिए USB लगाएँ",
       "appUpdate.confirm": "⬆ स्क्रीन पर इंस्टॉल की पुष्टि करें",
       "appUpdate.pinned": "अपडेट करने के लिए पैनल को अनपिन करें: पिन रहने तक Android इंस्टॉल स्क्रीन छिपा देता है",
-      "appUpdate.preparing": "कंप्यूटर अभी अपडेट तैयार कर रहा है। एक मिनट बाद फिर से टैप करें"
+      "appUpdate.preparing": "कंप्यूटर अभी अपडेट तैयार कर रहा है। एक मिनट बाद फिर से टैप करें",
+      "s.adv.needsUsbOrWifi": "(फ़ोन पर Wi-Fi से या USB से अपडेट करें)",
+      "s.upd.wifiPhoneHint": "यह फ़ोन बिना ADB के केवल Wi-Fi से जुड़ा है। अपडेट करने के लिए फ़ोन पर अपडेट सूचना पर टैप करें, या USB जोड़ें / फ़ोन कनेक्शन › उपयोग के लिए फ़ोन में Wi-Fi ADB चुनें।"
     }
   },
   "cs": {
@@ -284,7 +326,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "appUpdate.failed": "Aktualizace aplikace se nezdařila. Zkuste to znovu, nebo připojte USB a aktualizujte",
       "appUpdate.confirm": "⬆ Potvrďte instalaci na obrazovce",
       "appUpdate.pinned": "Pro aktualizaci uvolněte připnutí panelu: dokud je připnutý, Android skrývá obrazovky instalace",
-      "appUpdate.preparing": "Počítač aktualizaci ještě připravuje. Klepněte znovu za minutu"
+      "appUpdate.preparing": "Počítač aktualizaci ještě připravuje. Klepněte znovu za minutu",
+      "s.adv.needsUsbOrWifi": "(aktualizujte v telefonu přes Wi-Fi nebo přes USB)",
+      "s.upd.wifiPhoneHint": "Tento telefon je připojen pouze přes Wi-Fi bez ADB. Klepněte na oznámení o aktualizaci v telefonu, nebo připojte USB / vyberte Wi-Fi ADB v Připojení telefonu › Použitý telefon."
     }
   },
   "ar": {
@@ -297,7 +341,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "appUpdate.failed": "تعذّر تحديث التطبيق. حاول مرة أخرى، أو صِل USB للتحديث",
       "appUpdate.confirm": "⬆ أكّد التثبيت على الشاشة",
       "appUpdate.pinned": "ألغِ تثبيت اللوحة للتحديث: يُخفي Android شاشات التثبيت ما دامت مثبّتة",
-      "appUpdate.preparing": "لا يزال الكمبيوتر يجهّز التحديث. اضغط مرة أخرى بعد دقيقة"
+      "appUpdate.preparing": "لا يزال الكمبيوتر يجهّز التحديث. اضغط مرة أخرى بعد دقيقة",
+      "s.adv.needsUsbOrWifi": "(حدّث على الهاتف عبر Wi-Fi أو عبر USB)",
+      "s.upd.wifiPhoneHint": "هذا الهاتف متصل عبر Wi-Fi فقط بدون ADB. اضغط على إشعار التحديث على الهاتف للتحديث، أو وصّل USB / اختر Wi-Fi ADB ضمن اتصال الهاتف › الهاتف المستخدم."
     }
   },
   "zh-Hant": {
@@ -310,7 +356,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "appUpdate.failed": "應用程式更新失敗。請再試一次，或連接 USB 進行更新",
       "appUpdate.confirm": "⬆ 請在螢幕上確認安裝",
       "appUpdate.pinned": "請取消固定面板後再更新：固定期間 Android 會隱藏安裝畫面",
-      "appUpdate.preparing": "電腦仍在準備更新。請一分鐘後再輕觸"
+      "appUpdate.preparing": "電腦仍在準備更新。請一分鐘後再輕觸",
+      "s.adv.needsUsbOrWifi": "（在手機上點按更新，或連接 USB）",
+      "s.upd.wifiPhoneHint": "此手機目前僅透過 Wi-Fi 連線（未啟用 ADB）。請在手機面板上點按更新提示直接更新，或連接 USB 傳輸線 / 在「手機連線 › 要使用的手機」中配對並選擇 Wi-Fi ADB 後再由電腦推送。"
     }
   },
   "fa": {
@@ -323,7 +371,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "appUpdate.failed": "به‌روزرسانی برنامه ناموفق بود. دوباره تلاش کنید یا با USB به‌روزرسانی کنید",
       "appUpdate.confirm": "⬆ نصب را روی صفحه تأیید کنید",
       "appUpdate.pinned": "برای به‌روزرسانی پین پنل را باز کنید: اندروید هنگام پین بودن، صفحه‌های نصب را پنهان می‌کند",
-      "appUpdate.preparing": "رایانه هنوز در حال آماده‌سازی به‌روزرسانی است. یک دقیقه دیگر دوباره بزنید"
+      "appUpdate.preparing": "رایانه هنوز در حال آماده‌سازی به‌روزرسانی است. یک دقیقه دیگر دوباره بزنید",
+      "s.adv.needsUsbOrWifi": "(به‌روزرسانی روی گوشی از طریق Wi-Fi یا USB)",
+      "s.upd.wifiPhoneHint": "این گوشی فقط از طریق Wi-Fi و بدون ADB متصل است. برای به‌روزرسانی روی اعلان به‌روزرسانی در گوشی ضربه بزنید، یا USB وصل کنید / در اتصال گوشی › گوشی مورد استفاده گزینه Wi-Fi ADB را انتخاب کنید."
     }
   }
 }));
