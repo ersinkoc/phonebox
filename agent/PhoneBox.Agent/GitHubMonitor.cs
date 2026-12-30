@@ -484,7 +484,7 @@ public sealed class GitHubMonitor(ILogger<GitHubMonitor> log, ConfigStore? confi
         foreach (var (alias, year, month) in months)
         {
             var to = new DateTimeOffset(year, month, 1, 0, 0, 0, TimeSpan.Zero).AddMonths(1);
-            sb.Append($" {alias}: contributionsCollection(from: \"{year:0000}-{month:00}-01T00:00:00Z\", to: \"{to:yyyy-MM-ddTHH:mm:ssZ}\") {{ {ActivityTotals}{(calendar ? " " + ActivityCal : "")} }}");
+            sb.Append($" {alias}: contributionsCollection(from: \"{year:0000}-{month:00}-01T00:00:00Z\", to: \"{to:yyyy-MM-ddTHH:mm:ssZ}\") {{ {ActivityTotals} {ActivityCal} }}");
         }
         return sb.Append(" } }").ToString();
     }
@@ -572,9 +572,33 @@ public sealed class GitHubMonitor(ILogger<GitHubMonitor> log, ConfigStore? confi
         var list = new List<GhActivityMonth>();
         foreach (var (alias, year, month) in months)
             if (viewer.TryGetProperty(alias, out var coll) && coll.ValueKind == JsonValueKind.Object)
-                list.Add(new GhActivityMonth(year, month, Cnt(coll, "totalCommitContributions"), Cnt(coll, "totalPullRequestContributions"),
-                    Cnt(coll, "totalIssueContributions"), Cnt(coll, "totalPullRequestReviewContributions")));
+            {
+                var prs = Cnt(coll, "totalPullRequestContributions");
+                var issues = Cnt(coll, "totalIssueContributions");
+                var reviews = Cnt(coll, "totalPullRequestReviewContributions");
+                // the profile graph counts commits on every branch while the category total only sees the
+                // default branch's; the month's own calendar carries the graph's number, so take that and
+                // let the commits axis read like GitHub's own page
+                var daySum = CalendarDaySum(coll);
+                var commits = daySum > 0 ? Math.Max(0, daySum - prs - issues - reviews) : Cnt(coll, "totalCommitContributions");
+                list.Add(new GhActivityMonth(year, month, commits, prs, issues, reviews));
+            }
         return list;
+    }
+
+    /// <summary>What one month's calendar days add up to — the profile graph's own per-month count.</summary>
+    private static int CalendarDaySum(JsonElement coll)
+    {
+        if (!coll.TryGetProperty("contributionCalendar", out var cal) || cal.ValueKind != JsonValueKind.Object) return 0;
+        if (!cal.TryGetProperty("weeks", out var weeks) || weeks.ValueKind != JsonValueKind.Array) return 0;
+        var sum = 0;
+        foreach (var week in weeks.EnumerateArray())
+        {
+            if (!week.TryGetProperty("contributionDays", out var days) || days.ValueKind != JsonValueKind.Array) continue;
+            foreach (var day in days.EnumerateArray())
+                if (day.TryGetProperty("contributionCount", out var c) && c.TryGetInt32(out var n)) sum += n;
+        }
+        return sum;
     }
 
     private static int Cnt(JsonElement e, string p) => e.TryGetProperty(p, out var v) && v.TryGetInt32(out var n) ? n : 0;

@@ -61,10 +61,12 @@ public sealed class GitHubActivityTests
         Assert.Contains("m202601: contributionsCollection(from: \"2026-01-01T00:00:00Z\", to: \"2026-02-01T00:00:00Z\")", query);
         Assert.Contains("m202602: contributionsCollection(from: \"2026-02-01T00:00:00Z\", to: \"2026-03-01T00:00:00Z\")", query);
         Assert.Contains("totalPullRequestReviewContributions", query);
-        // an activity-only ask declares no variables and carries no calendar
+        // an activity-only ask declares no variables and no anonymous calendar, but the months still carry
+        // their own: the commits axis reads like the profile graph whether or not a wall shows it
         var bare = GitHubMonitor.BuildContribQuery(false, months);
         Assert.StartsWith("query { viewer {", bare);
-        Assert.DoesNotContain("contributionCalendar", bare);
+        Assert.DoesNotContain("from: $from", bare);
+        Assert.Contains("contributionCalendar", bare);
     }
 
     [Fact]
@@ -75,10 +77,10 @@ public sealed class GitHubActivityTests
         await gh.PollAsync(CancellationToken.None);
         Assert.NotNull(gh.Snapshot()!.Activity);
         Assert.Equal(2, gh.Snapshot()!.Activity!.Count);
-        // the one ask carries the monthly totals, and no calendar while no widget shows it
+        // the one ask carries the monthly totals and the per-month calendars; no anonymous one while no widget shows it
         var only = string.Join(" ", asked.Single());
         Assert.Contains("totalCommitContributions", only);
-        Assert.DoesNotContain("contributionCalendar", only);
+        Assert.DoesNotContain("from: $from", only);
         // and an activity-only ask carries no from variable: api, graphql, -f, query
         Assert.Equal(4, asked.Single().Length);
         // another widget type: gone from the summary at once, and from memory with the next reading
@@ -119,6 +121,22 @@ public sealed class GitHubActivityTests
         // the query asks every month for its own calendar on top of the anonymous one
         var query = GitHubMonitor.BuildContribQuery(true, months);
         Assert.Equal(3, System.Text.RegularExpressions.Regex.Matches(query, "contributionCalendar").Count);
+    }
+
+    [Fact]
+    public void TheCommitAxisFollowsTheProfileGraphNotTheDefaultBranch()
+    {
+        // the profile graph counts commits on every branch; the category total only the default branch's.
+        // the month's calendar carries the graph's number: 10 day-sum minus the other three categories
+        const string answer = """{"data":{"viewer":{"m202601":{"totalCommitContributions":4,"totalPullRequestContributions":2,"totalIssueContributions":1,"totalPullRequestReviewContributions":1,"contributionCalendar":{"weeks":[{"contributionDays":[{"date":"2026-01-05","contributionCount":10}]}]}}}}}""";
+        using var doc = JsonDocument.Parse(answer);
+        var months = GitHubMonitor.ActivityMonths(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero), new DateTimeOffset(2026, 1, 31, 0, 0, 0, TimeSpan.Zero));
+        var list = GitHubMonitor.ParseActivity(doc.RootElement, months);
+        Assert.Equal([new GhActivityMonth(2026, 1, 6, 2, 1, 1)], list);
+        // no calendar answered: fall back to the category total, as before
+        const string bareAnswer = """{"data":{"viewer":{"m202601":{"totalCommitContributions":4,"totalPullRequestContributions":2,"totalIssueContributions":1,"totalPullRequestReviewContributions":1}}}}""";
+        using var doc2 = JsonDocument.Parse(bareAnswer);
+        Assert.Equal([new GhActivityMonth(2026, 1, 4, 2, 1, 1)], GitHubMonitor.ParseActivity(doc2.RootElement, months));
     }
 
     [Fact]
