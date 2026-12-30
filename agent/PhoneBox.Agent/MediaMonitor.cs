@@ -26,7 +26,7 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log, ConfigStore? config 
     /// <summary>Whether an app (its media session's id) counts for Now playing.</summary>
     internal bool Counts(string id) => MediaApps.Counts(Apps, [id, MediaAppName.Friendly(id), MediaAppName.Plain(id)]);
 
-    /// <summary>The apps with a media session now, for Settings to offer (GET /api/media/apps, local only).</summary>
+    /// <summary>The apps with a media session now, for Settings to offer (GET /api/media-apps, local only).</summary>
     public IReadOnlyList<(string Key, string Name)> Players()
     {
         try { return _mgr?.GetSessions().Select(Of).DistinctBy(p => p.Key).ToList() ?? []; }

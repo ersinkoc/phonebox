@@ -8276,7 +8276,7 @@ $('feedAdd').onclick = () => {
 $('feedImport').onclick = openFeedImportModal;
 // ---------------------------------------------------------------- Now playing: which apps count (#1826)
 // One choice for this computer (cfg.mediaApps): Now playing, the rules, the lyrics and the Control Deck follow it. The apps
-// offered are the ones this computer has now (GET /api/media/apps, which only this page can read); one that isn't running
+// offered are the ones this computer has now (GET /api/media-apps, which only this page can read); one that isn't running
 // can be added by name. The list stays on this computer.
 const MEDIA_APPS_MAX = 40;
 let mediaAppsSeen = []; // [{ key, name }]
@@ -8311,7 +8311,7 @@ function renderMediaApps() {
   $('mediaAppsAdd').disabled = m.apps.length >= MEDIA_APPS_MAX;
 }
 function loadMediaApps() {
-  fetch('/api/media/apps').then((r) => r.ok ? r.json() : null).then((d) => {
+  fetch('/api/media-apps').then((r) => r.ok ? r.json() : null).then((d) => {
     const seen = (Array.isArray(d?.apps) ? d.apps : []).filter((p) => p && typeof p.key === 'string' && p.key.trim())
       .map((p) => ({ key: p.key.trim(), name: typeof p.name === 'string' ? p.name.trim() : '' }));
     if (JSON.stringify(seen) === JSON.stringify(mediaAppsSeen)) return; // drawn again only when it changed: a box keeps its focus

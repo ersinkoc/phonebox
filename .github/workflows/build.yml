@@ -272,6 +272,17 @@ jobs:
       # the same build as the release (release.yml), so a pull request runs what ships
       - name: Publish agent (self-contained, single file)
         run: dotnet publish agent/PhoneBox.Agent -c Release -f ${{ matrix.tfm }} -r ${{ matrix.rid }} --self-contained true -p:PublishSingleFile=true -o out --nologo
+      # A route the phone can reach says so where it is defined (PhoneRoutes.cs). The program lists its real routes and stops
+      # before it starts anything. In bash, which waits for the Windows program, a windowed one, too.
+      - name: Phone routes are marked
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/phone-routes" && echo '{}' > "$RUNNER_TEMP/phone-routes/config.json"
+          chmod +x out/PhoneBoxAgent* || true
+          code=0
+          out/PhoneBoxAgent --config "$RUNNER_TEMP/phone-routes/config.json" --port 18799 --check-phone-routes > phone-routes.txt 2>&1 || code=$?
+          cat phone-routes.txt
+          test "$code" = 0 && grep -q 'all as the lists have them' phone-routes.txt
       # The release signs with PhoneBox's own certificate (#269); here the same action signs with a throwaway one, so
       # every change tests the step each release depends on, without a secret (pull requests from forks have none).
       - name: Throwaway signing certificate (macOS)

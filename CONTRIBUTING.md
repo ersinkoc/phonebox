@@ -27,7 +27,9 @@ open the issue for a new widget or setting.
   plus the pairing data and the feed proxy. The optional Wi-Fi port serves only
   the paths on the allow-list in `agent/PhoneBox.Agent/Lan.cs`, over TLS pinned to the paired certificate, with the
   paired key. Settings, pairing and tests stay local. **Adding a path to that allow-list is a security decision**:
-  say in the pull request why the phone needs it.
+  say in the pull request why the phone needs it, and on the route itself: `app.ForPhone("why").MapGet(...)`. The list has
+  prefixes, so a route for the settings page must not go under one of them. `--check-phone-routes` on the agent compares
+  the two, as CI does.
 - **The phone sends ids, never commands, paths or URLs.** Shortcuts, command widgets, apps and calendars are defined
   on the computer; the phone asks for one by id, and the agent looks it up in its own settings. The opt-in Windows MCP
   question tool accepts free text only with both `claude.codexQuestions` and `claude.codexTypedAnswers` enabled.

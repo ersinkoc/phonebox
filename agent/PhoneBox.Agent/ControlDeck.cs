@@ -212,7 +212,7 @@ public sealed partial class ControlDeck : BackgroundService
     /// levels, anything else does not.
     /// </summary>
     internal static void MapState(IEndpointRouteBuilder app) =>
-        app.MapGet("/api/controls/state", async (string? levels, ControlDeck deck, CancellationToken ct) =>
+        app.ForPhone("the Control Deck widgets").MapGet("/api/controls/state", async (string? levels, ControlDeck deck, CancellationToken ct) =>
             Results.Json(await deck.Snapshot(ct, WantsLevels(levels))));
 
     /// <summary>
@@ -222,7 +222,7 @@ public sealed partial class ControlDeck : BackgroundService
     /// with "Show sound levels on Linux" on), so asking here starts nothing.
     /// </summary>
     internal static void MapLevels(IEndpointRouteBuilder app) =>
-        app.MapGet("/api/controls/levels", (ControlDeck deck) => Results.Json(deck.Levels()));
+        app.ForPhone("the level meters").MapGet("/api/controls/levels", (ControlDeck deck) => Results.Json(deck.Levels()));
 
     internal const int LevelsCacheMs = 100;
     private readonly Lock _levelsGate = new();
