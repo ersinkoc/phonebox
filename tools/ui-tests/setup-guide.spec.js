@@ -13,7 +13,10 @@ const template = (id) => TEMPLATES.find((x) => x.id === id);
 // "https://" inside strings), so only that block is cut out and parsed.
 function shippedFrom(file) {
   const text = fs.readFileSync(path.join(AGENT, file), 'utf8');
-  const block = /"pages"\s*:\s*(\[[\s\S]*?\n\s*\])/.exec(text)[1].split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n');
+  const pages = /"pages"\s*:\s*(\[[\s\S]*?\n\s*\])/.exec(text)[1];
+  // the guide has one list for all systems, so no page may be for some of them only
+  if (pages.includes('//@')) throw new Error(`${file}: a page is marked for some systems only`);
+  const block = pages.split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n');
   return JSON.parse(block).map((p) => [p.template, p.enabled !== false]);
 }
 const SHIPPED = shippedFrom('config.default.json');
