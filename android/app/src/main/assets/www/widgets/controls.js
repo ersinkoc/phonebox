@@ -1547,11 +1547,51 @@ export function registerDeckWidget(type, title, mode = type) {
       else if (mode === 'panic' || mode === 'mics-camera-off') {
         const label = mode === 'panic' ? tp('Mute audio + microphones') : tp('Mute microphones + stop OBS camera');
         const action = mode === 'panic' ? () => deckCommand('panic') : micsCameraOff;
-        const press = o.longPress === true ? heldButton(box, label, action) : null;
-        if (!press) box.append(button(label, action));
-        // shown only while there is something to open again, so the widget looks as before until it is used
-        const unmute = button(tp('Unmute microphones'), micsOn); unmute.hidden = true; box.append(unmute);
-        component = { render(data) { unmute.hidden = !(data.micsToUnmute > 0); }, destroy() { press?.destroy(); } };
+        // #2830: both off, so the two buttons stay. Toggle is one button. Icon-only keeps the same name.
+        if (mode === 'panic' && (o.toggle === true || o.iconOnly === true)) {
+          const toggle = o.toggle === true, iconOnly = o.iconOnly === true;
+          let armed = false, outputs = [], latest = [];
+          const name = () => armed ? tp('Unmute audio + microphones') : label;
+          const face = () => iconOnly ? icon(armed ? 'volume-2' : 'volume-x') : name();
+          const paint = (b) => {
+            const shown = face();
+            if (typeof shown === 'string') b.textContent = shown; else b.replaceChildren(shown);
+            b.setAttribute('aria-label', name());
+          };
+          const run = async () => {
+            if (!armed) {
+              outputs = latest.filter(d => d.direction === 'output' && d.canControl !== false && !d.muted).map(d => d.id);
+              await action();
+              armed = true;
+              paint(main);
+              return;
+            }
+            try { await micsOn(); }
+            catch (e) { if (e.result?.mics !== 'none') throw e; }
+            for (const id of outputs) await deckCommand('device', { id, muted: false });
+            outputs = [];
+            armed = false;
+            paint(main);
+          };
+          const main = button(face(), toggle ? run : action, name());
+          box.append(main);
+          const unmute = button(tp('Unmute microphones'), micsOn); unmute.hidden = true;
+          if (!toggle) box.append(unmute);
+          component = {
+            render(data) {
+              latest = data.audio?.devices || data.devices || [];
+              if (!toggle) unmute.hidden = !(data.micsToUnmute > 0);
+              paint(main);
+            },
+            destroy() {},
+          };
+        } else {
+          const press = o.longPress === true ? heldButton(box, label, action) : null;
+          if (!press) box.append(button(label, action));
+          // shown only while there is something to open again, so the widget looks as before until it is used
+          const unmute = button(tp('Unmute microphones'), micsOn); unmute.hidden = true; box.append(unmute);
+          component = { render(data) { unmute.hidden = !(data.micsToUnmute > 0); }, destroy() { press?.destroy(); } };
+        }
       }
       else if (mode === 'desktops') box.append(button(tp('← Desktop'), () => deckCommand('desktop', { value: -1 })), button(tp('Desktop →'), () => deckCommand('desktop', { value: 1 })));
       else if (mode === 'system') box.append(button(tp('Lock'), () => deckCommand('lock')), button(tp('Display off'), () => deckCommand('monitor-off')));
