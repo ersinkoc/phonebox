@@ -79,20 +79,6 @@ test('the year arrows step to the neighbouring year', async ({ page }) => {
   await expect(next).toBeDisabled();
 });
 
-test('the wall switches between a whole year and a sliding window', async ({ page }) => {
-  await open(page, 'github-activity', { years: 2, wall: true });
-  const label = page.locator('.gh-range-label');
-  await expect(label).toBeHidden(); // Year mode: the pager steps years, no window to name
-  await page.locator('.gh-wall-mode button', { hasText: 'Days' }).click();
-  await expect(label).toBeVisible();
-  await expect(label).toHaveText(/\d{4}/);
-  await expect(page.locator('.gh-wall-len')).toBeVisible();
-  const before = await label.textContent();
-  await page.locator('.gh-year-nav').first().click(); // slide the window back by its own length
-  await expect(label).not.toHaveText(before);
-  await expect(page.locator('.gh-year-nav').nth(1)).toBeEnabled(); // and forward is possible again
-});
-
 test('the radar keeps drawing when the arrows step years', async ({ page }) => {
   await open(page, 'github-activity', { view: 'radar', years: 2 });
   await expect(page.locator('.gha-radar-svg')).toBeVisible();

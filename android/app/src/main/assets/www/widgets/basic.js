@@ -3131,6 +3131,12 @@ W['github-activity'] = {
     const yearSel = h('select', 'gh-year');
     yearSel.setAttribute('aria-label', tp('Year'));
     yearSel.hidden = true;
+    // ‹ and › step the selection to the neighbouring year, flanking the selector like a pager
+    const prevYr = h('button', 'gh-year-nav', '‹');
+    const nextYr = h('button', 'gh-year-nav', '›');
+    prevYr.setAttribute('aria-label', tp('Previous year'));
+    nextYr.setAttribute('aria-label', tp('Next year'));
+    prevYr.hidden = nextYr.hidden = true;
     // the four categories of the graph, in GitHub's own colours
     const cats = [['commits', 'Commits', '#3fb950'], ['pullRequests', 'Pull requests', '#a371f7'], ['issues', 'Issues', '#d29922'], ['reviews', 'Reviews', '#58a6ff']];
     const chart = h('div', 'gha-chart'), radar = h('div', 'gha-radar'), legend = h('div', 'gha-legend');
@@ -3152,6 +3158,7 @@ W['github-activity'] = {
       const years = [...new Set([...wall, ...activityYearsIn(actList)])].sort().reverse();
       const multi = +o?.years >= 2 && years.length > 1;
       yearSel.hidden = !multi;
+      prevYr.hidden = nextYr.hidden = !multi;
       curYears = multi ? years : [];
       if (multi) {
         if (years.join(',') !== yearKey) {
@@ -3160,34 +3167,22 @@ W['github-activity'] = {
         }
         if (selYear == null || !years.includes(selYear)) selYear = years[0];
         yearSel.value = selYear;
+        const idx = years.indexOf(selYear);
+        prevYr.disabled = idx >= years.length - 1; // already at the oldest year
+        nextYr.disabled = idx <= 0;                 // already at the newest year
       } else selYear = null;
     };
-    // The shared range control: Year mode's pager steps curYears (graph and radar follow), Days mode slides
-    // the wall's window; the toggle and the length seg belong to the wall alone.
-    const range = wallRangeControl({
-      days: +o?.days >= 1 ? Math.min(365, Math.floor(+o.days)) : 365,
-      select: yearSel,
-      wallOn: () => o.wall === true && o.view !== 'radar',
-      redraw: () => { drawWall(calList); },
-      step: (st, dir) => {
-        if (st.mode === 'days') { st.offset = Math.max(0, st.offset + dir); drawWall(calList); return; }
-        const to = curYears.indexOf(selYear) + dir;
-        if (to < 0 || to >= curYears.length) return;
-        selYear = curYears[to];
-        yearSel.value = selYear;
-        redraw();
-      },
-      noPrev: (st) => { const w = wallWindow(st.len, st.offset); return !calList || !calList.some((d) => d.date >= w.from); },
-      noNext: (st) => st.offset === 0,
-      noYearPrev: () => curYears.indexOf(selYear) >= curYears.length - 1,
-      noYearNext: () => curYears.indexOf(selYear) <= 0,
-      nameRange: (st, label) => {
-        if (st.mode !== 'days') return;
-        const w = wallWindow(st.len, st.offset);
-        const f = (iso) => new Date(iso + 'T00:00:00Z').toLocaleDateString(LOCALE, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
-        label.textContent = `${f(w.from)} – ${f(w.to)}`;
-      },
-    });
+    // the arrows step the selection to the neighbouring year: ‹ goes back in time, › forward
+    const stepYear = (dir) => {
+      const to = curYears.indexOf(selYear) + dir;
+      if (to < 0 || to >= curYears.length) return;
+      selYear = curYears[to];
+      yearSel.value = selYear;
+      redraw();
+    };
+    for (const [btn, dir] of [[prevYr, 1], [nextYr, -1]]) {
+      btn.addEventListener('click', (event) => { event.stopPropagation(); stepYear(dir); });
+    }
     yearSel.addEventListener('click', (event) => event.stopPropagation());
     yearSel.addEventListener('change', (event) => {
       event.stopPropagation();
@@ -3221,12 +3216,10 @@ W['github-activity'] = {
     const drawWall = (list) => {
       if (list !== calList) { calList = list; calKey = JSON.stringify(list || null); }
       const win = +o?.days >= 1 ? Math.min(365, Math.floor(+o.days)) : 365; // as the agent reads it
-      const st = range.state;
-      const window = st.mode === 'days' ? wallWindow(st.len, st.offset) : null;
-      const key = [calGrid.clientWidth, calGrid.clientHeight, win, st.mode, st.len, st.offset, selYear, LOCALE, calKey].join('|');
+      const key = [calGrid.clientWidth, calGrid.clientHeight, win, selYear, LOCALE, calKey].join('|');
       if (key === calDrawn) return;
       calDrawn = key;
-      drawContrib(contribWrap, calMonths, calDays, calGrid, list, o, window ? null : selYear, window);
+      drawContrib(contribWrap, calMonths, calDays, calGrid, list, o, selYear);
     };
     // the radar view: four axes (commits, pull requests, issues, reviews) as shares of the
     // selected year's activity, green on the dark theme like GitHub's own graph
@@ -3269,7 +3262,7 @@ W['github-activity'] = {
     };
     const calSize = new ResizeObserver(() => { if (o.wall === true && contribWrap.style.display !== 'none') drawWall(calList); });
     calSize.observe(calGrid);
-    box.append(h('div', 'w-head gh-head', h('span', 's-label', tp('GitHub activity')), user, range.group), contribWrap, chart, radar, legend, err);
+    box.append(h('div', 'w-head', h('span', 's-label', tp('GitHub activity')), user, prevYr, yearSel, nextYr), contribWrap, chart, radar, legend, err);
     return {
       update() {
         const g = D.work?.github;
@@ -3282,7 +3275,6 @@ W['github-activity'] = {
           : g.user ? '@' + g.user : '';
         actList = g.activity || null;
         syncYears();
-        range.sync();
         const radarOn = o.view === 'radar';
         chart.style.display = radarOn ? 'none' : '';
         radar.style.display = radarOn ? '' : 'none';
