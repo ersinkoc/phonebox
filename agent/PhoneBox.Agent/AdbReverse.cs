@@ -1748,7 +1748,14 @@ public sealed partial class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log,
     private async Task PublishPinAsync(string adb, string d, string key, CancellationToken ct, bool requireSuccess = false)
     {
         if (usb is null) return;
-        await Adb(adb, ["-s", d, "shell", "content", "insert", "--uri", UsbLink.PinUri, "--bind", $"fp:s:{usb.Pin}"], ct, anyExit: !requireSuccess);
+        var insert = AdbCommand(adb, ["-s", d, "shell", "content", "insert", "--uri", UsbLink.PinUri, "--bind", $"fp:s:{usb.Pin}"]);
+        var result = await RunAdbProcess(insert, ct);
+        // Android 5/6's content command can report a provider exception and still exit zero.
+        // Older adb shells merge stderr into stdout. Never log the command or its response.
+        const string error = "Error while accessing provider";
+        if (requireSuccess && (result.ExitCode != 0 || result.Output.Contains(error, StringComparison.OrdinalIgnoreCase)
+            || result.Error.Contains(error, StringComparison.OrdinalIgnoreCase)))
+            throw new IOException("ADB could not publish the USB certificate pin");
         usb.SetKey(d, key);
         _keyTriedAt[d] = Clock();
         _oldApp.Remove(d);
@@ -2050,23 +2057,31 @@ public sealed partial class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log,
 
     /// <summary>The same with each argument kept separate (a serial is passed as it is).</summary>
     /// <param name="stdin">Text for the command's standard input, or null for none.</param>
-    internal static Task<string> Adb(string adb, IEnumerable<string> args, CancellationToken ct, bool anyExit = false, string? stdin = null)
+    internal static Task<string> Adb(string adb, IEnumerable<string> args, CancellationToken ct, bool anyExit = false, string? stdin = null) =>
+        RunAdb(AdbCommand(adb, args), ct, anyExit, stdin);
+
+    private static ProcessStartInfo AdbCommand(string adb, IEnumerable<string> args)
     {
         var psi = new ProcessStartInfo(adb);
         foreach (var a in args) psi.ArgumentList.Add(a);
-        return RunAdb(psi, ct, anyExit, stdin);
+        return psi;
     }
 
     private static async Task<string> RunAdb(ProcessStartInfo psi, CancellationToken ct, bool anyExit, string? stdin = null)
+    {
+        var result = await RunAdbProcess(psi, ct, stdin);
+        if (result.ExitCode != 0 && !anyExit) throw new IOException($"ADB exited with code {result.ExitCode}");
+        return result.Output;
+    }
+
+    private static async Task<ToolProcess.Result> RunAdbProcess(ProcessStartInfo psi, CancellationToken ct, string? stdin = null)
     {
         if (SessionEnding) throw new OperationCanceledException("the session is ending");
         psi.RedirectStandardOutput = psi.RedirectStandardError = true;
         psi.UseShellExecute = false;
         psi.CreateNoWindow = true;
         psi.WorkingDirectory = AppPaths.NeutralCwd;
-        var result = await ToolProcess.RunAsync(psi, TimeSpan.FromSeconds(8), ct, stdin);
-        if (result.ExitCode != 0 && !anyExit) throw new IOException($"ADB exited with code {result.ExitCode}");
-        return result.Output;
+        return await ToolProcess.RunAsync(psi, TimeSpan.FromSeconds(8), ct, stdin);
     }
 }
 

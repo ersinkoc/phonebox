@@ -53,6 +53,8 @@ public sealed class AdbReverseTests : IDisposable
                 reverseSet == "shared" ? "if \"%5\"==\"query\" if exist \"%~dp0pause\" (ren \"%~dp0pause\" paused& call :hold)" : "",
                 reverseSet == "shared" ? "if \"%5\"==\"insert\" if exist \"%~dp0stall\" goto hold" : "",
                 reverseSet == "shared" ? "if \"%5\"==\"insert\" if exist \"%~dp0reject\" exit /b 1" : "",
+                reverseSet == "shared" ? "if \"%5\"==\"insert\" if exist \"%~dp0provider-stdout\" (echo Error while accessing provider:phonebox& exit /b 0)" : "",
+                reverseSet == "shared" ? "if \"%5\"==\"insert\" if exist \"%~dp0provider-stderr\" (echo Error while accessing provider:phonebox 1>&2& exit /b 0)" : "",
                 reverseSet == "shared" ? "if \"%4\"==\"--remove\" if exist \"%~dp0offline\" exit /b 1" : "",
                 reverseSet == "shared" ? "if \"%4\"==\"--remove\" if exist \"%~dp0busy\" (ren \"%~dp0busy\" retried& exit /b 1)" : "",
                 reverseSet == "shared" ? "if \"%4\"==\"--remove\" (ren \"%~dp0owner\" removed& exit /b 0)" : "",
@@ -89,6 +91,8 @@ public sealed class AdbReverseTests : IDisposable
             reverseSet == "shared" ? "if [ \"$5\" = query ] && [ -e \"$dir/pause\" ]; then mv \"$dir/pause\" \"$dir/paused\"; while [ ! -e \"$dir/gate\" ]; do sleep 0.1; done; fi" : "",
             reverseSet == "shared" ? "if [ \"$5\" = insert ] && [ -e \"$dir/stall\" ]; then while [ ! -e \"$dir/gate\" ]; do sleep 0.1; done; fi" : "",
             reverseSet == "shared" ? "if [ \"$5\" = insert ] && [ -e \"$dir/reject\" ]; then exit 1; fi" : "",
+            reverseSet == "shared" ? "if [ \"$5\" = insert ] && [ -e \"$dir/provider-stdout\" ]; then echo 'Error while accessing provider:phonebox'; exit 0; fi" : "",
+            reverseSet == "shared" ? "if [ \"$5\" = insert ] && [ -e \"$dir/provider-stderr\" ]; then echo 'Error while accessing provider:phonebox' >&2; exit 0; fi" : "",
             reverseSet == "shared" ? "if [ \"$4\" = --remove ] && [ -e \"$dir/offline\" ]; then exit 1; fi" : "",
             reverseSet == "shared" ? "if [ \"$4\" = --remove ] && [ -e \"$dir/busy\" ]; then mv \"$dir/busy\" \"$dir/retried\"; exit 1; fi" : "",
             reverseSet == "shared" ? "if [ \"$4\" = --remove ]; then mv \"$dir/owner\" \"$dir/removed\"; exit 0; fi" : "",
@@ -159,6 +163,8 @@ public sealed class AdbReverseTests : IDisposable
     [Theory]
     [InlineData("stall")]
     [InlineData("reject")]
+    [InlineData("provider-stdout")]
+    [InlineData("provider-stderr")]
     public async Task LegacyBackgroundBindRecoversFromFailedPinPublication(string failure)
     {
         var usb = new UsbLink(45678, Pin);
