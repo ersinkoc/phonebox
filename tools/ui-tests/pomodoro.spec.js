@@ -428,6 +428,7 @@ test('clicking the time starts and pauses when that option is on', async ({ page
   await expect(time).toHaveText('1:00');
   await p.w.getByRole('button', { name: 'Start, 1:00', exact: true }).click();
   await expect(p.w).toHaveClass(/\brun\b/);
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
   const running = (await time.textContent()).trim();
   await p.w.getByRole('button', { name: `Pause, ${running}`, exact: true }).click();
   await expect(p.w).not.toHaveClass(/\brun\b/);
