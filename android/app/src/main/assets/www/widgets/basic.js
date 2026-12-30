@@ -3147,15 +3147,16 @@ W['github-activity'] = {
       const rad = (deg) => (deg * Math.PI) / 180;
       const pt = (deg, frac) => [cx + frac * R * Math.cos(rad(deg)), cy + frac * R * Math.sin(rad(deg))];
       const share = (k) => tot[k] / grand;
-      let svg = '<svg class="gha-radar-svg" viewBox="0 0 100 100" role="img">';
+      let svg = '<svg class="gha-radar-svg" viewBox="-12 -6 124 112" role="img">';
       for (const a of axes) { const p = pt(a[2], 1); svg += `<line x1="${cx}" y1="${cy}" x2="${p[0].toFixed(1)}" y2="${p[1].toFixed(1)}" class="gha-axis"/>`; }
       svg += `<polygon points="${axes.map((a) => { const p = pt(a[2], share(a[0])); return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ')}" class="gha-shape"/>`;
       for (const a of axes) { const p = pt(a[2], share(a[0])); svg += `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="1.6" class="gha-dot"/>`; }
       for (const a of axes) {
-        const lp = pt(a[2], 1.32);
+        const lp = pt(a[2], 1.45);
         svg += `<text x="${lp[0].toFixed(1)}" y="${lp[1].toFixed(1)}" class="gha-alabel" text-anchor="middle" dominant-baseline="middle">${tp(a[1])}</text>`;
         const pct = Math.round(share(a[0]) * 100);
-        if (pct > 0) { const dp = pt(a[2], share(a[0])); svg += `<text x="${dp[0].toFixed(1)}" y="${(dp[1] - 3).toFixed(1)}" class="gha-pct" text-anchor="middle">${pct}%</text>`; }
+        // the share sits above its category, centred — not at the dot
+        if (pct > 0) svg += `<text x="${lp[0].toFixed(1)}" y="${(lp[1] - 5).toFixed(1)}" class="gha-pct" text-anchor="middle" dominant-baseline="middle">${pct}%</text>`;
       }
       svg += '</svg>';
       radar.replaceChildren();
