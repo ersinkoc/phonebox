@@ -66,13 +66,14 @@ public sealed class QuotaConnectTests
         };
         var tried = new List<IPAddress>();
 
+        using var connecting = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         var budget = TimeSpan.FromSeconds(4);
         var clock = System.Diagnostics.Stopwatch.StartNew();
         await using var stream = await QuotaMonitor.ConnectInOrder(addresses, port, budget, async (socket, endpoint, token) =>
         {
             tried.Add(endpoint.Address);
             // the last one's turn must come before its time is over; the connection itself can outlast that on a busy CI runner
-            if (IPAddress.IsLoopback(endpoint.Address)) { token.ThrowIfCancellationRequested(); await socket.ConnectAsync(endpoint, CancellationToken.None); }
+            if (IPAddress.IsLoopback(endpoint.Address)) { token.ThrowIfCancellationRequested(); await socket.ConnectAsync(endpoint, connecting.Token); }
             else await Task.Delay(Timeout.Infinite, token); // pending until this attempt's share of the budget ends
         }, CancellationToken.None);
 
