@@ -67,6 +67,53 @@ test('high contrast draws black outlines without tints, and an approval card tha
   expect(s.riskSign.content).toContain('\u26A0');
 });
 
+// what still looked grey on a colour e-ink tablet: the event under way, the player while nothing plays, thin button lines
+const leftovers = async (page, eInkContrast) => {
+  await page.goto('/panel/style.css');
+  await page.evaluate((display) => {
+    localStorage.clear();
+    localStorage.setItem('pb-demo-config', JSON.stringify({ night: { enabled: false }, display: { idleReturnSec: 0, ...display }, pages: [{ id: 'one', title: 'One', widgets: [
+      { id: 'agenda', type: 'agenda', x: 0, y: 0, w: 4, h: 6 },
+      { id: 'media', type: 'media', x: 4, y: 0, w: 4, h: 6 },
+      { id: 'library', type: 'spotify-library', x: 8, y: 0, w: 4, h: 6 },
+    ] }] }));
+  }, { theme: 'white', eInk: true, eInkContrast });
+  await page.goto('/panel/');
+  await expect(page.locator('.ag-row.now').first()).toBeVisible();
+  await expect(page.locator('.spl-tabs .deck-button')).toHaveCount(2);
+  return page.evaluate(() => {
+    const media = document.querySelector('.w-media');
+    media.classList.add('idle');
+    const read = (el, props, pseudo) => { const cs = getComputedStyle(el, pseudo); return Object.fromEntries(props.map((p) => [p, cs[p]])); };
+    const now = document.querySelector('.ag-row.now');
+    const s = {
+      now: read(now, ['backgroundColor', 'outlineStyle', 'outlineColor']),
+      elapsed: read(now, ['backgroundColor'], '::after'),
+      progress: read(media.querySelector('.m-progress'), ['opacity']),
+      next: read(media.querySelector('.ic[data-media="next"]'), ['opacity', 'color']),
+      button: read(document.querySelector('.spl-tabs .deck-button'), ['borderTopColor', 'borderTopWidth']),
+    };
+    media.classList.remove('idle');
+    return s;
+  });
+};
+
+test('high contrast leaves no tint or fade on the agenda, an idle player and buttons', async ({ page }) => {
+  expect(await leftovers(page, true)).toEqual({
+    now: { backgroundColor: WHITE, outlineStyle: 'solid', outlineColor: BLACK },
+    elapsed: { backgroundColor: BLACK },
+    progress: { opacity: '1' },
+    next: { opacity: '1', color: 'rgb(68, 68, 68)' },
+    button: { borderTopColor: BLACK, borderTopWidth: '2px' },
+  });
+  // without the choice they stay as they were
+  const plain = await leftovers(page, false);
+  expect(plain.now.outlineStyle).toBe('none');
+  expect(plain.now.backgroundColor).not.toBe(WHITE);
+  expect([plain.progress.opacity, plain.next.opacity]).toEqual(['0.35', '0.35']);
+  expect(plain.button.borderTopWidth).toBe('1px');
+});
+
 test('a pressed key is inverted', async ({ page }) => {
   await show(page, { theme: 'white', eInk: true, eInkContrast: true });
   const key = page.locator('.key').first();
