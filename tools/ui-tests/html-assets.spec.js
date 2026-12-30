@@ -19,13 +19,19 @@ test('Settings uploads images separately and inserts a filename at the cursor', 
       ? Promise.resolve(new Response(JSON.stringify({ id }))) : original(url, init);
   }, id);
   const field = page.locator('#asset-field');
-  await field.locator('input[type=file]').setInputFiles(['cat.png', 'dog.png'].map(name => ({ name, mimeType: 'image/png', buffer: png })));
+  await field.locator('input[type=file]').setInputFiles([
+    { name: 'cat.png', mimeType: 'application/octet-stream', buffer: png },
+    { name: 'dog.png', mimeType: 'image/png', buffer: png },
+  ]);
   await expect(field.locator('select option')).toHaveCount(2);
   await field.locator('textarea').evaluate(el => el.setSelectionRange(5, 5));
   await field.getByRole('button', { name: '+ <img>' }).click();
   expect(await page.evaluate(() => window.testCard.options)).toEqual({
     assets: { 'cat.png': id, 'dog.png': id }, html: '<div><img data-pb-asset="cat.png" alt=""></div>',
   });
+  await page.evaluate(() => forgetDeckPics());
+  await field.locator('select').dispatchEvent('change');
+  await expect(field.locator('img')).toHaveAttribute('src', '/api/settings/html-asset/' + id);
   await field.getByRole('button', { name: 'Remove' }).click();
   expect(await page.evaluate(() => window.testCard.options.assets)).toEqual({ 'dog.png': id });
 });
@@ -66,6 +72,18 @@ test('without storage an asset can retry after a failed request and is scoped to
     : route.fulfill({ contentType: 'image/png', body: png }));
   await page.addInitScript(id => {
     if (window !== top) return;
+    const original = window.fetch;
+    let stall = true;
+    window.fetch = (url, init) => {
+      if (stall && String(url).includes('/widget/one/h/asset/')) {
+        stall = false;
+        return Promise.resolve({ ok: true, blob: () => new Promise((_, reject) => {
+          window.bodyPending = true;
+          init.signal.addEventListener('abort', () => reject(new Error('aborted')), { once: true });
+        }) });
+      }
+      return original(url, init);
+    };
     Object.defineProperty(window, 'indexedDB', { get() { throw new Error('disabled'); } });
     const widgets = ['h', 'other'].map((name, i) => ({ id: name, type: 'html', x: i * 6, y: 0, w: 6, h: 4,
       options: { html: '<img>', assets: i ? {} : { 'cat.png': id } } }));
@@ -73,8 +91,13 @@ test('without storage an asset can retry after a failed request and is scoped to
       pages: [{ id: 'one', title: 'One', widgets }] }));
   }, id);
   await page.goto('/panel/');
+  await page.clock.install();
   const picture = name => page.locator('[data-wid="' + name + '"] iframe').contentFrame().locator('img');
   expect(await picture('other').evaluate(() => phonebox.asset('cat.png'))).toBeNull();
+  await picture('h').evaluate(() => { window.stalled = phonebox.asset('cat.png'); });
+  await page.waitForFunction(() => window.bodyPending);
+  await page.clock.fastForward(16000);
+  expect(await picture('h').evaluate(() => window.stalled)).toBeNull();
   expect(await picture('h').evaluate(() => phonebox.asset('cat.png'))).toBeNull();
   await picture('h').evaluate(async img => { img.src = await phonebox.asset('cat.png'); });
   await expect(picture('h')).toHaveJSProperty('naturalWidth', 1);

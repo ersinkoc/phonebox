@@ -4686,7 +4686,6 @@ function htmlImages(w, stack, area, set) {
       { style: 'unit', unit: 'kilobyte', unitDisplay: 'short' }).format(maxKB);
   } catch { /* Older browsers without unit formatting keep the standard abbreviation. */ }
   const images = target => new Map(Object.entries(target.options?.assets || {}));
-  const widgetId = stack ? stack.parent.id + ':' + stack.cardId : w.id;
   const select = h('select', { 'aria-label': 'PNG / WebP', style: { flex: '1', minWidth: '80px' }, onchange: preview });
   const thumb = h('img', { alt: '', width: 36, height: 36, style: { objectFit: 'contain' } });
   const button = (label, onclick) => h('button', { type: 'button', class: 'btn sm', onclick }, label);
@@ -4707,7 +4706,7 @@ function htmlImages(w, stack, area, set) {
     const id = w.options?.assets?.[select.value];
     thumb.removeAttribute('src');
     if (typeof id === 'string' && /^[a-f0-9]{64}$/.test(id))
-      thumb.src = outputPreviews.get(id) || '/api/widget/' + encodeURIComponent(page.id) + '/' + encodeURIComponent(widgetId) + '/asset/' + id;
+      thumb.src = outputPreviews.get(id) || '/api/settings/html-asset/' + id;
   }
   function refresh(name) {
     select.replaceChildren(...[...images(w).keys()].sort().map(n => h('option', { value: n }, n)));
@@ -4726,13 +4725,19 @@ function htmlImages(w, stack, area, set) {
         for (const [index, f] of files.entries()) {
           if (draft !== cfg) return;
           progress.textContent = (index + 1) + ' / ' + files.length;
-          if (f.size > maxKB * 1024 || !['image/png', 'image/webp'].includes(f.type)) throw new Error(t('s.k.uploadFailed') + ' ' + f.name);
+          let type = f.type;
+          if (!type || type === 'application/octet-stream') {
+            if (/\.png$/i.test(f.name)) type = 'image/png';
+            else if (/\.webp$/i.test(f.name)) type = 'image/webp';
+          }
+          if (f.size > maxKB * 1024 || !['image/png', 'image/webp'].includes(type)) throw new Error(t('s.k.uploadFailed') + ' ' + f.name);
           const headers = cfgVersion ? { 'X-Config-Version': cfgVersion } : {};
-          const res = await fetch('/api/settings/html-asset', { method: 'POST', headers, body: f });
+          const picture = type === f.type ? f : f.slice(0, f.size, type);
+          const res = await fetch('/api/settings/html-asset', { method: 'POST', headers, body: picture });
           const result = await res.json().catch(() => ({}));
           if (!res.ok || !/^[a-f0-9]{64}$/.test(result.id)) throw new Error(f.name + ' · ' + (result.error || t('s.k.uploadFailed')));
           if (draft !== cfg) return;
-          if (!outputPreviews.has(result.id)) outputPreviews.set(result.id, URL.createObjectURL(f));
+          if (!outputPreviews.has(result.id)) outputPreviews.set(result.id, URL.createObjectURL(picture));
           pending.set(f.name, result.id);
         }
         // Re-read a detached inspector's card instead of writing an old stack snapshot.

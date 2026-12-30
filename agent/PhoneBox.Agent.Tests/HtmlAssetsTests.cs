@@ -18,6 +18,7 @@ public sealed class HtmlAssetsTests : IDisposable
         Assert.NotNull(assets.Save("image/png", new byte[ShortcutIconUploads.MaxBytes + 1], out _));
         Assert.False(Directory.Exists(_dir));
         Assert.False(Lan.AllowedOverLan("/api/settings/html-asset"));
+        Assert.False(Lan.AllowedOverLan("/api/settings/html-asset/id"));
         Assert.True(Lan.AllowedOverLan("/api/widget/p/w/asset/id"));
     }
 
@@ -53,6 +54,7 @@ public sealed class HtmlAssetsTests : IDisposable
         Assert.Equal(id, again);
         var w = new WidgetConfig { Type = "html", Id = "h", W = 3, H = 2 };
         var cfg = new AgentConfig { Pages = [new() { Id = "p", Enabled = true, Widgets = [w] }] };
+        Assert.Null(assets.Preview(cfg, id));
         Assert.Null(assets.Read(cfg, null, "p", "h", id));
         w.Set("assets", new Dictionary<string, string> { ["cat.png"] = id });
         var panel = JsonSerializer.Serialize(cfg.ToPublic(), ConfigStore.WriteOpts);
@@ -66,6 +68,7 @@ public sealed class HtmlAssetsTests : IDisposable
         stack.Set("widgets", new[] { new { id = "cat", type = "html", options = w.Options } });
         cfg.Pages[0].Widgets = [stack];
         cfg.Pages[0].Enabled = false;
+        Assert.Equal(Png, assets.Preview(cfg, id)?.Bytes);
         assets.Cleanup(cfg);
         Assert.Null(assets.Read(cfg, null, "p", "deck:cat", id));
         cfg.Pages[0].Enabled = true;

@@ -218,9 +218,20 @@ async function cachedImage(path, image) {
 async function htmlImage(path, signal) {
   const cached = await cachedImage(path);
   if (cached) return cached;
-  const res = await fetch(path, { headers: PANEL_HEADERS, signal });
-  if (!res.ok) return null;
-  const image = await res.blob();
+  if (signal.aborted) return null;
+  const request = new AbortController();
+  const abort = () => request.abort();
+  signal.addEventListener('abort', abort);
+  const timer = setTimeout(abort, 15000);
+  let image;
+  try {
+    const res = await fetch(path, { headers: PANEL_HEADERS, signal: request.signal });
+    if (!res.ok) return null;
+    image = await res.blob();
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener('abort', abort);
+  }
   if (!['image/png', 'image/webp'].includes(image.type) || !image.size || image.size > 512 * 1024) return null;
   await cachedImage(path, image);
   return image;

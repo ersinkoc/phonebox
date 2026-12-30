@@ -27,8 +27,13 @@ internal sealed class HtmlAssets(string directory)
                 && id.All(char.IsAsciiHexDigitLower)) yield return id;
     }
 
-    public void Cleanup(AgentConfig config) => _files.Cleanup(() => config.Widgets(includeDisabledCards: true)
-        .Where(w => w.Type == "html").SelectMany(w => Images(w.Options)));
+    private static IEnumerable<string> References(AgentConfig config) => config.Widgets(includeDisabledCards: true)
+        .Where(w => w.Type == "html").SelectMany(w => Images(w.Options));
+
+    public void Cleanup(AgentConfig config) => _files.Cleanup(() => References(config));
+
+    public (byte[] Bytes, string ContentType)? Preview(AgentConfig config, string id) =>
+        References(config).Contains(id) ? _files.Read(id) : null;
 
     public (byte[] Bytes, string ContentType)? Read(AgentConfig config, string? device, string page, string widget, string id)
     {

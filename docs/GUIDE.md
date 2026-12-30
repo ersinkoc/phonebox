@@ -637,7 +637,7 @@ asks the stack to show the card and `phonebox.attention(false)` lets it go (see 
 
 **Images for Custom HTML.** In **Settings › Pages**, select the widget and use **Upload** under its HTML.
 Choose one or more PNG or WebP files (up to 512 KB each). Pick a filename, place the cursor in your HTML
-and click **+ <img>** to insert an image. Save the settings. Uploading a new file with the same name replaces
+and click `+ <img>` to insert an image. Save the settings. Uploading a new file with the same name replaces
 it in this widget. **Remove** removes the file reference, so remove any tags that still use that name too.
 
 ```html

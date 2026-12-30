@@ -2699,6 +2699,16 @@ app.MapGet("/api/shortcuts/icon", (string id, bool? upload, bool? output, Config
 app.MapPost("/api/settings/shortcut-icon", (string id, HttpRequest req, ConfigStore cfg, ShortcutIconUploads icons) =>
     UploadShortcutIconAsync(id, req.Headers["X-Config-Version"], req.Body, req.ContentType, cfg, icons));
 
+// Local Settings can edit disabled pages and cards that a paired panel cannot read.
+app.MapGet("/api/settings/html-asset/{id}", (string id, HttpContext ctx, ConfigStore cfg, HtmlAssets assets) =>
+{
+    if (assets.Preview(cfg.Get(), id) is not { } image) return Results.NotFound();
+    ctx.Response.Headers.CacheControl = "no-store";
+    ctx.Response.Headers["X-Content-Type-Options"] = "nosniff";
+    ctx.Response.Headers.ContentSecurityPolicy = "default-src 'none'; sandbox";
+    return Results.File(image.Bytes, image.ContentType);
+});
+
 // Immutable uploads need no version bump. A successful settings save publishes the chosen pictures and
 // discards unused ones under the same lock, so a stale tab cannot upload against an already replaced config.
 app.MapPost("/api/settings/html-asset", async (HttpRequest req, ConfigStore cfg, HtmlAssets assets) =>
