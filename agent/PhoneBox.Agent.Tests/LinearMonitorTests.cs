@@ -104,7 +104,7 @@ public sealed class LinearMonitorTests : IDisposable
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir is not null && !Directory.Exists(Path.Combine(dir.FullName, "PhoneBox.Agent", "Integrations", "Linear"))) dir = dir.Parent;
         Assert.NotNull(dir);
-        var files = Directory.GetFiles(Path.Combine(dir.FullName, "PhoneBox.Agent", "Integrations", "Linear"), "*.cs");
+        var files = Directory.GetFiles(Path.Combine(dir.FullName, "PhoneBox.Agent"), "Linear*.cs", SearchOption.AllDirectories);
         Assert.Contains(files, f => Path.GetFileName(f) == "LinearMonitor.cs");
         Assert.All(files, f => Assert.DoesNotContain("mutation", File.ReadAllText(f), StringComparison.OrdinalIgnoreCase));
     }
