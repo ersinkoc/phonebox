@@ -4679,6 +4679,12 @@ function batteryDeviceField(label, selected, choose) {
 // are queued ahead of Save, including when several files are chosen at once.
 function htmlImages(w, stack, area, set) {
   const page = curPage(), draft = cfg;
+  const maxKB = 512;
+  let limit = maxKB + ' KB';
+  try {
+    limit = new Intl.NumberFormat(window.PhoneBoxI18n?.getLocale?.() || undefined,
+      { style: 'unit', unit: 'kilobyte', unitDisplay: 'short' }).format(maxKB);
+  } catch { /* Older browsers without unit formatting keep the standard abbreviation. */ }
   const images = target => new Map(Object.entries(target.options?.assets || {}));
   const widgetId = stack ? stack.parent.id + ':' + stack.cardId : w.id;
   const select = h('select', { 'aria-label': 'PNG / WebP', style: { flex: '1', minWidth: '80px' }, onchange: preview });
@@ -4720,7 +4726,7 @@ function htmlImages(w, stack, area, set) {
         for (const [index, f] of files.entries()) {
           if (draft !== cfg) return;
           progress.textContent = (index + 1) + ' / ' + files.length;
-          if (f.size > 512 * 1024 || !['image/png', 'image/webp'].includes(f.type)) throw new Error(t('s.k.uploadFailed') + ' ' + f.name);
+          if (f.size > maxKB * 1024 || !['image/png', 'image/webp'].includes(f.type)) throw new Error(t('s.k.uploadFailed') + ' ' + f.name);
           const headers = cfgVersion ? { 'X-Config-Version': cfgVersion } : {};
           const res = await fetch('/api/settings/html-asset', { method: 'POST', headers, body: f });
           const result = await res.json().catch(() => ({}));
@@ -4749,7 +4755,7 @@ function htmlImages(w, stack, area, set) {
   upload.disabled = !!saving;
   refresh();
   return h('div', { class: 'html-images', style: { marginTop: '8px' } }, h('div', { class: 'row' }, file, upload,
-    h('span', { class: 'hint' }, 'PNG / WebP · ≤ 512 KB'), progress), actions);
+    h('span', { class: 'hint' }, `PNG / WebP · ≤ ${limit}`), progress), actions);
 }
 
 function optionField(w, o, onValChange, stack) {
