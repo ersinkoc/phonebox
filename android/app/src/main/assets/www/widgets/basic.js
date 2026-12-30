@@ -2608,6 +2608,136 @@ W['llama-swap'] = {
   },
 };
 
+// The Days window: len days ending today, offset windows further back. The window slides on its own each
+// day (today moves), and the pager steps it by its own length.
+function wallWindow(len, offset) {
+  const now = new Date();
+  const end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  end.setUTCDate(end.getUTCDate() - offset * len);
+  const from = new Date(end);
+  from.setUTCDate(from.getUTCDate() - (len - 1));
+  return { from: from.toISOString().slice(0, 10), to: end.toISOString().slice(0, 10) };
+}
+
+// The wall's range control, shared by both wall views: ‹ › step whichever range the mode holds — a whole
+// year in Year mode, a window of N days in Days mode — and the toggle picks between them. Year mode is the
+// default. The length seg shows only in Days mode; the label always names what the wall is showing. The
+// widget feeds the callbacks: step() moves whichever range is live, no*() bound the pager, nameRange()
+// fills the label, redraw() repaints.
+function wallRangeControl(o) {
+  const prev = h('button', 'gh-year-nav', '‹');
+  const next = h('button', 'gh-year-nav', '›');
+  prev.setAttribute('aria-label', tp('Previous range'));
+  next.setAttribute('aria-label', tp('Next range'));
+  const yearBtn = h('button', 'on', null, tp('Year'));
+  const dayBtn = h('button', null, tp('Days'));
+  const modes = h('div', 'seg gh-wall-mode', yearBtn, dayBtn);
+  const lens = h('div', 'seg gh-wall-len', ...[30, 90, 180, 365].map((n) => h('button', n === o.days ? 'on' : null, String(n))));
+  lens.hidden = true;
+  const label = h('span', 'gh-range-label');
+  label.hidden = true;
+  const state = { mode: 'year', len: o.days, offset: 0 };
+  const group = h('div', 'gh-range', prev, o.select, next, modes, lens, label);
+  const tap = (node, fn) => node.addEventListener('click', (event) => { event.stopPropagation(); fn(event); });
+  tap(yearBtn, () => { if (state.mode !== 'year') { state.mode = 'year'; o.redraw(); } });
+  tap(dayBtn, () => { if (state.mode !== 'days') { state.mode = 'days'; o.redraw(); } });
+  tap(lens, (event) => {
+    const btn = event.target.closest('button');
+    if (!btn) return;
+    lens.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === btn));
+    state.len = +btn.textContent;
+    state.offset = 0;
+    o.redraw();
+  });
+  tap(prev, () => o.step(state, 1));
+  tap(next, () => o.step(state, -1));
+  return {
+    group, state, modes, lens,
+    sync() {
+      yearBtn.classList.toggle('on', state.mode === 'year');
+      dayBtn.classList.toggle('on', state.mode === 'days');
+      lens.hidden = state.mode !== 'days' || o.wallOn() === false;
+      label.hidden = state.mode !== 'days';
+      modes.style.display = o.wallOn() === false ? 'none' : '';
+      prev.disabled = state.mode === 'days' ? o.noPrev(state) : o.noYearPrev();
+      next.disabled = state.mode === 'days' ? o.noNext(state) : o.noYearNext();
+      o.nameRange(state, label);
+    },
+  };
+}
+
+// The contributions wall ("green wall"), shared by the GitHub widget's calendar layout and the GitHub activity
+// widget's wall option: a column per week from Sunday, month names above, weekday names at the left, a square per
+// day. `year` (a string like "2025") draws that year's weeks; a `range` draws its days; without either the
+// trailing `o.days` window draws, as the agent reads it. A box too narrow for the weeks scrolls, and starts at
+// the newest ones.
+function drawContrib(contribWrap, calMonths, calDays, calGrid, list, o, year, range) {
+  const win = +o?.days >= 1 ? Math.min(365, Math.floor(+o.days)) : 365;
+  const valid = (list || []).filter((d) => /^\d{4}-\d\d-\d\d$/.test(d?.date));
+  const shown = range ? valid.filter((d) => d.date >= range.from && d.date <= range.to)
+    : year ? valid.filter((d) => d.date.startsWith(year + '-')) : valid.slice(-win);
+  if (!shown.length) {
+    calMonths.replaceChildren(); calDays.replaceChildren();
+    calGrid.classList.remove('scrolls'); // nothing to scroll: a swipe turns the page again
+    calGrid.replaceChildren(h('div', 'empty', list ? tp('No contribution data') : t('w.loading')));
+    return;
+  }
+  const day = (iso) => new Date(iso + 'T00:00:00Z'), iso = (d) => d.toISOString().slice(0, 10);
+  const weeks = new Map(); // the week's Sunday -> its seven days
+  for (const d of shown) {
+    const at = day(d.date), row = at.getUTCDay();
+    at.setUTCDate(at.getUTCDate() - row);
+    const sunday = iso(at);
+    if (!weeks.has(sunday)) weeks.set(sunday, Array(7).fill(null));
+    weeks.get(sunday)[row] = d;
+  }
+  const max = Math.max(1, ...shown.map((d) => d.count || 0));
+  const level = (n) => n > 0 ? Math.min(4, Math.ceil(n / max * 4)) : 0;
+  const gap = 3, room = calGrid.clientWidth + calDays.offsetWidth;
+  const side = Math.max(6, Math.min(24, Math.floor((calGrid.clientHeight - 6 * gap) / 7), Math.floor((room - 30) / weeks.size) - gap));
+  contribWrap.style.setProperty('--gh-side', side + 'px');
+  contribWrap.classList.toggle('accent', o?.ghColors === 'accent');
+  calDays.replaceChildren(...[0, 1, 2, 3, 4, 5, 6].map((r) => h('span', null, side >= 10 && r % 2 // 2024-01-07 was a Sunday
+    ? new Date(Date.UTC(2024, 0, 7 + r)).toLocaleDateString(LOCALE, { weekday: 'short', timeZone: 'UTC' }) : '')));
+  calGrid.replaceChildren(...[...weeks.values()].map((week) => h('div', 'gh-week', ...week.map((d) => {
+    const c = h('div', 'gh-day' + (d ? ' l' + level(d.count) : ' none'));
+    if (d) c.title = `${d.date}: ${d.count}`;
+    return c;
+  }))));
+  let month = -1, right = -1;
+  const base = calDays.offsetWidth + gap, labels = [];
+  [...weeks.keys()].forEach((sunday, i) => {
+    const at = day(sunday), x = base + i * (side + gap);
+    if (at.getUTCMonth() === month) return;
+    month = at.getUTCMonth();
+    if (x < right) return; // no room beside the month before
+    const name = h('span', null, at.toLocaleDateString(LOCALE, { month: 'short', timeZone: 'UTC', calendar: 'gregory' }));
+    name.style.left = x + 'px';
+    right = x + name.textContent.length * 7 + 6;
+    labels.push(name);
+  });
+  const end = h('i'); end.style.left = base + weeks.size * (side + gap) - gap - 1 + 'px'; // as wide as the weeks, to scroll with them
+  calMonths.replaceChildren(...labels, end);
+  calGrid.classList.toggle('scrolls', calGrid.scrollWidth > calGrid.clientWidth + 1); // its swipes are its own then (main.js)
+  calGrid.scrollLeft = calGrid.scrollWidth;
+  calMonths.scrollLeft = calGrid.scrollLeft;
+}
+
+// The calendar years a contributions list covers, newest first. A year switch needs more than one.
+// Years only holding empty days (the stitched tail of this month's week) are not shown as swappable.
+function yearsIn(list) {
+  const years = [];
+  for (const d of list || []) if (/^\d{4}-\d\d-\d\d$/.test(d?.date) && (d.count || 0) > 0) { const y = d.date.slice(0, 4); if (!years.includes(y)) years.push(y); }
+  return years.sort().reverse();
+}
+
+// The years an activity list covers, newest first.
+function activityYearsIn(list) {
+  const years = [];
+  for (const m of list || []) if (m?.year > 0) { const y = String(m.year); if (!years.includes(y)) years.push(y); }
+  return years.sort().reverse();
+}
+
 W.github = {
   needs: ['work'],
   create(box, { o }) {
@@ -2691,71 +2821,76 @@ W.github = {
     notInList.style.display = 'none';
     listsContainer.append(noteSec, notes, notInList, revSec, rev, mineSec, mine, noMatch);
 
-    // The contributions calendar (the layout's "contributions"), like the one on a GitHub profile: a column per week
-    // from Sunday, month names above, weekday names at the left. A box too narrow for the weeks scrolls, and starts at
-    // the newest ones.
+    // The contributions calendar (the layout's "contributions") and its year switch: the drawing itself is
+    // drawContrib, shared with the GitHub activity widget's wall. The switch shows once the widget asks for more
+    // than a year of history and the data covers more than one; picking a year draws that year's weeks, and with
+    // no switch the trailing window draws, as before.
     const calMonths = h('div', 'gh-months'), calDays = h('div', 'gh-daycol'), calGrid = h('div', 'gh-grid');
     const contribWrap = h('div', 'gh-contrib', calMonths, h('div', 'gh-cal', calDays, calGrid));
     contribWrap.style.display = 'none';
     calGrid.addEventListener('scroll', () => { calMonths.scrollLeft = calGrid.scrollLeft; });
-    let calDrawn = '', calList = null, calKey = '';
+    const yearSel = h('select', 'gh-year');
+    yearSel.setAttribute('aria-label', tp('Year'));
+    yearSel.hidden = true;
+    yearSel.addEventListener('click', (event) => event.stopPropagation());
+    yearSel.addEventListener('change', (event) => {
+      event.stopPropagation();
+      calYear = yearSel.value;
+      drawCalendar(calList);
+    });
+    let calDrawn = '', calList = null, calKey = '', calYear = null, yearKey = '';
+    let wallShown = false; // render says whether the contributions layout is live this tick
+    const yearsOf = (list) => yearsIn(list);
+    const range = wallRangeControl({
+      days: +o?.days >= 1 ? Math.min(365, Math.floor(+o.days)) : 365,
+      select: yearSel,
+      wallOn: () => wallShown,
+      redraw: () => drawCalendar(calList),
+      step: (st, dir) => {
+        if (st.mode === 'days') { st.offset = Math.max(0, st.offset + dir); drawCalendar(calList); return; }
+        const years = yearsOf(calList);
+        const to = years.indexOf(calYear) + dir;
+        if (to < 0 || to >= years.length) return;
+        calYear = years[to];
+        yearSel.value = calYear;
+        drawCalendar(calList);
+      },
+      noPrev: (st) => { const w = wallWindow(st.len, st.offset); return !calList || !calList.some((d) => d.date >= w.from); },
+      noNext: (st) => st.offset === 0,
+      noYearPrev: () => yearsOf(calList).indexOf(calYear) >= yearsOf(calList).length - 1,
+      noYearNext: () => yearsOf(calList).indexOf(calYear) <= 0,
+      nameRange: (st, label) => {
+        if (st.mode !== 'days') return;
+        const w = wallWindow(st.len, st.offset);
+        const f = (iso) => new Date(iso + 'T00:00:00Z').toLocaleDateString(LOCALE, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+        label.textContent = `${f(w.from)} – ${f(w.to)}`;
+      },
+    });
     const drawCalendar = (list) => {
-      const win = +o?.days >= 1 ? Math.min(365, Math.floor(+o.days)) : 365; // as the agent reads it
+      const years = +o?.years >= 2 ? yearsOf(list) : [];
+      yearSel.hidden = years.length < 2;
+      if (years.length > 1) {
+        if (years.join(',') !== yearKey) {
+          yearKey = years.join(',');
+          yearSel.replaceChildren(...years.map((y) => { const option = h('option', null, y); option.value = y; return option; }));
+        }
+        if (calYear == null || !years.includes(calYear)) calYear = years[0];
+        yearSel.value = calYear;
+      } else calYear = null;
       if (list !== calList) { calList = list; calKey = JSON.stringify(list || null); }
-      const key = [calGrid.clientWidth, calGrid.clientHeight, win, o?.ghColors, LOCALE, calKey].join('|');
+      const win = +o?.days >= 1 ? Math.min(365, Math.floor(+o.days)) : 365; // as the agent reads it
+      const st = range.state;
+      const window = st.mode === 'days' ? wallWindow(st.len, st.offset) : null;
+      const key = [calGrid.clientWidth, calGrid.clientHeight, win, st.mode, st.len, st.offset, calYear, o?.ghColors, LOCALE, calKey].join('|');
       if (key === calDrawn) return;
       calDrawn = key;
-      const day = (iso) => new Date(iso + 'T00:00:00Z'), iso = (d) => d.toISOString().slice(0, 10);
-      const shown = (list || []).filter((d) => /^\d{4}-\d\d-\d\d$/.test(d?.date)).slice(-win);
-      if (!shown.length) {
-        calMonths.replaceChildren(); calDays.replaceChildren();
-        calGrid.classList.remove('scrolls'); // nothing to scroll: a swipe turns the page again
-        calGrid.replaceChildren(h('div', 'empty', list ? tp('No contribution data') : t('w.loading')));
-        return;
-      }
-      const weeks = new Map(); // the week's Sunday -> its seven days
-      for (const d of shown) {
-        const at = day(d.date), row = at.getUTCDay();
-        at.setUTCDate(at.getUTCDate() - row);
-        const sunday = iso(at);
-        if (!weeks.has(sunday)) weeks.set(sunday, Array(7).fill(null));
-        weeks.get(sunday)[row] = d;
-      }
-      const max = Math.max(1, ...shown.map((d) => d.count || 0));
-      const level = (n) => n > 0 ? Math.min(4, Math.ceil(n / max * 4)) : 0;
-      const gap = 3, room = calGrid.clientWidth + calDays.offsetWidth;
-      const side = Math.max(6, Math.min(24, Math.floor((calGrid.clientHeight - 6 * gap) / 7), Math.floor((room - 30) / weeks.size) - gap));
-      contribWrap.style.setProperty('--gh-side', side + 'px');
-      contribWrap.classList.toggle('accent', o?.ghColors === 'accent');
-      calDays.replaceChildren(...[0, 1, 2, 3, 4, 5, 6].map((r) => h('span', null, side >= 10 && r % 2 // 2024-01-07 was a Sunday
-        ? new Date(Date.UTC(2024, 0, 7 + r)).toLocaleDateString(LOCALE, { weekday: 'short', timeZone: 'UTC' }) : '')));
-      calGrid.replaceChildren(...[...weeks.values()].map((week) => h('div', 'gh-week', ...week.map((d) => {
-        const c = h('div', 'gh-day' + (d ? ' l' + level(d.count) : ' none'));
-        if (d) c.title = `${d.date}: ${d.count}`;
-        return c;
-      }))));
-      let month = -1, right = -1;
-      const base = calDays.offsetWidth + gap, labels = [];
-      [...weeks.keys()].forEach((sunday, i) => {
-        const at = day(sunday), x = base + i * (side + gap);
-        if (at.getUTCMonth() === month) return;
-        month = at.getUTCMonth();
-        if (x < right) return; // no room beside the month before
-        const name = h('span', null, at.toLocaleDateString(LOCALE, { month: 'short', timeZone: 'UTC', calendar: 'gregory' }));
-        name.style.left = x + 'px';
-        right = x + name.textContent.length * 7 + 6;
-        labels.push(name);
-      });
-      const end = h('i'); end.style.left = base + weeks.size * (side + gap) - gap - 1 + 'px'; // as wide as the weeks, to scroll with them
-      calMonths.replaceChildren(...labels, end);
-      calGrid.classList.toggle('scrolls', calGrid.scrollWidth > calGrid.clientWidth + 1); // its swipes are its own then (main.js)
-      calGrid.scrollLeft = calGrid.scrollWidth;
-      calMonths.scrollLeft = calGrid.scrollLeft;
+      drawContrib(contribWrap, calMonths, calDays, calGrid, list, o, window ? null : calYear, window);
+      range.sync();
     };
     const calSize = new ResizeObserver(() => { if (contribWrap.style.display !== 'none') drawCalendar(D.work?.github?.contributions); });
     calSize.observe(calGrid);
 
-    box.append(h('div', 'w-head', h('span', 's-label', 'GitHub'), user, bell),
+    box.append(h('div', 'w-head gh-head', h('span', 's-label', 'GitHub'), user, bell, range.group),
       counterRow, listsContainer, contribWrap, err);
     const render = () => {
         const g = D.work?.github;
@@ -2775,6 +2910,10 @@ W.github = {
 
         // Determine effective layout: if layout is 'counters' but no counter option is on, fall back to 'lists'
         const effectiveLayout = layout === 'counters' && !hasCounters ? 'lists' : layout;
+
+        // The range control belongs to the wall: hidden wherever the contributions layout is not live
+        wallShown = effectiveLayout === 'contributions';
+        range.group.style.display = wallShown ? '' : 'none';
 
         // The contributions calendar is its own view: the counters and the lists step aside
         if (effectiveLayout === 'contributions') {
@@ -2813,7 +2952,6 @@ W.github = {
         };
         const keep = (list) => filter === null ? list : list.filter((it) => inFilter(it, filter));
         const fNotes = keep(items), fRev = keep(g.reviewRequests), fMine = keep(g.myPrs);
-
         user.textContent = multi
           ? g.hosts.map(({ host, user }) => user ? `${host} @${user}` : host).join(' · ')
           : g.user ? '@' + g.user : '';
@@ -2979,6 +3117,180 @@ W.github = {
       };
     return {
       update: render,
+      destroy() { calSize.disconnect(); },
+    };
+  },
+};
+
+// The GitHub activity widget: commits, pull requests, issues and reviews per month for one year — the graph —
+// and, with the wall option on, the contributions calendar above it. One year switch drives both views; it shows
+// once the widget asks for more than a year of history and the data covers more than one.
+W['github-activity'] = {
+  needs: ['work'],
+  create(box, { o }) {
+    box.style.setProperty('--c', '#c9d1d9');
+    const user = h('span', 'w-sum');
+    const yearSel = h('select', 'gh-year');
+    yearSel.setAttribute('aria-label', tp('Year'));
+    yearSel.hidden = true;
+    // ‹ and › step the selection to the neighbouring year, flanking the selector like a pager
+    const prevYr = h('button', 'gh-year-nav', '‹');
+    const nextYr = h('button', 'gh-year-nav', '›');
+    prevYr.setAttribute('aria-label', tp('Previous year'));
+    nextYr.setAttribute('aria-label', tp('Next year'));
+    prevYr.hidden = nextYr.hidden = true;
+    // the four categories of the graph, in GitHub's own colours
+    const cats = [['commits', 'Commits', '#3fb950'], ['pullRequests', 'Pull requests', '#a371f7'], ['issues', 'Issues', '#d29922'], ['reviews', 'Reviews', '#58a6ff']];
+    const chart = h('div', 'gha-chart'), radar = h('div', 'gha-radar'), legend = h('div', 'gha-legend');
+    for (const [, label, colour] of cats) {
+      const dot = h('i'); dot.style.background = colour;
+      legend.appendChild(h('span', 'gha-key', dot, tp(label)));
+    }
+    const err = h('div', 'gh-err', tp('Waiting for GitHub data…'));
+    // the wall's layers, shown only with the wall option on; the drawing is the GitHub widget's (drawContrib)
+    const calMonths = h('div', 'gh-months'), calDays = h('div', 'gh-daycol'), calGrid = h('div', 'gh-grid');
+    const contribWrap = h('div', 'gh-contrib', calMonths, h('div', 'gh-cal', calDays, calGrid));
+    contribWrap.style.display = 'none';
+    calGrid.addEventListener('scroll', () => { calMonths.scrollLeft = calGrid.scrollLeft; });
+    let calList = null, actList = null, calDrawn = '', calKey = '', selYear = null, yearKey = '';
+    let curYears = []; // the years on offer, newest first — what the arrows step through
+    // the years either view can show, newest first; the switch only when more than a year is asked for and there
+    const syncYears = () => {
+      const wall = o.wall === true ? yearsIn(calList) : [];
+      const years = [...new Set([...wall, ...activityYearsIn(actList)])].sort().reverse();
+      const multi = +o?.years >= 2 && years.length > 1;
+      yearSel.hidden = !multi;
+      prevYr.hidden = nextYr.hidden = !multi;
+      curYears = multi ? years : [];
+      if (multi) {
+        if (years.join(',') !== yearKey) {
+          yearKey = years.join(',');
+          yearSel.replaceChildren(...years.map((y) => { const option = h('option', null, y); option.value = y; return option; }));
+        }
+        if (selYear == null || !years.includes(selYear)) selYear = years[0];
+        yearSel.value = selYear;
+        const idx = years.indexOf(selYear);
+        prevYr.disabled = idx >= years.length - 1; // already at the oldest year
+        nextYr.disabled = idx <= 0;                 // already at the newest year
+      } else selYear = null;
+    };
+    // the arrows step the selection to the neighbouring year: ‹ goes back in time, › forward
+    const stepYear = (dir) => {
+      const to = curYears.indexOf(selYear) + dir;
+      if (to < 0 || to >= curYears.length) return;
+      selYear = curYears[to];
+      yearSel.value = selYear;
+      redraw();
+    };
+    for (const [btn, dir] of [[prevYr, 1], [nextYr, -1]]) {
+      btn.addEventListener('click', (event) => { event.stopPropagation(); stepYear(dir); });
+    }
+    yearSel.addEventListener('click', (event) => event.stopPropagation());
+    yearSel.addEventListener('change', (event) => {
+      event.stopPropagation();
+      selYear = yearSel.value;
+      redraw();
+    });
+    const drawGraph = () => {
+      const list = (actList || []).filter((m) => m && m.year > 0 && m.month >= 1 && m.month <= 12);
+      const now = new Date(), thisYear = now.getUTCFullYear(), thisMonth = now.getUTCMonth() + 1;
+      const year = selYear != null ? +selYear : list.length ? Math.max(...list.map((m) => m.year)) : thisYear;
+      const shown = list.filter((m) => m.year === year);
+      const max = Math.max(1, ...shown.flatMap((m) => cats.map(([key]) => m[key] || 0)));
+      const monthName = (m) => new Date(Date.UTC(year, m - 1, 1)).toLocaleDateString(LOCALE, { month: 'short', timeZone: 'UTC', calendar: 'gregory' });
+      chart.replaceChildren(...Array.from({ length: 12 }, (_, i) => {
+        const month = i + 1, data = shown.find((m) => m.month === month);
+        const bars = h('div', 'gha-bars');
+        // the current year's months that have not come yet stay empty, like GitHub's own wall
+        if (data && !(+year === thisYear && month > thisMonth))
+          for (const [key, label, colour] of cats) {
+            const n = data[key] || 0;
+            const bar = h('i');
+            bar.style.background = colour;
+            bar.style.height = n ? Math.max(2, Math.round(n / max * 100)) + '%' : '0';
+            bar.title = `${tp(label)} ${monthName(month)} ${year}: ${n}`;
+            bars.appendChild(bar);
+          }
+        return h('div', 'gha-col', bars, h('span', 'gha-m', monthName(month)));
+      }));
+      if (!shown.length) chart.replaceChildren(h('div', 'empty', actList ? tp('No activity data') : t('w.loading')));
+    };
+    const drawWall = (list) => {
+      if (list !== calList) { calList = list; calKey = JSON.stringify(list || null); }
+      const win = +o?.days >= 1 ? Math.min(365, Math.floor(+o.days)) : 365; // as the agent reads it
+      const key = [calGrid.clientWidth, calGrid.clientHeight, win, selYear, LOCALE, calKey].join('|');
+      if (key === calDrawn) return;
+      calDrawn = key;
+      drawContrib(contribWrap, calMonths, calDays, calGrid, list, o, selYear);
+    };
+    // the radar view: four axes (commits, pull requests, issues, reviews) as shares of the
+    // selected year's activity, green on the dark theme like GitHub's own graph
+    const drawRadar = () => {
+      const list = (actList || []).filter((m) => m && m.year > 0 && m.month >= 1 && m.month <= 12);
+      const year = selYear != null ? selYear : (list.length ? Math.max(...list.map((m) => m.year)) : new Date().getUTCFullYear());
+      const tot = { commits: 0, prs: 0, issues: 0, reviews: 0 };
+      for (const m of list) if (+m.year === +year) {
+        tot.commits += m.commits || 0; tot.prs += m.pullRequests || 0;
+        tot.issues += m.issues || 0; tot.reviews += m.reviews || 0;
+      }
+      const grand = tot.commits + tot.prs + tot.issues + tot.reviews;
+      if (!grand) { radar.replaceChildren(h('div', 'empty', actList ? tp('No activity data') : t('w.loading'))); return; }
+      const axes = [['commits', 'Commits', 180], ['prs', 'Pull requests', 90], ['issues', 'Issues', 0], ['reviews', 'Reviews', 270]];
+      const cx = 50, cy = 50, R = 34;
+      const rad = (deg) => (deg * Math.PI) / 180;
+      const pt = (deg, frac) => [cx + frac * R * Math.cos(rad(deg)), cy + frac * R * Math.sin(rad(deg))];
+      const share = (k) => tot[k] / grand;
+      let svg = '<svg class="gha-radar-svg" viewBox="-12 -6 124 112" role="img">';
+      for (const a of axes) { const p = pt(a[2], 1); svg += `<line x1="${cx}" y1="${cy}" x2="${p[0].toFixed(1)}" y2="${p[1].toFixed(1)}" class="gha-axis"/>`; }
+      svg += `<polygon points="${axes.map((a) => { const p = pt(a[2], share(a[0])); return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ')}" class="gha-shape"/>`;
+      for (const a of axes) { const p = pt(a[2], share(a[0])); svg += `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="1.6" class="gha-dot"/>`; }
+      for (const a of axes) {
+        const lp = pt(a[2], 1.45);
+        svg += `<text x="${lp[0].toFixed(1)}" y="${lp[1].toFixed(1)}" class="gha-alabel" text-anchor="middle" dominant-baseline="middle">${tp(a[1])}</text>`;
+        const pct = Math.round(share(a[0]) * 100);
+        // the share sits above its category, centred — not at the dot
+        if (pct > 0) svg += `<text x="${lp[0].toFixed(1)}" y="${(lp[1] - 5).toFixed(1)}" class="gha-pct" text-anchor="middle" dominant-baseline="middle">${pct}%</text>`;
+      }
+      svg += '</svg>';
+      radar.replaceChildren();
+      const wrap = h('div', 'gha-radar-wrap');
+      wrap.innerHTML = svg;
+      radar.appendChild(wrap);
+    };
+    // one redraw path for the year switch: the radar view answers to drawRadar, the rest to graph+wall
+    const redraw = () => {
+      if (o.view === 'radar') drawRadar();
+      else { drawGraph(); if (o.wall === true) drawWall(calList); }
+    };
+    const calSize = new ResizeObserver(() => { if (o.wall === true && contribWrap.style.display !== 'none') drawWall(calList); });
+    calSize.observe(calGrid);
+    box.append(h('div', 'w-head', h('span', 's-label', tp('GitHub activity')), user, prevYr, yearSel, nextYr), contribWrap, chart, radar, legend, err);
+    return {
+      update() {
+        const g = D.work?.github;
+        if (!g) return;
+        err.replaceChildren(!g.errors?.length && g.error ? 'GitHub: ' + tp(g.error) : '',
+          ...(g.errors || []).map(({ host, error }) => h('div', null, `${host}: ${tp(error)}`)));
+        const multi = (g.hosts?.length || 0) > 1;
+        user.textContent = multi
+          ? g.hosts.map(({ host, user }) => user ? `${host} @${user}` : host).join(' · ')
+          : g.user ? '@' + g.user : '';
+        actList = g.activity || null;
+        syncYears();
+        const radarOn = o.view === 'radar';
+        chart.style.display = radarOn ? 'none' : '';
+        radar.style.display = radarOn ? '' : 'none';
+        legend.style.display = radarOn ? 'none' : '';
+        if (radarOn) {
+          contribWrap.style.display = 'none';
+          drawRadar();
+          return;
+        }
+        drawGraph();
+        const wallOn = o.wall === true;
+        contribWrap.style.display = wallOn ? 'flex' : 'none';
+        if (wallOn) drawWall(g.contributions || null);
+      },
       destroy() { calSize.disconnect(); },
     };
   },

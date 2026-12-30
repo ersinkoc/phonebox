@@ -1171,7 +1171,7 @@ body:not(.e-ink) .w.w-media.media-look-cover .volr::-webkit-slider-runnable-trac
 @container (max-width: 420px) { .q-grid { flex-direction: column; } }
 
 /* ---------- sessions & GitHub ---------- */
-.w-sessions, .w-github, .w-gitea { padding: 10px 12px; display: flex; flex-direction: column; }
+.w-sessions, .w-github, .w-github-activity, .w-gitea { padding: 10px 12px; display: flex; flex-direction: column; }
 .w-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; min-width: 0; }
 /* The WorkBuddy light: one dot in this widget's own header instead of a band across every screen. It has no transition
    and no animation on purpose — a colour that moves is a second thing to look at, and the point is to be read from the
@@ -1410,6 +1410,35 @@ button.gh-counter.on .gh-c-label, button.gh-counter[aria-pressed="true"] .gh-c-l
 .gh-day.l1 { background: #9be9a8; } .gh-day.l2 { background: #40c463; } .gh-day.l3 { background: #30a14e; } .gh-day.l4 { background: #216e39; }
 .accent > .gh-cal .gh-day:not(.l0) { background: var(--accent); }
 .accent > .gh-cal .l1 { opacity: .3; } .accent > .gh-cal .l2 { opacity: .5; } .accent > .gh-cal .l3 { opacity: .75; }
+/* the year switch of the contributions wall and the GitHub activity widget, and the activity graph itself:
+   months left to right in every language, like the wall's weeks; the bars grow from the bottom */
+.gh-year { flex: none; max-width: 42%; border: 1px solid var(--border); border-radius: 6px; padding: 2px 5px;
+  color: var(--muted); background: var(--card-bg, transparent); font: inherit; font-size: 10px; }
+.gh-year-nav { flex: none; border: 1px solid var(--border); border-radius: 6px; padding: 1px 8px;
+  color: var(--c, var(--muted)); background: var(--card-bg, transparent); font: inherit; font-weight: 700;
+  font-size: 13px; line-height: 1.2; cursor: pointer; }
+.gh-year-nav:disabled { opacity: 0.35; cursor: default; }
+/* The wall's range control: pager, Year|Days toggle, window length, and the range label, in the header */
+.gh-range { flex: none; display: flex; align-items: center; gap: 4px; min-width: 0; }
+.gh-range-label { flex: none; font-size: 10px; color: var(--muted); white-space: nowrap; }
+.gh-wall-mode button, .gh-wall-len button { font-size: 10px; padding: 1px 6px; }
+.gh-head { flex-wrap: wrap; }
+.gha-chart { flex: 1; min-height: 54px; display: flex; gap: 3px; direction: ltr; }
+.gha-col { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.gha-bars { flex: 1; min-height: 0; display: flex; align-items: flex-end; gap: 1px; }
+.gha-bars i { flex: 1; min-width: 0; border-radius: 1px 1px 0 0; }
+.gha-m { flex: none; text-align: center; font-size: 9px; color: var(--muted); overflow: hidden; white-space: nowrap; }
+.gha-legend { flex: none; display: flex; flex-wrap: wrap; gap: 3px 9px; font-size: 10px; color: var(--muted); }
+.gha-radar { flex: 1; min-height: 54px; display: flex; align-items: center; justify-content: center; }
+.gha-radar-wrap { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
+.gha-radar-svg { width: 100%; height: 100%; max-height: 100%; }
+.gha-axis { stroke: #3fb950; stroke-opacity: 0.25; stroke-width: 0.6; }
+.gha-shape { fill: #3fb950; fill-opacity: 0.12; stroke: #3fb950; stroke-width: 1; }
+.gha-dot { fill: #3fb950; }
+.gha-alabel { fill: var(--muted); font-size: 4px; }
+.gha-pct { fill: #3fb950; font-size: 4px; }
+.gha-key { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.gha-key i { width: 8px; height: 8px; border-radius: 2px; flex: none; }
 
 /* ---------- processes ---------- */
 .w-processes { background: none; border: 0; display: flex; flex-direction: column; gap: 8px; }

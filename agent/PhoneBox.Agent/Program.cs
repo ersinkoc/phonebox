@@ -686,12 +686,14 @@ app.MapGet("/", () =>
 });
 // The phone's panel (embedded at build time) for the live preview in the layout editor, and for the browser panel on the
 // Wi-Fi port while it is on (#41; the gate serves these files there without a session, see BrowserPanel).
-app.MapGet("/panel/{*file}", (string? file, HttpRequest req) =>
+app.MapGet("/panel/{*file}", (string? file, HttpRequest req, HttpContext ctx) =>
 {
     if (string.IsNullOrEmpty(file) && !req.Path.Value!.EndsWith('/')) return Results.Redirect("/panel/" + req.QueryString);
     file = string.IsNullOrEmpty(file) ? "index.html" : file;
     // index.html, main.js, style.css…, the widget modules in widgets/ and the font files in fonts/ (PanelFiles)
     if (PanelFiles.ContentType(file) is not { } type) return Results.NotFound();
+    // the panel is edited often; heuristics would pin an old bundle in a phone's cache for days
+    ctx.Response.Headers.CacheControl = "no-cache";
     return AppPaths.Resource("www/" + file) is { } s ? Results.Stream(s, type) : Results.NotFound();
 });
 // The page that shares a browser tab with a Camera widget (Settings › General › Cameras › Share a tab); local port only
