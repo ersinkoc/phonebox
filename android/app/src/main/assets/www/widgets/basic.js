@@ -157,13 +157,28 @@ function fitClockStatus(status) {
 /** A text in its own direction (a <bdi>), replaced only when it is another one. */
 const setBdi = (el, text) => { if (el.firstChild?.nodeName !== 'BDI') el.replaceChildren(h('bdi', null, text)); else setText(el.firstChild, text); };
 
-/** The clock's other looks: the hour over a bar that fills through its four quarters, or each digit as four dots (8, 4, 2, 1). */
-function clockFace(look, time, hh, ap) {
+// Seven segments clockwise from the top, then the middle. Only redraw digits that change.
+const segmentMasks = [63, 6, 91, 79, 102, 109, 125, 7, 127, 111];
+function clockFace(look, time, hh, ap, colon, ss) {
   let set;
   if (look === 'hour') {
     const parts = [0, 1, 2, 3].map(() => h('i'));
     time.append(hh, ap, h('div', 'ck-bar', parts.map((i) => h('span', null, i))));
     set = (H, M) => { setText(hh, H); parts.forEach((i, n) => { i.style.width = Math.min(1, Math.max(0, M / 15 - n)) * 100 + '%'; }); };
+  } else if (look === 'flip' || look === 'seven') {
+    const digits = Array.from({ length: 4 }, () => h('span', 'ck-digit'));
+    if (look === 'seven') for (const digit of digits) digit.append(...Array.from({ length: 7 }, () => h('i')));
+    time.append(digits[0], digits[1], colon, digits[2], digits[3], h('span', 'ck-extra', ss, ap));
+    let previous = '';
+    set = (H, M) => {
+      const value = pad(H) + pad(M);
+      digits.forEach((digit, i) => {
+        if (previous[i] === value[i]) return;
+        if (look === 'flip') setText(digit, value[i]);
+        else Array.from(digit.children).forEach((bar, bit) => bar.classList.toggle('on', !!(segmentMasks[value[i]] & (1 << bit))));
+      });
+      previous = value;
+    };
   } else {
     const cols = Array.from({ length: cfg.display?.showSeconds === false ? 4 : 6 }, () => ({ dots: [8, 4, 2, 1].map(() => h('i')), digit: h('small') }));
     time.append(...cols.map((c) => h('span', 'ck-col', c.dots, c.digit)), ap);
@@ -178,7 +193,7 @@ function clockFace(look, time, hh, ap) {
   return (now, h12) => {
     const H = now.getHours();
     set(h12 ? String(H % 12 || 12) : pad(H), now.getMinutes(), now.getSeconds());
-    const said = now.toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit', second: look === 'binary' && cfg.display?.showSeconds !== false ? '2-digit' : undefined, hour12: h12 });
+    const said = now.toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit', second: look !== 'hour' && cfg.display?.showSeconds !== false ? '2-digit' : undefined, hour12: h12 });
     if (time.getAttribute('aria-label') !== said) time.setAttribute('aria-label', said);
   };
 }
@@ -192,9 +207,9 @@ W.clock = {
     const wx = o.weather !== false ? wxBlock() : null;
     box.classList.toggle('clock-centered', o.align === 'center');
     box.classList.toggle('no-colon-blink', o.blinkColon === false);
-    const look = ['hour', 'binary'].includes(o.look) ? o.look : '';
+    const look = ['hour', 'binary', 'flip', 'seven'].includes(o.look) ? o.look : '';
     const time = look ? h('div', 'clock') : h('div', 'clock', hh, colon, mm, ss, ap);
-    const face = look ? clockFace(look, time, hh, ap) : null;
+    const face = look ? clockFace(look, time, hh, ap, colon, ss) : null;
     // Side by side: the time on one side, the date and the weather on the other; with neither there is nothing to put there.
     // With the weather, the date sits above the time and the weather has its column to itself (#2276): a narrow card gives
     // the weather's lines the whole column, not what is left beside the date.
