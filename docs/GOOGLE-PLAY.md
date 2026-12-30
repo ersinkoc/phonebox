@@ -28,9 +28,9 @@ when the keys differ, and removing the app first loses the pairing.
 5. Fill in the store page, data safety, permissions and the foreground service. Google asks for a video of that service: turn on
    Phone bridge, the notification appears, copy on the Mac, paste on the phone.
 6. For the reviewer, who has no computer with PhoneBox: the App access text from the discussion, and a video of pairing and the panel.
-7. Send it to production, for a part of the users first.
+7. Send it to production. The first release goes to everyone in the countries chosen; choose few at first to start small.
 
 ## Each release after that
 
 Upload `play-bundle` from the release's run. The version code is the APK's, and `release.yml` builds both from the same commit.
-GitHub keeps the artifact for 90 days.
+GitHub keeps the artifact for 90 days. An update can go to a part of the users first.
