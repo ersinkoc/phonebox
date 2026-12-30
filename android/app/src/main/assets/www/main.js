@@ -5714,22 +5714,24 @@ window.onAndroidBack = () => {
   else if (curPage !== homeIndex()) goPage(homeIndex(), true);
   else openOverview();
 };
-// Safari 15 reports several sizes while a rotation settles, and rebuilding on the first one
-// leaves a portrait page in the landscape grid. Wait until the size stops changing.
-let layoutResizeWait = 0;
-function layoutAfterResizeSettles() {
-  clearTimeout(layoutResizeWait);
-  layoutResizeWait = setTimeout(() => requestAnimationFrame(() => {
-    rememberFullscreenWebFrame();
-    if (document.fullscreenElement?.matches('iframe.html-frame') && fullscreenWebFrames.has(document.fullscreenElement)) {
-      fullscreenLayoutPending = true;
-      return;
-    }
-    layoutResizedPanel();
-  }), 120);
+function handlePanelResize() {
+  // the browser runs the resize steps before the fullscreen steps, so this can come before fullscreenchange
+  rememberFullscreenWebFrame();
+  if (document.fullscreenElement?.matches('iframe.html-frame') && fullscreenWebFrames.has(document.fullscreenElement)) {
+    fullscreenLayoutPending = true;
+    return;
+  }
+  layoutResizedPanel();
 }
-window.addEventListener('resize', layoutAfterResizeSettles);
-window.addEventListener('orientationchange', layoutAfterResizeSettles);
+// Keep resize synchronous so paused clocks and scroll-coupled curPage stay accurate; Safari 15 can also
+// finish updating its viewport after the last rotation resize, so settle once more on orientationchange.
+let layoutOrientationWait = 0;
+function layoutAfterOrientationSettles() {
+  clearTimeout(layoutOrientationWait);
+  layoutOrientationWait = setTimeout(() => requestAnimationFrame(handlePanelResize), 120);
+}
+window.addEventListener('resize', handlePanelResize);
+window.addEventListener('orientationchange', layoutAfterOrientationSettles);
 
 let lastMoveTouch = 0;
 function noteMove() {
