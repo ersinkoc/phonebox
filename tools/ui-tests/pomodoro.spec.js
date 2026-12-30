@@ -418,3 +418,22 @@ test('a Pomodoro that waits for a tap and one that does not keep their own timer
   await expect(tap).not.toHaveClass(/\brun\b/);
   await expect(tap.locator('.g-val')).toHaveText('25:00');
 });
+
+// #2832: clicking the remaining time starts and pauses, and replaces the Start button. Off, nothing changes.
+test('clicking the time starts and pauses when that option is on', async ({ page }) => {
+  const p = await show(page, { focus: 1, break: 1, clickTime: true });
+  await expect(p.w.locator('.pb.main')).toBeHidden();
+  await expect(p.w.getByRole('button', { name: 'Restart', exact: true })).toBeVisible();
+  const time = p.w.getByRole('button', { name: 'Start', exact: true });
+  await time.click();
+  await expect(p.w).toHaveClass(/\brun\b/);
+  await p.w.getByRole('button', { name: 'Pause', exact: true }).click();
+  await expect(p.w).not.toHaveClass(/\brun\b/);
+});
+
+test('clicking the time does nothing when that option is off', async ({ page }) => {
+  const p = await show(page, { focus: 1, break: 1 });
+  await p.w.locator('.g-val').click();
+  await expect(p.w).not.toHaveClass(/\brun\b/);
+  await expect(p.w.getByRole('button', { name: 'Start', exact: true })).toBeVisible();
+});

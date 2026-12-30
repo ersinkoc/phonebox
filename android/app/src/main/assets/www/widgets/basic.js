@@ -3316,6 +3316,8 @@ W.pomodoro = {
     }
     // "Start each step with a tap" (#1072): a finished step waits on the next one until ▶ is tapped
     const tap = o.tapToStart === true;
+    // #2832: clicking the remaining time starts and pauses. Off, the Start button stays.
+    const clickTime = o.clickTime === true;
     // a timer that waits for a tap is not shared with one that doesn't; without the option the key stays as before
     const sig = plan.map((s) => `${s.kind[0]}${s.ms / 60_000}`).join(' ') + `/${rounds}` + (tap ? '/tap' : '');
     const focusTotal = plan.filter((s) => s.kind === 'focus').length;
@@ -3347,8 +3349,9 @@ W.pomodoro = {
       store.set(key, st);
     };
     save(false);
-    const dial = h('div', 'g-dial'), time = h('div', 'g-val'), phase = h('div', 'g-label'), count = h('div', 'g-sub');
+    const dial = h('div', 'g-dial'), time = h(clickTime ? 'button' : 'div', 'g-val'), phase = h('div', 'g-label'), count = h('div', 'g-sub');
     const play = labelled(h('button', 'pb main', icon('play')), t('w.a.start')), reset = labelled(h('button', 'pb', icon('rotate-ccw')), t('w.a.restart')), skip = labelled(h('button', 'pb', icon('skip-forward')), t('w.a.skip'));
+    if (clickTime) { time.type = 'button'; play.hidden = true; }
     dial.append(time);
     box.append(h('div', 'timer-layout', dial, phase, count, h('div', 'pomo-btns', reset, play, skip)));
     let svg = null;
@@ -3410,6 +3413,7 @@ W.pomodoro = {
       if (st.count && !custom.bad) count.append(h('span', 'sr-only', ' ' + t('w.a.sessionsToday', { n: st.count })));
       play.replaceChildren(icon(st.endsAt ? 'pause' : 'play'));
       labelled(play, t(st.endsAt ? 'w.a.pause' : 'w.a.start'));
+      if (clickTime) labelled(time, t(st.endsAt ? 'w.a.pause' : 'w.a.start'));
     };
     play.addEventListener('click', () => {
       haptic();
@@ -3420,6 +3424,7 @@ W.pomodoro = {
       if (st.endsAt) { st.left = remaining(); st.endsAt = null; } else st.endsAt = Date.now() + st.left;
       save(); render();
     });
+    if (clickTime) time.addEventListener('click', () => play.click());
     // ↺ restarts this step; pressed again on a step that has not started, it goes back to the start of the sequence
     reset.addEventListener('click', () => {
       haptic();
