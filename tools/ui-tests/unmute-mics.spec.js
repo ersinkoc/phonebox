@@ -89,4 +89,5 @@ test('the icon-only button keeps its name and hides the text', async ({ page }) 
   const mute = page.getByRole('button', { name: 'Mute audio + microphones' });
   await expect(mute).toBeVisible();
   await expect(mute).toHaveText('');
+  await expect(page.locator('.control-deck .w-title')).toBeHidden();
 });

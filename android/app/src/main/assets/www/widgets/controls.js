@@ -1539,7 +1539,8 @@ export function registerDeckWidget(type, title, mode = type) {
     create(box, { o, page, w, at }) {
       box.classList.add('control-deck');
       const heading = h('div', 'w-title', o.title || en(title));
-      heading.hidden = (mode === 'remote' && o.hideTitle === true) || (mode === 'remote' && o.layout === 'strip');
+      heading.hidden = (mode === 'remote' && o.hideTitle === true) || (mode === 'remote' && o.layout === 'strip')
+        || (mode === 'panic' && o.iconOnly === true && !o.title); // the icon stands for the name; a title of one's own stays
       box.append(heading);
       const meterView = METER_TYPES.has(type) ? { box, page } : null;
       if (meterView) meterViews.add(meterView);

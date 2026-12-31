@@ -683,7 +683,22 @@ public sealed partial class ControlDeck : BackgroundService
     }
 
     /// <summary>True while a microphone refused its emergency mute and is still waiting to be muted.</summary>
-    private bool HasPanicPending() { lock (_pttGate) return _panicPending.Count > 0; }
+    private bool HasPanicPending()
+    {
+        string[] ids;
+        int recorded;
+        lock (_pttGate) { ids = [.. _panicPending]; recorded = _micsRecorded; }
+        if (ids.Length == 0) return false;
+        // one that is gone can never be muted: it must not keep the button on "mute" for good (as in MicsToUnmute, a
+        // complete listing only, and nothing recorded since)
+        var audio = Audio();
+        lock (_pttGate)
+        {
+            if (audio.Available && audio.Complete && recorded == _micsRecorded)
+                _panicPending.RemoveWhere(id => ids.Contains(id) && !audio.Devices.Any(d => d.Id == id));
+            return _panicPending.Count > 0;
+        }
+    }
 
     /// <summary>How many outputs the emergency-mute toggle would open: the ones panic actually switched off, still present.</summary>
     private int OutputsToUnmute()
