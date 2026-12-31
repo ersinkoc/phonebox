@@ -2476,6 +2476,7 @@ for (const { id, label } of window.PhoneBoxThemes.slice(1)) {
 <script src="../panel/locale-zz-theme-tiles.js"></script>
 <script src="../panel/locale-zz-media-strip.js"></script>
 <script src="../panel/locale-zz-sessions-hide.js"></script>
+<script src="../panel/locale-zz-key-options.js"></script>
 <script src="../panel/i18n.js"></script>
 <script src="../panel/translation-notes.js"></script>
 <script src="../panel/appearance.js"></script>
@@ -9853,6 +9854,12 @@ function clearForKind(s, k) {
 function forgetKey(id) {
   for (const o of cfg.shortcuts) for (const list of ['cycle', 'folder']) if (Array.isArray(o[list])) o[list] = o[list].filter((x) => x !== id);
 }
+function hideLabelField(s) {
+  return [h('label', { class: 'check', style: { marginTop: '4px' } },
+    h('input', { type: 'checkbox', checked: !!s.hideLabel, onchange: (e) => { s.hideLabel = e.target.checked; changed(); } }),
+    t('s.k.hideLabel')),
+    h('span', { class: 'hint', style: { display: 'block', marginBottom: '10px' } }, t('s.k.hideLabelHint'))];
+}
 function actionFields(s, upd, text, cmdIn, preset) {
   const kind = kindOf(s);
   const area = (value, ph, rows, oninput) => h('textarea', { rows, class: kind === 'macro' ? 'technical-input' : '', placeholder: ph, spellcheck: 'false', oninput }, value);
@@ -9864,7 +9871,7 @@ function actionFields(s, upd, text, cmdIn, preset) {
       changed(); renderEditor(); renderDeckKeysOnly(); renderChargeShortcuts();
       // a key opens a folder or a sub page, not both: with a page chosen below, a folder is not offered
     } }, ...Object.entries(KINDS()).map(([k, l]) => h('option', { value: k, selected: k === kind, disabled: k === 'folder' && !!s.subPage }, l))))];
-  if (kind === 'folder') return [...fields, ...folderFields(s)];
+  if (kind === 'folder') return [...fields, ...folderFields(s), ...hideLabelField(s)];
   if (kind === 'run') {
     fields.push(
       h('div', { class: 'field' }, h('label', {}, t('s.k.command')), cmdIn, preset,
@@ -9922,6 +9929,7 @@ function actionFields(s, upd, text, cmdIn, preset) {
   preset.addEventListener('change', drawOnOff);
   drawOnOff();
   fields.push(onOff);
+  fields.push(...hideLabelField(s));
   if (kind === 'run' && !s.toggle) {
     // the agent gives a number only to a key that starts a program or opens an address: a built-in command (lock,
     // wake…), typed or picked as a preset, has no range

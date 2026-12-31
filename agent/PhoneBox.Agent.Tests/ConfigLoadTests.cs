@@ -620,6 +620,7 @@ public sealed class ConfigLoadTests : IDisposable
         ["Shortcut.Cycle"] = "a list entry: left out whole",
         ["Shortcut.Folder"] = "a list entry: left out whole",
         ["Shortcut.Steps"] = "a list entry: left out whole",
+        ["Shortcut.HideLabel"] = "a list entry: left out whole",
         ["DisplayConfig.RotationPages"] = "which pages rotate: nothing about who may connect",
         ["DisplayConfig.RotationPageSec"] = "how long a page stays: nothing about who may connect",
         ["AgentConfig.NvidiaSmi"] = "a sensor reading on this computer",

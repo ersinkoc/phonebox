@@ -1759,16 +1759,19 @@ const ICON_SIZE_CLASSES = [...ICON_SIZES].map((z) => 'k-isz-' + z);
 export function keyButton(s, { cover = false, label = true, mark = null } = {}) {
   const glyph = keyGlyph(s);
   const icon = h('span', 'k-icon', glyph);
-  const b = h('button', 'key' + (isTile(glyph) ? ' k-tile' : '') + (s.toggle ? ' toggle' : '') + (s.cycle ? ' cycle' : '') + (label ? '' : ' k-nolabel'), icon, h('span', 'k-label', s.label));
+  // the key's own Hide label option turns the name off wherever the key is drawn
+  const named = label && s.hideLabel !== true;
+  const b = h('button', 'key' + (isTile(glyph) ? ' k-tile' : '') + (s.toggle ? ' toggle' : '') + (s.cycle ? ' cycle' : '') + (named ? '' : ' k-nolabel'), icon, h('span', 'k-label', s.label));
   dressKey(b, s);
   // The agent accepts a blank label, and a filled key hides its icon, so the id keeps the button named when no text
   // is shown; visible text names it otherwise.
   const name = String(s.label || '').trim();
-  if (!label || !name) b.setAttribute('aria-label', name || s.id);
+  if (!named || !name) b.setAttribute('aria-label', name || s.id);
   b.style.setProperty('--k', s.color || '#6b7280');
   if (ICON_SIZES.has(s.iconSize)) b.classList.add('k-isz-' + s.iconSize);
   b.dataset.id = s.id;
   b._cover = cover;
+  b._label = label; // a widget that hides the name (Big button's Show the label) keeps it hidden on any face
   // a key with a sub page: a tap runs it and opens the page, a long press only opens the page
   const run = () => runShortcut(mark || b, s.id);
   const open = () => openSubPage(s.subPage);
@@ -1826,10 +1829,15 @@ export function setKeyFace(b, s, cover = false) {
   const glyph = keyGlyph(s);
   b.classList.toggle('k-tile', isTile(glyph));
   icon.replaceChildren(glyph);
+  // the face's own Hide label option follows the key that is shown; a widget that hides labels keeps them hidden
+  const named = b._label !== false && s.hideLabel !== true;
+  b.classList.toggle('k-nolabel', !named);
   b.querySelector('.k-label').textContent = s.label;
   dressKey(b, s);
   // a key that had no visible name is named by its id; the name follows the face
-  if (b.hasAttribute('aria-label')) b.setAttribute('aria-label', String(s.label || '').trim() || s.id);
+  const name = String(s.label || '').trim();
+  if (!named || !name) b.setAttribute('aria-label', name || s.id);
+  else b.removeAttribute('aria-label');
   if (s.iconRev != null) applyShortcutIcon(b, icon, s.id, s.iconRev, cover && s.iconUpload === true, s.iconUpload === true);
 }
 

@@ -343,7 +343,7 @@ public sealed class AgentConfig
         shortcuts = Shortcuts.Select(s =>
         {
             var pic = shortcutIcon?.Invoke(s);
-            return new { s.Id, s.Label, s.Icon, s.Color, iconSize = s.IconSize, iconStyle = s.IconStyle, toggle = s.Toggle || PhoneBox.Agent.Shortcuts.HasOwnState(s.Cmd), hold = s.LongPress is not null,
+            return new { s.Id, s.Label, s.Icon, s.Color, iconSize = s.IconSize, iconStyle = s.IconStyle, toggle = s.Toggle || PhoneBox.Agent.Shortcuts.HasOwnState(s.Cmd), hold = s.LongPress is not null, hideLabel = s.HideLabel,
                 // the sub page the key opens, only while this phone has it: otherwise the key is an ordinary one
                 subPage = s.SubPage is not null && PagesFor(deviceId).Any(p => p.Id == s.SubPage && p.Enabled) ? s.SubPage : null, s.SubPageHold,
                 s.Folder, s.FolderKeepOpen,
@@ -2372,6 +2372,8 @@ public sealed class Shortcut
     public string? SubPage { get; set; }
     /// <summary>With <see cref="SubPage"/>: only a long press opens the page, and a tap just runs the key.</summary>
     public bool SubPageHold { get; set; }
+    /// <summary>Draws the key without its name on the phone; the label stays for screen readers and the settings.</summary>
+    public bool HideLabel { get; set; }
     /// <summary>Ids of the keys this key holds as a folder: a tap opens them in a window on the phone, and the key itself runs
     /// nothing. Null = not a folder; an empty list is a folder with nothing in it. A key has a folder or a
     /// <see cref="SubPage"/>, never both, and a folder holds no folder.</summary>
