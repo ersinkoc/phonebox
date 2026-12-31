@@ -122,3 +122,31 @@ test('pausing updates the Now Playing widget state and snaps its displayed posit
   await expect(page.locator('.w-media').first()).not.toHaveClass(/playing/);
   await expect(page.locator('.w-media .m-pos').first()).toHaveText('0:15');
 });
+
+test('a paused player stays put between state samples and fast ticks', async ({ page }) => {
+  await page.goto('/panel/');
+  const player = page.locator('.w-media').first();
+  await expect(player).toBeVisible();
+  const changes = await player.evaluate(async (el, media) => {
+    window.onAppPause(true);
+    const main = await import('/panel/main.js');
+    const send = (n) => main.applyState({ ts: Date.now() + 1e12 + n, evSeq: 0, media: { ...media }, audio: { volume: 30 } });
+    send(0);
+    const writes = [];
+    const observer = new MutationObserver(records => writes.push(...records.map(r => r.target.className + ':' + r.type)));
+    observer.observe(el, { childList: true, attributes: true, subtree: true });
+    main.emit('fast');
+    send(1);
+    main.emit('fast');
+    await Promise.resolve();
+    observer.disconnect();
+    media.app = 'VLC';
+    media.posMs = 45000;
+    send(2);
+    return writes;
+  }, track(18670, { app: 'YouTube', playing: false }));
+  expect(changes).toEqual([]);
+  await expect(player.locator('.m-pos')).toHaveText('0:45');
+  await expect(player.locator('.m-source-icon')).toBeEmpty();
+  await expect(player.locator('.bar')).toHaveAttribute('aria-valuenow', '45');
+});

@@ -256,12 +256,14 @@ public sealed partial class QuotaMonitor
 
     /// <summary>
     /// Where the installers put agy when its folder is not on PATH: the current installer and the CLI's in-place
-    /// self-update use ~/.gemini/bin (#462), older Windows installers %LOCALAPPDATA%\agy\bin.
+    /// self-update use ~/.gemini/bin (#462), older Windows installers %LOCALAPPDATA%\agy\bin, and the
+    /// install script for macOS and Linux ~/.local/bin, which an agent started at login may not have on PATH.
     /// </summary>
     internal static IEnumerable<string> AntigravityCliCandidates(bool windows, string home, string localAppData)
     {
         if (home.Length > 0) yield return Path.Combine(home, ".gemini", "bin", windows ? "agy.exe" : "agy");
         if (windows && localAppData.Length > 0) yield return Path.Combine(localAppData, "agy", "bin", "agy.exe");
+        if (!windows && home.Length > 0) yield return Path.Combine(home, ".local", "bin", "agy");
     }
 
     /// <summary>Whether the CLI, IDE, or CLI data directory is installed on this computer.</summary>

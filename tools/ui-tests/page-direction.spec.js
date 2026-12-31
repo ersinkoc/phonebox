@@ -230,6 +230,7 @@ test('turning the phone keeps the page on screen', async ({ page }) => {
 });
 
 test('Liquid Glass: the lens is drawn for the page on screen and the ones above and below it', async ({ page }) => {
+  await page.addInitScript(() => { window.__pbLiquidGlassForceCanvas = true; });
   await open(page, { theme: 'liquid-glass', artTint: false });
   const lenses = () => page.locator('#pager > .page').evaluateAll((all) => all.map((p) => (p.querySelector('.lg-lens') ? 1 : 0)).join(''));
   await expect.poll(lenses).toBe('1100');

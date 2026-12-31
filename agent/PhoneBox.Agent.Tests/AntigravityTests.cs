@@ -33,7 +33,7 @@ public sealed class AntigravityTests
         Assert.Equal(
             [Path.Combine("C:/Users/u", ".gemini", "bin", "agy.exe"), Path.Combine("C:/Users/u/AppData/Local", "agy", "bin", "agy.exe")],
             QuotaMonitor.AntigravityCliCandidates(true, "C:/Users/u", "C:/Users/u/AppData/Local"));
-        Assert.Equal([Path.Combine("/home/u", ".gemini", "bin", "agy")],
+        Assert.Equal([Path.Combine("/home/u", ".gemini", "bin", "agy"), Path.Combine("/home/u", ".local", "bin", "agy")],
             QuotaMonitor.AntigravityCliCandidates(false, "/home/u", ""));
         Assert.Empty(QuotaMonitor.AntigravityCliCandidates(false, "", ""));
     }

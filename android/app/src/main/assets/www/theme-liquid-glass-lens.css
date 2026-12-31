@@ -1,10 +1,75 @@
-/* The Liquid Glass theme's lens (liquid-glass-lens.js): one canvas behind the cards of a page, and the
-   cards on it, which leave their fill, edge and shadow to it. Chromium 80 like theme-liquid-glass.css. */
+/* The Liquid Glass theme's lens (liquid-glass-gl.js + liquid-glass-lens.js): a single live zero-copy WebGL canvas
+   (#lgGl) mounted directly inside #pager (Tier 1, scrolling in 0px lockstep with pages on the compositor thread),
+   or one 2D canvas per page (Tier 2 fallback), while the cards leave their fill, edge and shadow to it.
+   Chromium 80 like theme-liquid-glass.css (no :is(), :where(), :has(), :not(a, b), or inset:). */
+#lgGl {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  pointer-events: none;
+  scroll-snap-align: none;
+  transition: opacity .32s ease;
+}
+#lgGl.fade { opacity: 0; }
 .lg-lens { position: absolute; top: 0; left: 0; width: 100vw; height: 100vh; z-index: 0; pointer-events: none; }
-html[data-theme="liquid-glass"]:not(.safe-gfx) body:not(.e-ink):not(.no-shadows) .page.lg-lens-on .w.card:not([data-widget-surface="flat"]):not([data-widget-surface="borderless"]):not([data-widget-surface="glass"]):not(.w-shortcuts):not(.w-processes):not(.w-quotas):not(.w-note):not(.w-image):not(.w-discord-bar):not(.bare-html) {
+
+/* Tier 2 Canvas (body:not(.lg-gl-on)) and base Tier 1 clear background for standard cards */
+html[data-theme="liquid-glass"]:not(.safe-gfx) body:not(.e-ink):not(.no-shadows) .page.lg-lens-on .w.card:not([data-widget-surface="flat"]):not([data-widget-surface="borderless"]):not([data-widget-surface="glass"]):not(.w-shortcuts):not(.w-processes):not(.w-quotas):not(.w-note):not(.w-image):not(.w-discord-bar):not(.bare-html):not(.pet-screen-box) {
   background: transparent;
   border-color: transparent;
   box-shadow: none;
 }
-/* pixel shift moves the cards (body.shifted-grid in style.css), so their glass goes along */
-body.shifted-grid .lg-lens { transform: translate(var(--shift-x, 0px), var(--shift-y, 0px)); transition: transform 2s ease; }
+
+/* Tier 1 WebGL (body.lg-gl-on): unified crystal Liquid Glass across standard cards, [data-widget-surface="glass"],
+   theme-backed Discord bar, AI Quota grid cards (.q-grid > .q-card), and process rows (.proc), with razor-smooth
+   native-DPI vector borders + crisp inset catchlights at 0ms GPU cost (zero corner jaggies at any WebGL DPR). */
+html[data-theme="liquid-glass"]:not(.safe-gfx) body.lg-gl-on:not(.e-ink):not(.no-shadows) .page.lg-lens-on .w.card:not([data-widget-surface="flat"]):not([data-widget-surface="borderless"]):not(.w-shortcuts):not(.w-processes):not(.w-quotas):not(.w-note):not(.w-image):not(.w-discord-bar):not(.bare-html):not(.pet-screen-box),
+html[data-theme="liquid-glass"]:not(.safe-gfx) body.lg-gl-on:not(.e-ink):not(.no-shadows) .page.lg-lens-on .w.card.w-discord-bar[data-discord-bar-background="theme"]:not([data-widget-surface="flat"]):not([data-widget-surface="borderless"]),
+html[data-theme="liquid-glass"]:not(.safe-gfx) body.lg-gl-on:not(.e-ink):not(.no-shadows) .page.lg-lens-on .w.w-quotas:not([data-widget-surface="flat"]):not([data-widget-surface="borderless"]) .q-grid > .q-card,
+html[data-theme="liquid-glass"]:not(.safe-gfx) body.lg-gl-on:not(.e-ink):not(.no-shadows) .page.lg-lens-on .w.w-processes:not([data-widget-surface="flat"]):not([data-widget-surface="borderless"]) .proc {
+  background: transparent;
+  border-color: rgba(255, 255, 255, .28);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .36), inset 0 -1px 0 rgba(255, 255, 255, .20);
+}
+
+/* Suppress duplicate static ::before sheen & generic .has-glass mesh from appearance.css under Tier 1 WebGL */
+html[data-theme="liquid-glass"]:not(.safe-gfx) body.lg-gl-on:not(.e-ink):not(.no-shadows) .page.lg-lens-on .w.card[data-widget-surface="glass"]:not(.w-shortcuts):not(.w-processes):not(.w-quotas):not(.w-note):not(.w-image):not(.w-discord-bar):not(.bare-html):not(.pet-screen-box)::before,
+html[data-theme="liquid-glass"]:not(.safe-gfx) body.lg-gl-on:not(.e-ink):not(.no-shadows) .page.has-glass.lg-lens-on::before {
+  display: none;
+}
+
+/* Notes (.w-note, both default .bare and .card): keep custom sticky-note hue as a translucent wash over live WebGL refraction,
+   and blend in a contrast-safe dark backing (cubic fade) as --tile-fill drops below 1 so pale note text stays >= 4.5:1 at every fill on white wallpapers. */
+html[data-theme="liquid-glass"]:not(.safe-gfx) body.lg-gl-on:not(.e-ink):not(.no-shadows) .page.lg-lens-on .w.w-note:not([data-widget-surface="flat"]):not([data-widget-surface="borderless"]):not(.bare-html) {
+  background: rgba(11, 16, 30, calc((1 - var(--tile-fill, 1) * var(--tile-fill, 1) * var(--tile-fill, 1)) * .86));
+  background:
+    linear-gradient(160deg, color-mix(in srgb, var(--n) 18%, transparent), color-mix(in srgb, var(--n) 6%, transparent)),
+    rgba(11, 16, 30, calc((1 - var(--tile-fill, 1) * var(--tile-fill, 1) * var(--tile-fill, 1)) * .86));
+  border-color: rgba(255, 255, 255, .28);
+  border-color: color-mix(in srgb, var(--n) 42%, rgba(255, 255, 255, .28));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .36), inset 0 -1px 0 rgba(255, 255, 255, .20);
+}
+
+/* Shortcut & button keys (.key:not(.k-cover)): drop opaque --card base while keeping translucent --k color wash,
+   existing colored border, .lg-active tap highlight, and [data-widget-shadow="false"] semantics intact. */
+html[data-theme="liquid-glass"]:not(.safe-gfx) body.lg-gl-on:not(.e-ink):not(.no-shadows) .page.lg-lens-on .w:not([data-widget-surface="flat"]):not([data-widget-surface="borderless"]) .key:not(.k-cover) {
+  background: transparent;
+  background: linear-gradient(155deg, color-mix(in srgb, var(--k) 22%, transparent), color-mix(in srgb, var(--k) 6%, transparent) 62%);
+}
+
+/* Respect explicit appearance shadow: false on Glass widgets and their inner cards */
+html[data-theme="liquid-glass"]:not(.safe-gfx) body.lg-gl-on:not(.e-ink):not(.no-shadows) .page.lg-lens-on .w[data-widget-surface="glass"][data-widget-shadow="false"] .q-grid > .q-card,
+html[data-theme="liquid-glass"]:not(.safe-gfx) body.lg-gl-on:not(.e-ink):not(.no-shadows) .page.lg-lens-on .w[data-widget-surface="glass"][data-widget-shadow="false"] .proc {
+  box-shadow: none;
+}
+
+/* pixel shift moves the cards (body.shifted-grid in style.css), so their compositor-locked glass goes along */
+body.shifted-grid #lgGl,
+body.shifted-grid .lg-lens {
+  transform: translate(var(--shift-x, 0px), var(--shift-y, 0px));
+  transition: transform 2s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  #lgGl { transition: none; }
+}

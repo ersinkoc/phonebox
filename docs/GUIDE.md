@@ -583,8 +583,8 @@ its self-signed certificate only for loopback addresses), or a signed-in `agy` C
 runs `agy usage --json` (agy 1.5.22 or later) or `agy -p /usage --output-format json` (older versions), without a
 model prompt, and also finds `agy` when its folder is not on
 PATH: in `%USERPROFILE%\.gemini\bin`, where the current Windows installer and its self-update put it, in
-`%LOCALAPPDATA%\agy\bin` from older Windows installers, and in `~/.gemini/bin` on macOS and Linux. To sign in, run
-`agy` in a terminal, by its full path when its folder is not on PATH (for example `%USERPROFILE%\.gemini\bin\agy.exe`
+`%LOCALAPPDATA%\agy\bin` from older Windows installers, and in `~/.gemini/bin` and `~/.local/bin` on macOS and Linux.
+To sign in, run `agy` in a terminal, by its full path when its folder is not on PATH (for example `%USERPROFILE%\.gemini\bin\agy.exe`
 or `~/.gemini/bin/agy`). Before running it, the agent checks only whether the system keyring holds agy's sign-in
 (Credential Manager on Windows, an unlocked Secret Service item on Linux, asked over D-Bus; never the secret). With one,
 `agy` runs as it is; otherwise it runs marked as a remote session, so an unsigned `agy` prints its sign-in prompt

@@ -1,5 +1,9 @@
-// The Liquid Glass theme's lens (liquid-glass-lens.js): the picture behind the cards, bent along their edges once
+// The Liquid Glass theme's Tier 2 2D Canvas lens (liquid-glass-lens.js): the picture behind the cards, bent along their edges once
 const { test, expect } = require('@playwright/test');
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => { window.__pbLiquidGlassForceCanvas = true; });
+});
 
 const CARDS = [
   { id: 'cpu', type: 'stat', x: 0, y: 0, w: 4, h: 3, options: { metric: 'cpu' } },

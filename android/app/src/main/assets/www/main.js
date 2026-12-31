@@ -865,6 +865,7 @@ const fmtNightClock = (d) => fmtClock(d.getHours(), d.getMinutes(), clockPeriod(
 // phone held upright or a 12-hour time with its period fits instead of being cut off (#1207)
 function showNightClock(d) {
   const el = $('nClock'), text = fmtNightClock(d);
+  if (el.textContent === text) return;
   el.textContent = text;
   el.style.setProperty('--n', String(Math.max(5, text.length)));
 }
@@ -5989,7 +5990,7 @@ function applyNightText() {
 }
 function renderTorch() {
   const off = PREVIEW || torchMode() === 'off';
-  if ($('nTorch')) $('nTorch').hidden = off;
+  $('nTorch')?.toggleAttribute('hidden', off);
   if (off) setTorch(false);
 }
 $('nTorch')?.addEventListener('click', () => setTorch(true));
@@ -6030,14 +6031,16 @@ export let lastBrightness = null;
 export const luxToBrightness = (l) => Math.max(0.05, Math.min(1, 0.05 + (0.95 * Math.log10(l + 1)) / 3));
 
 export function applyBrightness(force = false) {
-  if (!bridge) return;
+  if (!bridge?.setBrightness) return;
   let v = -1; // the phone's own setting
   if (torchOn === 'screen') v = 1;
   else if (nightOn) v = cfg.night?.brightness ?? 0.02;
   else if (cfg.display?.autoBrightness && lux != null) v = luxToBrightness(lux);
-  if (!force && lastBrightness != null && v >= 0 && lastBrightness >= 0 && Math.abs(v - lastBrightness) < 0.04) return;
-  lastBrightness = v;
-  try { bridge.setBrightness(v); } catch (_) {}
+  if (!force && lastBrightness != null && Math.abs(v - lastBrightness) < 0.04) return;
+  try {
+    bridge.setBrightness(v);
+    lastBrightness = v;
+  } catch (e) { console.error('Failed to set panel brightness', v, e); }
 }
 
 window.onAndroidSensor = (kind, value) => {
@@ -6204,7 +6207,7 @@ export function tick() {
   if (lastHour12 !== null && hour12() !== lastHour12) { buildLayout(); renderRulesBtn(); }
   const now = wallNow();
   showNightClock(now);
-  $('nDate').textContent = now.toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' });
+  setText($('nDate'), now.toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' }));
   if (aodOn && nightOn) renderAodWeather();
   const nowMs = Date.now();
   const touching = isTouching(nowMs);
@@ -6725,12 +6728,12 @@ function wakeRender() {
   // stopped before the hidden check below, because the phone may have left the network and hidden the button meanwhile
   if (!waking && wakeTicker) { clearInterval(wakeTicker); wakeTicker = 0; }
   const offline = document.body.classList.contains('offline');
-  box.hidden = !(offline && wakeAvailable());
+  box.toggleAttribute('hidden', !(offline && wakeAvailable()));
   if (box.hidden) return;
   const btn = box.querySelector('button');
-  btn.textContent = t(waking ? 'panel.waking' : 'panel.wake');
+  setText(btn, t(waking ? 'panel.waking' : 'panel.wake'));
   btn.disabled = waited < WAKE_COOLDOWN_MS;
-  box.querySelector('.note').textContent = wakeAt && !waking ? t('panel.wakeFailed') : '';
+  setText(box.querySelector('.note'), wakeAt && !waking ? t('panel.wakeFailed') : '');
 }
 /** One burst for the active computer, at most every 10 s: a tap on the Wake button, or a Custom HTML widget that may (#1511). */
 export function wakeComputer() {

@@ -40,3 +40,15 @@ test('in landscape the night clock keeps its size from the screen height', async
   const size = await clock.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
   expect(size).toBeCloseTo(432 * 0.34, 0);
 });
+
+test('night clock keeps its text nodes until the displayed minute changes', async ({ page }) => {
+  const clock = await openNight(page, { width: 960, height: 432 }, false);
+  await page.clock.pauseAt(new Date('2026-01-01T12:36:50'));
+  const time = await clock.evaluateHandle(el => el.firstChild);
+  const date = await page.locator('#nDate').evaluateHandle(el => el.firstChild);
+  await page.clock.runFor(5000);
+  expect(await time.evaluate(node => node.isConnected)).toBe(true);
+  await page.clock.runFor(6000);
+  await expect(clock).toHaveText('12:37');
+  expect(await date.evaluate(node => node.isConnected)).toBe(true);
+});

@@ -310,10 +310,17 @@ public sealed partial class LyricsService : IDisposable
         // After the searches as the player named the track, their Traditional Chinese forms are tried, for LRCLIB
         // entries whose titles or artists are in Traditional script while the player names them in Simplified.
         LyricsResult? wide = null;
+        var named = false; // wide is a match of the track as the player named it, not of a guess
         var queries = (combined is null ? Queries(title, artist) : Queries(title, combined).Concat(Queries(title, artist)).Distinct()).ToList();
-        IEnumerable<(string Title, string Artist)> extra = traditional ? TraditionalQueries(queries) : [];
-        foreach (var (queryTitle, queryArtist) in queries.Concat(extra))
+        // Last of each, "Artist - Song" in the title of an upload whose channel is not the artist. That split is a guess
+        // ("Song - Live" looks the same), so it only counts for a track of exactly that name, and never replaces a match.
+        var guesses = TitleSplitQueries(title).Except(queries).ToList();
+        IEnumerable<(string Title, string Artist, bool Guess)> searches = Marked(queries, false).Concat(Marked(guesses, true));
+        if (traditional)
+            searches = searches.Concat(Marked(TraditionalQueries(queries), false).Concat(Marked(TraditionalQueries(guesses), true)).Take(TraditionalQueryLimit));
+        foreach (var (queryTitle, queryArtist, guess) in searches)
         {
+            if (guess && named) continue;
             // the title alone is for when the artist's searches found nothing: it must not trade the artist's match for
             // another artist's song of the same name and length (with a split artist field it comes before the split
             // artist's searches, which still run)
@@ -336,8 +343,9 @@ public sealed partial class LyricsService : IDisposable
                 using var res = await _http.GetAsync(search);
                 if (!res.IsSuccessStatusCode) throw Refused(res);
                 using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync());
-                if (Best(doc.RootElement, seconds, queryTitle, queryArtist, wide: false) is { } hit) return hit;
-                wide ??= Best(doc.RootElement, seconds, queryTitle, queryArtist);
+                if (Best(doc.RootElement, seconds, queryTitle, queryArtist, wide: false, sameTitle: guess) is { } hit) return hit;
+                wide ??= Best(doc.RootElement, seconds, queryTitle, queryArtist, sameTitle: guess);
+                named |= !guess && wide is not null;
             }
             catch (Exception ex) when (wide is not null)
             {
@@ -350,6 +358,9 @@ public sealed partial class LyricsService : IDisposable
             }
         }
         return wide ?? new LyricsResult("notfound");
+
+        static IEnumerable<(string Title, string Artist, bool Guess)> Marked(IEnumerable<(string Title, string Artist)> pairs, bool guess) =>
+            pairs.Select(p => (p.Title, p.Artist, guess));
     }
 
     /// <summary>
@@ -393,6 +404,20 @@ public sealed partial class LyricsService : IDisposable
         // the title alone, tried last when the artist-filtered searches above found nothing
         candidates.Add((bare, ""));
         return candidates.Distinct();
+    }
+
+    /// <summary>
+    /// The searches for a title that still reads "Artist - Song" after <see cref="CleanQuery"/>, because the player names
+    /// someone else as the artist: a video uploaded by another channel ("JUSTATEE, BINZ - crying over you" by "TPT Music
+    /// For Life"). None for a title without such a dash. There is no search by the title alone here: the name may be common.
+    /// </summary>
+    internal static IEnumerable<(string Title, string Artist)> TitleSplitQueries(string title)
+    {
+        var dash = title.IndexOf(" - ", StringComparison.Ordinal);
+        if (dash <= 0) return [];
+        var artist = title[..dash].Trim();
+        var song = title[(dash + 3)..].Trim();
+        return artist.Length == 0 || song.Length == 0 ? [] : Queries(song, artist).Where(q => q.Artist.Length > 0);
     }
 
     /// <summary>The first artist of a string that names several ("A (…)/B (…)" or "A &amp; B"), without its own bracketed note.</summary>
@@ -442,8 +467,9 @@ public sealed partial class LyricsService : IDisposable
     /// "Coming Home"), then timed lyrics before plain ones, then the length closest to the track's. A video is the song
     /// plus its intro and credits, so when nothing is within five seconds the closest within twenty is taken instead
     /// (unless <paramref name="wide"/> is false: the lookup tries its other searches within five seconds first).
+    /// With <paramref name="sameTitle"/> only tracks of that name count, whatever bracketed notes end it ("Song (feat. B)").
     /// </summary>
-    internal static LyricsResult? Best(JsonElement results, int seconds, string title = "", string artist = "", bool wide = true)
+    internal static LyricsResult? Best(JsonElement results, int seconds, string title = "", string artist = "", bool wide = true, bool sameTitle = false)
     {
         if (results.ValueKind != JsonValueKind.Array) return null;
         static string Field(JsonElement e, string name) =>
@@ -453,6 +479,7 @@ public sealed partial class LyricsService : IDisposable
             + (artist.Length > 0 && string.Equals(Field(e, "artistName"), artist, StringComparison.OrdinalIgnoreCase) ? 1 : 0);
         var seen = results.EnumerateArray()
             .Where(e => e.ValueKind == JsonValueKind.Object)
+            .Where(e => !sameTitle || string.Equals(WithoutTrailingGroups(Field(e, "trackName")), WithoutTrailingGroups(title), StringComparison.OrdinalIgnoreCase))
             .Select(e => (Entry: e, Result: FromEntry(e), Off: e.TryGetProperty("duration", out var d) && d.ValueKind == JsonValueKind.Number ? Math.Abs(d.GetDouble() - seconds) : 999))
             .Where(x => x.Result is not null)
             .ToList();
