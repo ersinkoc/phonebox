@@ -239,9 +239,16 @@ textarea { width: 100%; resize: vertical; }
 .plug-dlg h4 { margin: 12px 0 4px; font-size: 13px; }
 .modal { position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; padding: 24px; }
 .pic-crop { position: relative; overflow: hidden; background: #000; }
-.pic-crop img { position: absolute; left: 0; top: 0; max-width: none; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.pic-crop img, .pic-crop video { position: absolute; left: 0; top: 0; max-width: none; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
 button.pic-crop { padding: 0; height: 54px; border-radius: 6px; border: 1px solid var(--line); cursor: pointer; flex: none; }
 button.pic-crop:hover { border-color: var(--accent); }
+.wallpaper-editors { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 12px; margin-bottom: 8px; }
+.wallpaper-editor { min-width: 0; border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
+.wallpaper-editor h4 { margin: 0 0 10px; }
+.wallpaper-editor .row { align-items: center; gap: 8px; flex-wrap: wrap; }
+.wallpaper-values { display: grid; grid-template-columns: repeat(auto-fit, minmax(105px, 1fr)); gap: 8px; margin: 8px 0; }
+.wallpaper-values label { display: grid; gap: 3px; }
+.wallpaper-values input { width: 100%; }
 #picCrop { margin: 12px auto; border-radius: 10px; cursor: grab; touch-action: none; user-select: none; }
 #picCrop:active { cursor: grabbing; }
 #picCrop:focus-visible { outline: var(--ring-w) solid var(--ring); outline-offset: 2px; }
@@ -1466,16 +1473,35 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
           <div class="field" style="margin:0"><label for="toastTextColor" data-i18n="s.display.toastTextColor">Message banner text colour</label><input id="toastTextColor" type="color" data-bind="display.toastTextColor" data-type="hex-opt" style="width:56px;height:36px;padding:2px"></div>
           <button class="btn sm" type="button" id="toastColorsReset" data-i18n="s.display.toastColorsReset">Theme colours</button>
         </div>
-        <div class="field" style="max-width:640px"><label data-i18n="s.display.wallpaper">Wallpaper</label>
-          <div class="row" style="align-items:center;gap:8px;flex-wrap:wrap">
-            <button class="pic-crop" type="button" id="wallpaperCrop" data-i18n-title="s.js.photoBgCrop" title="Choose the crop" hidden><img id="wallpaperPreview" alt=""></button>
-            <input type="file" id="wallpaperFile" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" style="display:none">
-            <button class="btn sm" type="button" id="wallpaperUpload" data-i18n="s.display.wallpaperUpload">Choose a picture…</button>
-            <button class="btn sm" type="button" id="wallpaperRemove" data-i18n="s.k.remove" style="display:none">Remove</button>
-            <div class="field" style="margin:0;width:110px"><label data-i18n="s.display.wallpaperDim">Darken (%)</label><input type="number" min="0" max="90" data-bind="display.wallpaper.dim" data-type="int"></div>
-            <div class="field" style="margin:0;width:110px"><label data-i18n="s.display.wallpaperBlur">Blur (px)</label><input type="number" min="0" max="20" data-bind="display.wallpaper.blur" data-type="int"></div>
+        <div class="field" style="max-width:880px"><label data-i18n="s.display.wallpaper">Wallpaper</label>
+          <label class="check"><input type="checkbox" id="wallpaperSame" checked><span data-i18n="panel.wallpaper.same">Same wallpaper in both orientations</span></label>
+          <div class="wallpaper-editors">
+            <div class="wallpaper-editor" id="wallpaperLandscape" role="group" aria-labelledby="wallpaperLandscapeTitle">
+              <h4 id="wallpaperLandscapeTitle" data-i18n="panel.wallpaper.landscapeTitle" hidden>Landscape wallpaper</h4>
+            </div>
+            <div class="wallpaper-editor" id="wallpaperPortrait" role="group" aria-labelledby="wallpaperPortraitTitle" hidden>
+              <h4 id="wallpaperPortraitTitle" data-i18n="panel.wallpaper.portraitTitle">Portrait wallpaper</h4>
+            </div>
           </div>
-          <span class="hint" data-i18n="s.display.wallpaperHint">A JPEG, PNG or WEBP picture (up to 4 MB) behind every page. It is saved at once; Darken and Blur are saved with the other settings.</span></div>
+          <template id="wallpaperEditor">
+            <div class="row">
+              <button class="pic-crop" type="button" data-wallpaper-action="crop" data-i18n-title="s.js.photoBgCrop" title="Choose the crop" hidden><img alt=""><video muted playsinline preload="auto" hidden></video></button>
+              <input type="file" data-wallpaper-action="file" accept=".jpg,.jpeg,.png,.webp,.gif,.mp4,.m4v,.webm,image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" hidden>
+              <button class="btn sm" type="button" data-wallpaper-action="upload" data-i18n="panel.wallpaper.choose">Choose an image, GIF or video…</button>
+              <button class="btn sm" type="button" data-wallpaper-action="remove" data-i18n="s.k.remove" hidden>Remove</button>
+            </div>
+            <div class="wallpaper-values">
+              <label><span data-i18n="s.display.wallpaperDim">Darken (%)</span><input data-wallpaper-field="dim" type="number" min="0" max="90"></label>
+              <label><span data-i18n="s.display.wallpaperBlur">Blur (px)</span><input data-wallpaper-field="blur" type="number" min="0" max="20"></label>
+              <label><span data-i18n="panel.wallpaper.x">Horizontal position</span><input data-wallpaper-field="cropX" type="number" min="0" max="100" step="any"></label>
+              <label><span data-i18n="panel.wallpaper.y">Vertical position</span><input data-wallpaper-field="cropY" type="number" min="0" max="100" step="any"></label>
+              <label><span data-i18n="panel.wallpaper.zoom">Zoom</span><input data-wallpaper-field="cropZoom" type="number" min="100" max="400" step="any"></label>
+            </div>
+            <label class="check"><input type="checkbox" data-wallpaper-field="reverse"><span data-i18n="panel.wallpaper.reverse">Play forward and backward</span></label>
+            <label class="field" data-wallpaper-action="pause" hidden><span data-i18n="panel.wallpaper.pause">Pause on the last frame (seconds)</span><input data-wallpaper-field="pause" type="number" min="0" max="30" step="0.1"></label>
+          </template>
+          <span class="hint" data-i18n="panel.wallpaper.hint">JPEG, PNG, WebP, GIF, MP4 or WebM up to 32 MB.</span>
+        </div>
         <div class="field" style="max-width:420px"><label data-i18n="s.display.orientation">Orientation</label>
           <select data-bind="display.orientation"><option value="landscape" data-i18n="s.display.orientation.landscape">Landscape</option><option value="portrait" data-i18n="s.display.orientation.portrait">Portrait</option><option value="auto" data-i18n="s.display.orientation.auto">Follow the phone</option></select>
           <span class="hint" data-i18n="s.display.orientationHint">You design pages in landscape; in portrait the panel arranges the widgets by itself, top to bottom. Tablets use the same pages, just bigger.</span></div>
@@ -2275,6 +2301,7 @@ for (const { id, label } of window.PhoneBoxThemes.slice(1)) {
 <script src="../panel/locale-zh-Hant.js"></script>
 <script src="../panel/locale-workbuddy.js"></script>
 <script src="../panel/locale-zz-night.js"></script>
+<script src="../panel/locale-zz-local-wallpaper.js"></script>
 <script src="../panel/locale-zz-finish-vibration.js"></script>
 <script src="../panel/locale-zz-tap-sound.js"></script>
 <script src="../panel/locale-zz-minimize.js"></script>
@@ -3509,6 +3536,7 @@ function sendPreview() {
   // the settings file has no wallpaper revision (the agent adds it for the phone): the preview gets the picture shown
   // here, so the darkening and blur being edited can be seen on it
   config.wallpaperRev = wallpaperShown;
+  config.portraitWallpaperRev = portraitWallpaperShown;
   // and the custom font the same way (the agent adds it for the phone)
   config.customFont = customFontShown;
   // and the plugins the agent announces to the phone: the ones that are on, with the widgets they bring (the settings file
@@ -10769,7 +10797,7 @@ function bindForm() {
   drawEInkContrast();
   drawThemeMode();
   checkLyricsFolder(); checkLyricsServer();
-  drawWallpaperCrop();
+  syncWallpaperEditors();
   drawToastColorsReset();
   renderAppearanceSettings();
   renderControlSettings();
@@ -12560,11 +12588,45 @@ $('workBuddyAlwaysClear').onclick = () => forgetWorkBuddyAlways(null);
 // ---------------------------------------------------------------- wallpaper (Settings › Display)
 // Uploaded and removed on its own, like a shortcut icon: the agent bumps the settings version, which tells the phones.
 // Each refresh is numbered: an older one that answers late (the first load racing an upload) must not undo a newer one.
-let wallpaperRefresh = 0, wallpaperShown = null;
+const portraitWallpaperKey = ':portrait';
+const wallpaperDefaults = { dim: 45, blur: 0, cropX: 50, cropY: 50, cropZoom: 100, reverse: false, pause: 1 };
+let wallpaperRefresh = 0, wallpaperShown = null, portraitWallpaperShown = null;
+const wallpaperEditors = new Map();
+function wallpaperLook(id, create = false) {
+  const display = cfg?.display;
+  if (!display) return null;
+  if (id !== portraitWallpaperKey) {
+    if (create && !display.wallpaper) display.wallpaper = { ...wallpaperDefaults };
+    return display.wallpaper;
+  }
+  if (create && !display.portraitWallpaper) {
+    display.portraitWallpaper = { ...wallpaperDefaults, ...display.wallpaper };
+  }
+  return display.portraitWallpaper ?? display.wallpaper;
+}
+const pictureQuery = (id) => id === portraitWallpaperKey ? 'orientation=portrait' : id ? 'page=' + encodeURIComponent(id) : '';
+const pictureWriteUrl = (id) => id && id !== portraitWallpaperKey
+  ? '/api/settings/wallpaper?' + pictureQuery(id)
+  : '/api/settings/display/wallpaper/' + (id === portraitWallpaperKey ? 'portrait' : 'landscape');
+function syncWallpaperEditors() {
+  $('wallpaperSame').checked = cfg?.display?.sameWallpaper !== false;
+  $('wallpaperPortrait').hidden = $('wallpaperSame').checked;
+  $('wallpaperLandscapeTitle').hidden = $('wallpaperSame').checked;
+  for (const [id, editor] of wallpaperEditors) {
+    const look = { ...wallpaperDefaults, ...wallpaperLook(id) };
+    for (const input of editor.fields) {
+      const value = look[input.dataset.wallpaperField];
+      if (input.type === 'checkbox') input.checked = value;
+      else input.value = value;
+    }
+    editor.pause.hidden = !look.reverse;
+  }
+  drawWallpaperCrop();
+}
 const queuePicture = (job) => (picBusy = picBusy.then(job).catch((err) => toast(err.message, true)));
 // the picture the agent has now, read before it is replaced or removed; when it can't be read nothing is changed
 async function pictureNow(id) {
-  const res = await fetch('/api/wallpaper?' + (id ? 'page=' + encodeURIComponent(id) + '&' : '') + 'v=' + Date.now(), { cache: 'no-store' });
+  const res = await fetch('/api/wallpaper?v=' + Date.now() + '&' + pictureQuery(id), { cache: 'no-store' });
   if (res.ok) return res.blob();
   if (res.status === 404) return null;
   throw new Error(t('s.k.uploadFailed'));
@@ -12578,68 +12640,82 @@ async function restorePictures() {
   for (const [id, before] of [...picsBefore]) {
     const headers = cfgVersion ? { 'X-Config-Version': cfgVersion } : {};
     try {
-      const res = await fetch('/api/settings/wallpaper' + (id ? '?page=' + encodeURIComponent(id) : ''), { method: before ? 'POST' : 'DELETE', headers, body: before });
+      const res = await fetch(pictureWriteUrl(id), { method: before ? 'POST' : 'DELETE', headers, body: before });
       const j = await res.json().catch(() => ({}));
       if (j.version) cfgVersion = j.version;
       if (!res.ok) throw new Error(j.error || t('s.k.uploadFailed'));
       picsBefore.delete(id);
     } catch (err) { toast(err.message, true); }
-    await (id ? refreshPagePicture(id) : refreshWallpaper());
+    await (id && id !== portraitWallpaperKey ? refreshPagePicture(id) : refreshWallpaper());
   }
   changed();
 }
 async function refreshWallpaper() {
-  const img = $('wallpaperPreview');
   const mine = ++wallpaperRefresh;
-  try {
-    const res = await fetch('/api/wallpaper?v=' + Date.now(), { cache: 'no-store' });
-    if (mine !== wallpaperRefresh) return;
-    if (!res.ok) throw new Error();
-    const blob = await res.blob();
-    if (mine !== wallpaperRefresh) return;
-    if (img.dataset.url) URL.revokeObjectURL(img.dataset.url);
-    img.dataset.url = URL.createObjectURL(blob);
-    img.src = img.dataset.url;
-    $('wallpaperCrop').hidden = false;
-    drawWallpaperCrop();
-    $('wallpaperRemove').style.display = '';
-    wallpaperShown = 'settings-' + mine; // a new address for each picture, which the agent never caches
-  } catch (_) {
-    if (mine !== wallpaperRefresh) return;
-    $('wallpaperCrop').hidden = true;
-    $('wallpaperRemove').style.display = 'none';
-    wallpaperShown = null;
-  }
+  const [landscape, portrait] = await Promise.all(['', portraitWallpaperKey].map(id => pictureNow(id).catch(() => null)));
+  if (mine !== wallpaperRefresh) return;
+  wallpaperShown = landscape ? 'settings-' + mine : null;
+  portraitWallpaperShown = portrait ? 'settings-' + mine : null;
+  showWallpaperMedia(wallpaperEditors.get(''), landscape);
+  showWallpaperMedia(wallpaperEditors.get(portraitWallpaperKey), portrait ?? landscape, !!portrait);
+  syncWallpaperEditors();
   queuePreview();
 }
-async function sendWallpaper(method, body, type) {
+function showWallpaperMedia(editor, blob, removable = !!blob) {
+  const { img, video, crop, remove } = editor;
+  img.removeAttribute('src');
+  video.removeAttribute('src');
+  video.load();
+  if (editor.url) URL.revokeObjectURL(editor.url);
+  editor.url = blob ? URL.createObjectURL(blob) : null;
+  const isVideo = blob?.type.startsWith('video/');
+  video.hidden = !isVideo;
+  img.hidden = !!isVideo;
+  if (blob) (isVideo ? video : img).src = editor.url;
+  crop.hidden = !blob;
+  remove.hidden = !removable;
+}
+async function sendWallpaper(id, method, body, type) {
   const headers = {};
   if (type) headers['Content-Type'] = type;
   if (cfgVersion) headers['X-Config-Version'] = cfgVersion;
+  let uploaded = false;
   try {
-    const before = await pictureNow('');
-    const res = await fetch('/api/settings/wallpaper', { method, headers, body });
+    const before = await pictureNow(id);
+    const res = await fetch(pictureWriteUrl(id), { method, headers, body });
     const j = await res.json().catch(() => ({}));
-    if (res.ok || j.version) pictureChanged('', before); // a version: it failed, but the picture may have changed
+    if (res.ok || j.version) pictureChanged(id, before); // a version: it failed, but the picture may have changed
     // first: a removal that failed still moved the settings version (409 with the new one), and an old one here would
     // make the next upload or removal fail as a conflict
     if (j.version) cfgVersion = j.version;
     if (!res.ok) throw new Error(j.error || t('s.k.uploadFailed'));
-    if (method === 'POST') setCrop(cfg?.display?.wallpaper, { ...CROP_DEFAULT }); // as for a page's picture
+    if (method === 'POST') {
+      setCrop(wallpaperLook(id, true), { ...CROP_DEFAULT });
+      uploaded = true;
+    }
     toast(t(method === 'DELETE' ? 's.display.wallpaperRemoved' : 's.display.wallpaperSaved'));
   } catch (err) { toast(err.message, true); }
-  refreshWallpaper();
+  await refreshWallpaper();
+  const editor = wallpaperEditors.get(id);
+  if (uploaded && !editor.video.hidden && editor.crop.getClientRects().length && $('modal').hidden) editor.crop.click();
 }
 // the wallpaper is behind every page: its frame has the shape of the panel as the phone holds it (Orientation), not of
 // the layout being edited under Pages
-function wallpaperScreen() {
+function wallpaperScreen(id) {
+  if (cfg?.display?.sameWallpaper === false) {
+    return previewViewport(id === portraitWallpaperKey ? EDITOR_SCREENS.upright : EDITOR_SCREENS.phone);
+  }
   return previewViewport(cfg?.display?.orientation === 'portrait' ? EDITOR_SCREENS.upright : uprightOn() ? EDITOR_SCREENS.phone : editorScreen());
 }
 function drawWallpaperCrop() {
-  if (!cfg || $('wallpaperCrop').hidden) return;
-  const { width, height } = wallpaperScreen();
-  $('wallpaperCrop').style.aspectRatio = `${width} / ${height}`;
-  drawCrop($('wallpaperPreview'), cropOf(cfg.display?.wallpaper), cfg.display?.wallpaper?.blur, { width, height });
+  if (!cfg) return;
+  for (const [id, { crop, img, video }] of wallpaperEditors) {
+    if (crop.hidden) continue;
+    const { width, height } = wallpaperScreen(id);
+    crop.style.aspectRatio = `${width} / ${height}`;
+    const look = wallpaperLook(id);
+    drawCrop(video.hidden ? img : video, cropOf(look), look?.blur, { width, height });
+  }
 }
 
 // ---------------------------------------------------------------- custom font (Appearance › Font)
@@ -13010,18 +13086,24 @@ function cropThumb(p, url) {
     onclick: () => openCrop(url, p.photoBg, previewViewport(editorScreen()), (c) => setPageCrop(p.id, c), 'pagePicCrop') }, img);
 }
 // look: where the crop is now; screen: the frame's shape; use: called with the crop chosen; opener: the thumbnail's id
-function openCrop(url, look, { width, height }, use, opener) {
+function openCrop(url, look, { width, height }, use, opener, isVideo = false) {
+  runModalClose();
   const c = cropOf(look);
-  const img = h('img', { src: url, alt: '', draggable: 'false' });
+  const media = isVideo
+    ? h('video', { src: url, muted: true, playsinline: true, loop: true, preload: 'auto', 'aria-hidden': 'true' })
+    : h('img', { src: url, alt: '', draggable: 'false' });
+  if (isVideo) media.muted = true;
   const clamp = (v, min, max) => Math.round(Math.min(max, Math.max(min, v)) * 10) / 10;
   // the picture's size at a zoom, and how much of it is outside its box (the frame, plus what the blur adds around it)
   const sizes = (zoom) => {
-    const W = img.offsetWidth, H = img.offsetHeight;
-    const k = Math.max(W / (img.naturalWidth || W), H / (img.naturalHeight || H)) * zoom / 100;
-    const w = (img.naturalWidth || W) * k, hh = (img.naturalHeight || H) * k;
+    const W = media.offsetWidth || width, H = media.offsetHeight || height;
+    const sourceW = (isVideo ? media.videoWidth : media.naturalWidth) || W;
+    const sourceH = (isVideo ? media.videoHeight : media.naturalHeight) || H;
+    const k = Math.max(W / sourceW, H / sourceH) * zoom / 100;
+    const w = sourceW * k, hh = sourceH * k;
     return { W, H, w, h: hh, ox: w - W, oy: hh - H };
   };
-  const draw = () => { drawCrop(img, c, look?.blur, { width, height }); zoom.value = c.cropZoom; out.textContent = Math.round(c.cropZoom) + '%'; };
+  const draw = () => { drawCrop(media, c, look?.blur, { width, height }); zoom.value = c.cropZoom; out.textContent = Math.round(c.cropZoom) + '%'; };
   // under a pixel outside the box there is nothing to move along that side
   const moveBy = (dx, dy, from = c) => {
     const s = sizes(c.cropZoom);
@@ -13039,7 +13121,8 @@ function openCrop(url, look, { width, height }, use, opener) {
     draw();
   };
   let drag = null;
-  const frame = h('div', { class: 'pic-crop', id: 'picCrop', tabindex: '0', role: 'group', 'aria-label': t('s.js.photoBgCropHint'),
+  const hint = t(isVideo ? 'panel.wallpaper.videoCropHint' : 's.js.photoBgCropHint');
+  const frame = h('div', { class: 'pic-crop', id: 'picCrop', tabindex: '0', role: 'group', 'aria-label': hint,
     style: { aspectRatio: `${width} / ${height}`, width: `min(100%, calc(60vh * ${width / height}))` },
     onpointerdown: (e) => { if (e.button || drag) return; frame.setPointerCapture(e.pointerId); drag = { id: e.pointerId, x: e.clientX, y: e.clientY, from: { ...c } }; },
     onpointermove: (e) => { if (drag?.id === e.pointerId) moveBy(e.clientX - drag.x, e.clientY - drag.y, drag.from); },
@@ -13049,20 +13132,29 @@ function openCrop(url, look, { width, height }, use, opener) {
     onkeydown: (e) => {
       const step = { ArrowLeft: [10, 0], ArrowRight: [-10, 0], ArrowUp: [0, 10], ArrowDown: [0, -10] }[e.key];
       if (step) { e.preventDefault(); moveBy(...step); }
-    } }, img);
+    } }, media);
   const zoom = h('input', { type: 'range', min: 100, max: 400, step: 1, 'aria-label': t('s.js.photoBgCropZoom'), style: { flex: '1', minWidth: '120px' }, oninput: (e) => zoomTo(+e.target.value) });
   const out = h('output', { style: { fontVariantNumeric: 'tabular-nums' } });
   $('modalBody').replaceChildren(
     h('h3', {}, t('s.js.photoBgCrop')),
-    h('p', { class: 'hint', style: { margin: 0 } }, t('s.js.photoBgCropHint')),
+    h('p', { class: 'hint', style: { margin: 0 } }, hint),
     frame,
     h('div', { class: 'row', style: { gap: '10px', alignItems: 'center' } }, h('label', {}, t('s.js.photoBgCropZoom')), zoom, out,
       h('button', { class: 'btn sm', type: 'button', id: 'picCropReset', onclick: () => { Object.assign(c, CROP_DEFAULT); draw(); } }, t('s.js.photoBgCropReset'))));
   const apply = h('button', { class: 'btn primary', type: 'button', id: 'picCropApply', onclick: () => { use(c); closeModal(); } }, t('s.js.photoBgCropApply'));
   $('modalClose').before(apply);
-  onModalClose = () => { apply.remove(); $(opener)?.focus(); };
+  onModalClose = () => {
+    if (isVideo) {
+      media.pause();
+      media.removeAttribute('src');
+      media.load();
+    }
+    apply.remove();
+    $(opener)?.focus();
+  };
   draw();
   $('modal').hidden = false;
+  if (isVideo) media.play().catch(() => {});
   frame.focus({ preventScroll: true });
 }
 async function sendPagePicture(id, method, body, type) {
@@ -13092,14 +13184,44 @@ async function sendPagePicture(id, method, body, type) {
   refreshPagePicture(id);
 }
 
-$('wallpaperUpload').onclick = () => $('wallpaperFile').click();
-$('wallpaperFile').onchange = (e) => {
-  const f = e.target.files[0];
-  e.target.value = '';
-  if (f) queuePicture(() => sendWallpaper('POST', f, f.type));
+$('wallpaperSame').onchange = () => {
+  if (!cfg?.display) return;
+  cfg.display.sameWallpaper = $('wallpaperSame').checked;
+  syncWallpaperEditors();
+  changed();
 };
-$('wallpaperCrop').onclick = () => openCrop($('wallpaperPreview').src, cfg.display.wallpaper, wallpaperScreen(), (c) => setCrop(cfg.display.wallpaper, c), 'wallpaperCrop');
-$('wallpaperRemove').onclick = () => queuePicture(() => sendWallpaper('DELETE'));
+for (const [panelId, id] of [['wallpaperLandscape', ''], ['wallpaperPortrait', portraitWallpaperKey]]) {
+  const panel = $(panelId);
+  panel.append($('wallpaperEditor').content.cloneNode(true));
+  const action = name => panel.querySelector(`[data-wallpaper-action="${name}"]`);
+  const crop = action('crop'), file = action('file'), remove = action('remove');
+  const img = crop.querySelector('img'), video = crop.querySelector('video');
+  const fields = panel.querySelectorAll('[data-wallpaper-field]');
+  crop.id = panelId + 'Crop';
+  wallpaperEditors.set(id, { crop, img, video, remove, fields, pause: action('pause'), url: null });
+  action('upload').onclick = () => file.click();
+  file.onchange = () => {
+    const selected = file.files[0];
+    file.value = '';
+    if (selected) queuePicture(() => sendWallpaper(id, 'POST', selected, selected.type));
+  };
+  crop.onclick = () => openCrop(video.hidden ? img.src : video.src, wallpaperLook(id, true), wallpaperScreen(id), (next) => {
+    setCrop(wallpaperLook(id, true), next);
+    syncWallpaperEditors();
+  }, crop.id, !video.hidden);
+  remove.onclick = () => queuePicture(() => sendWallpaper(id, 'DELETE'));
+  for (const input of fields) {
+    input.onchange = () => {
+      const look = wallpaperLook(id, true);
+      if (!look) return;
+      const key = input.dataset.wallpaperField;
+      look[key] = input.type === 'checkbox' ? input.checked
+        : Math.max(+input.min, Math.min(+input.max, Number.isFinite(input.valueAsNumber) ? input.valueAsNumber : wallpaperDefaults[key]));
+      syncWallpaperEditors();
+      changed();
+    };
+  }
+}
 $('toastColorsReset').onclick = () => {
   for (const p of Object.keys(TOAST_THEME_COLOURS)) {
     setPath(cfg, p, '');

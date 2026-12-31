@@ -85,6 +85,7 @@
     <EmbeddedResource Include="..\..\android\app\src\main\assets\www\*.*" LogicalName="www/%(Filename)%(Extension)" />
     <EmbeddedResource Include="..\..\android\app\src\main\assets\www\widgets\**\*.*" LogicalName="www/widgets/$([System.String]::Copy('%(RecursiveDir)').Replace('\','/'))%(Filename)%(Extension)" />
     <EmbeddedResource Include="..\..\android\app\src\main\assets\www\fonts\*.*" LogicalName="www/fonts/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\android\app\src\main\assets\www\vendor\gifuct\*.*" LogicalName="www/vendor/gifuct/%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

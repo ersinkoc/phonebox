@@ -296,7 +296,7 @@ public sealed class AgentConfig
         long? wallpaperRev = null, bool standbyForPhone = false, bool? bridgeExists = null,
         Func<string, long?>? pagePicture = null, Func<string, long?>? soundRev = null,
         FontInfo? customFont = null, IReadOnlyList<PluginAnnouncement>? plugins = null,
-        Func<string, (int MinW, int MinH)>? minSize = null) => new
+        Func<string, (int MinW, int MinH)>? minSize = null, long? portraitWallpaperRev = null) => new
     {
         // the plugins (#40) this phone may fetch with GET /api/plugin, and the plugin API versions this agent speaks
         plugins = (plugins ?? []).Select(p => new { p.Id, p.Rev, p.Api, p.Widgets }),
@@ -314,6 +314,7 @@ public sealed class AgentConfig
         // this device's own home page (Settings › Phones), when it has one among the pages it shows
         homePage = HomePageFor(deviceId),
         wallpaperRev = wallpaperRev?.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        portraitWallpaperRev = portraitWallpaperRev?.ToString(System.Globalization.CultureInfo.InvariantCulture),
         // the uploaded custom font (null without one), for the widgets whose appearance font is "custom"
         customFont = Program.PublicFont(customFont),
         soundRevs = soundRev is null ? null : new
@@ -708,6 +709,8 @@ public sealed class WallpaperConfig
     public double CropY { get; set; } = 50;
     [JsonConverter(typeof(CropZoomJsonConverter))]
     public double CropZoom { get; set; } = 100;
+    public bool Reverse { get; set; }
+    public double Pause { get; set; } = 1;
 }
 
 /// <summary>
@@ -741,6 +744,8 @@ public sealed class DisplayConfig
     public CustomFontWeightsConfig? CustomFontWeights { get; set; }
     /// <summary>How the uploaded wallpaper (Settings › Display) is drawn behind the pages.</summary>
     public WallpaperConfig Wallpaper { get; set; } = new();
+    public bool SameWallpaper { get; set; } = true;
+    public WallpaperConfig? PortraitWallpaper { get; set; }
     /// <summary>UI language code ("auto", "en", "tr", "de", "fr", "es", "it", "pt", "pt-BR", "nl", "pl", "ru", "el", "vi", "zh").</summary>
     public string Language { get; set; } = "auto";
     /// <summary>The codes the panel and the settings page are translated into (i18n.js). Casing matters for pt-BR:
@@ -3044,6 +3049,16 @@ public sealed partial class ConfigStore(string path)
         c.Display.Wallpaper.CropX = Math.Clamp(c.Display.Wallpaper.CropX, 0, 100);
         c.Display.Wallpaper.CropY = Math.Clamp(c.Display.Wallpaper.CropY, 0, 100);
         c.Display.Wallpaper.CropZoom = Math.Clamp(c.Display.Wallpaper.CropZoom, 100, 400);
+        c.Display.Wallpaper.Pause = double.IsFinite(c.Display.Wallpaper.Pause) ? Math.Clamp(c.Display.Wallpaper.Pause, 0, 30) : 1;
+        if (c.Display.PortraitWallpaper is { } portraitWallpaper)
+        {
+            portraitWallpaper.Dim = Math.Clamp(portraitWallpaper.Dim, 0, 90);
+            portraitWallpaper.Blur = Math.Clamp(portraitWallpaper.Blur, 0, 20);
+            portraitWallpaper.CropX = Math.Clamp(portraitWallpaper.CropX, 0, 100);
+            portraitWallpaper.CropY = Math.Clamp(portraitWallpaper.CropY, 0, 100);
+            portraitWallpaper.CropZoom = Math.Clamp(portraitWallpaper.CropZoom, 100, 400);
+            portraitWallpaper.Pause = double.IsFinite(portraitWallpaper.Pause) ? Math.Clamp(portraitWallpaper.Pause, 0, 30) : 1;
+        }
         c.Display.UnreachableNightDelayMin = Math.Clamp(c.Display.UnreachableNightDelayMin, 1, 30);
         // a language the panel does not have falls back to following the phone / browser. Matched case-insensitively
         // so "PT-br" still resolves, but stored in its canonical casing: i18n.js looks pt-BR up by exact code.

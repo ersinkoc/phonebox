@@ -55,13 +55,13 @@ public sealed class WallpaperTests : IDisposable
     }
 
     [Theory]
-    [InlineData(new byte[] { (byte)'G', (byte)'I', (byte)'F', (byte)'8', (byte)'9', (byte)'a' })]                   // GIF
+    [InlineData(new byte[] { (byte)'G', (byte)'I', (byte)'F', (byte)'8', (byte)'9', (byte)'a' })]                   // truncated GIF
     [InlineData(new byte[] { (byte)'<', (byte)'s', (byte)'v', (byte)'g', (byte)' ', (byte)'/', (byte)'>' })]         // SVG: nothing scriptable
     [InlineData(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12 })]
     public void OtherFilesAreRefused(byte[] bytes)
     {
         var store = new WallpaperStore(_dir);
-        Assert.Contains("Only JPEG, PNG or WEBP", store.Save(bytes));
+        Assert.Contains("Use JPEG, PNG, WebP, GIF, MP4 or WebM", store.Save(bytes));
         Assert.Null(store.Read());
     }
 
@@ -84,7 +84,24 @@ public sealed class WallpaperTests : IDisposable
     {
         var store = new WallpaperStore(_dir);
         Assert.Contains("empty", store.Save([]));
-        Assert.Contains("larger than 4 MB", store.Save(null));
+        Assert.Contains("larger than 32 MB", store.Save(null));
+    }
+
+    [Fact]
+    public void PortraitAndLandscapeKeepIndependentMedia()
+    {
+        var store = new WallpaperStore(_dir);
+        var portrait = Assert.IsType<WallpaperStore>(store.Portrait);
+        byte[] gif = [.. "GIF89a"u8, 1, 0, 1, 0, 0, 0, 0];
+        byte[] mp4 = [0, 0, 0, 16, .. "ftypisom"u8, 0, 0, 0, 0];
+        Assert.Null(store.Save(mp4));
+        Assert.Null(portrait.Save(gif));
+        Assert.Equal("image/gif", portrait.Read()!.Value.ContentType);
+        Assert.Equal("video/mp4", store.Read()!.Value.ContentType);
+        Assert.NotEqual(store.Revision(), portrait.Revision());
+        Assert.Null(portrait.Remove());
+        Assert.NotNull(store.Read());
+        Assert.NotNull(new WallpaperStore(_dir, "page-a").Save(gif));
     }
 
     [Fact]

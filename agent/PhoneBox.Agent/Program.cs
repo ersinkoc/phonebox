@@ -2349,7 +2349,8 @@ app.ForPhone("the layout, without secrets (ToPublic)").MapGet("/api/config", (Co
         config = settings.ToPublic(device,
             s => icons.Revision(s.Id) is { } up ? (up, true) : (ShortcutIcons.Revision(s), false), wallpaper.Revision(), standby,
             pagePicture: pagePictures.Revision, soundRev: sounds.Revision, customFont: font.Info(),
-            plugins: pluginStore.Announce(settings, device), minSize: t => pluginStore.MinSize(settings, t))
+            plugins: pluginStore.Announce(settings, device), minSize: t => pluginStore.MinSize(settings, t),
+            portraitWallpaperRev: wallpaper.Portrait!.Revision())
     });
 });
 
@@ -2380,24 +2381,23 @@ app.MapDelete("/api/settings/font", (HttpRequest req, ConfigStore cfg, FontStore
 
 // The panel's wallpaper (Settings › Display), or with ?page=<id> that page's own picture (its photo background's "A
 // picture for this page", Settings › Pages). The panel asks with ?v=<revision>, so the picture may be kept for good.
-app.ForPhone("the panel's wallpaper").MapGet("/api/wallpaper", (WallpaperStore wallpaper, PagePictures pagePictures, ConfigStore cfg, HttpResponse res, string? v, string? page) =>
-    WallpaperFile(wallpaper, pagePictures, cfg, res, v, page));
+app.ForPhone("the panel's wallpaper").MapGet("/api/wallpaper", (WallpaperStore wallpaper, PagePictures pagePictures, ConfigStore cfg, HttpResponse res, string? v, string? page, string? orientation) =>
+    WallpaperFile(orientation == "portrait" ? wallpaper.Portrait! : wallpaper, pagePictures, cfg, res, v, page));
 // Uploading and removing it: under /api/settings, so local only like the rest of the settings API. The version bump
 // tells connected phones to load the config, and with it the new revision. A page picture needs a saved page.
-app.MapPost("/api/settings/wallpaper", (HttpRequest req, ConfigStore cfg, WallpaperStore wallpaper, PagePictures pagePictures, string? page) =>
-    UploadWallpaperAsync(req, cfg, wallpaper, pagePictures, page));
-app.MapDelete("/api/settings/wallpaper", (HttpRequest req, ConfigStore cfg, WallpaperStore wallpaper, PagePictures pagePictures, string? page) =>
-{
-    lock (IconCommit)
-    {
-        if (page is not null && !cfg.GetLive().Config.Pages.Any(p => p.Id == page)) return Results.NotFound(new { error = UnknownPage });
-        if (cfg.VersionConflict(req.Headers["X-Config-Version"])) return Results.Json(new { error = ConfigStore.Conflict }, statusCode: StatusCodes.Status409Conflict);
-        var error = page is null ? wallpaper.Remove() : pagePictures.Remove(page);
-        cfg.Touch(); // also when a file stayed: the panel must load whatever is there now
-        return error is null ? Results.Ok(new { version = cfg.VersionText })
-            : Results.Json(new { error, version = cfg.VersionText }, statusCode: StatusCodes.Status409Conflict);
-    }
-});
+app.MapPost("/api/settings/wallpaper", (HttpRequest req, ConfigStore cfg, WallpaperStore wallpaper, PagePictures pagePictures, string? page, string? orientation) =>
+    UploadWallpaperAsync(req, cfg, orientation == "portrait" ? wallpaper.Portrait! : wallpaper, pagePictures, page));
+app.MapDelete("/api/settings/wallpaper", (HttpRequest req, ConfigStore cfg, WallpaperStore wallpaper, PagePictures pagePictures, string? page, string? orientation) =>
+    RemoveWallpaper(req, cfg, orientation == "portrait" ? wallpaper.Portrait! : wallpaper, pagePictures, page));
+var displayWallpaper = app.MapGroup("/api/settings/display/wallpaper");
+displayWallpaper.MapPost("/landscape", (HttpRequest req, ConfigStore cfg, WallpaperStore wallpaper, PagePictures pagePictures) =>
+    UploadWallpaperAsync(req, cfg, wallpaper, pagePictures, null));
+displayWallpaper.MapPost("/portrait", (HttpRequest req, ConfigStore cfg, WallpaperStore wallpaper, PagePictures pagePictures) =>
+    UploadWallpaperAsync(req, cfg, wallpaper.Portrait!, pagePictures, null));
+displayWallpaper.MapDelete("/landscape", (HttpRequest req, ConfigStore cfg, WallpaperStore wallpaper, PagePictures pagePictures) =>
+    RemoveWallpaper(req, cfg, wallpaper, pagePictures, null));
+displayWallpaper.MapDelete("/portrait", (HttpRequest req, ConfigStore cfg, WallpaperStore wallpaper, PagePictures pagePictures) =>
+    RemoveWallpaper(req, cfg, wallpaper.Portrait!, pagePictures, null));
 
 // Phones that have talked to this agent, with their settings (Settings › Phones).
 app.MapGet("/api/phones", (ConfigStore cfg, AdbReverse adb, UsbLink usbLink) =>
@@ -3093,6 +3093,19 @@ public partial class Program
         return Results.File(found.Value.Bytes, found.Value.ContentType);
     }
 
+    private static IResult RemoveWallpaper(HttpRequest req, ConfigStore cfg, WallpaperStore wallpaper, PagePictures pagePictures, string? page)
+    {
+        lock (IconCommit)
+        {
+            if (page is not null && !cfg.GetLive().Config.Pages.Any(p => p.Id == page)) return Results.NotFound(new { error = UnknownPage });
+            if (cfg.VersionConflict(req.Headers["X-Config-Version"])) return Results.Json(new { error = ConfigStore.Conflict }, statusCode: StatusCodes.Status409Conflict);
+            var error = page is null ? wallpaper.Remove() : pagePictures.Remove(page);
+            cfg.Touch();
+            return error is null ? Results.Ok(new { version = cfg.VersionText })
+                : Results.Json(new { error, version = cfg.VersionText }, statusCode: StatusCodes.Status409Conflict);
+        }
+    }
+
     /// <summary>
     /// The wallpaper upload (Settings › Display), or with <paramref name="page"/> that page's own picture. The body is
     /// read outside the lock; the checks, the write and the version bump are one step, like a shortcut icon's.
@@ -3104,7 +3117,9 @@ public partial class Program
         if (PageGone()) return Results.NotFound(new { error = UnknownPage });
         var configVersion = req.Headers["X-Config-Version"].ToString();
         if (cfg.VersionConflict(configVersion)) return Results.Json(new { error = ConfigStore.Conflict }, statusCode: StatusCodes.Status409Conflict);
-        var bytes = await WallpaperStore.ReadBounded(req.Body);
+        if (page is null && req.HttpContext.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } requestLimit)
+            requestLimit.MaxRequestBodySize = WallpaperStore.MaxWallpaperBytes;
+        var bytes = await WallpaperStore.ReadBounded(req.Body, page is null ? WallpaperStore.MaxWallpaperBytes : WallpaperStore.MaxBytes);
         lock (IconCommit)
         {
             if (cfg.VersionConflict(configVersion)) return Results.Json(new { error = ConfigStore.Conflict }, statusCode: StatusCodes.Status409Conflict);
