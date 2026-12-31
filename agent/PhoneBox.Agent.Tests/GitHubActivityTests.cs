@@ -17,9 +17,10 @@ public sealed class GitHubActivityTests
     // The monitor asks one aliased month per month from January of the current year to this month (an
     // activity-only widget, one year of history); the answer follows the real clock, so the test cannot
     // rot on January 1st, when the previous year's months are no longer asked.
-    private const string MonthEntry = """{alias}:{"totalCommitContributions":3,"totalPullRequestContributions":1,"totalIssueContributions":2,"totalPullRequestReviewContributions":4}""";
+    private static string MonthEntry(int commits) =>
+        $$"""{alias}:{"totalCommitContributions":{{commits}},"totalPullRequestContributions":1,"totalIssueContributions":2,"totalPullRequestReviewContributions":4}""";
 
-    private static string AnswerForThisYear()
+    private static string AnswerForThisYear(int commits = 3)
     {
         var now = DateTimeOffset.UtcNow;
         var months = GitHubMonitor.ActivityMonths(new DateTimeOffset(now.Year, 1, 1, 0, 0, 0, TimeSpan.Zero), now);
@@ -27,7 +28,7 @@ public sealed class GitHubActivityTests
         for (var i = 0; i < months.Count; i++)
         {
             if (i > 0) sb.Append(',');
-            sb.Append(MonthEntry.Replace("{alias}", '"' + months[i].Alias + '"'));
+            sb.Append(MonthEntry(commits).Replace("{alias}", '"' + months[i].Alias + '"'));
         }
         return sb.Append("}}}").ToString();
     }
@@ -43,7 +44,7 @@ public sealed class GitHubActivityTests
     private static string Config2(string githubOptions, string activityOptions) =>
         """{"pages":[{"id":"p","title":"p","enabled":true,"widgets":[{"id":"a","type":"github","x":0,"y":0,"w":4,"h":3,"options":GA},{"id":"b","type":"github-activity","x":0,"y":3,"w":4,"h":3,"options":AC}]}]}""".Replace("GA", githubOptions).Replace("AC", activityOptions);
 
-    private static (GitHubMonitor Monitor, ConfigStore Store, List<string[]> Asked) Create(string config, Func<string> answer)
+    private static (GitHubMonitor Monitor, ConfigStore Store, List<string[]> Asked, GitHubHosts Hosts) Create(string config, Func<string> answer, Func<string>? account = null)
     {
         var path = Path.Combine(Directory.CreateTempSubdirectory("pb-ghact-").FullName, "config.json");
         File.WriteAllText(path, config);
@@ -52,7 +53,7 @@ public sealed class GitHubActivityTests
         {
             Run = (args, _) => Task.FromResult(args is ["--version"]
                 ? new GhRun(0, "gh version 2.81.0 (2025-01-01)", "")
-                : new GhRun(0, """{"hosts":{"github.com":[{"state":"success","active":true,"login":"me"}]}}""", "")),
+                : new GhRun(0, """{"hosts":{"github.com":[{"state":"success","active":true,"login":"LOGIN"}]}}""".Replace("LOGIN", account?.Invoke() ?? "me"), "")),
         };
         var asked = new List<string[]>();
         var monitor = new GitHubMonitor(NullLogger<GitHubMonitor>.Instance, store, hosts)
@@ -64,7 +65,7 @@ public sealed class GitHubActivityTests
                 return Task.FromResult(answer());
             },
         };
-        return (monitor, store, asked);
+        return (monitor, store, asked, hosts);
     }
 
     [Fact]
@@ -103,7 +104,7 @@ public sealed class GitHubActivityTests
     [Fact]
     public async Task TheActivityIsAskedForAndShownWithTheReadingThatAskedForIt()
     {
-        var (gh, store, asked) = Create(Config("{}"), AnswerForThisYear);
+        var (gh, store, asked, _) = Create(Config("{}"), () => AnswerForThisYear());
         using var _ = gh;
         await gh.PollAsync(CancellationToken.None);
         Assert.NotNull(gh.Snapshot()!.Activity);
@@ -130,7 +131,7 @@ public sealed class GitHubActivityTests
     [Fact]
     public async Task TheWallOptionOfAnActivityWidgetAsksForTheCalendarToo()
     {
-        var (gh, _, asked) = Create(Config("""{"wall":true}"""), () => Answer);
+        var (gh, _, asked, _) = Create(Config("""{"wall":true}"""), () => Answer);
         using var __ = gh;
         await gh.PollAsync(CancellationToken.None);
         var query = asked.Single().First(a => a.StartsWith("query"));
@@ -157,6 +158,25 @@ public sealed class GitHubActivityTests
     }
 
     [Fact]
+    public async Task TheStitchedWallDropsTheDaysThatHaveNotComeYet()
+    {
+        // a month's own calendar carries the days after today too; the wall's trailing window would
+        // otherwise fill up with days that have not come yet and count fewer real days than it shows
+        var now = DateTimeOffset.UtcNow;
+        var yesterday = now.AddDays(-1).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        var tomorrow = now.AddDays(1).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        var alias = $"m{now.Year:0000}{now.Month:00}";
+        var answer = """{"data":{"viewer":{"ALIAS":{"contributionCalendar":{"weeks":[{"contributionDays":[{"date":"YESTERDAY","contributionCount":1},{"date":"TOMORROW","contributionCount":9}]}]}}}}}"""
+            .Replace("ALIAS", alias).Replace("YESTERDAY", yesterday).Replace("TOMORROW", tomorrow);
+        var (gh, _, _, _) = Create(Config("""{"layout":"contributions"}""", "github"), () => answer);
+        using var __ = gh;
+        await gh.PollAsync(CancellationToken.None);
+        var days = gh.Snapshot()!.Contributions!;
+        Assert.Contains(days, (d) => d.Date == yesterday);
+        Assert.DoesNotContain(days, (d) => d.Date == tomorrow);
+    }
+
+    [Fact]
     public void TheCommitAxisFollowsTheProfileGraphNotTheDefaultBranch()
     {
         // the profile graph counts commits on every branch; the category total only the default branch's.
@@ -177,11 +197,14 @@ public sealed class GitHubActivityTests
     {
         // the old widget's contributions layout shows a sliding window of up to a year; the months have to
         // reach back that far even when no activity widget asks for them
-        var (gh, _, asked) = Create(Config("""{"layout":"contributions"}""", "github"), () => Answer);
+        var (gh, _, asked, _) = Create(Config("""{"layout":"contributions"}""", "github"), () => Answer);
         using var __ = gh;
         await gh.PollAsync(CancellationToken.None);
         var query = asked.Single().First(a => a.StartsWith("query"));
-        Assert.Contains($"m{DateTimeOffset.UtcNow.AddDays(-365):yyyyMM}", query);
+        // the expected alias in the invariant format too: the monitor writes its dates so, whatever the
+        // machine's culture, and a Buddhist-calendar culture would otherwise name another year here
+        var trailing = DateTimeOffset.UtcNow.AddDays(-365).ToString("yyyyMM", System.Globalization.CultureInfo.InvariantCulture);
+        Assert.Contains($"m{trailing}", query);
         Assert.Contains("contributionCalendar", query);
     }
 
@@ -190,13 +213,13 @@ public sealed class GitHubActivityTests
     {
         // years=3 with no activity widget: the months start at the oldest calendar January — the trailing
         // year alone would leave everything between it and January out of the stitched wall
-        var (gh, _, asked) = Create(Config("""{"layout":"contributions","years":3}""", "github"), () => NoMonths);
+        var (gh, _, asked, _) = Create(Config("""{"layout":"contributions","years":3}""", "github"), () => NoMonths);
         using var _ = gh;
         await gh.PollAsync(CancellationToken.None);
         var query = asked.Single().First(a => a.StartsWith("query"));
         var now = DateTimeOffset.UtcNow;
         Assert.Contains($"m{now.Year - 2:0000}01:", query);
-        Assert.Contains($"m{now:yyyyMM}:", query); // and up to this month
+        Assert.Contains("m" + now.ToString("yyyyMM", System.Globalization.CultureInfo.InvariantCulture) + ":", query); // and up to this month
     }
 
     [Fact]
@@ -204,11 +227,12 @@ public sealed class GitHubActivityTests
     {
         // wall=true with years=1: the months reach back the whole trailing year, not just to January —
         // in June the wall would otherwise lose the days before January
-        var (gh, _, asked) = Create(Config("""{"wall":true}"""), () => NoMonths);
+        var (gh, _, asked, _) = Create(Config("""{"wall":true}"""), () => NoMonths);
         using var __ = gh;
         await gh.PollAsync(CancellationToken.None);
         var query = asked.Single().First(a => a.StartsWith("query"));
-        Assert.Contains($"m{DateTimeOffset.UtcNow.AddDays(-365):yyyyMM}:", query);
+        var trailing = DateTimeOffset.UtcNow.AddDays(-365).ToString("yyyyMM", System.Globalization.CultureInfo.InvariantCulture);
+        Assert.Contains($"m{trailing}:", query);
     }
 
     [Fact]
@@ -219,13 +243,32 @@ public sealed class GitHubActivityTests
         var now = DateTimeOffset.UtcNow;
         var older = $"m{now.Year - 2:0000}01";
         var answer = """{"data":{"viewer":{"contributionsCollection":{"contributionCalendar":{"weeks":[]}}},"OLDER":{"totalCommitContributions":9,"totalPullRequestContributions":0,"totalIssueContributions":0,"totalPullRequestReviewContributions":0,"totalRepositoryContributions":0}}}""".Replace("OLDER", older);
-        var (gh, _, asked) = Create(Config2("""{"layout":"contributions","years":3}""", "{}"), () => answer);
+        var (gh, _, asked, _) = Create(Config2("""{"layout":"contributions","years":3}""", "{}"), () => answer);
         using var _ = gh;
         await gh.PollAsync(CancellationToken.None);
         var query = asked.Single().First(a => a.StartsWith("query"));
         Assert.Contains(older + ":", query);
         // the older month is the wall's: the graph asked for one year and must not show it
         Assert.Empty(gh.Snapshot()!.Activity!);
+    }
+
+    [Fact]
+    public async Task AnotherAccountOnTheSameHostGetsItsOwnActivityAtOnce()
+    {
+        // one host, two accounts in turn: the first account's counts must not ride under the second's
+        // name, and the second's ask must not wait out the first's quarter-of-an-hour cooldown
+        var login = "me";
+        var (gh, _, asked, hosts) = Create(Config("{}"), () => AnswerForThisYear(login == "me" ? 3 : 9), () => login);
+        using var _ = gh;
+        await gh.PollAsync(CancellationToken.None);
+        Assert.Equal(3, gh.Snapshot()!.Activity![0].Commits);
+
+        // the host signs in as another account; the next reading asks the new one at once
+        login = "you";
+        await hosts.RefreshAsync(CancellationToken.None);
+        await gh.PollAsync(CancellationToken.None);
+        Assert.Equal(2, asked.Count); // the cooldown belongs to the account, not to the host
+        Assert.Equal(9, gh.Snapshot()!.Activity![0].Commits); // the new account's own counts, not the first's
     }
 
     [Fact]
@@ -261,7 +304,7 @@ public sealed class GitHubActivityTests
     [Fact]
     public async Task AFailedAskLeavesTheRestAndWaits()
     {
-        var (gh, _, asked) = Create(Config("{}"), () => "not json");
+        var (gh, _, asked, _) = Create(Config("{}"), () => "not json");
         using var __ = gh;
         await gh.PollAsync(CancellationToken.None);
         await gh.PollAsync(CancellationToken.None);
@@ -277,7 +320,7 @@ public sealed class GitHubActivityTests
     [InlineData("""{}""", 1)]
     public void TheActivityYearsOptionIsReadAndCapped(string options, int years)
     {
-        var (gh, store, _) = Create(Config(options), () => Answer);
+        var (gh, store, _, _) = Create(Config(options), () => Answer);
         gh.Dispose();
         Assert.Equal(years, GitHubMonitor.ActivityYearsBy(store.Get()));
     }
@@ -285,10 +328,10 @@ public sealed class GitHubActivityTests
     [Fact]
     public void TheWallYearsComeFromTheWidgetsThatShowTheWall()
     {
-        var (gh, store, _) = Create(Config("""{"layout":"contributions","years":3}""", "github"), () => Answer);
+        var (gh, store, _, _) = Create(Config("""{"layout":"contributions","years":3}""", "github"), () => Answer);
         gh.Dispose();
         Assert.Equal(3, GitHubMonitor.ContribYearsBy(store.Get()));
-        var (other, otherStore, _) = Create(Config("""{"wall":true,"years":2}"""), () => Answer);
+        var (other, otherStore, _, _) = Create(Config("""{"wall":true,"years":2}"""), () => Answer);
         other.Dispose();
         Assert.Equal(2, GitHubMonitor.ContribYearsBy(otherStore.Get()));
     }
@@ -305,10 +348,10 @@ public sealed class GitHubActivityTests
     [Fact]
     public void AnActivityWidgetAloneWantsGitHub()
     {
-        var (gh, store, _) = Create(Config("{}"), () => Answer);
+        var (gh, store, _, _) = Create(Config("{}"), () => Answer);
         gh.Dispose();
         Assert.True(GitHubMonitor.WantedBy(store.Get()));
-        var (other, otherStore, _) = Create(Config("{}", "sessions"), () => Answer);
+        var (other, otherStore, _, _) = Create(Config("{}", "sessions"), () => Answer);
         other.Dispose();
         Assert.False(GitHubMonitor.WantedBy(otherStore.Get()));
     }

@@ -2862,7 +2862,9 @@ W.github = {
       nameRange: (st, label) => {
         if (st.mode !== 'days') return;
         const w = wallWindow(st.len, st.offset);
-        const f = (iso) => new Date(iso + 'T00:00:00Z').toLocaleDateString(LOCALE, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+        // the label keeps the Gregorian calendar the data and the year switch use, whatever locale's
+        // default calendar would say (a Buddhist-calendar culture would name another year beside the switch)
+        const f = (iso) => new Date(iso + 'T00:00:00Z').toLocaleDateString(LOCALE, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC', calendar: 'gregory' });
         label.textContent = `${f(w.from)} – ${f(w.to)}`;
       },
     });
@@ -3160,6 +3162,13 @@ W['github-activity'] = {
     calGrid.addEventListener('scroll', () => { calMonths.scrollLeft = calGrid.scrollLeft; });
     let calList = null, actList = null, calDrawn = '', calKey = '', selYear = null, yearKey = '';
     let curYears = []; // the years on offer, newest first — what the arrows step through
+    // the arrows' bounds follow the selection wherever it changed from — the switch, a ‹ › step or a work
+    // update — so the other arrow frees up at once, not at the next reading
+    const syncPager = () => {
+      const idx = curYears.indexOf(selYear);
+      prevYr.disabled = idx < 0 || idx >= curYears.length - 1; // already at the oldest year
+      nextYr.disabled = idx <= 0;                              // already at the newest year
+    };
     // the years either view can show, newest first; the switch only when more than a year is asked for and there
     const syncYears = () => {
       const wall = o.wall === true ? yearsIn(calList) : [];
@@ -3178,9 +3187,7 @@ W['github-activity'] = {
         }
         if (selYear == null || !years.includes(selYear)) selYear = years[0];
         yearSel.value = selYear;
-        const idx = years.indexOf(selYear);
-        prevYr.disabled = idx >= years.length - 1; // already at the oldest year
-        nextYr.disabled = idx <= 0;                 // already at the newest year
+        syncPager();
       } else selYear = null;
     };
     // the arrows step the selection to the neighbouring year: ‹ goes back in time, › forward
@@ -3189,6 +3196,7 @@ W['github-activity'] = {
       if (to < 0 || to >= curYears.length) return;
       selYear = curYears[to];
       yearSel.value = selYear;
+      syncPager(); // the bounds move with the selection, not at the next work update
       redraw();
     };
     for (const [btn, dir] of [[prevYr, 1], [nextYr, -1]]) {
@@ -3198,6 +3206,7 @@ W['github-activity'] = {
     yearSel.addEventListener('change', (event) => {
       event.stopPropagation();
       selYear = yearSel.value;
+      syncPager();
       redraw();
     });
     const drawGraph = () => {
