@@ -73,3 +73,24 @@ test('a changed certificate and another failure of the secure connection get the
   await expect(cards(page).nth(0).locator('.st-error')).toHaveText("The printer's certificate is not the pinned one. Press Test in Settings again.");
   await expect(cards(page).nth(1).locator('.st-error')).toHaveText(/^A secure connection to the printer could not be made/);
 });
+
+test('bambu state is not polled while the panel is idle', async ({ page }) => {
+  await page.clock.install();
+  await open(page, config());
+  await expect(cards(page)).toHaveCount(2);
+  await page.evaluate(() => {
+    window.__bambuReads = 0;
+    const prev = window.fetch;
+    window.fetch = (input, init) => {
+      if (new URL(String(input), location.href).pathname.endsWith('/api/bambu')) window.__bambuReads++;
+      return prev(input, init);
+    };
+  });
+  await page.evaluate(() => window.onAppPause(true));
+  const before = await page.evaluate(() => window.__bambuReads);
+  await page.clock.runFor(25000);
+  expect(await page.evaluate(() => window.__bambuReads)).toBe(before);
+  await page.evaluate(() => window.onAppPause(false));
+  await page.clock.runFor(12000);
+  expect(await page.evaluate(() => window.__bambuReads)).toBeGreaterThan(before);
+});

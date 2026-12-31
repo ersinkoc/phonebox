@@ -207,11 +207,11 @@ W.bambu = {
       box.replaceChildren(...[failed && data.at ? h('div', 'st-error', t('w.bambu.stale', { age: ago(data.at, Date.now()) })) : null, list].filter(Boolean));
       if (on) loop();
     };
-    const tick = every(10000, async () => { await load(); if (data && !failed) data.at = Date.now(); render(); });
+    const tick = every(10000, async () => { if (!visible()) return; await load(); if (data && !failed) data.at = Date.now(); render(); });
     return {
       // back on screen (a page switch, the night screen's end, the app resumed): the camera is pulled again at once,
       // not only when the printer's data next changes
-      update: () => { tick(); render(); if (on && cams.size && visible()) loop(); },
+      update: () => { if (visible()) tick(); render(); if (on && cams.size && visible()) loop(); },
       destroy: () => {
         alive = false;
         for (const c of cams.values()) { if (c.url) URL.revokeObjectURL(c.url); c.img.removeAttribute('src'); }
