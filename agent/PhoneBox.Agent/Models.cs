@@ -39,6 +39,9 @@ public sealed record MediaSnapshot(string App, string Title, string Artist, stri
     [System.Text.Json.Serialization.JsonIgnore]
     public string? Subtitle { get; init; }
 
+    /// <summary>Optional ArtId for a portrait TV poster fetched from TVMaze when enabled.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public int VideoPosterArtId { get; init; }
     /// <summary><see cref="Album"/> is the radio station's name, shown in its place. Not sent to the phone.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public bool AlbumIsStation { get; init; }

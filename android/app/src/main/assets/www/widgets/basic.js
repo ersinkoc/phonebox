@@ -980,11 +980,13 @@ W.media = {
         const canOpenArt = !!(m?.phone && m.pkg) || ((source === 'phone' || sw.swapPhone) && phoneMediaPlayers().some((p) => p.selected));
         artWrap.classList.toggle('art-openable', canOpenArt);
         const isVideo = videoMode && !!(m && !m.idle && m.mediaKind === 'video' && !m.phone);
+        const hasPoster = isVideo && o.videoPosters === true && !!(m.videoPosterArtId > 0);
         if (box.classList.contains('is-video') !== isVideo) {
           box.classList.toggle('is-video', isVideo);
           if (object) wearObject();
         }
-        artWrap.classList.toggle('is-video-frame', isVideo);
+        artWrap.classList.toggle('is-video-frame', isVideo && !hasPoster);
+        artWrap.classList.toggle('is-video-poster', hasPoster);
         videoPill.toggleAttribute('hidden', !isVideo);
         if (videoSkips) videoSkips.toggleAttribute('hidden', !isVideo);
         if (sourceApp !== m?.app) {
@@ -1034,11 +1036,12 @@ W.media = {
           barAttr('aria-disabled', 'true');
           paintAria(0);
         }
-        const nextArtKey = m.artId ? `${m.phone ? 'p' : 'c'}:${m.artId}` : '';
+        const shownArtId = hasPoster ? m.videoPosterArtId : m.artId;
+        const nextArtKey = shownArtId ? `${m.phone ? 'p' : 'c'}:${shownArtId}` : '';
         if (nextArtKey !== artKey) {
           artKey = nextArtKey;
-          const phoneArt = m.artId && m.phone ? phoneMediaArt(m.artId) : '';
-          if (phoneArt || (m.artId && !m.phone)) img.src = phoneArt || `${API}/art?id=${m.artId}`;
+          const phoneArt = shownArtId && m.phone ? phoneMediaArt(shownArtId) : '';
+          if (phoneArt || (shownArtId && !m.phone)) img.src = phoneArt || `${API}/art?id=${shownArtId}`;
           else { img.classList.remove('on'); setArtColor(null); }
         }
       },

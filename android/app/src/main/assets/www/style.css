@@ -5082,7 +5082,10 @@ body.controls-top #minBtn { bottom: auto; top: max(28px, calc(env(safe-area-inse
 .m-video-pill { display: inline-flex; align-items: center; padding: 1px 6px; margin-inline-start: 4px; border-radius: 999px; background: rgba(var(--ambient), .18); color: rgb(var(--ambient)); font-size: .88em; font-weight: 700; letter-spacing: .06em; line-height: 1.35; flex: 0 0 auto; }
 .m-video-pill[hidden] { display: none; }
 .w-media.is-video:not(.media-look-cover) .art-wrap.is-video-frame { aspect-ratio: 16 / 9; }
+.w-media.is-video:not(.media-look-cover) .art-wrap.is-video-poster { aspect-ratio: 2 / 3; width: auto; max-width: 112px; max-height: 168px; }
+.art-wrap.is-video-poster img { object-position: center top; }
 @supports not (aspect-ratio: 1) {
+  .w-media.is-video:not(.media-look-cover) .art-wrap.is-video-poster { width: min(38.667cqh, 22.667cqw, 112px); max-height: 168px; }
   .w-media.is-video:not(.media-look-cover) .art-wrap.is-video-frame { width: min(103.111cqh, 60.444cqw); }
 }
 .m-video-skips[hidden] { display: none; }

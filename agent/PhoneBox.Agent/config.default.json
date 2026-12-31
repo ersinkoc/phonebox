@@ -283,6 +283,7 @@
   // music, clock, focus, world, dashboard, devops, feeds, ambient, markets, daily, status, calm) and is replaced by
   // its widgets on the first save.
   // A page's optional photoBg defaults to: { "enabled": false, "dim": 45, "blur": 0, "source": "photos", "fit": "cover", "position": "center" }.
+  // A Now playing ("media") widget accepts per-widget options such as "videoMode": true (default on) and "videoPosters": false (off by default, TVMaze lookup).
   "pages": [
     { "template": "home" },
     { "template": "ai" },

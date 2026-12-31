@@ -263,6 +263,7 @@ builder.Services.AddSingleton(sp => new GameCovers(sp.GetRequiredService<ILogger
     wanted: () => GameCovers.WantedBy(sp.GetRequiredService<ConfigStore>().Get())));
 builder.Services.AddSingleton<OtherGames>();
 builder.Services.AddSingleton(sp => new LyricsService(sp.GetRequiredService<ConfigStore>(), sp.GetRequiredService<ILogger<LyricsService>>()));
+builder.Services.AddSingleton<TvMazePosterService>();
 AddMonitor<BatteryMonitor>(builder.Services);
 AddMonitor<RuleEngine>(builder.Services);
 AddMonitor<RuleScreenOff>(builder.Services);
@@ -1108,7 +1109,8 @@ object State(IServiceProvider sp, long? ev, bool includeAndroid = true, string? 
     var cfgStore = sp.GetRequiredService<ConfigStore>();
     var cfgNow = StateParts.Read("config", () => cfgStore.Get());
     var deck = sp.GetRequiredService<ControlDeck>();
-    var mediaNow = StateParts.Read("media", () => deck.EffectiveMedia(sp.GetRequiredService<MediaMonitor>().Peek()));
+    var tvPosters = sp.GetRequiredService<TvMazePosterService>();
+    var mediaNow = StateParts.Read("media", () => tvPosters.Enrich(deck.EffectiveMedia(sp.GetRequiredService<MediaMonitor>().Peek())));
     var audioControl = sp.GetRequiredService<AudioControl>();
     var audioNow = StateParts.Read("audio", () => audioControl.Snapshot());
     var zoneNow = LocalZone.Now();
@@ -2443,12 +2445,13 @@ app.MapPost("/api/phones/{id}/allow", (string id, HttpRequest req, ConfigStore c
 });
 
 app.ForPhone("the cover of what plays").MapGet("/api/art", async (int? id, string? remote, MediaMonitor media, KodiMonitor kodi, SonosMonitor sonos,
-    ControlDeck deck, CancellationToken ct) =>
+    ControlDeck deck, TvMazePosterService tvPosters, CancellationToken ct) =>
 {
     if (remote is not null)
         return Guid.TryParseExact(remote, "N", out var key) && await deck.RemoteCover(key, ct) is { } image
             ? Results.File(image.Bytes, image.Mime) : Results.NotFound();
-    return id >= SonosMonitor.FirstArtId ? (sonos.Art(id.Value) is { } cover ? Results.File(cover.Bytes, cover.Mime) : Results.NotFound())
+    return id >= TvMazePosterService.FirstArtId ? (tvPosters.Art(id.Value) is { } poster ? Results.File(poster.Bytes, poster.Mime) : Results.NotFound())
+    : id >= SonosMonitor.FirstArtId ? (sonos.Art(id.Value) is { } cover ? Results.File(cover.Bytes, cover.Mime) : Results.NotFound())
     : id >= KodiMonitor.FirstArtId ? (kodi.Art(id.Value) is { } picture ? Results.File(picture.Bytes, picture.Mime) : Results.NotFound())
     : media.Art is { } art ? Results.File(art.Bytes, art.Mime) : Results.NotFound();
 });
@@ -2459,16 +2462,16 @@ app.ForPhone("the cover of what plays").MapGet("/api/art", async (int? id, strin
 // asks, no phone does: not under /api/media, which the phone may use, and the list is not in the state frame or the phone's config.
 app.MapGet("/api/media-apps", (MediaMonitor media) =>
     Results.Json(new { apps = media.Players().Select(p => new { key = p.Key, name = p.Name }) }));
-app.ForPhone("the Now playing widget").MapGet("/api/media", (HttpRequest req, MediaMonitor media, ControlDeck deck, KodiMonitor kodi, SonosMonitor sonos, ConfigStore cfg) =>
+app.ForPhone("the Now playing widget").MapGet("/api/media", (HttpRequest req, MediaMonitor media, ControlDeck deck, KodiMonitor kodi, SonosMonitor sonos, ConfigStore cfg, TvMazePosterService tvPosters) =>
 {
     kodi.Want();
     if (SonosMonitor.ShownOn(cfg.Get(), req.Headers["X-PhoneBox-Device"].ToString())) sonos.Want();
-    return Results.Json(new { media = deck.EffectiveMedia(media.Snapshot()) });
+    return Results.Json(new { media = tvPosters.Enrich(deck.EffectiveMedia(media.Snapshot())) });
 });
 // settings page only (not in Lan.AllowedOverLan): whether a Kodi answers at what is typed
 app.MapPost("/api/kodi/test", async (KodiConfig body, KodiMonitor kodi, CancellationToken ct) => Results.Json(await kodi.Test(body, ct)));
 app.MapPost("/api/sonos/test", async (SonosConfig body, SonosMonitor sonos, CancellationToken ct) => Results.Json(await sonos.Test(body, ct)));
-app.ForPhone("the media buttons").MapPost("/api/media/{action}", async (string action, long? ms, MediaMonitor media, ControlDeck deck, CancellationToken ct) =>
+app.ForPhone("the media buttons").MapPost("/api/media/{action}", async (string action, long? ms, MediaMonitor media, ControlDeck deck, TvMazePosterService tvPosters, CancellationToken ct) =>
 {
     var outcome = await deck.RunWithMediaFocusAsync(async token =>
     {
@@ -2483,17 +2486,17 @@ app.ForPhone("the media buttons").MapPost("/api/media/{action}", async (string a
         return (Ok: ok, Media: deck.EffectiveMedia(media.Snapshot()));
     }, ct);
     StateSignal.Poke();
-    return outcome.Ok ? Results.Json(new { ok = true, media = outcome.Media }) : Results.BadRequest();
+    return outcome.Ok ? Results.Json(new { ok = true, media = tvPosters.Enrich(outcome.Media) }) : Results.BadRequest();
 });
 
 // Now Playing swipes between the players that have a media session (Windows)
-app.ForPhone("shows the next player").MapPost("/api/media/select", async (int? step, MediaMonitor media, ControlDeck deck, ConfigStore cfg) =>
+app.ForPhone("shows the next player").MapPost("/api/media/select", async (int? step, MediaMonitor media, ControlDeck deck, ConfigStore cfg, TvMazePosterService tvPosters) =>
 {
     // the same opt-in as the volume row: only while an enabled Now Playing widget allows controlling the player
     if (!ControlDeck.MediaVolumeAllowed(cfg.Get())) return Results.NotFound();
     var ok = await media.Select(step ?? 1);
     if (ok) StateSignal.Poke();
-    return ok ? Results.Json(new { ok = true, media = deck.EffectiveMedia(media.Snapshot()) }) : Results.BadRequest();
+    return ok ? Results.Json(new { ok = true, media = tvPosters.Enrich(deck.EffectiveMedia(media.Snapshot())) }) : Results.BadRequest();
 });
 
 // Now Playing's volume row: the playing app's own volume in the mixer (Chrome for a YouTube video, Spotify for
