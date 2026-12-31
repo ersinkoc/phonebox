@@ -133,6 +133,7 @@ builder.Services.AddSingleton(_ => new WallpaperStore(configDir));
 builder.Services.AddSingleton(_ => new FontStore(configDir));
 // installed plugins (#40, stage 1): <config dir>/plugins, approvals in config.json; a bad folder never stops the agent
 builder.Services.AddSingleton(sp => new PluginStore(configDir, sp.GetRequiredService<ConfigStore>(), sp.GetRequiredService<ILogger<PluginStore>>()));
+builder.Services.AddSingleton(sp => new ThemeStore(configDir, sp.GetRequiredService<ILogger<ThemeStore>>()));
 builder.Services.AddSingleton(_ => new PagePictures(Path.Combine(configDir, "page-pictures")));
 builder.Services.AddSingleton<PairingCodes>();
 // The iOS app's cable link: usbmuxd reaches the app's loopback relay, and each authenticated pipe carries the
@@ -1008,10 +1009,12 @@ app.MapPost("/api/phone/open", async (AdbReverse adb) => { await adb.OpenPanelAs
 // Lan.AllowedOverLan or the USB link's list, and the filter answers 404 on any other port as well. GET /api/plugin (the
 // bundle of a plugin that is on and used) is the one route the phone's ports serve.
 PluginApi.Map(app, Port);
+ThemeApi.Map(app, Port);
 // Trust and Ignore for a USB phone that waits (Settings › Phone connection): the local port only
 UsbTrustApi.Map(app, Port);
-// read the plugin folders at start, so a plugin changed while the agent was stopped is switched off now
+// read the plugin and custom theme folders at start
 _ = app.Services.GetRequiredService<PluginStore>();
+_ = app.Services.GetRequiredService<ThemeStore>();
 
 // the built-in widgets, then those of the plugins that are switched on (#40)
 app.MapGet("/api/catalog", (PluginStore plugins, ConfigStore config) => Results.Text(PluginCatalog.Json(plugins, config.Get()),
@@ -2335,7 +2338,7 @@ app.ForPhone("a Custom HTML widget's picture").MapGet("/api/widget/{page}/{widge
     return Results.File(image.Bytes, image.ContentType);
 });
 
-app.ForPhone("the layout, without secrets (ToPublic)").MapGet("/api/config", (ConfigStore cfg, HttpRequest req, ShortcutIconUploads icons, SoundUploads sounds, WallpaperStore wallpaper, PagePictures pagePictures, FontStore font, PluginStore pluginStore) =>
+app.ForPhone("the layout, without secrets (ToPublic)").MapGet("/api/config", (ConfigStore cfg, HttpRequest req, ShortcutIconUploads icons, SoundUploads sounds, WallpaperStore wallpaper, PagePictures pagePictures, FontStore font, PluginStore pluginStore, ThemeStore themeStore) =>
 {
     var (settings, version) = cfg.GetLive();
     // the phone the request came from (its tunnel key) is the one "Phone to use" names, also by a remembered phone's
@@ -2349,7 +2352,8 @@ app.ForPhone("the layout, without secrets (ToPublic)").MapGet("/api/config", (Co
         config = settings.ToPublic(device,
             s => icons.Revision(s.Id) is { } up ? (up, true) : (ShortcutIcons.Revision(s), false), wallpaper.Revision(), standby,
             pagePicture: pagePictures.Revision, soundRev: sounds.Revision, customFont: font.Info(),
-            plugins: pluginStore.Announce(settings, device), minSize: t => pluginStore.MinSize(settings, t))
+            plugins: pluginStore.Announce(settings, device), minSize: t => pluginStore.MinSize(settings, t),
+            customTheme: themeStore.Announce(settings))
     });
 });
 

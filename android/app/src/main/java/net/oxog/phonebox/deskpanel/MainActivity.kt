@@ -1087,9 +1087,12 @@ class MainActivity : Activity(), SensorEventListener {
      * Images (album art, shortcut icons) cannot carry headers, but they are read-only GETs. Process icons are fetched
      * with the header, since whether one loads tells which programs run on the computer.
      */
+    private fun isReadOnlyThemeAsset(path: String?): Boolean =
+        path != null && path.startsWith("/agent/api/theme/")
+
     private fun fromPanel(req: WebResourceRequest): Boolean =
         req.requestHeaders.keys.any { it.equals(PANEL_HEADER, ignoreCase = true) } ||
-            (req.method == "GET" && req.url.path in READ_ONLY_IMAGES)
+            (req.method == "GET" && (req.url.path in READ_ONLY_IMAGES || isReadOnlyThemeAsset(req.url.path)))
 
     private fun proxy(req: WebResourceRequest): WebResourceResponse {
         val path = req.url.encodedPath!!.removePrefix("/agent")
@@ -1106,7 +1109,7 @@ class MainActivity : Activity(), SensorEventListener {
         // panel header, so they get a sandbox even if the agent sends none.
         val headers = NO_STORE.toMutableMap()
         r.headers.forEach { (name, value) -> if (name.lowercase() in PASSED_HEADERS) headers[name] = value }
-        if (req.url.path in READ_ONLY_IMAGES) {
+        if (req.url.path in READ_ONLY_IMAGES || isReadOnlyThemeAsset(req.url.path)) {
             if (headers.keys.none { it.equals("Content-Security-Policy", ignoreCase = true) })
                 headers["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'; sandbox"
             if (headers.keys.none { it.equals("X-Content-Type-Options", ignoreCase = true) })

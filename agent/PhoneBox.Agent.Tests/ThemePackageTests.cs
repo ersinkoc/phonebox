@@ -1,0 +1,221 @@
+using System.IO.Compression;
+using System.Text;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging.Abstractions;
+using PhoneBox.Agent;
+using Xunit;
+
+public class ThemePackageTests : IDisposable
+{
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "pb-theme-tests-" + Guid.NewGuid().ToString("N"));
+
+    public void Dispose()
+    {
+        try { if (Directory.Exists(_dir)) Directory.Delete(_dir, recursive: true); } catch { }
+    }
+
+    private static byte[] ValidPng() => [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D];
+    private static byte[] ValidOgg() => Encoding.ASCII.GetBytes("OggS\x00\x02\x00\x00");
+    private static byte[] ValidWav() => Encoding.ASCII.GetBytes("RIFF\x24\x00\x00\x00WAVEfmt ");
+    private static byte[] ValidWoff2() => [0x77, 0x4F, 0x46, 0x32, 0x00, 0x01, 0x00, 0x00];
+
+    private static SortedDictionary<string, byte[]> MinimalTheme(string id = "hunters-guild", string css = "html { color: #f2ece1; }", bool lightSide = false)
+    {
+        var files = new SortedDictionary<string, byte[]>(StringComparer.Ordinal)
+        {
+            ["theme.css"] = Encoding.UTF8.GetBytes(css),
+        };
+        var extra = lightSide ? ",\"lightSide\":true,\"lightCss\":[\"theme-light.css\"]" : "";
+        if (lightSide) files["theme-light.css"] = Encoding.UTF8.GetBytes("html[data-theme-side=\"light\"] { color: #2c221e; }");
+        files["theme.json"] = Encoding.UTF8.GetBytes(
+            $$"""{"api":1,"id":"{{id}}","name":"Hunter's Guild","description":"Guild HUD","version":"1.0.0","author":"Tester","license":"MIT","accent":"212, 175, 55","css":["theme.css"]{{extra}}}""");
+        return files;
+    }
+
+    private static byte[] MakeZip(IReadOnlyDictionary<string, byte[]> files, string prefix = "")
+    {
+        using var ms = new MemoryStream();
+        using (var zip = new ZipArchive(ms, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            foreach (var (name, bytes) in files)
+            {
+                var entry = zip.CreateEntry(prefix + name);
+                using var s = entry.Open();
+                s.Write(bytes);
+            }
+        }
+        return ms.ToArray();
+    }
+
+    [Fact]
+    public void ParsesDarkAndLightManifestWithFontsImagesSoundsAndLocales()
+    {
+        var files = new SortedDictionary<string, byte[]>(StringComparer.Ordinal)
+        {
+            ["theme.json"] = Encoding.UTF8.GetBytes("""
+                {
+                  "api": 1,
+                  "id": "hunters-guild",
+                  "name": "Hunter's Guild",
+                  "description": "Full featured theme",
+                  "version": "1.2.3",
+                  "author": "Hunter",
+                  "license": "MIT",
+                  "homepage": "https://example.com/theme",
+                  "accent": "212,175,55",
+                  "lightSide": true,
+                  "lightBase": "white",
+                  "pagerFadeMs": 220,
+                  "preview": "images/preview.png",
+                  "css": ["theme.css"],
+                  "lightCss": ["theme-light.css"],
+                  "fonts": [{ "family": "Guild Display", "src": "fonts/display.woff2", "weight": "400 700", "style": "normal" }],
+                  "sounds": { "tap": "sounds/tap.ogg", "finish": "sounds/finish.wav" },
+                  "locales": ["en", "de"]
+                }
+                """),
+            ["theme.css"] = Encoding.UTF8.GetBytes("body { background: url(\"images/bg.png\"); }"),
+            ["theme-light.css"] = Encoding.UTF8.GetBytes("body[data-theme-side=\"light\"] { color: #222; }"),
+            ["images/preview.png"] = ValidPng(),
+            ["images/bg.png"] = ValidPng(),
+            ["fonts/display.woff2"] = ValidWoff2(),
+            ["sounds/tap.ogg"] = ValidOgg(),
+            ["sounds/finish.wav"] = ValidWav(),
+            ["locales/en.json"] = Encoding.UTF8.GetBytes("""{"name":"Hunter's Guild"}"""),
+            ["locales/de.json"] = Encoding.UTF8.GetBytes("""{"name":"Jägergilde"}"""),
+        };
+
+        var loaded = ThemePackage.Load(files);
+        Assert.Equal("hunters-guild", loaded.Manifest.Id);
+        Assert.Equal("212, 175, 55", loaded.Manifest.Accent);
+        Assert.True(loaded.Manifest.LightSide);
+        Assert.Equal("white", loaded.Manifest.LightBase);
+        Assert.Equal(220, loaded.Manifest.PagerFadeMs);
+        Assert.Contains($"@font-face {{ font-family: \"Guild Display\"; src: url(\"/agent/api/theme/hunters-guild/asset/fonts/display.woff2?v={loaded.Rev}\") format(\"woff2\"); font-display: swap; font-weight: 400 700; font-style: normal; }}", loaded.DarkCss);
+        Assert.Contains($"url(\"/agent/api/theme/hunters-guild/asset/images/bg.png?v={loaded.Rev}\")", loaded.DarkCss);
+        Assert.NotNull(loaded.LightCssCompiled);
+        Assert.Contains("data-theme-side=\"light\"", loaded.LightCssCompiled);
+        Assert.StartsWith("data:image/png;base64,", ThemePackage.PreviewDataUri(loaded));
+        Assert.Empty(loaded.Warnings);
+    }
+
+    [Theory]
+    [InlineData("""{"api":2,"id":"ok-id","name":"X","version":"1.0.0","author":"A","license":"MIT","css":["theme.css"]}""", "theme.needsNewer")]
+    [InlineData("""{"api":1,"id":"ok-id","name":"X","version":"1.0.0","author":"A","license":"MIT","css":["theme.css"],"extra":1}""", "manifest.unknownField")]
+    [InlineData("""{"api":1,"id":"Bad_ID","name":"X","version":"1.0.0","author":"A","license":"MIT","css":["theme.css"]}""", "manifest.badField")]
+    [InlineData("""{"api":1,"id":"con","name":"X","version":"1.0.0","author":"A","license":"MIT","css":["theme.css"]}""", "manifest.badField")]
+    [InlineData("""{"api":1,"id":"ok-id","name":"X","version":"1.0.0","author":"A","license":"MIT","accent":"999,0,0","css":["theme.css"]}""", "manifest.badField")]
+    [InlineData("""{"api":1,"id":"ok-id","name":"X","version":"1.0.0","author":"A","license":"MIT","homepage":"http://insecure.example","css":["theme.css"]}""", "manifest.badField")]
+    public void RejectsInvalidManifests(string json, string expectedCode)
+    {
+        var ex = Assert.Throws<ThemeException>(() => ThemeManifestParser.Parse(Encoding.UTF8.GetBytes(json)));
+        Assert.Equal(expectedCode, ex.Problem.Code);
+    }
+
+    [Theory]
+    [InlineData("evil.js")]
+    [InlineData("page.html")]
+    [InlineData("run.exe")]
+    [InlineData("../escape.css")]
+    [InlineData("a/b/c/d/deep.png")]
+    public void RejectsDisallowedFileNames(string path)
+    {
+        Assert.False(ThemePackage.ValidPath(path));
+    }
+
+    [Fact]
+    public void RejectsBadMagicBytesAndUnsafeSvg()
+    {
+        var badPng = MinimalTheme();
+        badPng["images/bad.png"] = Encoding.UTF8.GetBytes("not a png");
+        Assert.Equal("package.badAsset", Assert.Throws<ThemeException>(() => ThemePackage.Load(badPng)).Problem.Code);
+
+        var badSvg = MinimalTheme();
+        badSvg["images/evil.svg"] = Encoding.UTF8.GetBytes("<svg xmlns='http://www.w3.org/2000/svg'><script>alert(1)</script></svg>");
+        Assert.Equal("package.badAsset", Assert.Throws<ThemeException>(() => ThemePackage.Load(badSvg)).Problem.Code);
+
+        var onloadSvg = MinimalTheme();
+        onloadSvg["images/evil.svg"] = Encoding.UTF8.GetBytes("<svg xmlns='http://www.w3.org/2000/svg' onload='alert(1)'></svg>");
+        Assert.Equal("package.badAsset", Assert.Throws<ThemeException>(() => ThemePackage.Load(onloadSvg)).Problem.Code);
+    }
+
+    [Fact]
+    public void RejectsCssImportExternalUrlsAndMissingAssets()
+    {
+        Assert.Equal("theme.cssImport", Assert.Throws<ThemeException>(() =>
+            ThemePackage.Load(MinimalTheme(css: "@import url('other.css');"))).Problem.Code);
+
+        Assert.Equal("theme.cssExternalUrl", Assert.Throws<ThemeException>(() =>
+            ThemePackage.Load(MinimalTheme(css: "body { background: url(https://evil.example/a.png); }"))).Problem.Code);
+
+        Assert.Equal("theme.missingAsset", Assert.Throws<ThemeException>(() =>
+            ThemePackage.Load(MinimalTheme(css: "body { background: url('images/missing.png'); }"))).Problem.Code);
+    }
+
+    [Fact]
+    public void ReportsNonBlockingChromium80Warnings()
+    {
+        var loaded = ThemePackage.Load(MinimalTheme(css: ".card:is(.a, .b) { inset: 0; }"));
+        Assert.Contains(loaded.Warnings, w => w.Contains(":is("));
+        Assert.Contains(loaded.Warnings, w => w.Contains("inset"));
+    }
+
+    [Fact]
+    public void StoreInstallsFromZipRescansChangesAnnouncesAndRemoves()
+    {
+        var store = new ThemeStore(_dir, NullLogger<ThemeStore>.Instance, "0.13.11");
+        var zip = MakeZip(MinimalTheme(lightSide: true), prefix: "hunters-guild/");
+        var installed = store.Install(ThemePackage.FromZip(zip));
+        Assert.Equal("hunters-guild", installed.Manifest.Id);
+
+        var cfg = new AgentConfig();
+        cfg.Display.Theme = "custom:hunters-guild";
+        var ann = store.Announce(cfg);
+        Assert.NotNull(ann);
+        Assert.Equal(installed.Rev, ann.Rev);
+        Assert.True(ann.LightSide);
+
+        // Built-in or missing themes announce null
+        cfg.Display.Theme = "default";
+        Assert.Null(store.Announce(cfg));
+        cfg.Display.Theme = "custom:missing-theme";
+        Assert.Null(store.Announce(cfg));
+
+        // Edit file on disk and Rescan -> new revision
+        var cssPath = Path.Combine(_dir, "themes", "hunters-guild", "theme.css");
+        File.WriteAllText(cssPath, "html { color: #e5c158; }");
+        store.Rescan();
+        var updated = store.Find("hunters-guild");
+        Assert.NotNull(updated);
+        Assert.NotEqual(installed.Rev, updated.Rev);
+
+        // Remove cleans up
+        store.Remove("hunters-guild");
+        Assert.Null(store.Find("hunters-guild"));
+    }
+
+    [Fact]
+    public void ConfigNormalizeAcceptsValidCustomThemeAndRejectsTraversal()
+    {
+        var cfg = new AgentConfig();
+        cfg.Display.Theme = "custom:hunters-guild";
+        ConfigStore.Normalize(cfg);
+        Assert.Equal("custom:hunters-guild", cfg.Display.Theme);
+
+        cfg.Display.Theme = "custom:../evil";
+        ConfigStore.Normalize(cfg);
+        Assert.Equal("default", cfg.Display.Theme);
+    }
+
+    [Theory]
+    [InlineData("/api/theme/hunters-guild/css", true)]
+    [InlineData("/api/theme/hunters-guild/asset/images/bg.webp", true)]
+    [InlineData("/api/themes", false)]
+    [InlineData("/api/themes/install", false)]
+    [InlineData("/api/themes/rescan", false)]
+    [InlineData("/api/themes/hunters-guild", false)]
+    public void LanAllowsReadOnlyThemeRoutesAndBlocksManagement(string path, bool expected)
+    {
+        Assert.Equal(expected, Lan.AllowedOverLan(new PathString(path)));
+    }
+}

@@ -292,15 +292,26 @@ public sealed class AgentConfig
     /// <param name="customFont">The uploaded custom font's revision, whether it is a variable font and its weight axis (null without one).</param>
     /// <param name="plugins">The plugins this phone may fetch (<see cref="PluginStore.Announce"/>): id, revision, API version and
     /// the widgets it uses, nothing else (null announces none).</param>
+    /// <param name="customTheme">The active custom theme package (<see cref="ThemeStore.Announce"/>), or null when a built-in theme is active.</param>
     public object ToPublic(string? deviceId = null, Func<Shortcut, (long? Rev, bool Upload)>? shortcutIcon = null,
         long? wallpaperRev = null, bool standbyForPhone = false, bool? bridgeExists = null,
         Func<string, long?>? pagePicture = null, Func<string, long?>? soundRev = null,
         FontInfo? customFont = null, IReadOnlyList<PluginAnnouncement>? plugins = null,
-        Func<string, (int MinW, int MinH)>? minSize = null) => new
+        Func<string, (int MinW, int MinH)>? minSize = null, ThemeAnnouncement? customTheme = null) => new
     {
         // the plugins (#40) this phone may fetch with GET /api/plugin, and the plugin API versions this agent speaks
         plugins = (plugins ?? []).Select(p => new { p.Id, p.Rev, p.Api, p.Widgets }),
         pluginApi = new[] { PluginIds.Api },
+        customTheme = customTheme is null ? null : new
+        {
+            customTheme.Id,
+            customTheme.Rev,
+            customTheme.Accent,
+            customTheme.LightSide,
+            customTheme.LightBase,
+            customTheme.PagerFadeMs,
+            customTheme.Sounds,
+        },
         weather = Weather,
         // that there is a folder with lyrics, never which (#669)
         lyrics = new { files = Lyrics.Folder.Length > 0 },
@@ -3022,7 +3033,7 @@ public sealed partial class ConfigStore(string path)
         c.Display.ToastSize = c.Display.ToastSize is < 100 or > 200 ? 100 : ApprovalTextSizeJsonConverter.Step(c.Display.ToastSize);
         c.Display.ToastBackground = c.Display.ToastBackground is { } background && HexColor().IsMatch(background) ? background.ToLowerInvariant() : "";
         c.Display.ToastTextColor = c.Display.ToastTextColor is { } textColor && HexColor().IsMatch(textColor) ? textColor.ToLowerInvariant() : "";
-        c.Display.Theme = c.Display.Theme == "system" || Catalog.Themes.Contains(c.Display.Theme) ? c.Display.Theme : "default";
+        c.Display.Theme = c.Display.Theme == "system" || Catalog.Themes.Contains(c.Display.Theme) || ThemeIds.IsCustomTheme(c.Display.Theme) ? c.Display.Theme : "default";
         c.Display.ThemeMode = c.Display.ThemeMode is "light" or "system" or "sun" ? c.Display.ThemeMode : "dark";
         c.Display.FontStyle = c.Display.FontStyle is "rounded" or "serif" or "mono" ? c.Display.FontStyle : "system";
         c.Display.Hour12 = Hour12JsonConverter.Normalize(c.Display.Hour12);

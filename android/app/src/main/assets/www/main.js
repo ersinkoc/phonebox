@@ -529,8 +529,62 @@ export const soundTone = (sound) => PhoneBoxTones.pick(cfg.display?.[sound + 'To
 // slow phone (CHIME_RESUME_LEAD), far too late for a click: the first tap after a quiet spell only wakes it, and it
 // then stays awake for TAP_AWAKE_SEC so the taps that follow click on time.
 const TAP_AWAKE_SEC = 20;
+const themeSounds = new Map();
+const themeSoundUrl = (ct, slot) => {
+  const rel = ct?.sounds?.[slot];
+  if (!ct?.id || !ct?.rev || !rel) return '';
+  return `${API}/theme/${encodeURIComponent(ct.id)}/asset/${rel.split('/').map(encodeURIComponent).join('/')}?v=${encodeURIComponent(ct.rev)}`;
+};
+function fetchThemeSound(ct, slot) {
+  const url = themeSoundUrl(ct, slot);
+  if (!url) return null;
+  const key = `${ct.id}|${ct.rev}|${slot}`;
+  const cached = themeSounds.get(key);
+  if (cached?.buffer || cached?.promise) return cached;
+  const ctx = soundContext();
+  if (!ctx) return null;
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 3000);
+  const deadline = new Promise((_, fail) => setTimeout(() => fail(new Error('timeout')), 3000));
+  const work = fetch(url, { headers: PANEL_HEADERS, signal: ctl.signal })
+    .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('HTTP ' + r.status))))
+    .then((ab) => ctx.decodeAudioData(ab))
+    .then((buf) => {
+      if (themeSounds.get(key)?.promise === promise) themeSounds.set(key, { buffer: buf });
+      return buf;
+    });
+  work.catch(() => {});
+  const promise = Promise.race([work, deadline]).finally(() => clearTimeout(timer));
+  promise.catch(() => { if (themeSounds.get(key)?.promise === promise) themeSounds.delete(key); });
+  const entry = { promise };
+  themeSounds.set(key, entry);
+  return entry;
+}
+function playThemeSlotBuffer(slot, volumeScale = 1, opts = {}) {
+  const ct = cfg.customTheme;
+  if (!ct?.sounds?.[slot] || cfg.display?.theme !== 'custom:' + ct.id) return false;
+  const key = `${ct.id}|${ct.rev}|${slot}`;
+  const cached = themeSounds.get(key);
+  if (cached?.buffer) {
+    const vol = Math.min(100, Math.max(10, +cfg.display?.finishSoundVolume || 70)) * volumeScale;
+    playSound((ctx, lead) => {
+      const src = ctx.createBufferSource();
+      const gain = ctx.createGain();
+      src.buffer = cached.buffer;
+      gain.gain.value = vol / 100;
+      src.connect(gain);
+      gain.connect(ctx.destination);
+      src.start(ctx.currentTime + lead);
+      return cached.buffer.duration || 0;
+    }, opts);
+    return true;
+  }
+  fetchThemeSound(ct, slot);
+  return false;
+}
 function tapClick() {
   if (cfg.display?.tapSound !== true) return;
+  if (playThemeSlotBuffer('tap', 1 / 3, { awakeSec: TAP_AWAKE_SEC, onlyIfAwake: true })) return;
   const peak = Math.min(100, Math.max(10, +cfg.display.finishSoundVolume || 70)) / 100 * 0.4 / 3;
   playSound((ctx, lead) => {
     const t = ctx.currentTime + lead;
@@ -575,7 +629,24 @@ export const playConfiguredSound = (sound, volume, canPlay) => {
   const allowed = () => !nightOn && (!canPlay || canPlay());
   if (!allowed()) return;
   const rev = cfg.soundRevs?.[sound];
-  if (!rev) { chime(volume, soundTone(sound)); return; }
+  if (!rev) {
+    const ct = cfg.customTheme;
+    if (ct?.sounds?.[sound] && cfg.display?.theme === 'custom:' + ct.id) {
+      const key = `${ct.id}|${ct.rev}|${sound}`;
+      const entry = fetchThemeSound(ct, sound);
+      if (entry?.buffer) { playBuffer(entry.buffer, volume); return; }
+      if (entry?.promise) {
+        entry.promise.then(
+          (buf) => { if (allowed() && cfg.customTheme?.id === ct.id && cfg.customTheme?.rev === ct.rev) playBuffer(buf, volume); },
+          () => { if (allowed()) chime(volume, soundTone(sound)); }
+        );
+        return;
+      }
+      void key;
+    }
+    chime(volume, soundTone(sound));
+    return;
+  }
   const cached = customSounds.get(sound);
   if (cached && cached.rev === rev && cached.buffer) { playBuffer(cached.buffer, volume); return; }
   const ctx = soundContext();
@@ -4575,6 +4646,7 @@ export function goPage(i, instant = false, raw = false, auto = false) {
   goingTo = i !== curPage ? { page: i, until: Date.now() + 1500 } : null;
   if (i !== curPage) rotAt = Date.now(); // a rule, a webhook or /api/goto: rotation counts from the start of the move
   if (curPage >= 0 && i !== curPage && pagePaused) setPagePaused(false, { feedback: false, resume: false });
+  if (!auto && curPage >= 0 && i !== curPage && cfg.display?.tapSound === true) playThemeSlotBuffer('page', 0.45, { awakeSec: TAP_AWAKE_SEC, onlyIfAwake: true });
   const jump = () => {
     // scroll-snap-stop: always would stop a programmatic jump at the next page, so snapping is paused for the jump.
     pager.style.scrollSnapType = 'none';
@@ -4752,7 +4824,7 @@ function softGo(i) {
     pager.classList.remove('fade');
     if (pagePaused && !pausedBefore) return; // paused during the fade: this automatic switch is dropped
     goPage(i, true, true);   // softGo's own fade is the transition here: land raw at its invisible boundary
-  }, themeOf(document.body.dataset.theme).pagerFadeMs || 320); // the length of #pager's fade in the theme's CSS
+  }, (cfg.customTheme && cfg.display?.theme === 'custom:' + cfg.customTheme.id && cfg.customTheme.pagerFadeMs) || themeOf(document.body.dataset.theme).pagerFadeMs || 320); // the length of #pager's fade in the theme's CSS
 }
 
 function perform(req) {
@@ -6430,10 +6502,11 @@ function repaintWidgets(theme) {
   setActive();
 }
 function systemThemeChanged() {
-  const tiles = cfg.display?.theme === 'tiles' && ['system', 'sun'].includes(cfg.display.themeMode);
-  if (cfg.display?.theme !== 'system' && !tiles) return;
-  if (tiles && tilesWorn && tilesLight() === !!tilesWorn.light) return;
-  if (tiles) { applyDisplay(); repaintWidgets('tiles'); return; }
+  const ct = activeCustomTheme();
+  const hasLightSide = (cfg.display?.theme === 'tiles' || !!ct?.lightSide) && ['system', 'sun'].includes(cfg.display.themeMode);
+  if (cfg.display?.theme !== 'system' && !hasLightSide) return;
+  if (cfg.display?.theme === 'tiles' && tilesWorn && themeSideIsLight() === !!tilesWorn.light) return;
+  if (cfg.display?.theme === 'tiles' || ct?.lightSide) { applyDisplay(); repaintWidgets(ct ? 'custom:' + ct.id : 'tiles'); return; }
   const before = document.body.dataset.theme, name = applyTheme();
   // the album art colours are fitted to the theme's text colour: work them out again for the new one
   if (name !== before) { tintBoundsOf = null; setAlbumArt(currentArtImg); }
@@ -6442,11 +6515,68 @@ function systemThemeChanged() {
 window.onAndroidTheme = systemThemeChanged;
 if (lightQuery?.addEventListener) lightQuery.addEventListener('change', systemThemeChanged);
 
+// Custom theme packages (ThemeStore.cs): CSS fetched from /api/theme/{id}/css and inserted directly before
+// media-looks.css so media-looks, e-ink-contrast and safe-gfx keep their precedence.
+const customThemeCssCache = new Map();
+let customThemeAppliedKey = '';
+let customThemeWantKey = '';
+function activeCustomTheme() {
+  const chosen = cfg.display?.theme;
+  const ct = cfg.customTheme;
+  return ct && chosen === 'custom:' + ct.id ? ct : null;
+}
+function ensureCustomThemeStyle() {
+  let el = document.getElementById('pbCustomThemeStyle');
+  if (el) return el;
+  el = document.createElement('style');
+  el.id = 'pbCustomThemeStyle';
+  const anchor = document.querySelector('link[href="media-looks.css"]');
+  if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(el, anchor);
+  else document.head.appendChild(el);
+  return el;
+}
+function dropCustomTheme() {
+  customThemeWantKey = '';
+  if (!customThemeAppliedKey && !document.getElementById('pbCustomThemeStyle')) return;
+  customThemeAppliedKey = '';
+  const el = document.getElementById('pbCustomThemeStyle');
+  if (el) el.remove();
+}
+function applyCustomTheme(ct, isLight) {
+  const side = isLight ? 'light' : 'dark';
+  const key = `${ct.id}|${ct.rev}|${side}`;
+  if (key === customThemeAppliedKey && document.getElementById('pbCustomThemeStyle')) return;
+  customThemeWantKey = key;
+  const commit = (cssText) => {
+    if (customThemeWantKey !== key) return;
+    ensureCustomThemeStyle().textContent = cssText;
+    customThemeAppliedKey = key;
+    cssVars.clear();
+    repaintWidgets('custom:' + ct.id);
+    window.dispatchEvent(new Event('phonebox-fontstyle'));
+  };
+  if (customThemeCssCache.has(key)) { commit(customThemeCssCache.get(key)); return; }
+  const url = `${API}/theme/${encodeURIComponent(ct.id)}/css?v=${encodeURIComponent(ct.rev)}&side=${side}`;
+  fetch(url, { headers: PANEL_HEADERS })
+    .then((r) => (r.ok ? r.text() : Promise.reject(new Error('HTTP ' + r.status))))
+    .then((cssText) => {
+      if (customThemeCssCache.size > 12) customThemeCssCache.clear();
+      customThemeCssCache.set(key, cssText);
+      commit(cssText);
+    })
+    .catch((err) => console.warn('custom theme css failed', err));
+  // Pre-warm tap/page foley buffers when tap sound is enabled.
+  if (cfg.display?.tapSound === true) {
+    if (ct.sounds?.tap) fetchThemeSound(ct, 'tap');
+    if (ct.sounds?.page) fetchThemeSound(ct, 'page');
+  }
+}
+
 // The Tiles theme works all its colours out from the accent (theme-engine.js). They go on before the widgets are built,
 // which read them once; the readable shade is what the rest of the panel calls the accent.
 let tilesWorn = null;
-// The White theme's rules for light surfaces apply to light tiles too: <body> says white, <html> says tiles.
-function tilesLight() {
+// Shared light/dark selector for themes with a light side (Tiles and custom theme packages).
+function themeSideIsLight() {
   const mode = cfg.display?.themeMode;
   if (mode === 'light') return true;
   if (mode === 'system') return systemIsLight();
@@ -6454,6 +6584,7 @@ function tilesLight() {
   const { lat, lon } = phonePlace || readPhonePlace() || cfg.weather || {}, hour = wallNow().getHours();
   return Number.isFinite(lat) && Number.isFinite(lon) ? sunIsUp(clockNow(), lat, lon) : hour >= 7 && hour < 19;
 }
+function tilesLight() { return themeSideIsLight(); }
 function wearTiles(on) {
   const own = cfg.display?.accent;
   const picked = hexToRgb(own) && own.toLowerCase() !== '#2dd4bf' ? '#' + own.replace('#', '') : TILES_ACCENT;
@@ -6468,12 +6599,30 @@ const themeOf = (id) => window.PhoneBoxThemes.find((t) => t.id === id) || window
 
 function applyTheme() {
   const chosen = cfg.display?.theme;
-  const theme = chosen === 'system' ? (systemIsLight() ? 'white' : 'default') : chosen;
-  // a theme with a base is drawn with that one's rules in its own colours: Paper is White's (style.css, body[data-palette="paper"])
-  const { id: name, base } = themeOf(theme);
-  for (const el of [document.body, document.documentElement]) {
-    el.dataset.theme = base || name;
-    if (base) el.dataset.palette = name; else delete el.dataset.palette;
+  const ct = activeCustomTheme();
+  let name, base, isLight = false;
+  if (ct) {
+    name = 'custom:' + ct.id;
+    isLight = !!(ct.lightSide && themeSideIsLight());
+    base = isLight && ct.lightBase !== 'none' ? 'white' : null;
+    document.documentElement.dataset.theme = name;
+    document.body.dataset.theme = base || name;
+    delete document.documentElement.dataset.palette;
+    delete document.body.dataset.palette;
+    document.documentElement.dataset.themeSide = isLight ? 'light' : 'dark';
+    document.body.dataset.themeSide = isLight ? 'light' : 'dark';
+    applyCustomTheme(ct, isLight);
+  } else {
+    dropCustomTheme();
+    delete document.documentElement.dataset.themeSide;
+    delete document.body.dataset.themeSide;
+    const theme = chosen === 'system' ? (systemIsLight() ? 'white' : 'default') : chosen;
+    // a theme with a base is drawn with that one's rules in its own colours: Paper is White's (style.css, body[data-palette="paper"])
+    ({ id: name, base } = themeOf(theme));
+    for (const el of [document.body, document.documentElement]) {
+      el.dataset.theme = base || name;
+      if (base) el.dataset.palette = name; else delete el.dataset.palette;
+    }
   }
   // E-ink's High contrast (#2273) is drawn over the White theme only (e-ink-contrast.css)
   document.body.classList.toggle('e-ink-contrast', name === 'white' && cfg.display?.eInk === true && cfg.display?.eInkContrast === true);
@@ -6515,7 +6664,7 @@ export function applyDisplay() {
   // the default teal accent was picked for the default look; a theme with an accent of its own keeps that unless the
   // user chose a colour (#1260)
   const stock = !d.accent || d.accent.toLowerCase() === '#2dd4bf';
-  const own = themeOf(theme).accent;
+  const own = activeCustomTheme()?.accent || themeOf(theme).accent;
   const accent = tilesWorn ? hexToRgb(tilesWorn.accentHi) : own && stock ? null : hexToRgb(d.accent);
   const before = DEFAULT_AMBIENT;
   const beforeTint = artTint;

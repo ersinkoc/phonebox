@@ -226,6 +226,8 @@ public static class Lan
         // files match what the user approved and that a widget on an enabled page uses, with one uniform 404 otherwise. An
         // exact path: /api/plugins/* (installing, approving, switching) stays local
         || path == "/api/plugin"
+        // a custom theme's stylesheet and validated static assets (read-only); /api/themes/* stays local
+        || path.StartsWithSegments("/api/theme")
         // the Pet widget's characters: a character's frame list and its PNG frames (read-only, <config dir>/pets); the
         // list of characters (/api/pets itself) stays local
         || (path.StartsWithSegments("/api/pets") && path != "/api/pets" && path != "/api/pets/")
