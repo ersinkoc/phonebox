@@ -2260,13 +2260,16 @@ W.sessions = {
         // Tools the widget's option hides never reach the list, the counters or the light: hiding is
         // hiding, not dimming. An empty option hides nothing, and a missing option hides nothing too.
         const hiddenTools = Array.isArray(o.hiddenTools) ? o.hiddenTools : [];
+        const wbHidden = hiddenTools.includes('workbuddy');
         const sessions = D.work?.sessions ? D.work.sessions.filter((s) => !hiddenTools.includes(s.tool)) : null;
         // The history fold-out is offered only while the WorkBuddy sessions switch is on. Turning the switch
         // off closes it and drops what it had read, so a later turn-on fetches fresh instead of showing a
         // list from before the switch went off ("off means forgotten"). A widget with the history option
         // off never built the fold, so none of this runs there.
         if (histOn) {
-        const wbOn = cfg.workBuddy?.sessions === true;
+        // A hidden WorkBuddy is an off WorkBuddy as far as this widget is concerned: the fold closes and
+        // forgets what it had read, the same way the settings switch does (hiding is hiding, not dimming).
+        const wbOn = cfg.workBuddy?.sessions === true && !wbHidden;
         if (!wbOn && histLoaded) {
           histLoaded = false; histUnavailableAt = 0; histOpen = false; histBody.hidden = true; histWrap.classList.remove('open'); histIds.clear(); histRows.clear();
           histToggle.setAttribute('aria-expanded', 'false');
@@ -2314,10 +2317,12 @@ W.sessions = {
         // The edition filter exists only on a machine running both editions (#1979): the agent
         // sends the ids of the folders it found, and anything short of both hides the bar and
         // resets the view to all. An older agent sends no editions and nothing changes here.
+        // A hidden WorkBuddy leaves the bar nothing to filter, so it goes too, and the view
+        // resets to all with it.
         const bothEditions = Array.isArray(D.work?.workbuddy?.editions)
           && D.work.workbuddy.editions.includes('cn') && D.work.workbuddy.editions.includes('global');
-        wbFilter.hidden = !bothEditions;
-        if (!bothEditions && edition !== 'all') { edition = 'all'; paintEditions(); }
+        wbFilter.hidden = !bothEditions || wbHidden;
+        if ((!bothEditions || wbHidden) && edition !== 'all') { edition = 'all'; paintEditions(); }
         // Which edition a row belongs to, read off the id's own prefix — no new field.
         // A non-WorkBuddy row (Claude, Codex…) carries no edition at all: nothing
         // badges it, so under a named edition it would read as that edition's
@@ -2333,7 +2338,12 @@ W.sessions = {
         // keep describing every tool. Written only when the colour changes: the dot is meant to be ignored until it
         // moves, so nothing here may cause a repaint for its own sake. The count is taken here rather than passed in as
         // approvals.length, because a Claude prompt must not paint this dot red for a chat that is not on it.
+        // A hidden WorkBuddy has no light: the dot would be judged from rows the widget is not showing, and a green
+        // one there would say "all clear" about chats the user asked not to see.
         if (light) {
+          if (wbHidden) {
+            light.hidden = true;
+          } else {
           const verdict = lightOf(sessions, approvals.filter(isWorkBuddyApproval).length, agentClock());
           light.hidden = false;
           if (verdict !== painted) {
@@ -2343,12 +2353,14 @@ W.sessions = {
             light.setAttribute('role', 'img');
             light.setAttribute('aria-label', tp(verdict === 'needs-you' ? 'Needs you' : verdict === 'red' ? 'Needs attention' : verdict === 'amber' ? 'Work in progress' : 'All clear'));
           }
+          }
         }
         // The day's totals, or nothing at all: null is the agent saying the feature is off, so the card is not drawn
         // rather than drawn with zeroes (see SessionMonitor.Today). Four figures and the live count, never a fifth for
         // failures — a WorkBuddy task file has only pending | in_progress | completed, so a failure count would be a
         // number nothing on disk supports. No name, no folder, no task subject: the agent sends none of those on
         // purpose, and this card is the one place that would put someone's work on a screen without being asked.
+        // A hidden WorkBuddy takes its card with it: the figures are that tool's day.
         // Under a named edition the card counts that edition's folders only: the agent splits the day per edition
         // (today.cn / today.global), because one merged object under a "Global Edition" chip would show the China
         // edition's work on a machine with no global chat at all. "all", a single-edition machine and an older
@@ -2356,7 +2368,7 @@ W.sessions = {
         const daySource = D.work?.today || null;
         const split = daySource && bothEditions && edition !== 'all' ? daySource[edition] : undefined;
         const today = split !== undefined ? split : daySource;
-        if (!today) { if (todayCard.childElementCount) todayCard.replaceChildren(); }
+        if (!today || wbHidden) { if (todayCard.childElementCount) todayCard.replaceChildren(); }
         else {
           // the agent reads a bounded number of files per pass; when a pass had more than that,
           // the "+" says the day kept going — real numbers otherwise, no rounding of its own
@@ -2408,8 +2420,11 @@ W.sessions = {
           // (Codex rows are named after their file, rollout-<time>-<session>.jsonl.)
           const asks = (s) => approvals.some((a) => a.reply !== true && isOf(s, a));
           const all = inEdition.map((s) => (s.status !== 'waiting' && asks(s) ? { ...s, status: 'waiting' } : s));
-          // WorkBuddy's question cards name no session: counted, without a row
-          const unnamed = edition === 'all' ? approvals.filter(isWorkBuddyApproval).filter((a) => !sessions.some((s) => isOf(s, a))).length : 0;
+          // WorkBuddy's question cards name no session: counted, without a row. A hidden WorkBuddy's
+          // questions are not counted either: their rows are gone, and counting the questions would
+          // leave "Needs input" raised for a chat the widget was asked not to show.
+          const wbAsks = wbHidden ? [] : approvals.filter(isWorkBuddyApproval);
+          const unnamed = edition === 'all' ? wbAsks.filter((a) => !sessions.some((s) => isOf(s, a))).length : 0;
           const waiting = all.filter((s) => s.status === 'waiting').sort((a, b) => b.since - a.since);
           const finished = all.filter((s) => ['completed', 'failed', 'stopped', 'idle'].includes(s.status)).sort((a, b) => b.since - a.since);
           counters.running.set(all.filter((s) => s.status === 'busy' || s.status === 'shell').length);
