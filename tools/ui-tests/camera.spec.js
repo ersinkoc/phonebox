@@ -474,17 +474,24 @@ test('control-enabled camera moves focus into dialog without focusing an input a
   await expect(view).toBeVisible();
   await expect(view).toBeFocused();
   // Tab moves through controls inside the dialog and stays trapped there
-  await page.keyboard.press('Tab');
-  expect(await page.evaluate(() => {
-    const v = document.querySelector('.cam-big');
-    return !!v && v.contains(document.activeElement);
-  })).toBe(true);
+  // and never on the hidden field, whose text goes to the computer
+  const onButton = () => page.evaluate(() => document.activeElement.matches('.cam-big button'));
+  for (const key of ['Tab', 'Tab', 'Shift+Tab', 'Shift+Tab', 'Shift+Tab', 'Tab']) {
+    await page.keyboard.press(key);
+    expect(await onButton(), key).toBe(true);
+  }
+  await page.locator('.cam-type').evaluate((el) => el.focus());
   await page.keyboard.press('Shift+Tab');
-  await page.keyboard.press('Shift+Tab');
-  expect(await page.evaluate(() => {
-    const v = document.querySelector('.cam-big');
-    return !!v && v.contains(document.activeElement);
-  })).toBe(true);
+  expect(await onButton()).toBe(true);
+  // a permission prompt over the camera keeps its own Tab order
+  const stolen = await page.evaluate(() => {
+    document.getElementById('approval').hidden = false;
+    const e = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+    document.activeElement.dispatchEvent(e);
+    document.getElementById('approval').hidden = true;
+    return e.defaultPrevented;
+  });
+  expect(stolen).toBe(false);
   await page.keyboard.press('Escape');
   await expect(view).toHaveCount(0);
   await expect(big).toBeFocused();

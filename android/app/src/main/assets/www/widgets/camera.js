@@ -1,4 +1,4 @@
-import { API, BROWSER, D, I18n, PANEL_HEADERS, bridge, cfg, curPage, h, haptic, icon, loadConfig, pages, pushIsOn, t, toast, tp, tpv, transport } from '../main.js';
+import { $, API, BROWSER, D, I18n, PANEL_HEADERS, bridge, cfg, curPage, h, haptic, icon, loadConfig, pages, pushIsOn, t, toast, tp, tpv, transport } from '../main.js';
 import { W } from '../registry.js';
 import { trackpadLink } from './trackpad-link.js';
 import { canPlayNative, canPlayVideo, nativeScreenVideo, screenVideo } from './screen-video.js';
@@ -223,24 +223,13 @@ W.camera = {
       document.body.append(view);
       try { view.focus({ preventScroll: true }); } catch (_) { view.focus(); }
       trapFocus = (e) => {
-        if (e.key !== 'Tab' || !view) return;
-        const items = [...view.querySelectorAll(FOCUSABLE)].filter((el) => !el.hidden && !el.closest('[hidden]') && !el.classList.contains('cam-type') && el.getClientRects().length > 0);
-        if (!items.length) {
-          e.preventDefault();
-          try { view.focus({ preventScroll: true }); } catch (_) { view.focus(); }
-          return;
-        }
-        const first = items[0], last = items[items.length - 1], active = document.activeElement;
-        if (!view.contains(active)) {
-          e.preventDefault();
-          (e.shiftKey ? last : first).focus();
-        } else if (e.shiftKey && (active === first || active === view)) {
-          e.preventDefault();
-          last.focus();
-        } else if (!e.shiftKey && active === last) {
-          e.preventDefault();
-          first.focus();
-        }
+        if (e.key !== 'Tab' || !view || !$('approval').hidden) return; // a permission prompt lies over the camera and has its own buttons
+        // every step is taken here: the browser's own order also has the field that types on the computer, which cannot be seen
+        e.preventDefault();
+        const items = [...view.querySelectorAll(FOCUSABLE)].filter((el) => el.tabIndex >= 0 && !el.closest('[hidden]') && el.getClientRects().length > 0);
+        const at = items.indexOf(document.activeElement), step = e.shiftKey ? -1 : 1;
+        const next = !items.length ? view : at < 0 ? items[e.shiftKey ? items.length - 1 : 0] : items[(at + step + items.length) % items.length];
+        try { next.focus({ preventScroll: true }); } catch (_) { next.focus(); }
       };
       document.addEventListener('keydown', trapFocus);
       // another page, the night screen or a Smart Stack turning away puts it back; the page's updates don't reach a
@@ -483,6 +472,7 @@ W.camera = {
       const SEED = '  ';
       const field = h('textarea', 'cam-type');
       field.setAttribute('autocapitalize', 'off');
+      field.tabIndex = -1; // only the Keyboard button puts the focus here: what is typed goes to the computer
       field.setAttribute('aria-label', tp('Keyboard'));
       let before = SEED, composing = false, jumped = false; // jumped: a shortcut, after which the cursor may be anywhere
       field.value = SEED;
