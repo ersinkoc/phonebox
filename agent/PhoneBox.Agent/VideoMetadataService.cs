@@ -138,9 +138,11 @@ public sealed partial class VideoMetadataService : IDisposable
         }
 
         var parsed = VideoDetector.Normalize(snap.Title, snap.Artist, snap.Album, snap.App);
+        var activeEntry = _progress?.GetActiveEntry(snap);
         if (ov?.ManualMeta is { } pinned)
         {
             var offerPinned = _progress?.Observe(snap, parsed, pinned);
+            activeEntry = _progress?.GetActiveEntry(snap) ?? activeEntry;
             return snap with
             {
                 Video = pinned with
@@ -148,6 +150,8 @@ public sealed partial class VideoMetadataService : IDisposable
                     RawTitle = snap.Title,
                     ResumePosMs = offerPinned?.PosMs,
                     ResumeSavedAtMs = offerPinned?.SavedAtMs,
+                    SourcePath = activeEntry?.SourcePath,
+                    SourceKind = activeEntry?.SourceKind,
                 },
             };
         }
@@ -166,12 +170,15 @@ public sealed partial class VideoMetadataService : IDisposable
         if (!parsed.ShouldLookupOnline)
         {
             var offerLocal = _progress?.Observe(snap, parsed, local);
+            activeEntry = _progress?.GetActiveEntry(snap) ?? activeEntry;
             return snap with
             {
                 Video = local with
                 {
                     ResumePosMs = offerLocal?.PosMs,
                     ResumeSavedAtMs = offerLocal?.SavedAtMs,
+                    SourcePath = activeEntry?.SourcePath,
+                    SourceKind = activeEntry?.SourceKind,
                 },
             };
         }
@@ -184,6 +191,7 @@ public sealed partial class VideoMetadataService : IDisposable
             {
                 _cache[lKey] = (hit.Meta, hit.Until, now);
                 var offerHit = _progress?.Observe(snap, parsed, hit.Meta);
+                activeEntry = _progress?.GetActiveEntry(snap) ?? activeEntry;
                 return snap with
                 {
                     Video = hit.Meta with
@@ -191,6 +199,8 @@ public sealed partial class VideoMetadataService : IDisposable
                         RawTitle = snap.Title,
                         ResumePosMs = offerHit?.PosMs,
                         ResumeSavedAtMs = offerHit?.SavedAtMs,
+                        SourcePath = activeEntry?.SourcePath,
+                        SourceKind = activeEntry?.SourceKind,
                     },
                 };
             }
@@ -211,12 +221,15 @@ public sealed partial class VideoMetadataService : IDisposable
         }
 
         var offerPending = _progress?.Observe(snap, parsed, local);
+        activeEntry = _progress?.GetActiveEntry(snap) ?? activeEntry;
         return snap with
         {
             Video = local with
             {
                 ResumePosMs = offerPending?.PosMs,
                 ResumeSavedAtMs = offerPending?.SavedAtMs,
+                SourcePath = activeEntry?.SourcePath,
+                SourceKind = activeEntry?.SourceKind,
             },
         };
     }

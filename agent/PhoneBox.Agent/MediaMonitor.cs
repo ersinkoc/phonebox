@@ -3,7 +3,7 @@ using Windows.Media.Control;
 namespace PhoneBox.Agent;
 
 /// <summary>Watches and controls the current Windows media session (Spotify, browsers, ...).</summary>
-public sealed class MediaMonitor(ILogger<MediaMonitor> log, ConfigStore? config = null, VideoProgressStore? progress = null) : BackgroundService
+public sealed class MediaMonitor(ILogger<MediaMonitor> log, ConfigStore? config = null, VideoProgressStore? progress = null, VideoSourceResolver? sourceResolver = null) : BackgroundService
 {
     private GlobalSystemMediaTransportControlsSessionManager? _mgr;
     private volatile MediaSnapshot? _snap;
@@ -224,7 +224,23 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log, ConfigStore? config 
             Subtitle = subtitle,
             Players = players.Count, PlayerIndex = Math.Max(0, players.FindIndex(x => x.SourceAppUserModelId == s.SourceAppUserModelId)),
         };
-        progress?.Observe(nextSnap);
+        if (nextSnap.MediaKind == "video")
+        {
+            var src = sourceResolver?.Resolve(nextSnap, (sid, found) => progress?.AttachSource(sid, found.Path, found.Kind));
+            progress?.Observe(nextSnap, sourcePath: src?.Path, sourceKind: src?.Kind);
+            if (progress?.TryConsumeAutoSeek(nextSnap) is { } autoSeekMs)
+            {
+                try
+                {
+                    await s.TryChangePlaybackPositionAsync(TimeSpan.FromMilliseconds(autoSeekMs + StreamTimelines.Shared.StartOf(s.SourceAppUserModelId)).Ticks);
+                }
+                catch (Exception ex) { log.LogDebug("video auto-seek: {Msg}", ex.Message); }
+            }
+        }
+        else
+        {
+            progress?.Observe(nextSnap);
+        }
         _snap = nextSnap;
     }
 

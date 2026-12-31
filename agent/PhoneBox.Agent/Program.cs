@@ -267,6 +267,8 @@ builder.Services.AddSingleton(sp => new GameCovers(sp.GetRequiredService<ILogger
 builder.Services.AddSingleton<OtherGames>();
 builder.Services.AddSingleton(sp => new LyricsService(sp.GetRequiredService<ConfigStore>(), sp.GetRequiredService<ILogger<LyricsService>>()));
 builder.Services.AddSingleton<VideoProgressStore>();
+builder.Services.AddSingleton<VideoSourceResolver>();
+builder.Services.AddSingleton<VideoLauncher>();
 builder.Services.AddSingleton<VideoMetadataService>();
 AddMonitor<BatteryMonitor>(builder.Services);
 AddMonitor<SpotifyRemoteMonitor>(builder.Services);
@@ -3208,6 +3210,41 @@ app.MapPost("/api/media/video-resume", async (bool? dismiss, MediaMonitor media,
     return ok
         ? Results.Json(new { ok = true, media = videoMeta.Enrich(deck.EffectiveMedia(media.Snapshot())) })
         : Results.BadRequest(new { ok = false, error = "Could not seek player to resume timestamp." });
+});
+
+app.MapGet("/api/media/video-history", (int? limit, VideoProgressStore progress) =>
+{
+    var items = progress.ListHistory(limit ?? 100);
+    return Results.Json(new { ok = true, items });
+});
+
+app.MapPost("/api/media/video-open", (VideoOpenRequest body, VideoProgressStore progress, VideoLauncher launcher) =>
+{
+    if (string.IsNullOrWhiteSpace(body.Key))
+        return Results.BadRequest(new { ok = false, error = "Missing video key." });
+    var entry = progress.GetByKey(body.Key);
+    if (entry is null)
+        return Results.BadRequest(new { ok = false, error = "History entry not found." });
+    var result = launcher.Open(entry, body.FromStart);
+    StateSignal.Poke();
+    return result.Ok
+        ? Results.Json(new { ok = true, target = result.Target, posMs = result.PosMs, method = result.Method })
+        : Results.BadRequest(new { ok = false, error = result.Error ?? "Could not open video." });
+});
+
+app.MapPost("/api/media/video-history/delete", (VideoHistoryDeleteRequest body, VideoProgressStore progress) =>
+{
+    if (body.All)
+    {
+        var cleared = progress.ClearHistory();
+        StateSignal.Poke();
+        return Results.Json(new { ok = true, cleared });
+    }
+    if (string.IsNullOrWhiteSpace(body.Key))
+        return Results.BadRequest(new { ok = false, error = "Missing video key." });
+    var removed = progress.Remove(body.Key);
+    StateSignal.Poke();
+    return Results.Json(new { ok = removed });
 });
 
 app.MapPost("/api/media/skip", async (int? deltaSec, MediaMonitor media, ControlDeck deck, VideoMetadataService videoMeta, CancellationToken ct) =>

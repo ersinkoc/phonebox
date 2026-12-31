@@ -30,6 +30,27 @@ const fmtRemain = (posMs, durMs) => (durMs > 0 ? '−' + fmtTime(Math.max(0, dur
 const epCode = (v) => (v?.season != null && v?.episode != null ? `S${pad2(v.season)}E${pad2(v.episode)}`
   : v?.season != null ? `S${pad2(v.season)}` : '');
 
+const sourceLabel = (v) => {
+  if (v?.source && v.source !== 'Normalized') return v.source;
+  if (v?.sourceKind === 'url' && v?.sourcePath) {
+    try {
+      const host = new URL(v.sourcePath).hostname.replace(/^www\./i, '').toLowerCase();
+      if (host.includes('youtube.com') || host === 'youtu.be') return 'YouTube';
+      if (host.includes('twitch.tv')) return 'Twitch';
+      if (host.includes('vimeo.com')) return 'Vimeo';
+      if (host.includes('dailymotion.com')) return 'Dailymotion';
+      if (host.includes('bilibili.com')) return 'Bilibili';
+      if (host.includes('netflix.com')) return 'Netflix';
+      if (host.includes('disneyplus.com')) return 'Disney+';
+      if (host.includes('primevideo.com')) return 'Prime Video';
+      if (host.includes('crunchyroll.com')) return 'Crunchyroll';
+      return host;
+    } catch {}
+  }
+  if (v?.sourceKind === 'file') return 'Local Video';
+  return '';
+};
+
 const svg = (paths) => {
   const el = document.createElement('span');
   el.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${paths}</svg>`;
@@ -52,6 +73,25 @@ const ICONS = {
   film: () => svg('<rect x="3" y="5" width="18" height="14" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M8 5v14M16 5v14M3 9.5h5M3 14.5h5M16 9.5h5M16 14.5h5" stroke="currentColor" stroke-width="1.6"/>'),
   back10: () => svg('<path d="M12 5a7 7 0 1 1-6.7 9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M12 2.5L8.5 5 12 7.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'),
   fwd10: () => svg('<path d="M12 5a7 7 0 1 0 6.7 9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M12 2.5L15.5 5 12 7.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'),
+  history: () => svg('<path d="M3 12a9 9 0 1 0 2.6-6.3L3 8.3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 3.5V8.3H7.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 7.5V12l3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'),
+  web: () => svg('<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" fill="none" stroke="currentColor" stroke-width="1.6"/>'),
+  file: () => svg('<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>'),
+  trash: () => svg('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>'),
+  open: () => svg('<path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>'),
+};
+
+const fmtAgo = (ms) => {
+  if (!ms || ms <= 0) return '';
+  const diffSec = Math.max(0, Math.floor((Date.now() - ms) / 1000));
+  if (diffSec < 60) return 'just now';
+  const m = Math.floor(diffSec / 60);
+  if (m < 60) return `${m}m ago`;
+  const hr = Math.floor(m / 60);
+  if (hr < 24) return `${hr}h ago`;
+  const d = Math.floor(hr / 24);
+  if (d < 7) return `${d}d ago`;
+  try { return new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); }
+  catch { return ''; }
 };
 
 let activeOverlay = null;
@@ -83,12 +123,18 @@ export function openVideoRemote(options = {}) {
   const headerTitle = h('div', 'vr-header-title', 'Video Remote');
   const headerMid = h('div', 'vr-header-mid', headerTitle, sourceLine);
 
+  const historyBtn = h('button', 'vr-icon-btn vr-history-toggle', ICONS.history());
+  historyBtn.type = 'button';
+  historyBtn.setAttribute('aria-label', 'Watch history');
+  historyBtn.title = 'Watch History';
+
   const searchBtn = h('button', 'vr-icon-btn vr-search-toggle', ICONS.search());
   searchBtn.type = 'button';
   searchBtn.setAttribute('aria-label', 'Fix match or search');
   searchBtn.title = 'Fix match / Search';
 
-  const header = h('header', 'vr-header', closeBtn, headerMid, searchBtn);
+  const headerActions = h('div', 'vr-header-actions', historyBtn, searchBtn);
+  const header = h('header', 'vr-header', closeBtn, headerMid, headerActions);
 
   // Hero (Poster + Metadata)
   const posterImg = h('img', 'vr-poster-img');
@@ -99,10 +145,17 @@ export function openVideoRemote(options = {}) {
 
   const badge = h('div', 'vr-badge', '');
   const titleEl = h('h1', 'vr-title', '');
+  titleEl.dir = 'auto';
   const subEl = h('div', 'vr-sub', '');
+  subEl.dir = 'auto';
   const metaEl = h('div', 'vr-meta', '');
+  const pathEl = h('div', 'vr-path', '');
+  pathEl.hidden = true;
   const overviewEl = h('p', 'vr-overview', '');
-  const heroInfo = h('div', 'vr-hero-info', badge, titleEl, subEl, metaEl, overviewEl);
+  const idleHistBtn = h('button', 'vr-idle-hist-btn', ICONS.history(), h('span', '', 'Open Watch History'));
+  idleHistBtn.type = 'button';
+  idleHistBtn.hidden = true;
+  const heroInfo = h('div', 'vr-hero-info', badge, titleEl, subEl, metaEl, pathEl, overviewEl, idleHistBtn);
   const hero = h('div', 'vr-hero', posterWrap, heroInfo);
 
   // Progress / Scrubber
@@ -218,7 +271,27 @@ export function openVideoRemote(options = {}) {
   const searchDrawer = h('div', 'vr-search', searchForm, searchStatus, searchResults, searchFooter);
   searchDrawer.hidden = true;
 
-  shell.append(header, body, searchDrawer);
+  // Watch History Drawer
+  const histFilter = document.createElement('input');
+  histFilter.type = 'search';
+  histFilter.className = 'vr-search-input';
+  histFilter.placeholder = 'Filter watched videos…';
+  histFilter.autocomplete = 'off';
+
+  const histClearBtn = h('button', 'vr-hist-clear', ICONS.trash(), h('span', '', 'Clear'));
+  histClearBtn.type = 'button';
+  histClearBtn.setAttribute('aria-label', 'Clear watch history');
+
+  const histTopBar = h('div', 'vr-hist-top', histFilter, histClearBtn);
+  const histStatus = h('div', 'vr-search-status', '');
+  const histList = h('div', 'vr-history-list');
+  const histDone = h('button', 'vr-foot-btn vr-foot-primary', 'Done');
+  histDone.type = 'button';
+  const histFooter = h('div', 'vr-search-foot', histDone);
+  const historyDrawer = h('div', 'vr-history', histTopBar, histStatus, histList, histFooter);
+  historyDrawer.hidden = true;
+
+  shell.append(header, body, searchDrawer, historyDrawer);
   backdrop.append(ambient, scrim, shell);
 
   let closed = false;
@@ -228,6 +301,9 @@ export function openVideoRemote(options = {}) {
   let volTimer = 0;
   let volRelease = 0;
   let searchOpen = false;
+  let historyOpen = false;
+  let historyItems = [];
+  let clearArmedUntil = 0;
 
   const cur = () => (media && !media.phone ? media : null);
   const audioNow = () => (perApp ? (D.state?.mediaAudio || D.state?.audio) : D.state?.audio);
@@ -291,13 +367,21 @@ export function openVideoRemote(options = {}) {
       subEl.hidden = true;
       metaEl.textContent = '';
       metaEl.hidden = true;
+      pathEl.textContent = '';
+      pathEl.hidden = true;
       overviewEl.textContent = '';
       overviewEl.hidden = true;
+      idleHistBtn.hidden = false;
       resumeBar.hidden = true;
+      posterWrap.classList.remove('is-landscape-thumb');
+      hero.classList.remove('is-landscape-thumb');
+      sourceLine.hidden = true;
       applyPoster(0);
       paintProgress(null);
       return;
     }
+
+    idleHistBtn.hidden = true;
 
     const code = epCode(v);
     const kindLabel = code ? code : v?.kind === 'movie' ? 'MOVIE' : v?.kind === 'series' ? 'SERIES' : 'VIDEO';
@@ -308,7 +392,9 @@ export function openVideoRemote(options = {}) {
       : v?.posterKind === 'movie' ? 'Official Poster'
         : v?.posterKind === 'still' ? 'Episode Still'
           : v?.status === 'loading' ? 'Searching online…' : '';
-    sourceLine.textContent = [v?.source && v.source !== 'Normalized' ? v.source : '', posterTag].filter(Boolean).join(' · ') || 'Normalized';
+    const srcText = [sourceLabel(v), posterTag].filter(Boolean).join(' · ');
+    sourceLine.textContent = srcText;
+    sourceLine.hidden = !srcText;
 
     badge.textContent = kindLabel;
     badge.hidden = false;
@@ -316,7 +402,7 @@ export function openVideoRemote(options = {}) {
 
     const subText = v?.episodeTitle
       ? (code ? `${code} — ${v.episodeTitle}` : v.episodeTitle)
-      : (v?.kind === 'episode' && code ? code : (!v && m.artist ? m.artist : ''));
+      : (v?.kind === 'episode' && code ? code : (m.artist || ''));
     subEl.textContent = subText;
     subEl.hidden = !subText;
 
@@ -329,6 +415,15 @@ export function openVideoRemote(options = {}) {
     metaEl.textContent = metaParts.join(' · ');
     metaEl.hidden = metaParts.length === 0;
 
+    if (v?.sourcePath) {
+      pathEl.replaceChildren(v.sourceKind === 'url' ? ICONS.web() : ICONS.file(), h('span', 'vr-path-txt', v.sourcePath));
+      pathEl.title = v.sourcePath;
+      pathEl.hidden = false;
+    } else {
+      pathEl.textContent = '';
+      pathEl.hidden = true;
+    }
+
     overviewEl.textContent = v?.overview || '';
     overviewEl.hidden = !v?.overview;
 
@@ -339,7 +434,11 @@ export function openVideoRemote(options = {}) {
       resumeGo.textContent = `▶ ${fmtTime(resumeMs)}`;
     }
 
-    const effectiveArtId = (v?.posterArtId && v.posterArtId > 0) ? v.posterArtId : m.artId;
+    const isPoster = !!(v?.posterArtId && v.posterArtId > 0);
+    const effectiveArtId = isPoster ? v.posterArtId : m.artId;
+    const isLandscapeThumb = !isPoster && effectiveArtId > 0;
+    posterWrap.classList.toggle('is-landscape-thumb', isLandscapeThumb);
+    hero.classList.toggle('is-landscape-thumb', isLandscapeThumb);
     applyPoster(effectiveArtId);
 
     if (!scrub) paintProgress(m);
@@ -512,10 +611,18 @@ export function openVideoRemote(options = {}) {
   });
 
   // Fix Match / Search drawer
+  const syncDrawerVisibility = () => {
+    searchDrawer.hidden = !searchOpen;
+    historyDrawer.hidden = !historyOpen;
+    body.hidden = searchOpen || historyOpen;
+    searchBtn.classList.toggle('is-active', searchOpen);
+    historyBtn.classList.toggle('is-active', historyOpen);
+  };
+
   const toggleSearch = (open) => {
     searchOpen = open;
-    searchDrawer.hidden = !open;
-    body.hidden = open;
+    if (open) historyOpen = false;
+    syncDrawerVisibility();
     if (open) {
       const m = cur();
       const v = m?.video;
@@ -528,6 +635,176 @@ export function openVideoRemote(options = {}) {
       if (searchInput.value.trim().length >= 2) runSearch();
     }
   };
+
+  // Watch History drawer
+  const renderHistory = () => {
+    const q = histFilter.value.trim().toLowerCase();
+    const filtered = q
+      ? historyItems.filter((it) =>
+        (it.title || '').toLowerCase().includes(q)
+        || (it.episodeTitle || '').toLowerCase().includes(q)
+        || (it.sourcePath || '').toLowerCase().includes(q)
+        || (it.app || '').toLowerCase().includes(q))
+      : historyItems;
+
+    histClearBtn.disabled = historyItems.length === 0;
+    if (historyItems.length === 0) {
+      histStatus.textContent = 'No videos in history yet.';
+      histList.replaceChildren();
+      return;
+    }
+    if (filtered.length === 0) {
+      histStatus.textContent = `No matches for "${histFilter.value.trim()}"`;
+      histList.replaceChildren();
+      return;
+    }
+    histStatus.textContent = `${filtered.length} video${filtered.length === 1 ? '' : 's'} in history`;
+
+    histList.replaceChildren(...filtered.map((item) => {
+      const row = h('div', 'vr-hist-item');
+      const main = h('div', 'vr-hist-main');
+
+      const topMeta = h('div', 'vr-hist-top-meta');
+      const code = epCode(item);
+      const kindTxt = code || (item.kind === 'movie' ? 'MOVIE' : item.kind === 'series' ? 'SERIES' : 'VIDEO');
+      topMeta.append(h('span', 'vr-hist-badge', kindTxt));
+      if (item.app) topMeta.append(h('span', 'vr-hist-app', item.app));
+      const ago = fmtAgo(item.savedAtMs);
+      if (ago) topMeta.append(h('span', 'vr-hist-ago', ago));
+
+      const titleTxt = item.episodeTitle && !String(item.title || '').includes(item.episodeTitle)
+        ? `${item.title || item.rawTitle || 'Untitled'} — ${item.episodeTitle}`
+        : (item.title || item.rawTitle || 'Untitled');
+      const titleLine = h('div', 'vr-hist-title', titleTxt);
+      titleLine.dir = 'auto';
+      titleLine.title = titleTxt;
+
+      const pathLine = h('div', 'vr-hist-path');
+      if (item.sourcePath) {
+        pathLine.append(
+          item.sourceKind === 'url' ? ICONS.web() : ICONS.file(),
+          h('span', 'vr-hist-path-txt', item.sourcePath),
+        );
+        pathLine.title = item.sourcePath;
+      } else {
+        pathLine.classList.add('is-missing');
+        pathLine.textContent = 'Path not captured';
+      }
+
+      const progLine = h('div', 'vr-hist-prog');
+      const dur = Number(item.durMs) || 0;
+      const pos = Number(item.posMs) || 0;
+      const pct = item.completed ? 100 : (dur > 0 ? Math.min(100, Math.max(0, (pos / dur) * 100)) : 0);
+      const barMini = h('div', 'vr-hist-bar', h('div', 'vr-hist-bar-fill'));
+      barMini.firstElementChild.style.width = `${pct.toFixed(1)}%`;
+      const timeTxt = item.completed
+        ? 'Watched'
+        : dur > 0
+          ? `${fmtTime(pos)} / ${fmtTime(dur)}`
+          : pos >= 1000 ? fmtTime(pos) : 'Opened';
+      progLine.append(barMini, h('span', 'vr-hist-time', timeTxt));
+
+      main.append(topMeta, titleLine, pathLine, progLine);
+
+      const canResumeAt = !item.completed && pos >= 5000;
+      const openBtn = h('button', 'vr-hist-open',
+        ICONS.open(),
+        h('span', '', canResumeAt ? `▶ ${fmtTime(pos)}` : '▶ Open'));
+      openBtn.type = 'button';
+      openBtn.disabled = !item.sourcePath;
+      openBtn.title = item.sourcePath
+        ? (canResumeAt ? `Open and resume at ${fmtTime(pos)}` : 'Open video')
+        : 'No saved file path or URL';
+      openBtn.addEventListener('click', async () => {
+        haptic();
+        openBtn.disabled = true;
+        try {
+          const res = await postJson('/media/video-open', { key: item.key, fromStart: false }, 10_000);
+          if (res?.ok) {
+            toast(canResumeAt ? `Opening at ${fmtTime(pos)}…` : 'Opening video…');
+            historyOpen = false;
+            syncDrawerVisibility();
+          } else {
+            toast(res?.error || 'Could not open video');
+            openBtn.disabled = !item.sourcePath;
+          }
+        } catch {
+          toast('Could not open video');
+          openBtn.disabled = !item.sourcePath;
+        }
+      });
+
+      const delBtn = h('button', 'vr-hist-del', '✕');
+      delBtn.type = 'button';
+      delBtn.setAttribute('aria-label', `Remove ${titleTxt} from history`);
+      delBtn.title = 'Remove';
+      delBtn.addEventListener('click', async () => {
+        haptic();
+        try {
+          await postJson('/media/video-history/delete', { key: item.key }, 8_000);
+          historyItems = historyItems.filter((x) => x.key !== item.key);
+          renderHistory();
+        } catch { toast('Could not remove item'); }
+      });
+
+      const actions = h('div', 'vr-hist-actions', openBtn, delBtn);
+      row.append(main, actions);
+      return row;
+    }));
+  };
+
+  const loadHistory = async () => {
+    histStatus.textContent = 'Loading watch history…';
+    try {
+      const res = await api('/media/video-history?limit=100', 'GET', 10_000);
+      historyItems = Array.isArray(res?.items) ? res.items : [];
+      renderHistory();
+    } catch {
+      histStatus.textContent = 'Could not load watch history.';
+    }
+  };
+
+  const toggleHistory = (open) => {
+    historyOpen = open;
+    if (open) searchOpen = false;
+    clearArmedUntil = 0;
+    histClearBtn.classList.remove('is-armed');
+    histClearBtn.lastElementChild.textContent = 'Clear';
+    syncDrawerVisibility();
+    if (open) loadHistory();
+  };
+
+  histFilter.addEventListener('input', renderHistory);
+  histDone.addEventListener('click', () => { haptic(); toggleHistory(false); });
+  idleHistBtn.addEventListener('click', () => { haptic(); toggleHistory(true); });
+  historyBtn.addEventListener('click', () => { haptic(); toggleHistory(!historyOpen); });
+
+  histClearBtn.addEventListener('click', async () => {
+    if (historyItems.length === 0) return;
+    haptic();
+    const now = Date.now();
+    if (now > clearArmedUntil) {
+      clearArmedUntil = now + 4000;
+      histClearBtn.classList.add('is-armed');
+      histClearBtn.lastElementChild.textContent = 'Confirm?';
+      setTimeout(() => {
+        if (Date.now() > clearArmedUntil) {
+          histClearBtn.classList.remove('is-armed');
+          histClearBtn.lastElementChild.textContent = 'Clear';
+        }
+      }, 4100);
+      return;
+    }
+    clearArmedUntil = 0;
+    histClearBtn.classList.remove('is-armed');
+    histClearBtn.lastElementChild.textContent = 'Clear';
+    try {
+      await postJson('/media/video-history/delete', { all: true }, 10_000);
+      historyItems = [];
+      renderHistory();
+      toast('Watch history cleared');
+    } catch { toast('Could not clear history'); }
+  });
 
   const runSearch = async () => {
     const q = searchInput.value.trim();
@@ -640,6 +917,7 @@ export function openVideoRemote(options = {}) {
     if (e.key === 'Escape') {
       e.preventDefault();
       if (searchOpen) toggleSearch(false);
+      else if (historyOpen) toggleHistory(false);
       else dismiss();
     }
   };
@@ -647,12 +925,14 @@ export function openVideoRemote(options = {}) {
   closeBtn.addEventListener('click', () => {
     haptic();
     if (searchOpen) toggleSearch(false);
+    else if (historyOpen) toggleHistory(false);
     else dismiss();
   });
   document.addEventListener('keydown', onKey);
   document.body.classList.add('pb-video-open');
   document.body.append(backdrop);
   paint();
+  if (options.tab === 'history') toggleHistory(true);
   timer = setInterval(paint, 250);
   closeBtn.focus();
 

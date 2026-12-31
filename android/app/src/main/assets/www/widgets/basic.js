@@ -478,7 +478,9 @@ W.media = {
       event.preventDefault();
       event.stopPropagation();
       haptic();
-      openVideoRemote({ perApp });
+      const m = current();
+      const isVid = !!(m && !m.phone && !m.idle && m.mediaKind === 'video');
+      openVideoRemote(isVid ? { perApp } : { perApp, tab: 'history' });
     });
     const lyricsBtn = h('button', 'm-lyrics', icon('music'));
     lyricsBtn.type = 'button';
@@ -1023,7 +1025,9 @@ W.media = {
         const isVideo = !!(m && !m.phone && !m.idle && m.mediaKind === 'video');
         const vm = isVideo ? m.video : null;
         box.classList.toggle('is-video', isVideo);
-        videoBtn.hidden = !isVideo;
+        videoBtn.hidden = source === 'phone';
+        videoBtn.setAttribute('aria-label', isVideo ? 'Open video remote' : 'Open video history');
+        videoBtn.title = isVideo ? 'Video Remote' : 'Video History';
         lyricsBtn.hidden = isVideo;
         videoPill.hidden = !isVideo;
         if (isVideo) {
@@ -1041,7 +1045,9 @@ W.media = {
         if (!m) {
           endScrub(false);
           box.classList.remove('playing', 'is-video');
-          videoBtn.hidden = true;
+          videoBtn.hidden = source === 'phone';
+          videoBtn.setAttribute('aria-label', 'Open video history');
+          videoBtn.title = 'Video History';
           videoPill.hidden = true;
           resumeRow.hidden = true;
           lyricsBtn.hidden = false;

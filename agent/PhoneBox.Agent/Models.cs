@@ -19,7 +19,13 @@ public sealed record VideoMetadata(
     string? Source = null,
     string? RawTitle = null,
     long? ResumePosMs = null,
-    long? ResumeSavedAtMs = null);
+    long? ResumeSavedAtMs = null,
+    string? SourcePath = null,
+    string? SourceKind = null);
+
+public sealed record VideoOpenRequest(string Key, bool FromStart = false);
+
+public sealed record VideoHistoryDeleteRequest(string? Key = null, bool All = false);
 
 public sealed record MediaSnapshot(string App, string Title, string Artist, string Album, bool Playing,
     long PosMs, long DurMs, int ArtId, bool CanSeek, double PlaybackRate = 1.0)
