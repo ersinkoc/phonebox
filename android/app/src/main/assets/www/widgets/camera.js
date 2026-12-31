@@ -197,8 +197,9 @@ W.camera = {
       clearInterval(watch);
       if (trapFocus) { document.removeEventListener('keydown', trapFocus); trapFocus = null; }
       if (steer) { steer.stop(); steer = null; }
+      // only while the focus is still the camera's: a permission prompt over it keeps its own
+      const restore = view.contains(document.activeElement) || document.activeElement === document.body ? returnFocus : null;
       while (view.firstChild) box.append(view.firstChild);
-      const restore = returnFocus;
       returnFocus = null;
       view.remove();
       view = null;

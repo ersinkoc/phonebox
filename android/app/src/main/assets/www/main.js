@@ -1817,19 +1817,22 @@ function holdToRun(b, tap, hold, keys = false) {
   // `keys`: Enter and Space are held like a finger, for a key that a tap doesn't run (a keyboard, a TV remote)
   if (keys) {
     const isKey = (e) => e.key === 'Enter' || e.key === ' ';
+    let down = null; // the key that holds it: another one, or a finger on the same button, is not ended by it
     b.addEventListener('keydown', (e) => {
       if (!isKey(e)) return;
       e.preventDefault(); // no click of its own
       if (e.repeat || timer || owner !== null) return;
-      held = false; b.classList.add('holding');
+      down = e.key; held = false; b.classList.add('holding');
       timer = setTimeout(() => { cancel(); if (!b.isConnected) return; held = true; hold(); }, HOLD_MS);
     });
     b.addEventListener('keyup', (e) => {
       if (!isKey(e)) return;
-      e.preventDefault(); cancel();
+      e.preventDefault();
+      if (e.key !== down) return;
+      down = null; cancel();
       if (held) b.click(); // ends the hold as the lifted finger does: a folder closes
     });
-    b.addEventListener('blur', () => { if (owner === null) { cancel(); held = false; } });
+    b.addEventListener('blur', () => { if (down !== null) { down = null; cancel(); held = false; } });
   }
   b.addEventListener('contextmenu', (e) => e.preventDefault()); // Android's WebView opens a menu on a long press
   b.addEventListener('click', (e) => { if (held) held = false; else tap(e); });

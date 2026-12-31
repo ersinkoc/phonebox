@@ -71,6 +71,17 @@ test('Enter and Space have to be held as well', async ({ page }) => {
   }
 });
 
+test('a key press does not end the hold of a finger', async ({ page }) => {
+  const key = await open(page);
+  await key(0).focus();
+  const box = await key(0).boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.keyboard.press('Enter');
+  await expect.poll(() => runs(page)).toEqual(['guarded']);
+  await page.mouse.up();
+});
+
 test('turning Hold to activate on takes the long press away', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 860 });
   await page.goto('/settings/#shortcuts');

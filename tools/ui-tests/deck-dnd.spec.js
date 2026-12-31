@@ -13,10 +13,12 @@ test('a do-not-disturb binding shows on Focus profiles with its state and can be
   const button = page.locator('.deck-actions button', { hasText: 'Quiet desk' });
   await expect(button).toBeVisible();
   await expect(button).toBeEnabled();
+  await expect(button.locator('small')).toHaveText('Off');
   const sent = page.evaluate(() => new Promise((done) => {
     const real = window.fetch;
     window.fetch = (input, init) => { const u = String(input.url || input); if (u.includes('/controls/command/action')) done(u); return real(input, init); };
   }));
   await button.click();
   expect(await sent).toContain('id=quiet');
+  await expect(button.locator('small')).toHaveText('On');
 });

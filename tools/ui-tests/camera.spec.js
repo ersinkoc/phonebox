@@ -495,6 +495,13 @@ test('control-enabled camera moves focus into dialog without focusing an input a
   await page.keyboard.press('Escape');
   await expect(view).toHaveCount(0);
   await expect(big).toBeFocused();
+  // closed while the focus is on a permission prompt over it, the camera leaves the focus there
+  await page.keyboard.press('Enter');
+  await expect(view).toBeVisible();
+  await page.evaluate(() => { document.getElementById('approval').hidden = false; [...document.querySelectorAll('#approval button')].find((b) => !b.disabled && b.getClientRects().length).focus(); });
+  await page.keyboard.press('Escape');
+  await expect(view).toHaveCount(0);
+  expect(await page.evaluate(() => document.getElementById('approval').contains(document.activeElement))).toBe(true);
 });
 
 test('without Tap to enlarge a tap leaves the camera where it is', async ({ page }) => {
