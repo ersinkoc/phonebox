@@ -272,4 +272,54 @@ public class ThemePackageTests : IDisposable
         Assert.True(ann.LightSide);
         Assert.Equal(5, ann.Sounds.Count);
     }
+
+    [Fact]
+    public void StoreHandlesFolderErrorsMinVersionAndPreviousRecovery()
+    {
+        var themesDir = Path.Combine(_dir, "themes");
+        Directory.CreateDirectory(Path.Combine(themesDir, "Bad_Folder"));
+        Directory.CreateDirectory(Path.Combine(themesDir, "wrong-name"));
+        foreach (var (rel, bytes) in MinimalTheme(id: "actual-name"))
+            File.WriteAllBytes(Path.Combine(themesDir, "wrong-name", rel), bytes);
+
+        var futureDir = Path.Combine(themesDir, "future-theme");
+        Directory.CreateDirectory(futureDir);
+        File.WriteAllBytes(Path.Combine(futureDir, "theme.css"), Encoding.UTF8.GetBytes("html { color: #fff; }"));
+        File.WriteAllBytes(Path.Combine(futureDir, "theme.json"), Encoding.UTF8.GetBytes(
+            """{"api":1,"id":"future-theme","name":"Future","version":"1.0.0","minPhoneBox":"99.0.0","author":"Tester","license":"MIT","css":["theme.css"]}"""));
+
+        var prevDir = Path.Combine(themesDir, "recovered-theme.previous");
+        Directory.CreateDirectory(prevDir);
+        foreach (var (rel, bytes) in MinimalTheme(id: "recovered-theme"))
+            File.WriteAllBytes(Path.Combine(prevDir, rel), bytes);
+
+        var store = new ThemeStore(_dir, NullLogger<ThemeStore>.Instance, "0.13.11");
+        Assert.Equal("theme.badFolderName", store.Entries.Single(e => e.Folder == "Bad_Folder").Problem?.Code);
+        Assert.Equal("theme.folderMismatch", store.Entries.Single(e => e.Folder == "wrong-name").Problem?.Code);
+        Assert.Equal("theme.needsNewer", store.Entries.Single(e => e.Folder == "future-theme").Problem?.Code);
+        Assert.NotNull(store.Find("recovered-theme"));
+        Assert.False(Directory.Exists(prevDir));
+        Assert.Equal("theme.notFound", Assert.Throws<ThemeException>(() => store.Remove("does-not-exist")).Problem.Code);
+    }
+
+    [Fact]
+    public void ValidatesFromUploadsAndSvgDataUrisInCss()
+    {
+        var uploads = MinimalTheme(css: "html { background-image: url(\"data:image/svg+xml;utf8,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%3E%3C%2Fsvg%3E\"); }")
+            .Select(kv => ("hunters-guild/" + kv.Key, (Stream)new MemoryStream(kv.Value)))
+            .ToList();
+        var loaded = ThemePackage.Load(ThemePackage.FromUploads(uploads));
+        Assert.Contains("data:image/svg+xml", loaded.DarkCss);
+
+        Assert.Equal("package.badName", Assert.Throws<ThemeException>(() =>
+            ThemePackage.FromUploads([("../evil.css", new MemoryStream([1]))])).Problem.Code);
+
+        var badDataSvg = MinimalTheme(css: "html { background-image: url(\"data:image/svg+xml;base64,"
+            + Convert.ToBase64String(Encoding.UTF8.GetBytes("<svg xmlns='http://www.w3.org/2000/svg'><script>alert(1)</script></svg>"))
+            + "\"); }");
+        Assert.Equal("package.badAsset", Assert.Throws<ThemeException>(() => ThemePackage.Load(badDataSvg)).Problem.Code);
+
+        var badDataType = MinimalTheme(css: "html { background-image: url(\"data:text/html,<h1>x</h1>\"); }");
+        Assert.Equal("theme.cssExternalUrl", Assert.Throws<ThemeException>(() => ThemePackage.Load(badDataType)).Problem.Code);
+    }
 }

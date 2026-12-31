@@ -206,24 +206,44 @@ public sealed class ThemeStore
 
     private static void WriteFiles(string root, IReadOnlyDictionary<string, byte[]> files)
     {
+        if (Directory.Exists(root)) DeleteTree(root);
+        CreatePrivateDirectory(root);
+        var full = Path.GetFullPath(root) + Path.DirectorySeparatorChar;
         foreach (var (rel, bytes) in files)
         {
-            var dest = Path.Combine(root, rel.Replace('/', Path.DirectorySeparatorChar));
-            var parent = Path.GetDirectoryName(dest)!;
-            Directory.CreateDirectory(parent);
-            File.WriteAllBytes(dest, bytes);
+            var path = Path.GetFullPath(Path.Combine(root, rel.Replace('/', Path.DirectorySeparatorChar)));
+            if (!path.StartsWith(full, StringComparison.Ordinal)) throw new ThemeException("package.badName", rel);
+            var parent = Path.GetDirectoryName(path)!;
+            if (!Directory.Exists(parent)) CreatePrivateDirectory(parent);
+            using var stream = AppPaths.CreatePrivate(path);
+            stream.Write(bytes);
         }
+    }
+
+    private static void CreatePrivateDirectory(string path)
+    {
+        if (OperatingSystem.IsWindows()) Directory.CreateDirectory(path);
+        else Directory.CreateDirectory(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
     }
 
     private static void DeleteTree(string path)
     {
         var info = new DirectoryInfo(path);
+        if (PluginPackage.IsLink(info))
+        {
+            try { Directory.Delete(path); }
+            catch (IOException) { File.Delete(path); }
+            return;
+        }
         if (!info.Exists) return;
-        if (PluginPackage.IsLink(info)) { info.Delete(); return; }
         foreach (var item in info.EnumerateFileSystemInfos("*", new EnumerationOptions { RecurseSubdirectories = false, AttributesToSkip = 0 }))
         {
             if (item is DirectoryInfo sub) DeleteTree(sub.FullName);
-            else item.Delete();
+            else
+            {
+                if (!PluginPackage.IsLink(item) && item.Attributes.HasFlag(FileAttributes.ReadOnly)) item.Attributes &= ~FileAttributes.ReadOnly;
+                item.Delete();
+            }
         }
         info.Delete();
     }

@@ -27,7 +27,7 @@ public static class ThemeApi
     public static IResult List(ThemeStore store, ConfigStore config) =>
         Results.Json(ListBody(store, config));
 
-    private static object ListBody(ThemeStore store, ConfigStore config) => new
+    private static object ListBody(ThemeStore store, ConfigStore config, string? before = null) => new
     {
         themes = store.Entries.Select(e => new
         {
@@ -42,6 +42,7 @@ public static class ThemeApi
             maxZipBytes = ThemePackage.MaxZipBytes,
             maxTotalBytes = ThemePackage.MaxTotalBytes,
         },
+        before,
         version = config.VersionText,
     };
 
@@ -111,11 +112,13 @@ public static class ThemeApi
             else return Problem(new ThemeProblem("package.badUpload"), 415);
 
             var installed = store.Install(files);
+            var before = config.VersionText;
             config.Touch();
             return Results.Json(new
             {
                 installed = Summary(installed),
-                themes = ListBody(store, config),
+                themes = ListBody(store, config, before),
+                before,
                 version = config.VersionText,
             });
         }
@@ -127,8 +130,9 @@ public static class ThemeApi
     public static IResult Rescan(ThemeStore store, ConfigStore config)
     {
         store.Rescan();
+        var before = config.VersionText;
         config.Touch();
-        return Results.Json(ListBody(store, config));
+        return Results.Json(ListBody(store, config, before));
     }
 
     public static IResult Remove(string id, ThemeStore store, ConfigStore config)
@@ -136,8 +140,9 @@ public static class ThemeApi
         try
         {
             store.Remove(id);
+            var before = config.VersionText;
             config.Touch();
-            return Results.Json(ListBody(store, config));
+            return Results.Json(ListBody(store, config, before));
         }
         catch (ThemeException ex) { return Problem(ex.Problem, ex.Problem.Code == "theme.notFound" ? 404 : 400); }
     }

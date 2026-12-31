@@ -10872,6 +10872,7 @@ function renderCustomThemes() {
         const res = await fetch('/api/themes/' + encodeURIComponent(e.id), { method: 'DELETE' });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error?.code || 'HTTP ' + res.status);
+        adoptPluginVersion(data);
         customThemesData = data.themes || [];
         if (cfg?.display?.theme === 'custom:' + e.id) { setPath(cfg, 'display.theme', 'default'); changed(); }
         syncCustomThemeSelect();
@@ -10908,6 +10909,7 @@ async function uploadCustomTheme(files, isZip) {
     }
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error?.code ? `${data.error.code}${data.error.detail ? ' (' + data.error.detail + ')' : ''}` : 'HTTP ' + res.status);
+    adoptPluginVersion(data);
     customThemesData = data.themes?.themes || [];
     syncCustomThemeSelect();
     renderCustomThemes();
@@ -13282,6 +13284,7 @@ if ($('customThemeInstallZip')) {
       const res = await fetch('/api/themes/rescan', { method: 'POST' });
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const data = await res.json();
+      adoptPluginVersion(data);
       customThemesData = Array.isArray(data.themes) ? data.themes : [];
       syncCustomThemeSelect();
       renderCustomThemes();
