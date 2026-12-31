@@ -361,6 +361,27 @@ public sealed class ControlDeckUnmuteTests : IDisposable
         Assert.Equal(0, await ToUnmute(deck));
     }
 
+    [Fact]
+    public async Task UnpluggingAFailedMuteMicClearsPanicPendingAndAllowsPanicOnToOpenOutputs()
+    {
+        var native = new MicsNative(("desk", false)) { FailMute = true };
+        using var deck = Deck(native);
+        Assert.False((await Act(deck, "panic")).Ok);
+        Assert.True(native.Muted("spk"));
+        var snap = JsonSerializer.SerializeToElement(await deck.Snapshot(default));
+        Assert.True(snap.GetProperty("panicPending").GetBoolean());
+
+        // unplugging the mic removes it from both _micsToReopen and _panicPending on a complete listing
+        native.Unplug("desk");
+        var restored = await Act(deck, "panic-on");
+        Assert.True(restored.Ok);
+        Assert.Equal("none", restored.Mics);
+        Assert.Equal("unmuted", restored.Outputs);
+        Assert.False(native.Muted("spk"));
+        snap = JsonSerializer.SerializeToElement(await deck.Snapshot(default));
+        Assert.False(snap.GetProperty("panicPending").GetBoolean());
+    }
+
     public void Dispose()
     {
         try { Directory.Delete(_dir, recursive: true); } catch (IOException) { }

@@ -628,7 +628,12 @@ public sealed partial class ControlDeck : BackgroundService
         // (only if nothing was recorded since the copy: a microphone plugged back in and closed again meanwhile is
         // newer; and only from a complete listing: one Core Audio could not read is not gone)
         if (present.Count < ids.Length && audio.Complete)
-            lock (_pttGate) if (recorded == _micsRecorded) _micsToReopen.RemoveWhere(id => ids.Contains(id) && !present.Contains(id));
+            lock (_pttGate)
+                if (recorded == _micsRecorded)
+                {
+                    _micsToReopen.RemoveWhere(id => ids.Contains(id) && !present.Contains(id));
+                    _panicPending.RemoveWhere(id => ids.Contains(id) && !present.Contains(id));
+                }
         return present.Count;
     }
 
@@ -648,7 +653,12 @@ public sealed partial class ControlDeck : BackgroundService
             var mics = audio.Devices.Where(d => d.CanControl && d.Direction == "input" && _micsToReopen.Contains(d.Id)).ToArray();
             // microphones that are gone are forgotten, so they are not opened if they come back later
             // (a listing that left out a device it could not read forgets none)
-            if (audio.Complete) _micsToReopen.IntersectWith(mics.Select(m => m.Id));
+            if (audio.Complete)
+            {
+                var presentMics = audio.Devices.Where(d => d.CanControl && d.Direction == "input").Select(d => d.Id).ToHashSet();
+                _micsToReopen.IntersectWith(presentMics);
+                _panicPending.IntersectWith(presentMics);
+            }
             // the ones it left out stay closed and recorded for a later tap, so this tap is not a full success
             var leftOut = _micsToReopen.Count > mics.Length;
             if (mics.Length == 0)
@@ -707,7 +717,9 @@ public sealed partial class ControlDeck : BackgroundService
             var outputs = audio.Devices.Where(d => d.CanControl && d.Direction == "output" && _outputsToReopen.Contains(d.Id)).ToArray();
             if (audio.Complete)
             {
-                _micsToReopen.IntersectWith(mics.Select(m => m.Id));
+                var presentMics = audio.Devices.Where(d => d.CanControl && d.Direction == "input").Select(d => d.Id).ToHashSet();
+                _micsToReopen.IntersectWith(presentMics);
+                _panicPending.IntersectWith(presentMics);
                 _outputsToReopen.IntersectWith(outputs.Select(o => o.Id));
             }
             var micsLeftOut = _micsToReopen.Count > mics.Length;
