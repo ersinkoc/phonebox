@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import androidx.core.content.FileProvider
 import org.json.JSONObject
 import java.io.File
 import java.io.InputStream
@@ -77,8 +78,9 @@ class AppUpdate(context: Context, private val link: AgentLink) {
             return try { context.startActivity(settings); "permission" } catch (_: Exception) { "failed" }
         }
         onState?.invoke("downloading")
-        val file = File(context.cacheDir, APK_NAME)
-        // the session holds its own copy once written: the file goes, whatever happens
+        val dir = File(context.cacheDir, APK_DIR).apply { mkdirs() }
+        val file = File(dir, APK_NAME)
+        var keepForFallback = false
         try {
             val began = System.currentTimeMillis()
             val reply = link.request("GET", "/api/app/apk", READ_TIMEOUT_MS)
@@ -95,11 +97,23 @@ class AppUpdate(context: Context, private val link: AgentLink) {
             }
             this.body = null
             if (closed || !isNewerSelf(file)) return "failed"
-            install(file, attempt)
+            // Stock Android 5-6 PackageInstaller only accepts file:// APK intents, not content:// FileProvider URIs:
+            // keep the cached file and schedule the ACTION_VIEW fallback only on Android 7+ (API 24+).
+            val canFallback = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N
+            if (canFallback) cachedApk = file
+            val sessionId = install(file, attempt)
+            if (canFallback) {
+                // keep the file until PackageInstaller answers, in case an OEM installer drops the status broadcast
+                keepForFallback = true
+                scheduleFallback(context, attempt, sessionId, file)
+            }
             return "installing"
         } finally {
             body = null
-            file.delete()
+            if (!keepForFallback) {
+                if (cachedApk == file) cachedApk = null
+                file.delete()
+            }
         }
     }
 
@@ -119,7 +133,7 @@ class AppUpdate(context: Context, private val link: AgentLink) {
         return archive.packageName == context.packageName && versionCode(archive) > versionCode(installed)
     }
 
-    private fun install(file: File, attempt: Int) {
+    private fun install(file: File, attempt: Int): Int {
         val installer = context.packageManager.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
             .apply { setAppPackageName(context.packageName) }
@@ -139,6 +153,7 @@ class AppUpdate(context: Context, private val link: AgentLink) {
                 val status = PendingIntent.getBroadcast(context, id, intent, flags)
                 session.commit(status.intentSender)
             }
+            return id
         } catch (e: Exception) {
             // also when openSession itself fails: a session left open keeps its copy of the APK until Android drops it
             runCatching { installer.abandonSession(id) }
@@ -152,6 +167,7 @@ class AppUpdate(context: Context, private val link: AgentLink) {
             if (intent.action != ACTION_STATUS) return
             val attempt = intent.getIntExtra(EXTRA_ATTEMPT, -1)
             if (!attempts.isCurrent(attempt)) return                           // an earlier session's answer: a newer attempt owns the state
+            clearCachedApk()                                                   // PackageInstaller answered and owns its copy
             when (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
                 PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                     @Suppress("DEPRECATION")
@@ -169,7 +185,10 @@ class AppUpdate(context: Context, private val link: AgentLink) {
     }
 
     companion object {
+        private const val APK_DIR = "app-update"
         private const val APK_NAME = "PhoneBox-update.apk"
+        private const val APK_MIME = "application/vnd.android.package-archive"
+        internal const val FILE_PROVIDER_AUTHORITY = "net.oxog.phonebox.deskpanel.appupdate"
         private const val ACTION_STATUS = "net.oxog.phonebox.deskpanel.APP_UPDATE_STATUS"
         private const val EXTRA_ATTEMPT = "net.oxog.phonebox.deskpanel.APP_UPDATE_ATTEMPT"
         /** Per read: the agent answers at once (it never fetches from GitHub inside the request), and the APK is ~3 MB. */
@@ -182,6 +201,8 @@ class AppUpdate(context: Context, private val link: AgentLink) {
         private const val RUNNING_STALE_MS = DOWNLOAD_MS + 2 * READ_TIMEOUT_MS + 60_000L
         /** Only the safety for an installer's answer that never arrives: a new tap is then allowed again. */
         private const val INSTALLING_MS = 180_000L
+        /** How long to wait for PackageInstaller's status broadcast before falling back to FileProvider + ACTION_VIEW. */
+        private const val FALLBACK_MS = 8_000L
         /** How long the panel says "confirm on the screen" when the installer's dialog never answers. */
         private const val CONFIRM_MS = 120_000L
 
@@ -191,10 +212,41 @@ class AppUpdate(context: Context, private val link: AgentLink) {
         // per process: the installer's answer can arrive after the activity that started it is gone
         private val attempts = UpdateAttempts(RUNNING_STALE_MS, INSTALLING_MS)
         private val main by lazy { Handler(Looper.getMainLooper()) }
+        @Volatile private var cachedApk: File? = null
+
+        private fun clearCachedApk() {
+            val f = cachedApk
+            cachedApk = null
+            runCatching { f?.delete() }
+        }
 
         /** Ends [attempt]; nothing happens when a newer attempt has started since, which owns the state now. */
         private fun finish(state: String, attempt: Int) {
-            if (attempts.end(attempt)) onState?.invoke(state)
+            if (attempts.end(attempt)) {
+                clearCachedApk()
+                onState?.invoke(state)
+            }
+        }
+
+        private fun scheduleFallback(context: Context, attempt: Int, sessionId: Int, file: File) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return
+            main.postDelayed({
+                if (!attempts.fallback(attempt)) return@postDelayed
+                // abandon the hung session so it neither lingers nor pops up a second dialog later
+                runCatching { context.packageManager.packageInstaller.abandonSession(sessionId) }
+                if (!file.isFile) { finish("failed", attempt); return@postDelayed }
+                try {
+                    val uri = FileProvider.getUriForFile(context, FILE_PROVIDER_AUTHORITY, file)
+                    val view = Intent(Intent.ACTION_VIEW)
+                        .setDataAndType(uri, APK_MIME)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    onState?.invoke("confirm")
+                    main.postDelayed({ if (attempts.confirmingAttempt() == attempt) finish("idle", attempt) }, CONFIRM_MS)
+                    context.startActivity(view)
+                } catch (_: Exception) {
+                    finish("failed", attempt)
+                }
+            }, FALLBACK_MS)
         }
 
         private fun awaitConfirmation(attempt: Int) {
@@ -206,10 +258,14 @@ class AppUpdate(context: Context, private val link: AgentLink) {
 
         /**
          * The panel is back in front: the installer's dialog was answered or left (on success Android ends this
-         * process first), so "confirm on the screen" goes.
+         * process first), so "confirm on the screen" goes. Also removes any fallback APK left on disk after a
+         * successful replacement in a previous process, only when no update is active.
          */
-        fun onPanelResumed() {
+        fun onPanelResumed(context: Context) {
             attempts.confirmingAttempt()?.let { finish("idle", it) }
+            if (attempts.current == UpdateAttempts.Phase.IDLE) {
+                runCatching { File(File(context.cacheDir, APK_DIR), APK_NAME).delete() }
+            }
         }
 
         @Suppress("DEPRECATION")

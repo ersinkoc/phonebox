@@ -202,16 +202,15 @@ public sealed class DiscordTests : IDisposable
     }
 
     [Theory]
-    [InlineData("config.default.json")]
-    [InlineData("config.default.linux.json")]
-    [InlineData("config.default.macos.json")]
+    [InlineData("windows")]
+    [InlineData("linux")]
+    [InlineData("macos")]
     public void The_default_settings_ship_with_the_switch_off(string file)
     {
-        var path = Path.Combine(AppContext.BaseDirectory, file);
-        File.Copy(path, _configPath, overwrite: true);
+        File.WriteAllText(_configPath, DefaultSettings.For(file));
         var cfg = Config();
         Assert.False(cfg.Discord.AllowControl);
-        Assert.Contains("\"allowControl\": false", File.ReadAllText(path));
+        Assert.Contains("\"allowControl\": false", DefaultSettings.For(file));
     }
 
     [Fact]

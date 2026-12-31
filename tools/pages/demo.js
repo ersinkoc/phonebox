@@ -792,7 +792,7 @@
     const shownAudio = { ...deckAudio, devices: deckAudio.devices.map(d => (d.direction === 'output' && hidden.includes(d.id) ? { ...d, hidden: true } : d)) };
     // Settings › Now playing (#1826): a player that doesn't count is marked, so a remote with no player chosen passes it by
     const apps = c.mediaApps?.mode === 'only' || c.mediaApps?.mode === 'except' ? (c.mediaApps.apps || []).map((a) => String(a).toLowerCase()) : [];
-    // by the deck's id and name, and by the key the demo's /api/media/apps offers for the same player
+    // by the deck's id and name, and by the key the demo's /api/media-apps offers for the same player
     const offered = { spotify: 'spotify.exe', browser: 'chrome' };
     const counts = (p) => !apps.length || (c.mediaApps.mode === 'only') === [p.id, p.name, offered[p.id]].some((n) => n && apps.includes(n.toLowerCase()));
     const shownMedia = deck.media.map((p) => ({ ...p, counts: counts(p) }));
@@ -803,6 +803,7 @@
       shortcuts: (c.shortcuts || []).map((x) => ({ id: x.id, name: x.label, kind: { 'builtin:keys': 'keys', 'builtin:text': 'text', 'builtin:macro': 'macro' }[x.cmd] || (String(x.cmd).startsWith('builtin:') ? 'shortcut' : 'app'), state: null, available: true })),
       profiles: (controls.profiles || []).map((x) => ({ id: x.id, name: x.label, kind: 'profile', state: null, available: true })),
       micsToUnmute: portable ? 0 : deckDevices().filter((d) => d.direction === 'input' && deckReopen.has(d.id)).length,
+      outputsToUnmute: portable ? 0 : deckDevices().filter((d) => d.direction === 'output' && deckOutputsReopen.has(d.id)).length,
       equalizer: equalizerState() };
   }
   const deckLeases = new Map();
@@ -812,6 +813,8 @@
   // ControlDeck._micsToReopen (#645): the microphones panic or "Mics off" closed while they were open; a held
   // push-to-talk key's own opening does not count, like MicrophoneLeases.AbandonAll's originals
   const deckReopen = new Set();
+  // ControlDeck._outputsToReopen (#2830): the outputs panic actually switched off while they were open
+  const deckOutputsReopen = new Set();
   const closeMics = () => {
     const held = new Map([...deckHeld].map(([id, h]) => [id, h.muted]));
     deckLeases.clear(); deckHeld.clear();
@@ -946,7 +949,7 @@
         if(kind==='device' && (op==='left'||op==='right'))item.channelVolumes[op==='left'?0:1]=value;
         else item.volume = Math.max(0, Math.min(100, value));
       }
-      if (q.has('muted')) { item.muted = q.get('muted') === 'true'; if (kind === 'device') deckReopen.delete(item.id); }
+      if (q.has('muted')) { item.muted = q.get('muted') === 'true'; if (kind === 'device') { deckReopen.delete(item.id); deckOutputsReopen.delete(item.id); } }
       if (item === deck.audio.devices[0]) Object.assign(audio, { volume: item.volume, muted: item.muted });
     } else if (kind === 'default') {
       const devices = deckDevices();
@@ -977,13 +980,32 @@
       }
     } else if (kind === 'duck') deck.ducking = op !== 'off';
     else if (kind === 'brightness') deck.monitors[0].brightness = Math.max(0, Math.min(100, value));
-    else if (kind === 'panic') { closeMics(); deckDevices().filter(d => d.canControl !== false).forEach(d => d.muted = true); audio.muted = true; }
+    else if (kind === 'panic') {
+      closeMics();
+      deckDevices().filter(d => d.canControl !== false).forEach(d => {
+        if (d.direction === 'output' && !d.muted) deckOutputsReopen.add(d.id);
+        d.muted = true;
+      });
+      audio.muted = true;
+    }
     else if (kind === 'mics-on') {
       // ControlDeck.MicsOn: only the microphones panic or "Mics off" closed
       const mics = deckDevices().filter((d) => d.direction === 'input' && deckReopen.has(d.id));
       if (!mics.length || basicDeckAudio()) return { ok: false, error: 'No microphone muted by PhoneBox to unmute', mics: 'none' };
       mics.forEach((d) => { d.muted = false; deckReopen.delete(d.id); });
       return { ok: true, mics: 'unmuted' };
+    }
+    else if (kind === 'panic-on') {
+      // ControlDeck.PanicOn (#2830): only the microphones and outputs panic switched off
+      const devices = deckDevices();
+      const mics = devices.filter((d) => d.direction === 'input' && d.canControl !== false && deckReopen.has(d.id));
+      const outputs = devices.filter((d) => d.direction === 'output' && d.canControl !== false && deckOutputsReopen.has(d.id));
+      if ((!mics.length && !outputs.length) || basicDeckAudio())
+        return { ok: false, error: 'No audio device muted by PhoneBox to unmute', mics: 'none', outputs: 'none' };
+      mics.forEach((d) => { d.muted = false; deckReopen.delete(d.id); });
+      outputs.forEach((d) => { d.muted = false; deckOutputsReopen.delete(d.id); });
+      if (outputs.includes(deck.audio.devices[0])) audio.muted = false;
+      return { ok: true, mics: mics.length ? 'unmuted' : 'none', outputs: outputs.length ? 'unmuted' : 'none' };
     }
     else if (kind === 'mics-camera-off') {
       // ControlDeck.MicsCameraOff: the microphones only, then the OBS virtual camera (not connected when OBS is off)
@@ -1239,7 +1261,7 @@
     }
     // a Now playing or Synced lyrics widget on screen asks for a fresh reading (the agent's GET /api/media, #523)
     // Settings › Now playing offers the apps playing now (#1826): made-up ones here
-    if (path === '/api/media/apps' && method === 'GET') return json({ apps: [{ key: 'Spotify.exe', name: 'Spotify' }, { key: 'chrome', name: 'Chrome' }] });
+    if (path === '/api/media-apps' && method === 'GET') return json({ apps: [{ key: 'Spotify.exe', name: 'Spotify' }, { key: 'chrome', name: 'Chrome' }] });
     if (path === '/api/media' && method === 'GET') return json({ media: state(null).media });
     if (path.startsWith('/api/media/') && method === 'POST') return json({}, mediaAction(path.slice(11), q.has('ms') ? +q.get('ms') : null) ? 200 : 400);
     if (path === '/api/procs/kill' && method === 'POST') {

@@ -100,6 +100,33 @@ class UpdateAttemptsTest {
     }
 
     @Test
+    fun fallbackTakesOverWhenInstallerNeverAnswersAndIgnoresLateBroadcasts() {
+        val a = attempts()
+        val first = a.begin()!!
+        // only from INSTALLING: not while downloading
+        assertFalse(a.fallback(first))
+        a.installing(first)
+        assertTrue(a.fallback(first))
+        assertEquals(UpdateAttempts.Phase.CONFIRM, a.current)
+        assertEquals(first, a.confirmingAttempt())
+        // a late broadcast from the abandoned PackageInstaller session is ignored
+        assertFalse(a.isCurrent(first))
+        assertFalse(a.confirming(first))
+        // returning to the panel ends the fallback attempt cleanly, while still rejecting late broadcasts for it
+        assertTrue(a.end(first))
+        assertEquals(UpdateAttempts.Phase.IDLE, a.current)
+        assertFalse(a.isCurrent(first))
+        assertFalse(a.confirming(first))
+        // a subsequent attempt works normally with PackageInstaller again
+        val second = a.begin()!!
+        a.installing(second)
+        assertTrue(a.isCurrent(second))
+        assertTrue(a.confirming(second))
+        // once PackageInstaller answered, the fallback timer does nothing
+        assertFalse(a.fallback(second))
+    }
+
+    @Test
     fun theBodyIsCopiedWhole() {
         val out = ByteArrayOutputStream()
         assertTrue(copyApkBody(ByteArrayInputStream(ByteArray(200_000) { it.toByte() }), out, 1_000_000, Long.MAX_VALUE) { false })

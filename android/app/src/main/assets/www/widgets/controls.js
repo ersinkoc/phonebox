@@ -94,8 +94,17 @@ async function micsOn() {
   toast(text, r.ok ? 'ok' : 'err', '', 4);
   return r.mics;
 }
-// Keep active Emergency Mute toggle restore cycles outside disposable widget views (#2830).
-const panicCycles = new Map();
+// "Unmute audio + microphones" (#2830): opens again only the microphones and outputs the emergency mute switched off
+async function panicOn() {
+  let r;
+  try { r = await deckCommand('panic-on'); }
+  catch (e) { if (!e.result?.mics && !e.result?.outputs) throw e; r = e.result; }
+  const text = r.ok ? tp('Microphones unmuted')
+    : (r.mics === 'none' && r.outputs === 'none') ? tp('No microphone muted by PhoneBox to unmute')
+    : tp('A microphone could not be unmuted');
+  toast(text, r.ok ? 'ok' : 'err', '', 4);
+  return r;
+}
 function slider(label, send, max = 100, followFocused = false) {
   const input = h('input', 'deck-slider'); input.type = 'range'; input.min = 0; input.max = max; input.step = 1;
   input.setAttribute('aria-label', label);
@@ -1550,69 +1559,28 @@ export function registerDeckWidget(type, title, mode = type) {
       else if (mode === 'panic' || mode === 'mics-camera-off') {
         const label = mode === 'panic' ? tp('Mute audio + microphones') : tp('Mute microphones + stop OBS camera');
         const action = mode === 'panic' ? () => deckCommand('panic') : micsCameraOff;
-        // #2830: both off, so the two buttons stay. Toggle is one button. Icon-only keeps the same name.
+        // #2830: both off, so the two buttons stay. Toggle is one button driven by agent state. Icon-only keeps the same name.
         if (mode === 'panic' && (o.toggle === true || o.iconOnly === true)) {
           const toggle = o.toggle === true, iconOnly = o.iconOnly === true;
-          const cycleKey = `${API}|${page.id}/${w.id}`;
-          let cycle = panicCycles.get(cycleKey);
-          if (!cycle) { cycle = { armed: false, outputs: [], micsPending: false, partial: false }; panicCycles.set(cycleKey, cycle); }
-          let latest = null, hasState = false;
-          const name = () => cycle.armed ? tp('Unmute audio + microphones') : label;
-          const face = () => iconOnly ? icon(cycle.armed ? 'volume-2' : 'volume-x') : name();
+          let canUnmute = false;
+          const name = () => (toggle && canUnmute) ? tp('Unmute audio + microphones') : label;
+          const face = () => iconOnly ? icon((toggle && canUnmute) ? 'volume-2' : 'volume-x') : name();
           const paint = (b) => {
             const shown = face();
             if (typeof shown === 'string') b.textContent = shown; else b.replaceChildren(shown);
             b.setAttribute('aria-label', name());
           };
           const run = async () => {
-            if (!cycle.armed) {
-              if (!cycle.partial) {
-                const snap = hasState ? latest : await deckState(true).then(d => d?.audio?.devices || d?.devices);
-                if (!Array.isArray(snap)) throw new Error(tp('Control is unavailable'));
-                cycle.outputs = snap.filter(d => d.direction === 'output' && d.canControl !== false && !d.muted).map(d => d.id);
-              }
-              try {
-                await action();
-                cycle.partial = false;
-                cycle.micsPending = true;
-                cycle.armed = true;
+            try {
+              if (canUnmute) await panicOn();
+              else await action();
+            } finally {
+              const s = await deckState(true).catch(() => null);
+              if (s) {
+                canUnmute = ((s.micsToUnmute || 0) + (s.outputsToUnmute || 0)) > 0;
                 paint(main);
-              } catch (e) {
-                // Panic may have muted some devices before failing; preserve the original snapshot for recovery.
-                cycle.partial = true;
-                cycle.micsPending = true;
-                cycle.armed = true;
-                paint(main);
-                throw e;
-              }
-              return;
-            }
-            if (cycle.micsPending) {
-              let outcome;
-              try { outcome = await micsOn(); }
-              catch (e) { outcome = e.result?.mics === 'none' ? 'none' : 'failed'; }
-              if (outcome !== 'failed') cycle.micsPending = false;
-            }
-            const retryOutputs = [];
-            let outputErr = null;
-            for (const id of cycle.outputs) {
-              try { await deckCommand('device', { id, muted: false }); }
-              catch (e) {
-                if (!outputErr) outputErr = e;
-                if (!/unavailable/i.test(e?.message || '')) retryOutputs.push(id);
               }
             }
-            cycle.outputs = retryOutputs;
-            if (retryOutputs.length || cycle.micsPending) {
-              cycle.armed = true;
-              paint(main);
-              if (outputErr) fail(outputErr);
-              return;
-            }
-            cycle.armed = false;
-            cycle.partial = false;
-            paint(main);
-            if (outputErr) fail(outputErr);
           };
           const clickHandler = toggle ? run : action;
           const main = h('button', o.longPress === true ? 'deck-hold' : 'deck-button', face());
@@ -1636,8 +1604,7 @@ export function registerDeckWidget(type, title, mode = type) {
           if (!toggle) box.append(unmute);
           component = {
             render(data) {
-              const devices = data?.audio?.devices || data?.devices;
-              if (Array.isArray(devices)) { latest = devices; hasState = true; }
+              canUnmute = ((data.micsToUnmute || 0) + (data.outputsToUnmute || 0)) > 0;
               if (!toggle) unmute.hidden = !(data.micsToUnmute > 0);
               paint(main);
             },

@@ -27,12 +27,16 @@ class StoreTest {
         true
     } catch (_: PackageManager.NameNotFoundException) { false }
 
+    private fun hasUpdateFileProvider() =
+        context.packageManager.resolveContentProvider(AppUpdate.FILE_PROVIDER_AUTHORITY, 0) != null
+
     @Test
     fun canUpdateItself() {
         assertFalse(BuildConfig.FROM_PLAY)
         assertEquals("net.oxog.phonebox.deskpanel", context.packageName)
         assertTrue(Manifest.permission.REQUEST_INSTALL_PACKAGES in permissions())
         assertTrue(hasUpdateReceiver())
+        assertTrue(hasUpdateFileProvider())
     }
 
     @Test

@@ -2475,6 +2475,7 @@ for (const { id, label } of window.PhoneBoxThemes.slice(1)) {
 <script src="../panel/locale-zz-liquid-glass.js"></script>
 <script src="../panel/locale-zz-theme-tiles.js"></script>
 <script src="../panel/locale-zz-media-strip.js"></script>
+<script src="../panel/locale-zz-sessions-hide.js"></script>
 <script src="../panel/i18n.js"></script>
 <script src="../panel/translation-notes.js"></script>
 <script src="../panel/appearance.js"></script>
@@ -8276,7 +8277,7 @@ $('feedAdd').onclick = () => {
 $('feedImport').onclick = openFeedImportModal;
 // ---------------------------------------------------------------- Now playing: which apps count (#1826)
 // One choice for this computer (cfg.mediaApps): Now playing, the rules, the lyrics and the Control Deck follow it. The apps
-// offered are the ones this computer has now (GET /api/media/apps, which only this page can read); one that isn't running
+// offered are the ones this computer has now (GET /api/media-apps, which only this page can read); one that isn't running
 // can be added by name. The list stays on this computer.
 const MEDIA_APPS_MAX = 40;
 let mediaAppsSeen = []; // [{ key, name }]
@@ -8311,7 +8312,7 @@ function renderMediaApps() {
   $('mediaAppsAdd').disabled = m.apps.length >= MEDIA_APPS_MAX;
 }
 function loadMediaApps() {
-  fetch('/api/media/apps').then((r) => r.ok ? r.json() : null).then((d) => {
+  fetch('/api/media-apps').then((r) => r.ok ? r.json() : null).then((d) => {
     const seen = (Array.isArray(d?.apps) ? d.apps : []).filter((p) => p && typeof p.key === 'string' && p.key.trim())
       .map((p) => ({ key: p.key.trim(), name: typeof p.name === 'string' ? p.name.trim() : '' }));
     if (JSON.stringify(seen) === JSON.stringify(mediaAppsSeen)) return; // drawn again only when it changed: a box keeps its focus
@@ -12295,17 +12296,27 @@ $('openPhone').onclick = async () => {
   } else toast(t('s.js.openingPanel'));
 };
 $('cityBtn').onclick = () => searchCity();
+let lastUpdateInfo = null;
+function isWifiOnlyAppUpdate(u) {
+  const s = u?.status;
+  if (!s) return false;
+  const agentUpdate = !!(s.agentUpdate && u.installed);
+  return !agentUpdate && !!s.appUpdate && u.adbConnected === false && !!u.wifiApk;
+}
 function renderUpdate(u) {
+  lastUpdateInfo = u;
   const s = u.status;
   $('updRepo').textContent = cfg.updates?.repo || 'ersinkoc/phonebox';
   const line = (k, v) => [h('dt', {}, k), h('dd', {}, v)];
+  const appNeedsHint = u.wifiApk && u.adbConnected === false ? t('s.adv.needsUsbOrWifi') : t('s.adv.needsUsb');
   $('updInfo').replaceChildren(
     ...line(t('s.adv.agent'), s.agentVersion + (s.agentUpdate ? ` → ${s.latest}` : ' ' + t('s.adv.upToDate')) + (u.installed || u.managedBy ? '' : ' · ' + t('s.adv.notInstalledCopy'))),
-    ...line(t('s.adv.phoneApp'), s.appVersion ? s.appVersion + (s.appFromPlay ? ' · ' + t('s.adv.fromPlay') : s.appUpdate ? ` → ${s.latest} ` + t('s.adv.needsUsb') : ' ' + t('s.adv.upToDate')) : t('s.adv.notSeenYet')),
+    ...line(t('s.adv.phoneApp'), s.appVersion ? s.appVersion + (s.appFromPlay ? ' · ' + t('s.adv.fromPlay') : s.appUpdate ? ` → ${s.latest} ` + appNeedsHint : ' ' + t('s.adv.upToDate')) : t('s.adv.notSeenYet')),
     ...line(t('s.adv.latestRelease'), s.latest ? s.latest : '—'),
     ...line(t('s.adv.lastCheck'), s.lastCheck ? new Date(s.lastCheck).toLocaleString() : t('s.adv.notYet')));
   // a copy outside the installed folder never updates itself (the line above says so): no button that does nothing (#497)
   const agentUpdate = s.agentUpdate && u.installed;
+  const wifiOnlyApp = isWifiOnlyAppUpdate(u);
   $('updApply').hidden = !(agentUpdate || s.appUpdate);
   // a package manager updates a packaged agent (#1934): say so where the button would be
   const managedUpdate = !!(s.agentUpdate && u.managedBy);
@@ -12319,8 +12330,12 @@ function renderUpdate(u) {
   top.replaceChildren(icon('download', 'm'), h('span', { class: 'lbl' }, label));
   top.setAttribute('aria-label', label);
   top.title = [agentUpdate && `${t('s.adv.agent')}: ${s.agentVersion} → ${s.latest}`,
-    s.appUpdate && `${t('s.adv.phoneApp')}: ${s.appVersion} → ${s.latest}`].filter(Boolean).join('\n');
-  $('updState').textContent = s.error ? s.error : s.state !== 'idle' ? s.state + '…' : '';
+    s.appUpdate && `${t('s.adv.phoneApp')}: ${s.appVersion} → ${s.latest}`,
+    wifiOnlyApp && t('s.upd.wifiPhoneHint')].filter(Boolean).join('\n');
+  $('updState').textContent = s.error && wifiOnlyApp ? `${s.error} — ${t('s.upd.wifiPhoneHint')}`
+    : s.error ? s.error
+    : s.state !== 'idle' ? s.state + '…'
+    : wifiOnlyApp ? t('s.upd.wifiPhoneHint') : '';
 }
 $('updCheck').onclick = async () => {
   $('updState').textContent = 'checking…';
@@ -12334,6 +12349,12 @@ $('updTop').onclick = () => {
 };
 let updateRun = 0; // a newer click's wait owns the toast
 $('updApply').onclick = async () => {
+  if (isWifiOnlyAppUpdate(lastUpdateInfo)) {
+    const hint = t('s.upd.wifiPhoneHint');
+    $('updState').textContent = hint;
+    toast(hint);
+    return;
+  }
   const run = ++updateRun;
   await fetch('/api/update/apply', { method: 'POST' });
   toast(t('s.js.updating'));
@@ -13132,8 +13153,8 @@ window.addEventListener('resize', fitLeads);
 // on the phone. It changes nothing in the agent: it reads /api/info and /api/phones, edits the page list the editor
 // already edits (it adds pages and switches others off, it never deletes or copies one) and saves with the ordinary Save.
 
-// The nine pages config.default*.json ships, in order, and whether each is on. A spec reads the three files and fails
-// when they stop agreeing with this list. A page's widgets come from templates.json, the file the agent expands them from.
+// The nine pages config.default.json ships, in order, and whether each is on. A spec reads that file and fails
+// when it stops agreeing with this list. A page's widgets come from templates.json, the file the agent expands them from.
 const SHIPPED_PAGES = [['home', true], ['ai', true], ['work', true], ['system', true], ['procs', true], ['deck', true], ['music', true], ['focus', false], ['world', false]];
 // A look is a short list of templates (by id) whose pages come first. A spec checks every id is in templates.json.
 const GUIDE_LOOKS = [

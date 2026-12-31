@@ -146,13 +146,13 @@ public static partial class PetSprites
     {
         var petsDir = Path.Combine(configDir, "pets");
         app.MapGet("/api/pets", () => Results.Json(new { pets = List(petsDir) }));
-        app.MapGet("/api/pets/{name}", (string name, HttpResponse res) =>
+        app.ForPhone("the Pet widget: a character's frames").MapGet("/api/pets/{name}", (string name, HttpResponse res) =>
         {
             res.Headers.CacheControl = "no-store";
             return Manifest(petsDir, name) is { } m ? Results.Json(m) : Results.NotFound();
         });
         // with ?v= (the frame list's stamp) a frame is the same bytes for good; the panel asks again once v changes
-        app.MapGet("/api/pets/{name}/{file}", (string name, string file, string? v, HttpResponse res) =>
+        app.ForPhone("the Pet widget: a character's picture").MapGet("/api/pets/{name}/{file}", (string name, string file, string? v, HttpResponse res) =>
         {
             if (FramePath(petsDir, name, file) is not { } path) return Results.NotFound();
             res.Headers.CacheControl = string.IsNullOrEmpty(v) ? "no-cache" : "private, max-age=31536000, immutable";

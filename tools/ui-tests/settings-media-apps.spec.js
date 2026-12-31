@@ -1,7 +1,7 @@
 const { test, expect } = require('@playwright/test');
 
 // Settings › Now playing (#1826): which of the computer's apps Now playing follows. The apps offered come from the agent
-// (GET /api/media/apps, answered on the local port only; the demo's are Spotify and Chrome); the choice is one for the
+// (GET /api/media-apps, answered on the local port only; the demo's are Spotify and Chrome); the choice is one for the
 // agent, shown next to a Now playing widget's Source.
 async function openCard(page, mediaApps) {
   await page.goto('/panel/style.css');
@@ -46,7 +46,7 @@ test('an app started while the choice is open shows up in it', async ({ page }) 
   await expect(page.locator('#mediaAppsList input[type=checkbox]')).toHaveCount(2);
   await page.evaluate(() => {
     const fetch = window.fetch;
-    window.fetch = (url, init) => String(url).endsWith('/api/media/apps')
+    window.fetch = (url, init) => String(url).endsWith('/api/media-apps')
       ? Promise.resolve(new Response(JSON.stringify({ apps: [{ key: 'Spotify.exe', name: 'Spotify' }, { key: 'chrome', name: 'Chrome' }, { key: 'vlc', name: 'VLC' }] }), { headers: { 'Content-Type': 'application/json' } }))
       : fetch(url, init);
   });

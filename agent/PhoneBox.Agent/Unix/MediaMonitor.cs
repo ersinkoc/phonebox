@@ -591,7 +591,7 @@ public sealed class MediaMonitor : BackgroundService
         return string.Join('\n', kept);
     }
 
-    /// <summary>The players this computer has now, for Settings to offer (GET /api/media/apps, local only).</summary>
+    /// <summary>The players this computer has now, for Settings to offer (GET /api/media-apps, local only).</summary>
     public IReadOnlyList<(string Key, string Name)> Players()
     {
         if (OperatingSystem.IsMacOS()) return _macSeen is { } seen ? [seen] : [];

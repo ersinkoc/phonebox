@@ -1487,7 +1487,7 @@ class MainActivity : Activity(), SensorEventListener {
         startGraphicsWatch()
         if (pinOnResume && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) pinAgain()
         standbyHandler.removeCallbacks(headsetCheck) // the page has the link again (syncBluetoothMic)
-        AppUpdate.onPanelResumed() // back from the installer's dialog (#1274)
+        AppUpdate.onPanelResumed(applicationContext) // back from the installer's dialog (#1274)
         orientationMode?.let(::applyOrientation)
         if (standbyMode != "off") {
             standbyHandler.removeCallbacks(standbyTick)

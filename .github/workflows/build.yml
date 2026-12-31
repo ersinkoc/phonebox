@@ -79,6 +79,10 @@ jobs:
           # one retry: the first run may still hit a network error while it downloads the Robolectric runtime
           ./gradlew lintDebug assembleDebug testDebugUnitTest --no-daemon --console=plain \
             || ./gradlew lintDebug assembleDebug testDebugUnitTest --no-daemon --console=plain
+      # as release.yml builds it, but signed with the debug key: the shrunk build is made nowhere else before a release
+      - name: The Google Play bundle
+        working-directory: android
+        run: ./gradlew bundlePlayRelease --no-daemon --console=plain
       - name: Stream lifecycle regression checks (real Kotlin, gated completion)
         run: python3 tools/test-agent-stream.py
       # after the Gradle build, like the step above: it compiles with the Kotlin compiler that build cached, on the JDK 17 set up here
@@ -272,6 +276,16 @@ jobs:
       # the same build as the release (release.yml), so a pull request runs what ships
       - name: Publish agent (self-contained, single file)
         run: dotnet publish agent/PhoneBox.Agent -c Release -f ${{ matrix.tfm }} -r ${{ matrix.rid }} --self-contained true -p:PublishSingleFile=true -o out --nologo
+      # A route the phone can reach says so where it is defined (PhoneRoutes.cs). The program lists its real routes and stops
+      # before it starts anything. In bash, which waits for the Windows program, a windowed one, too.
+      - name: Phone routes are marked
+        shell: bash
+        run: |
+          chmod +x out/PhoneBoxAgent* || true
+          code=0
+          out/PhoneBoxAgent --check-phone-routes > phone-routes.txt 2>&1 || code=$?
+          cat phone-routes.txt
+          test "$code" = 0 && grep -q 'all as the lists have them' phone-routes.txt
       # The release signs with PhoneBox's own certificate (#269); here the same action signs with a throwaway one, so
       # every change tests the step each release depends on, without a secret (pull requests from forks have none).
       - name: Throwaway signing certificate (macOS)

@@ -85,9 +85,9 @@ public sealed class ApprovalWaitForPhoneTests : IDisposable
     public void TheSwitchIsOffByDefault()
     {
         Assert.False(new ClaudeConfig().WaitForPhone);
-        foreach (var name in new[] { "config.default.json", "config.default.linux.json", "config.default.macos.json" })
+        foreach (var name in new[] { "windows", "linux", "macos" })
         {
-            using var stream = typeof(ConfigStore).Assembly.GetManifestResourceStream(name);
+            using var stream = DefaultSettings.Open(name);
             Assert.NotNull(stream);
             var claude = JsonDocument.Parse(stream, new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true }).RootElement.GetProperty("claude");
             Assert.False(claude.GetProperty("waitForPhone").GetBoolean());

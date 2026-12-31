@@ -67,12 +67,12 @@ public sealed class MqttTests : IDisposable
     }
 
     [Theory]
-    [InlineData("config.default.json")]
-    [InlineData("config.default.linux.json")]
-    [InlineData("config.default.macos.json")]
+    [InlineData("windows")]
+    [InlineData("linux")]
+    [InlineData("macos")]
     public void TheDefaultSettingsFilesKeepItOff(string name)
     {
-        using var stream = typeof(AgentConfig).Assembly.GetManifestResourceStream(name)!;
+        using var stream = DefaultSettings.Open(name);
         var cfg = JsonSerializer.Deserialize<AgentConfig>(stream, ConfigStore.ReadOpts)!;
         Assert.False(cfg.Mqtt.Enabled);
         Assert.False(cfg.Mqtt.WillRetain);

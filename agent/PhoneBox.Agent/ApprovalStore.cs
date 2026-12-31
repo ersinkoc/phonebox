@@ -328,10 +328,10 @@ internal static class ApprovalApi
     /// </summary>
     public static void Map(IEndpointRouteBuilder app, RequestGate gate)
     {
-        app.MapPost("/api/approvals/{id}", (string id, string decision, string? value, HttpContext ctx, ApprovalStore a) =>
+        app.ForPhone("an answer to an approval card").MapPost("/api/approvals/{id}", (string id, string decision, string? value, HttpContext ctx, ApprovalStore a) =>
             !gate.OnPhonePort(ctx) ? Results.StatusCode(StatusCodes.Status403Forbidden)
             : a.Decide(id, decision, value) ? Results.Ok() : Results.NotFound());
-        app.MapGet(WaitingPath, (ApprovalStore a) => Results.Json(Waiting(a.Snapshot())));
+        app.ForPhone("the count of cards waiting here, for a phone that shows another computer").MapGet(WaitingPath, (ApprovalStore a) => Results.Json(Waiting(a.Snapshot())));
     }
 
     /// <summary>

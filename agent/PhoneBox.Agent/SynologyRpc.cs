@@ -75,21 +75,7 @@ internal sealed class SynologyRpc : IAsyncDisposable
             UseCookies = false,
             UseProxy = false,
             ConnectTimeout = TimeSpan.FromSeconds(6),
-            ConnectCallback = async (ctx, token) =>
-            {
-                var local = await KlipperMonitor.LocalAddressesAsync(ctx.DnsEndPoint.Host, resolve, token);
-                for (var i = 0; ; i++)
-                {
-                    var socket = new Socket(local[i].AddressFamily, SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
-                    try
-                    {
-                        await socket.ConnectAsync(new IPEndPoint(local[i], ctx.DnsEndPoint.Port), token);
-                        return new NetworkStream(socket, ownsSocket: true);
-                    }
-                    catch (SocketException) when (i < local.Count - 1) { socket.Dispose(); }
-                    catch { socket.Dispose(); throw; }
-                }
-            },
+            ConnectCallback = LocalNetwork.Connect(resolve),
             SslOptions = new SslClientAuthenticationOptions
             {
                 RemoteCertificateValidationCallback = (_, certificate, _, _) =>
@@ -228,7 +214,7 @@ internal sealed class SynologyRpc : IAsyncDisposable
     {
         if (trust.Rejected && trust.Seen is { } seen && seen != pin) return "pinChanged";
         if (Find<SynologyFailure>(e) is { } f) return f.Kind;
-        if (Find<KlipperMonitor.NotLocalException>(e) is not null) return "notLocal";
+        if (Find<LocalNetwork.NotLocalException>(e) is not null) return "notLocal";
         if (Find<AuthenticationException>(e) is not null) return "tls";
         if (Find<SocketException>(e) is { } s)
             return s.SocketErrorCode switch

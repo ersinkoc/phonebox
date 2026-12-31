@@ -27,7 +27,9 @@ open the issue for a new widget or setting.
   plus the pairing data and the feed proxy. The optional Wi-Fi port serves only
   the paths on the allow-list in `agent/PhoneBox.Agent/Lan.cs`, over TLS pinned to the paired certificate, with the
   paired key. Settings, pairing and tests stay local. **Adding a path to that allow-list is a security decision**:
-  say in the pull request why the phone needs it.
+  say in the pull request why the phone needs it, and on the route itself: `app.ForPhone("why").MapGet(...)`. The list has
+  prefixes, so a route for the settings page must not go under one of them. `--check-phone-routes` on the agent compares
+  the two, as CI does.
 - **The phone sends ids, never commands, paths or URLs.** Shortcuts, command widgets, apps and calendars are defined
   on the computer; the phone asks for one by id, and the agent looks it up in its own settings. The opt-in Windows MCP
   question tool accepts free text only with both `claude.codexQuestions` and `claude.codexTypedAnswers` enabled.
@@ -58,9 +60,13 @@ open the issue for a new widget or setting.
 
 ## Settings, widgets and the phone app
 
-- **A new setting** goes in `Config.cs` (with a default and normalization of bad values), in all three
-  `config.default*.json` files, and in the settings page. Decide whether the phone needs it; if not, keep it out of
+- **A new setting** goes in `Config.cs` (with a default and normalization of bad values), in
+  `config.default.json` (one file for all systems; lines for some of them only stand between `//@only linux macos` and
+  `//@end`), and in the settings page. Decide whether the phone needs it; if not, keep it out of
   `ToPublic()`.
+- **A new service the agent connects to** goes into a folder of its own, `agent/PhoneBox.Agent/Integrations/<Name>/`, with a
+  line in `Integrations.cs`; `Integrations/Todoist` is the example. Its settings, secrets, reader and routes are wired up from
+  there, not in `Config.cs`, `SettingsSecrets.cs` and `Program.cs`.
 - **A new widget** needs its entry in `agent/PhoneBox.Agent/widgets.json`, the widget in
   `android/app/src/main/assets/www/widgets/`, an icon in `WIDGET_ICONS`, the README count (`tools/check-release.py`
   checks it) and, if it calls the agent, a mock in `tools/pages/demo.js` so the web demo and the UI tests can render

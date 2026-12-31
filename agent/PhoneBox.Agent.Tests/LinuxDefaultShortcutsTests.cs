@@ -5,7 +5,7 @@ using Xunit;
 /// <summary>The first-run Linux settings keep only the default shortcut keys whose program is installed (#1898).</summary>
 public class LinuxDefaultShortcutsTests
 {
-    // The same shape as config.default.linux.json: comments, one shortcut per line, the last line without a comma.
+    // The same shape as the Linux default settings: comments, one shortcut per line, the last line without a comma.
     private const string Defaults = """
         {
           // PhoneBox settings. Easiest to edit at http://127.0.0.1:8765.

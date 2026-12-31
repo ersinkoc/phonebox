@@ -18728,6 +18728,39 @@
     PANEL[lang]["Unmute audio + microphones"] = label;
   }
 
+  // Pomodoro: start and pause by clicking the remaining time (#2832)
+  const POMO_CLICK_TIME_CATALOG = {
+    tr: "Süreye tıklayarak başlat ve duraklat",
+    de: "Durch Klicken auf die Zeit starten und pausieren",
+    fr: "Démarrer et mettre en pause en cliquant sur le temps",
+    es: "Iniciar y pausar al pulsar el tiempo",
+    it: "Avvia e metti in pausa facendo clic sul tempo",
+    pt: "Iniciar e pausar clicando no tempo",
+    "pt-BR": "Iniciar e pausar clicando no tempo",
+    ro: "Pornește și pune pe pauză făcând clic pe timp",
+    nl: "Starten en pauzeren door op de tijd te klikken",
+    pl: "Uruchamiaj i wstrzymuj kliknięciem czasu",
+    ru: "Запускать и ставить на паузу нажатием на время",
+    el: "Έναρξη και παύση κάνοντας κλικ στον χρόνο",
+    vi: "Bắt đầu và tạm dừng bằng cách nhấn vào thời gian",
+    zh: "点击时间以开始和暂停",
+    ja: "時間をクリックして開始・一時停止",
+    ko: "시간을 클릭하여 시작 및 일시 중지",
+    id: "Mulai dan jeda dengan mengklik waktu",
+    th: "เริ่มและหยุดชั่วคราวด้วยการแตะที่เวลา",
+    uk: "Запускати та ставити на паузу натисканням на час",
+    hi: "समय पर क्लिक करके शुरू करें और रोकें",
+    cs: "Spustit a pozastavit kliknutím na čas",
+    ar: "ابدأ وأوقف مؤقتًا بالنقر على الوقت",
+    fa: "شروع و مکث با کلیک روی زمان",
+    "zh-Hant": "點擊時間以開始和暫停",
+  };
+  for (const [lang, label] of Object.entries(POMO_CLICK_TIME_CATALOG)) {
+    CATALOG[lang] = Object.assign(CATALOG[lang] || {}, {
+      "Start and pause by clicking the time": label,
+    });
+  }
+
   // Ensure every PANEL language has a fallback for new tp() literals
   for (const lang of Object.keys(PANEL)) {
     if (!("No notifications match" in PANEL[lang])) {

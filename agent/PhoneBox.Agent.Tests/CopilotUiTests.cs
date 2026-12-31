@@ -70,11 +70,11 @@ public class CopilotUiTests
     }
 
     [Theory]
-    [InlineData("config.default.json")]
-    [InlineData("config.default.linux.json")]
-    [InlineData("config.default.macos.json")]
+    [InlineData("windows")]
+    [InlineData("linux")]
+    [InlineData("macos")]
     public void AllDefaultConfigsCarryTheOffCopilotSection(string name) =>
-        Assert.Contains("\"copilot\": { \"sessions\": false, \"watchWsl\": false, \"shareSessionTitles\": false }", Resource(name));
+        Assert.Contains("\"copilot\": { \"sessions\": false, \"watchWsl\": false, \"shareSessionTitles\": false }", DefaultSettings.For(name));
 
     [Fact]
     public void QuotaCardsUseTheBaseProviderForStyleResetAndTranslatedErrors()

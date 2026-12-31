@@ -16,7 +16,7 @@ reviews:
         - Secrets (tokens, API keys, calendar URLs, commands) must never be returned by AgentConfig.ToPublic() (including
           Smart Stack children) or written to logs or error messages that reach the phone.
         - Processes: ProcessStartInfo.ArgumentList only, no shell, no request text; timeouts and kill on cancel.
-        - New settings need a default, normalization of bad values, and the same key in all three config.default*.json.
+        - New settings need a default, normalization of bad values, and the same key in config.default.json (one file for all systems; //@only marks what is for some).
         - Every new outbound network connection needs a row in PRIVACY.md (host, what is sent, how to turn it off).
         - Files with keys (config.json, tokens) are written owner-only (AppPaths.WriteAllTextPrivate / CreatePrivate).
         - The Claude OAuth token is read-only: never refresh it.

@@ -680,17 +680,21 @@ public sealed partial class QuotaMonitor
     }
 
     /// <summary>
-    /// Extracts the subscription plan name from a GetUserStatus response JSON.
+    /// Extracts the subscription plan name from a GetUserStatus response JSON: the user's tier without its "Google AI"
+    /// prefix ("Ultra"), or the plan info's name when no tier is named.
     /// </summary>
     /// <param name="root">Root JSON element of the user status response.</param>
     /// <returns>The plan name, or <c>null</c> if not present.</returns>
     internal static string? ParseAntigravityPlan(JsonElement root)
     {
+        const string brand = "Google AI ";
         var u = AntigravityProp(root, "userStatus") is { ValueKind: JsonValueKind.Object } us ? us : root;
-        var planInfo = AntigravityProp(AntigravityProp(u, "planStatus"), "planInfo");
-        var name = Str(planInfo, "planName");
-        if (string.IsNullOrWhiteSpace(name))
-            name = Str(AntigravityProp(u, "userTier"), "name");
+        // planInfo says "Pro" for an Ultra subscription too, so the tier comes first (#2840)
+        var name = Str(AntigravityProp(u, "userTier"), "name")?.Trim();
+        if (string.IsNullOrEmpty(name))
+            name = Str(AntigravityProp(AntigravityProp(u, "planStatus"), "planInfo"), "planName");
+        else if (name.StartsWith(brand, StringComparison.OrdinalIgnoreCase))
+            name = name[brand.Length..];
         return string.IsNullOrWhiteSpace(name) ? null : name;
     }
 

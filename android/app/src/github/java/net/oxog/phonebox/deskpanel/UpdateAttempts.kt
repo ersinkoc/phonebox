@@ -43,6 +43,7 @@ internal class UpdateAttempts(
     private var phase = Phase.IDLE
     private var startedAt = 0L
     private var token = 0
+    private var fellBack = false
 
     @get:Synchronized val current: Phase get() = phase
 
@@ -53,6 +54,7 @@ internal class UpdateAttempts(
         if (phase == Phase.INSTALLING && t - startedAt < installingMs) return null
         phase = Phase.RUNNING
         startedAt = t
+        fellBack = false
         return ++token
     }
 
@@ -62,9 +64,20 @@ internal class UpdateAttempts(
         if (attempt == token && phase == Phase.RUNNING) { phase = Phase.INSTALLING; startedAt = now() }
     }
 
-    /** The installer's dialog is up for [attempt]; false when a newer attempt owns the state. */
+    /** The installer's dialog is up for [attempt]; false when a newer attempt or the fallback owns the state. */
     @Synchronized fun confirming(attempt: Int): Boolean {
-        if (attempt != token) return false
+        if (attempt != token || fellBack) return false
+        phase = Phase.CONFIRM
+        return true
+    }
+
+    /**
+     * [attempt] committed a PackageInstaller session whose status broadcast never arrived: switch to the
+     * FileProvider + ACTION_VIEW fallback and ignore any late broadcast from the abandoned session.
+     */
+    @Synchronized fun fallback(attempt: Int): Boolean {
+        if (attempt != token || phase != Phase.INSTALLING) return false
+        fellBack = true
         phase = Phase.CONFIRM
         return true
     }
@@ -74,6 +87,7 @@ internal class UpdateAttempts(
         if (attempt != token) return false
         phase = Phase.IDLE
         startedAt = 0L
+        // keep fellBack set until begin() issues the next token so a late broadcast from the abandoned session stays rejected
         return true
     }
 
@@ -83,7 +97,7 @@ internal class UpdateAttempts(
      */
     @Synchronized fun isCurrent(attempt: Int): Boolean {
         if (token == 0 && attempt > 0) token = attempt
-        return attempt == token
+        return attempt == token && !fellBack
     }
 
     /** The attempt whose installer dialog is up, if any. */

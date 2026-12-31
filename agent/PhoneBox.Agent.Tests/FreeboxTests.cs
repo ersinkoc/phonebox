@@ -524,7 +524,7 @@ public sealed class FreeboxTests
     {
         using var http = new HttpClient(FreeboxMonitor.NewHandler(() => router is null ? [] : [IPAddress.Parse(router)]));
         var e = await Assert.ThrowsAsync<HttpRequestException>(() => http.GetAsync(Route(443)));
-        Assert.IsType<KlipperMonitor.NotLocalException>(e.InnerException);
+        Assert.IsType<LocalNetwork.NotLocalException>(e.InnerException);
         using var box = new Box(handler: FreeboxMonitor.NewHandler(() => router is null ? [] : [IPAddress.Parse(router)]));
         Assert.Equal("notLocal", (await box.Ask()).Answer.ErrorKind);
     }

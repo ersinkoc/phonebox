@@ -30,7 +30,7 @@ public static class PluginApi
         routes.MapDelete("/{id}", (string id, PluginStore store, ConfigStore config) => Remove(id, store, config));
         // the phone's route: on every port the request gate lets it through (RequestGate and Lan.AllowedOverLan decide who may
         // ask; the store decides what is served)
-        app.MapGet("/api/plugin", (HttpContext ctx, PluginStore store, ConfigStore config) => WriteBundle(ctx, store, config));
+        app.ForPhone("an approved plugin's widgets").MapGet("/api/plugin", (HttpContext ctx, PluginStore store, ConfigStore config) => WriteBundle(ctx, store, config));
     }
 
     /// <summary>The settings page's list: each plugin, its status and what it reads.</summary>
