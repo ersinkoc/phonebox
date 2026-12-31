@@ -17,7 +17,7 @@ async function layout(page, answer) {
       const at = String(url).match(/\/api\/coach(?:\/(\w+))?\?(.*)$/);
       if (!at) return real(url, init);
       if (at[1]) { window.__posts.push(at[1] + '?' + at[2]); if (window.__after?.[at[1]]) window.__coach = window.__after[at[1]]; }
-      return Promise.resolve(window.__fail ? new Response('{}', { status: 500 }) : new Response(JSON.stringify(at[1] ? { ok: true } : window.__coach), { headers: { 'content-type': 'application/json' } }));
+      return Promise.resolve(window.__fail ? new Response('{}', { status: window.__fail }) : new Response(JSON.stringify(at[1] ? { ok: true } : window.__coach), { headers: { 'content-type': 'application/json' } }));
     };
     // the demo puts its own fetch in place after this script: keep this one in front of it
     Object.defineProperty(window, 'fetch', { configurable: true, get: () => mine, set: (f) => { real = f; } });
@@ -76,7 +76,9 @@ test('a view-only browser says so and cannot start', async ({ page }) => {
 test('after Stop only the topics stay, and Done clears them', async ({ page }) => {
   await layout(page, live());
   await expect(page.locator('.co-stop')).toBeVisible();
-  await now(page, idle());
+  await page.evaluate((a) => { window.__after = { stop: a }; }, idle());
+  await page.locator('.co-stop').click();
+  expect(await page.evaluate(() => window.__posts)).toEqual(['stop?widget=test%2Fco']);
   await expect(page.locator('.co-ended')).toContainText('What was said is gone');
   await expect(page.locator('.co-ended .co-topic')).toHaveCount(4);
   await expect(page.locator('.w-coach')).not.toContainText('budget');
@@ -85,11 +87,52 @@ test('after Stop only the topics stay, and Done clears them', async ({ page }) =
 });
 
 test('a server that fails is named, and what is on screen stays', async ({ page }) => {
-  await layout(page, live({ error: 'key' }));
-  await expect(page.locator('.co-to')).toHaveText('The server refused the key');
+  await layout(page, live({ error: 'key', online: 'api.example.com' }));
+  await expect(page.locator('.co-err')).toHaveText('The server refused the key');
+  await expect(page.locator('.co-to')).toHaveText('Sent to api.example.com'); // named the whole time
   await expect(page.locator('.co-said')).toContainText('budget');
   await now(page, live({ error: 'speech' }));
-  await expect(page.locator('.co-to')).toHaveText('The speech server does not answer');
+  await expect(page.locator('.co-err')).toHaveText('The speech server does not answer');
+});
+
+test('the words go when this browser may no longer see them, and stay for a moment without an answer', async ({ page }) => {
+  await layout(page, live());
+  await expect(page.locator('.co-said')).toContainText('budget');
+  await page.evaluate(() => { window.__fail = 500; });
+  await expect(page.locator('.co-err')).toHaveText(/./);
+  await expect(page.locator('.co-said')).toContainText('budget');
+  await page.evaluate(() => { window.__fail = 403; });
+  await expect(page.locator('.co-call')).toBeHidden();
+  await expect(page.locator('.w-coach')).not.toContainText('budget');
+});
+
+test('Stop clears the words even when the answer after it fails', async ({ page }) => {
+  await layout(page, live());
+  await page.evaluate(() => { const f = window.fetch; let stopped = false; window.fetch = null;
+    Object.defineProperty(window, 'fetch', { configurable: true, get: () => (u, i) => { if (/coach\/stop/.test(u)) { stopped = true; return f(u, i); } if (stopped && /api\/coach/.test(u)) return Promise.reject(new Error('offline')); return f(u, i); }, set() {} }); });
+  await page.locator('.co-stop').click();
+  await expect(page.locator('.w-coach')).not.toContainText('budget');
+});
+
+test('on the smallest card the first line and the start button can both be reached', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 330 });
+  await page.addInitScript(() => { const s = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { return s.call(this, k, k === 'pb-demo-config' ? v.replace('"w":12,"h":6', '"w":5,"h":5') : v); }; });
+  await layout(page, idle());
+  const inside = (sel) => page.locator(sel).evaluate((el) => { el.scrollIntoView({ block: 'nearest' }); const a = el.getBoundingClientRect(), b = el.closest('.co-ready').getBoundingClientRect(); return a.top >= b.top - 1 && a.bottom <= b.bottom + 1; });
+  expect(await inside('.co-ready .co-start')).toBe(true);
+  expect(await inside('.co-ready .co-name')).toBe(true);
+});
+
+test('a paused app stops asking too', async ({ page }) => {
+  await layout(page, live());
+  await expect(page.locator('.co-time')).toHaveText('12:34');
+  await page.evaluate(() => window.onAppPause(true));
+  await page.waitForTimeout(1200);
+  await now(page, live({ seconds: 900 }));
+  await page.waitForTimeout(1500);
+  await expect(page.locator('.co-time')).toHaveText('12:34');
+  await page.evaluate(() => window.onAppPause(false));
+  await expect(page.locator('.co-time')).toHaveText('15:00', { timeout: 8000 });
 });
 
 test('out of sight it stops asking, so the agent ends the session', async ({ page }) => {
@@ -107,6 +150,20 @@ test('on a small card the newest words are in sight from the first moment', asyn
   await layout(page, live({ said: [{ id: 1, text: 'There are six of us in operations, and two more in finance.' }, { id: 2, text: "Honestly, the budget isn't fixed yet. It has to be less than what we pay today." }] }));
   await expect(page.locator('.co-said p')).toHaveCount(2);
   expect(await page.locator('.co-said').evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop)).toBeLessThanOrEqual(1);
+});
+
+test('a removed key stays removed when a new one is typed and cleared again', async ({ page }) => {
+  await page.goto('/settings/#s/ai/coach');
+  await page.waitForFunction(() => typeof cfg === 'object' && !!cfg?.coach);
+  await page.evaluate(() => { cfg.coach.speechKeySet = true; renderCoachKey(); });
+  const key = page.locator('#coachSpeechKey'), kept = () => page.evaluate(() => cfg.coach.speechKey);
+  await key.fill('x');
+  await key.fill('');
+  expect(await kept()).toBeUndefined(); // only typed and cleared: the saved one stays
+  await page.locator('#coachSpeechKeyRemove').click();
+  await key.fill('x');
+  await key.fill('');
+  expect(await kept()).toBe('');
 });
 
 test('text from the call is never markup, and the end of a long passage is in sight', async ({ page }) => {

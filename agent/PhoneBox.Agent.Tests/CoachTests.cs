@@ -17,6 +17,7 @@ public sealed class CoachTests : IDisposable
     private readonly List<(string Url, string? Auth, string Body)> _sent = [];
     private int _captures;
     private bool _authorized = true;
+    private string _chosen = "";
     private Func<(HttpStatusCode, string)> _answer = () => (HttpStatusCode.OK, """{"text":"The budget isn't fixed yet."}""");
     private Coach? _coach;
 
@@ -40,7 +41,7 @@ public sealed class CoachTests : IDisposable
             """);
 
     private Coach Make(string? unavailable = null, int leaseMs = 45_000) => _coach = new Coach(new ConfigStore(_path), ct => { Interlocked.Increment(ref _captures); return _sound.Reader.ReadAllAsync(ct); },
-        _ => Task.FromResult(unavailable), new CoachSpeech(new Handler(this)), NullLogger.Instance) { CheckMs = 20, LeaseMs = leaseMs };
+        _ => Task.FromResult(unavailable), new CoachSpeech(new Handler(this)), NullLogger.Instance) { CheckMs = 20, LeaseMs = leaseMs, Chosen = () => _chosen };
 
     private Task<(int Status, string? Error)> Start(Coach c, bool told = true) => c.Start("", "p/c", told, () => _authorized, default);
 
@@ -101,6 +102,43 @@ public sealed class CoachTests : IDisposable
     }
 
     [Fact]
+    public async Task WhatChangesWhileTheStartWaitsCounts()
+    {
+        Save();
+        var c = _coach = new Coach(new ConfigStore(_path), ct => { Interlocked.Increment(ref _captures); return _sound.Reader.ReadAllAsync(ct); },
+            _ => { _authorized = false; return Task.FromResult<string?>(null); }, new CoachSpeech(new Handler(this)), NullLogger.Instance);
+        Assert.Equal(403, (await Start(c)).Status);
+        Assert.Equal(("ready", 0), ((string?)State(c)["state"], _captures));
+    }
+
+    [Theory]
+    [InlineData("http://speech:9/v1/x", "203.0.113.7")]
+    [InlineData("https://pc.tailnet.ts.net:9/v1/x", "203.0.113.7")]
+    public async Task ALocalNameThatLeadsToTheInternetIsNotReached(string url, string address)
+    {
+        Assert.False(CoachConfig.IsOnline(url));
+        using var http = new HttpClient(CoachSpeech.Handler((_, _) => Task.FromResult<IPAddress[]>([IPAddress.Parse(address)])));
+        var e = await Assert.ThrowsAsync<HttpRequestException>(() => http.PostAsync(url, new StringContent("x")));
+        Assert.Contains("no address", e.ToString());
+    }
+
+    [Fact]
+    public async Task ALocalNameIsReachedOnThisComputer()
+    {
+        using var server = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+        server.Start();
+        var asked = Task.Run(async () =>
+        {
+            using var s = await server.AcceptSocketAsync();
+            await s.ReceiveAsync(new byte[4096]);
+            await s.SendAsync("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok"u8.ToArray());
+        });
+        using var http = new HttpClient(CoachSpeech.Handler((_, _) => Task.FromResult<IPAddress[]>([IPAddress.Parse("203.0.113.7"), IPAddress.Loopback])));
+        Assert.Equal("ok", await http.GetStringAsync($"http://speech:{((IPEndPoint)server.LocalEndpoint).Port}/"));
+        await asked;
+    }
+
+    [Fact]
     public async Task WhatIsSaidReachesThePhoneAndTopicsAreTickedByHand()
     {
         Save();
@@ -147,12 +185,14 @@ public sealed class CoachTests : IDisposable
     [InlineData("server")]
     [InlineData("key")]
     [InlineData("silent phone")]
+    [InlineData("another output chosen")]
     public async Task ItEndsByItself(string why)
     {
         Save();
         var c = Make(leaseMs: why == "silent phone" ? 100 : 45_000);
         await Start(c);
         if (why == "silent phone") { await Task.Delay(600); Assert.Equal("ready", (string?)State(c)["state"]); return; }
+        if (why == "another output chosen") { _chosen = "headset"; await Until(c, s => (string?)s["state"] == "ready"); return; }
         if (why == "key") _authorized = false;
         else if (why == "option") Save(control: false);
         else Save(""" "speechUrl": "http://127.0.0.1:9999" """);
@@ -172,6 +212,12 @@ public sealed class CoachTests : IDisposable
         var s = await Until(c, s => s["error"] is not null);
         Assert.Equal("key", (string?)s["error"]);
         _answer = () => (HttpStatusCode.InternalServerError, "");
+        Say();
+        await Until(c, s => (string?)s["error"] == "speech");
+        _answer = good;
+        Say();
+        await Until(c, s => Heard(s) && s["error"] is null);
+        _answer = () => (HttpStatusCode.OK, "[]"); // JSON, but no answer: the session goes on
         Say();
         await Until(c, s => (string?)s["error"] == "speech");
         _answer = good;
@@ -207,7 +253,7 @@ public sealed class CoachTests : IDisposable
         Assert.Equal(1, _captures);
         var before = State(c)["said"]!.AsArray().Count;
         output = "headphones";
-        for (var i = 0; i < 4; i++) _sound.Writer.TryWrite(new(48000, 2, 16, "Pcm", null));
+        for (var i = 0; i < 5; i++) _sound.Writer.TryWrite(Sound(0.5, 0.001)); // line noise is a silence too
         await Until(c, s => _captures == 2 && (string?)s["state"] == "listening");
         Say();
         await Until(c, s => s["said"]!.AsArray().Count > before);
@@ -216,6 +262,8 @@ public sealed class CoachTests : IDisposable
     [Theory]
     [InlineData(48000, false)]
     [InlineData(44100, true)]
+    [InlineData(16000, false)]
+    [InlineData(8000, true)] // a headset in call mode
     public void SpeechIsCutAtPausesTo16KHzMono(int rate, bool floats)
     {
         var cutter = new SpeechCutter();

@@ -1563,10 +1563,10 @@
       const w = panelWidget(await config(), q.get('widget'), 'coach');
       if (!w) return json({ error: 'no such widget' }, 403);
       const names = w.options?.topics || ['Problem', 'Team', 'Budget', 'Date'];
-      const call = store.get('pb-demo-coach', null), save = (c) => store.set('pb-demo-coach', c);
+      const held = store.get('pb-demo-coach', null), call = held?.widget === q.get('widget') ? held : null, save = (c) => store.set('pb-demo-coach', c);
       const talk = ['Our team loses a day a week on reports.', 'There are six of us, plus Priya in finance.', 'The budget isn\'t fixed yet.', 'Our director signs it off, before March.'];
       if (path === '/api/coach') {
-        if (!call) return json({ state: w.options?.control === true ? 'ready' : 'off', online: null, topics: names.map((text) => ({ text, done: false })) });
+        if (!call) return json({ state: held ? 'busy' : w.options?.control === true ? 'ready' : 'off', online: null, topics: names.map((text) => ({ text, done: false })) });
         const seconds = Math.floor((Date.now() - call.at) / 1000);
         return json({ state: 'listening', seconds, online: null, error: null, said: talk.slice(0, Math.floor(seconds / 4)).map((text, i) => ({ id: i + 1, text })),
           topics: names.map((text, i) => ({ text, done: !!call.done?.[i] })) });
@@ -1575,7 +1575,8 @@
       if (action === 'start') {
         if (w.options?.control !== true) return json({ error: 'the call coach is off or not set up' }, 403);
         if (q.get('told') !== 'true') return json({ error: 'everyone in the call must know first' }, 400);
-        save({ at: Date.now() });
+        if (held) return json({ error: 'the call coach is already listening' }, 409);
+        save({ at: Date.now(), widget: q.get('widget') });
       } else if (!call) return json({}, 404);
       else if (action === 'stop') save(null);
       else if (action === 'tick') save({ ...call, done: { ...call.done, [q.get('topic')]: q.get('on') === 'true' } });

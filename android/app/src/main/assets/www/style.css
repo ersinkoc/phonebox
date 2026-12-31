@@ -5080,9 +5080,14 @@ body.controls-top #minBtn { bottom: auto; top: max(28px, calc(env(safe-area-inse
 /* Call coach: one glance during a call. The newest words are the only large thing; the rest stays quiet around them. */
 .w-coach { padding: clamp(10px, 4cqmin, 18px); display: flex; flex-direction: column; }
 .co-ready, .co-ended, .co-call { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.co-ready, .co-ended { justify-content: center; gap: clamp(6px, 3cqmin, 14px); max-width: 620px; width: 100%; margin: 0 auto; }
+.co-ready, .co-ended { overflow-y: auto; gap: clamp(6px, 3cqmin, 14px); max-width: 620px; width: 100%; margin: 0 auto; }
+/* centred, and on a small card scrolled from the first line to the last, which justify-content would cut off */
+.co-ready::before, .co-ready::after, .co-ended::before, .co-ended::after { content: ''; margin: auto; }
+.co-ready > *, .co-ended > .co-name, .co-ended > .co-start { flex: none; }
 .co-name { display: flex; align-items: center; gap: 10px; font-size: clamp(15px, 6cqmin, 22px); font-weight: 650; line-height: 1.25; }
 .co-name .ico { width: 1.2em; height: 1.2em; flex: none; color: var(--ok); }
+.co-name span { min-width: 0; overflow-wrap: break-word; }
+@container (max-width: 170px) { .co-name .ico { display: none; } }
 .co-tell { font-size: clamp(13px, 5cqmin, 18px); line-height: 1.4; color: var(--muted); }
 .co-where { font-size: clamp(12px, 4.4cqmin, 15px); font-weight: 600; color: var(--ok); }
 .co-where.out { color: var(--warn); }
@@ -5098,7 +5103,8 @@ body.controls-top #minBtn { bottom: auto; top: max(28px, calc(env(safe-area-inse
 .co-live { font-weight: 700; }
 .co-time { color: var(--muted); }
 .co-to { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
-.co-head.bad .co-to { color: var(--warn); font-weight: 600; }
+.co-err { flex: none; padding-top: 6px; font-size: 13px; font-weight: 600; color: var(--warn); }
+.co-err:empty { display: none; }
 .co-stop { border: 1px solid var(--line); border-radius: 10px; background: var(--card-hi); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; min-height: 40px; padding: 4px 16px; }
 .co-body { flex: 1; min-height: 0; display: flex; gap: clamp(14px, 6cqmin, 32px); padding-top: 8px; }
 .co-main { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }

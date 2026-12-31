@@ -990,6 +990,8 @@ public sealed partial class ControlDeck : BackgroundService
 
     internal Task<string?> HearUnavailable(CancellationToken ct) => _native.ListenUnavailableReasonAsync(ct);
 
+    internal string HearsChosen() => ChosenOutput(_config.Get());
+
     private static string ChosenOutput(AgentConfig c) => OperatingSystem.IsWindows() ? c.Controls.ListenDevice : "";
 
     /// <summary>How often a listening stream checks that the opt-in is still on and the widget still shown.</summary>

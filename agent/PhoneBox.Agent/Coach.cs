@@ -24,8 +24,11 @@ public sealed class Coach : IDisposable
     /// <summary>The output being heard, where the capture stays on it after the default one changed; null when unknown.</summary>
     internal Func<CancellationToken, Task<string?>> Output { get; init; } = _ => Task.FromResult<string?>(null);
 
-    /// <summary>Two seconds: a packet without data comes every half second of silence.</summary>
-    private const int SilentPackets = 4;
+    /// <summary>The output chosen for Listen to PC audio (Windows), or "": another choice ends the session, as it does there.</summary>
+    internal Func<string> Chosen { get; init; } = () => "";
+
+    /// <summary>How long a silence lasts before the default output is looked up, and between two looks.</summary>
+    private const int SilenceMs = 2000;
 
     private readonly ConfigStore _config;
     private readonly Func<CancellationToken, IAsyncEnumerable<DeckAudioPacket>> _hear;
@@ -35,7 +38,7 @@ public sealed class Coach : IDisposable
     private readonly Lock _gate = new();
     private Session? _session;
 
-    public Coach(ConfigStore config, ControlDeck deck, ILogger<Coach> log) : this(config, deck.Hear, deck.HearUnavailable, new CoachSpeech(), log) => Output = deck.HearsOutput;
+    public Coach(ConfigStore config, ControlDeck deck, ILogger<Coach> log) : this(config, deck.Hear, deck.HearUnavailable, new CoachSpeech(), log) => (Output, Chosen) = (deck.HearsOutput, deck.HearsChosen);
 
     internal Coach(ConfigStore config, Func<CancellationToken, IAsyncEnumerable<DeckAudioPacket>> hear, Func<CancellationToken, Task<string?>> unavailable, CoachSpeech speech, ILogger log) =>
         (_config, _hear, _unavailable, _speech, _log) = (config, hear, unavailable, speech, log);
@@ -65,7 +68,7 @@ public sealed class Coach : IDisposable
         [.. w.Strings("topics").Select(t => Dictation.Clean(t)).Where(t => t.Length > 0).Select(t => t.Length > 60 ? t[..60] : t).Take(MaxTopics)];
 
     /// <summary>What must stay as it was at the start: a changed option or server ends the session.</summary>
-    private static string SetupOf(CoachConfig c, WidgetConfig w) => string.Join('\n', [c.SpeechUrl, c.SpeechModel, c.SpeechKey, c.AllowOnline.ToString(),
+    private string SetupOf(CoachConfig c, WidgetConfig w) => string.Join('\n', [Chosen(), c.SpeechUrl, c.SpeechModel, c.SpeechKey, c.AllowOnline.ToString(),
         w.Str("language"), .. TopicsOf(w)]);
 
     /// <summary>Why it cannot start: "off" (the widget's option), "setup" (no speech server) or "online" (a server on the
@@ -82,6 +85,10 @@ public sealed class Coach : IDisposable
         if (Widget(c, device, widget) is not { } w || Blocked(c.Coach, w) is not null) return (403, "the call coach is off or not set up");
         if (!told) return (400, "everyone in the call must know first");
         if (await _unavailable(ct) is { } reason) return (503, reason);
+        // looked at again: the option, the server or the phone's access can have changed during that wait
+        c = _config.Get();
+        w = Widget(c, device, widget);
+        if (w is null || Blocked(c.Coach, w) is not null || !authorized()) return (403, "the call coach is off or not set up");
         var s = new Session(device, widget!, SetupOf(c.Coach, w), TopicsOf(w), w.Str("language"), c.Coach, authorized);
         lock (_gate)
         {
@@ -183,7 +190,7 @@ public sealed class Coach : IDisposable
         for (var failed = 0; ; failed++)
         {
             var cutter = new SpeechCutter();
-            var silent = 0;
+            var looked = 0;
             var moved = false;
             var output = await Output(ct);
             try
@@ -193,9 +200,10 @@ public sealed class Coach : IDisposable
                     failed = 0;
                     if (!s.Hearing) lock (_gate) { s.Hearing = true; if (s.Error == "sound") s.Error = null; }
                     foreach (var piece in cutter.Feed(packet)) pieces.TryWrite(piece);
-                    silent = packet.Data is null ? silent + 1 : 0;
-                    if (silent < SilentPackets) continue;
-                    silent = 0;
+                    // line noise is a silence too, so the cutter says what is silent and not the packet
+                    if (cutter.SilentMs < looked) looked = 0;
+                    if (cutter.SilentMs - looked < SilenceMs) continue;
+                    looked = cutter.SilentMs;
                     var now = await Output(ct);
                     output ??= now;
                     if (moved = now is not null && now != output) break;

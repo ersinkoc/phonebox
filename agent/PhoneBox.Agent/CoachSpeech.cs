@@ -11,10 +11,36 @@ internal sealed class CoachSpeech(HttpMessageHandler? handler = null) : IDisposa
 
     private static HttpClient Client(HttpMessageHandler? handler)
     {
-        var http = new HttpClient(handler ?? new SocketsHttpHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(30), MaxResponseContentBufferSize = 256 * 1024 };
+        var http = new HttpClient(handler ?? Handler()) { Timeout = TimeSpan.FromSeconds(30), MaxResponseContentBufferSize = 256 * 1024 };
         http.DefaultRequestHeaders.UserAgent.ParseAdd("PhoneBox/" + AppPaths.Version);
         return http;
     }
+
+    /// <summary>A server that counts as on this network by its name (<see cref="CoachConfig.IsOnline"/>) is reached only at an
+    /// address on it: "speech" or a Tailscale Funnel name can lead to the internet, which the phone would not have said.</summary>
+    internal static SocketsHttpHandler Handler(Func<string, CancellationToken, Task<System.Net.IPAddress[]>>? resolve = null) => new()
+    {
+        AllowAutoRedirect = false,
+        UseCookies = false,
+        UseProxy = false,
+        ConnectTimeout = TimeSpan.FromSeconds(5),
+        PooledConnectionLifetime = TimeSpan.FromMinutes(5),
+        ConnectCallback = async (ctx, ct) =>
+        {
+            var host = ctx.DnsEndPoint.Host;
+            resolve ??= System.Net.Dns.GetHostAddressesAsync;
+            var addresses = System.Net.IPAddress.TryParse(host, out var literal) ? [literal] : await resolve(host, ct);
+            if (GiteaConfig.LocalAddress(host)) addresses = [.. addresses.Where(a => KlipperConfig.IsLocal(a) || FeedHttp.IsPrivate(a))]; // the second for Tailscale
+            if (addresses.Length == 0) throw new HttpRequestException("no address for the speech server");
+            var socket = new System.Net.Sockets.Socket(System.Net.Sockets.SocketType.Stream, System.Net.Sockets.ProtocolType.Tcp) { NoDelay = true };
+            try
+            {
+                await socket.ConnectAsync(addresses, ctx.DnsEndPoint.Port, ct);
+                return new System.Net.Sockets.NetworkStream(socket, ownsSocket: true);
+            }
+            catch { socket.Dispose(); throw; }
+        },
+    };
 
     public void Dispose() => _http.Dispose();
 
@@ -32,6 +58,7 @@ internal sealed class CoachSpeech(HttpMessageHandler? handler = null) : IDisposa
         form.Add(new StringContent("json"), "response_format");
         if (!string.IsNullOrWhiteSpace(language)) form.Add(new StringContent(language.Trim()), "language");
         using var answer = await Send(Endpoint(c.SpeechUrl, "audio/transcriptions"), c.SpeechKey, form, ct);
+        if (answer.RootElement.ValueKind != JsonValueKind.Object) throw new CoachException("answer");
         return Said(answer.RootElement.TryGetProperty("text", out var t) && t.ValueKind == JsonValueKind.String ? t.GetString() : null);
     }
 

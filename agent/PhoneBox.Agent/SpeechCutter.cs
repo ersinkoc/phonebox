@@ -18,29 +18,47 @@ internal sealed class SpeechCutter
     private readonly List<double> _level = [];
     private short[] _frame = new short[Frame];
     private int _filled, _voiced, _quiet;
-    private double _sum, _taken, _phase;
+    private double _sum, _taken, _phase, _before;
+
+    /// <summary>How long nobody has spoken, in milliseconds of sound: silence or line noise.</summary>
+    public int SilentMs { get; private set; }
 
     /// <summary>The pieces that ended with this packet, as WAV files. A packet without data is half a second of silence.</summary>
     public IEnumerable<byte[]> Feed(DeckAudioPacket packet)
     {
-        if (packet.Data is null) { if (End() is { } last) yield return last; yield break; }
+        if (packet.Data is null) { SilentMs += 500; if (End() is { } last) yield return last; yield break; }
         var bytes = Convert.FromBase64String(packet.Data);
         var size = packet.Bits / 8;
-        if (packet.Rate < Rate || packet.Channels < 1 || size < 2) yield break;
+        if (packet.Rate < 1 || packet.Channels < 1 || size < 2) yield break;
         var step = packet.Rate / (double)Rate;
         for (var at = 0; at + size * packet.Channels <= bytes.Length; at += size * packet.Channels)
         {
             double mono = 0;
             for (var c = 0; c < packet.Channels; c++) mono += Sample(bytes.AsSpan(at + c * size, size), packet.Encoding);
+            mono /= packet.Channels;
+            if (step < 1)
+            {
+                // a headset in call mode can play at 8 kHz: the samples in between are drawn on a line
+                for (; _phase < 1; _phase += step) if (Put(_before + (mono - _before) * _phase) is { } found) yield return found;
+                _phase--;
+                _before = mono;
+                continue;
+            }
             // the mean of the samples each new one stands for: enough of a low-pass for speech
-            _sum += mono / packet.Channels;
+            _sum += mono;
             _taken++;
             if (++_phase < step) continue;
             _phase -= step;
-            _frame[_filled++] = (short)(Math.Clamp(_sum / _taken, -1, 1) * short.MaxValue);
+            var mean = _sum / _taken;
             _sum = _taken = 0;
-            if (_filled == Frame && Add() is { } piece) yield return piece;
+            if (Put(mean) is { } piece) yield return piece;
         }
+    }
+
+    private byte[]? Put(double sample)
+    {
+        _frame[_filled++] = (short)(Math.Clamp(sample, -1, 1) * short.MaxValue);
+        return _filled == Frame ? Add() : null;
     }
 
     private static double Sample(ReadOnlySpan<byte> s, string encoding) => s.Length switch
@@ -60,7 +78,7 @@ internal sealed class SpeechCutter
         _frames.Add(_frame);
         _level.Add(level);
         (_frame, _filled) = (new short[Frame], 0);
-        if (level > Loud) { _voiced++; _quiet = 0; } else _quiet++;
+        if (level > Loud) { _voiced++; _quiet = SilentMs = 0; } else { _quiet++; SilentMs += 20; }
         if (_voiced == 0) { if (_frames.Count > LeadFrames) Drop(1); return null; }
         if (_quiet >= PauseFrames) return End();
         if (_frames.Count < MaxFrames) return null;

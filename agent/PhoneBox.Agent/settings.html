@@ -7068,16 +7068,18 @@ $('basaltKeyRemove').onclick = () => { markRemoving(cfg.basalt); cfg.basalt.apiK
 // Call coach: the speech server's key, write-only like the Basalt one
 function renderCoachKey() {
   const saved = !!cfg.coach.speechKeySet && cfg.coach.speechKey !== '';
+  if (cfg.coach.speechKeySet && cfg.coach.speechKey === '') markRemoving(cfg.coach);
   $('coachSpeechKey').value = typeof cfg.coach.speechKey === 'string' ? cfg.coach.speechKey : '';
   $('coachSpeechKey').placeholder = saved ? '••••••••' : '';
   $('coachSpeechKeyRemove').hidden = !saved;
 }
 $('coachSpeechKey').oninput = () => {
   if ($('coachSpeechKey').value) cfg.coach.speechKey = $('coachSpeechKey').value;
+  else if (cfg.coach.speechKeySet && cfg.coach.removing) cfg.coach.speechKey = '';
   else delete cfg.coach.speechKey;
   changed();
 };
-$('coachSpeechKeyRemove').onclick = () => { cfg.coach.speechKey = ''; renderCoachKey(); changed(); };
+$('coachSpeechKeyRemove').onclick = () => { markRemoving(cfg.coach); cfg.coach.speechKey = ''; renderCoachKey(); changed(); };
 // Z.ai: the API key is write-only like the Ollama one ("apiKeySet" instead); "Remove" sends an empty one
 function renderZaiKey() {
   const saved = !!cfg.zai.apiKeySet && cfg.zai.apiKey !== '';

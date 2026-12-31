@@ -805,12 +805,12 @@ Last updated: 2026-12-29 (PhoneBox 0.13.9).
   next startup.
 - **Call coach** (Windows, and Linux on PipeWire): off until a speech server is set in **Settings › General › Call
   coach**, and then only after you tap **Everyone agreed. Start** on a Call coach widget that may listen (an option, off by
-  default); the agent refuses a start without that confirmation. It captures what the default output plays, as Listen to
-  PC audio does, so everyone else in the call but never your microphone. Pieces of that sound go to the speech server you
-  set, on this computer or your network unless **Allow a server on the internet** is on; the phone then names the server
-  the whole time. The phone, or a paired browser with **Full control**, gets text only; a **View only** browser gets
-  nothing. Sound and text are kept in memory only, never written to a file or a log, and dropped
-  when the call ends: on **Stop**, 45 seconds after the widget is no longer in view, when its settings change, or after
+  default); the agent refuses a start without that confirmation. It captures what the default output plays, or on
+  Windows the output chosen for Listen to PC audio, so everyone else in the call but never your microphone. Pieces of
+  that sound go to the speech server you set, on this computer or your network unless **Allow a server on the internet**
+  is on; the phone then names the server the whole time. The phone, or a paired browser with **Full control**, gets text
+  only; a **View only** browser gets nothing. Sound and text are kept in memory only, never written to a file or a log,
+  and dropped when the call ends: on **Stop**, 45 seconds after the widget is no longer in view, when its settings change, or after
   four hours. PhoneBox cannot check that the others agreed; in many places the law asks you to.
 - **This computer's screen in a Camera widget** (Windows): off until **Show this computer’s screen in Camera
   widgets** is turned on in **Settings › General › Cameras** and the screen is added there as a camera. Then, only while

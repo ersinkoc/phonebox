@@ -1,4 +1,4 @@
-import { api, curPage, h, haptic, icon, pages, t, toast } from '../main.js';
+import { api, curPage, h, haptic, icon, idle, pages, t, toast } from '../main.js';
 import { W } from '../registry.js';
 
 // ---------------------------------------------------------------- Call coach
@@ -14,10 +14,10 @@ W.coach = {
   create(box, { page, w }) {
     const wq = 'widget=' + encodeURIComponent(`${page.id}/${w.id}`);
     let alive = true, data = null, failed = false, timer = 0, was = null, key = '';
-    const visible = () => !document.body.classList.contains('night') && pages[curPage] === page && !box.closest('.stack-item:not(.active)');
+    const visible = () => !idle() && !document.body.classList.contains('night') && pages[curPage] === page && !box.closest('.stack-item:not(.active)');
     const button = (cls, label, run) => { const b = h('button', cls, label); b.type = 'button'; b.onclick = () => { haptic(); run(b); }; return b; };
     const post = async (action, more = '') => {
-      try { await api(`/coach/${action}?${wq}${more}`, 'POST', 8000); }
+      try { await api(`/coach/${action}?${wq}${more}`, 'POST', 8000); if (action === 'stop') { data = null; render(true); } }
       catch (e) { if (alive) toast(t(action === 'start' ? 'w.coach.err.sound' : 'w.offline'), 'err'); }
       return load();
     };
@@ -34,7 +34,8 @@ W.coach = {
     const said = h('div', 'co-said');
     const topics = h('div', 'co-topics');
     const main = h('div', 'co-main', h('div', 'co-label', t('w.coach.said')), said);
-    const call = h('div', 'co-call', head, h('div', 'co-body', main, topics));
+    const wrong = h('div', 'co-err');
+    const call = h('div', 'co-call', head, wrong, h('div', 'co-body', main, topics));
 
     // ---- after the call: the topics; the words are gone
     const left = h('div', 'co-topics');
@@ -62,9 +63,8 @@ W.coach = {
       ended.hidden = !over;
       ready.hidden = live || over;
       if (live) {
-        const error = failed ? t('w.offline') : data.error ? t('w.coach.err.' + data.error) : '';
-        head.classList.toggle('bad', !!error);
-        to.textContent = error || place(data);
+        to.textContent = place(data); // stays during an error: where the sound goes is named the whole time
+        wrong.textContent = failed ? t('w.offline') : data.error ? t('w.coach.err.' + data.error) : '';
         said.replaceChildren(...(data.said.length ? data.said.map((l) => h('p', '', l.text)) : [h('p', 'none', t('w.coach.waiting'))]));
         topics.replaceChildren(...data.topics.map((x, i) => row(x, i, true)));
         said.scrollTop = said.scrollHeight; // after the topics, which take room from it on a small card
@@ -82,14 +82,16 @@ W.coach = {
       }
     };
 
-    let turn = 0;
+    let turn = 0, heardAt = 0;
     const load = async () => {
       const mine = ++turn;
-      let d = null, bad = false;
-      try { d = await api('/coach?' + wq, 'GET', 5000); } catch (_) { bad = true; }
+      let d = null, bad = false, denied = false;
+      try { d = await api('/coach?' + wq, 'GET', 5000); } catch (e) { bad = true; denied = e.status === 401 || e.status === 403; }
       if (!alive || mine !== turn) return; // an answer older than a tap must not undo it
       failed = bad;
-      if (!bad) data = d;
+      if (!bad) { data = d; heardAt = Date.now(); }
+      // no longer allowed (now view only), or so long without an answer that the agent has ended the session: the words go
+      else if (denied || Date.now() - heardAt > 45000) data = was = null;
       render();
     };
     const loop = async () => {
