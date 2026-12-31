@@ -860,6 +860,32 @@ W.media = {
       }
       q('.m-progress').after(row);
     }
+    const resumeText = h('span', 'm-resume-txt', '');
+    const resumeGo = h('button', 'm-resume-go', tp('Continue'));
+    resumeGo.type = 'button';
+    const resumeDismiss = h('button', 'm-resume-x', '✕');
+    resumeDismiss.type = 'button';
+    resumeDismiss.setAttribute('aria-label', tp('Dismiss continue prompt'));
+    const resumeBar = h('div', 'm-resume', resumeText, resumeGo, resumeDismiss);
+    resumeBar.hidden = true;
+    q('.m-progress').before(resumeBar);
+    resumeGo.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const m = current();
+      const ms = m?.resumePosMs;
+      if (!m || !(ms > 0)) return;
+      haptic();
+      endScrub(false);
+      seekMedia(ms, m);
+      resumeBar.hidden = true;
+      api('/media/video-resume', 'POST').then((res) => { if (res?.media) setMediaState(res.media); emit('state'); }).catch(() => { toast(tp('Could not seek to saved position')); });
+    });
+    resumeDismiss.addEventListener('click', (e) => {
+      e.stopPropagation();
+      haptic();
+      resumeBar.hidden = true;
+      api('/media/video-resume?dismiss=true', 'POST').then((res) => { if (res?.media) setMediaState(res.media); emit('state'); }).catch(() => {});
+    });
     const paintVol = (v) => { vol.style.setProperty('--p', v + '%'); setText(q('.vol-val'), v); };
     let volSend = null, prevVolSend = null;
     const cancelVolumeDrag = () => {
@@ -979,7 +1005,8 @@ W.media = {
         renderPhonePlayers(sw, m);
         const canOpenArt = !!(m?.phone && m.pkg) || ((source === 'phone' || sw.swapPhone) && phoneMediaPlayers().some((p) => p.selected));
         artWrap.classList.toggle('art-openable', canOpenArt);
-        const isVideo = videoMode && !!(m && !m.idle && m.mediaKind === 'video' && !m.phone);
+        const isComputerVideo = !!(m && !m.idle && m.mediaKind === 'video' && !m.phone);
+        const isVideo = videoMode && isComputerVideo;
         if (box.classList.contains('is-video') !== isVideo) {
           box.classList.toggle('is-video', isVideo);
           if (object) wearObject();
@@ -987,6 +1014,12 @@ W.media = {
         artWrap.classList.toggle('is-video-frame', isVideo);
         videoPill.toggleAttribute('hidden', !isVideo);
         if (videoSkips) videoSkips.toggleAttribute('hidden', !isVideo);
+        const resumeMs = isComputerVideo && m?.resumePosMs > 0 ? m.resumePosMs : 0;
+        resumeBar.toggleAttribute('hidden', !resumeMs);
+        if (resumeMs) {
+          resumeText.textContent = `${tp('Left off at')} ${fmtTime(resumeMs)}`;
+          resumeGo.textContent = `▶ ${fmtTime(resumeMs)}`;
+        }
         if (sourceApp !== m?.app) {
           sourceApp = m?.app;
           sourceIcon.innerHTML = sourceIcons[sourceApp] || '';

@@ -934,9 +934,9 @@ body:not(.e-ink) .w.w-media.media-look-cover { --text: #fff; --accent: #fff; --m
 .w.w-media.media-look-cover .art-wrap::after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 0; mix-blend-mode: normal; background: linear-gradient(rgba(0, 0, 0, .62), rgba(0, 0, 0, .68) 40%, rgba(0, 0, 0, .8)); }
 .media-look-cover .art-ph { display: none; }
 body.e-ink .media-look-cover .art-wrap { display: none; } /* a dark picture under text is hard to read there */
-.media-look-cover .m-top, .media-look-cover .m-lyric, .media-look-cover .m-progress, .media-look-cover .m-skips, .media-look-cover .m-controls { position: relative; }
+.media-look-cover .m-top, .media-look-cover .m-lyric, .media-look-cover .m-resume, .media-look-cover .m-progress, .media-look-cover .m-skips, .media-look-cover .m-controls { position: relative; }
 .media-look-cover { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: minmax(0, 1fr); }
-.media-look-cover .m-top, .media-look-cover .m-lyric, .media-look-cover .m-progress, .media-look-cover .m-skips, .media-look-cover .m-controls { grid-column: 1 / -1; }
+.media-look-cover .m-top, .media-look-cover .m-lyric, .media-look-cover .m-resume, .media-look-cover .m-progress, .media-look-cover .m-skips, .media-look-cover .m-controls { grid-column: 1 / -1; }
 .media-look-cover .m-top { align-items: flex-end; height: 100%; }
 .w-media.media-look-cover.media-centered .m-progress { justify-self: center; }
 body:not(.e-ink) .w.w-media.media-look-cover .m-app { color: var(--muted); }
@@ -5086,3 +5086,20 @@ body.controls-top #minBtn { bottom: auto; top: max(28px, calc(env(safe-area-inse
   .w-media.is-video:not(.media-look-cover) .art-wrap.is-video-frame { width: min(103.111cqh, 60.444cqw); }
 }
 .m-video-skips[hidden] { display: none; }
+.m-resume {
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
+  font-size: 12px;
+}
+.m-resume[hidden] { display: none; }
+.m-resume-txt { flex: 1 1 auto; min-width: 0; font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.m-resume-go {
+  flex: 0 0 auto; height: 28px; padding: 0 11px; border: 0; border-radius: 999px;
+  background: rgba(var(--ambient, 117, 234, 214), .24); color: rgb(var(--ambient, 117, 234, 214));
+  font: 700 12px/1 Manrope, system-ui; cursor: pointer; touch-action: manipulation;
+}
+.m-resume-x {
+  flex: 0 0 auto; width: 28px; height: 28px; border: 0; border-radius: 50%;
+  background: var(--card-hi); color: var(--muted);
+  font-size: 12px; display: grid; place-items: center; cursor: pointer; touch-action: manipulation;
+}

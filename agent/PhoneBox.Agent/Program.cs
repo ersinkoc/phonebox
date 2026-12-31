@@ -263,6 +263,9 @@ builder.Services.AddSingleton(sp => new GameCovers(sp.GetRequiredService<ILogger
     wanted: () => GameCovers.WantedBy(sp.GetRequiredService<ConfigStore>().Get())));
 builder.Services.AddSingleton<OtherGames>();
 builder.Services.AddSingleton(sp => new LyricsService(sp.GetRequiredService<ConfigStore>(), sp.GetRequiredService<ILogger<LyricsService>>()));
+builder.Services.AddSingleton<VideoProgressStore>();
+builder.Services.AddSingleton<VideoSourceResolver>();
+builder.Services.AddSingleton<VideoLauncher>();
 AddMonitor<BatteryMonitor>(builder.Services);
 AddMonitor<RuleEngine>(builder.Services);
 AddMonitor<RuleScreenOff>(builder.Services);
@@ -1108,7 +1111,14 @@ object State(IServiceProvider sp, long? ev, bool includeAndroid = true, string? 
     var cfgStore = sp.GetRequiredService<ConfigStore>();
     var cfgNow = StateParts.Read("config", () => cfgStore.Get());
     var deck = sp.GetRequiredService<ControlDeck>();
-    var mediaNow = StateParts.Read("media", () => deck.EffectiveMedia(sp.GetRequiredService<MediaMonitor>().Peek()));
+    var mediaNow = StateParts.Read("media", () =>
+    {
+        var cur = deck.EffectiveMedia(sp.GetRequiredService<MediaMonitor>().Peek());
+        if (cur is not { MediaKind: "video" } || cfgNow is null || !VideoProgressStore.HistoryAllowed(cfgNow)) return cur;
+        var prog = sp.GetRequiredService<VideoProgressStore>();
+        var resumeMs = prog.PeekResumePosMs(cur);
+        return resumeMs is > 0 ? cur with { ResumePosMs = resumeMs } : cur;
+    });
     var audioControl = sp.GetRequiredService<AudioControl>();
     var audioNow = StateParts.Read("audio", () => audioControl.Snapshot());
     var zoneNow = LocalZone.Now();
@@ -2459,11 +2469,91 @@ app.ForPhone("the cover of what plays").MapGet("/api/art", async (int? id, strin
 // asks, no phone does: not under /api/media, which the phone may use, and the list is not in the state frame or the phone's config.
 app.MapGet("/api/media-apps", (MediaMonitor media) =>
     Results.Json(new { apps = media.Players().Select(p => new { key = p.Key, name = p.Name }) }));
-app.ForPhone("the Now playing widget").MapGet("/api/media", (HttpRequest req, MediaMonitor media, ControlDeck deck, KodiMonitor kodi, SonosMonitor sonos, ConfigStore cfg) =>
+app.ForPhone("the Now playing widget").MapGet("/api/media", (HttpRequest req, MediaMonitor media, ControlDeck deck, KodiMonitor kodi, SonosMonitor sonos, ConfigStore cfg, VideoProgressStore progress) =>
 {
     kodi.Want();
     if (SonosMonitor.ShownOn(cfg.Get(), req.Headers["X-PhoneBox-Device"].ToString())) sonos.Want();
-    return Results.Json(new { media = deck.EffectiveMedia(media.Snapshot()) });
+    var cur = deck.EffectiveMedia(media.Snapshot());
+    if (cur is { MediaKind: "video" } && VideoProgressStore.HistoryAllowed(cfg.Get()))
+    {
+        var resumeMs = progress.PeekResumePosMs(cur);
+        if (resumeMs is > 0) cur = cur with { ResumePosMs = resumeMs };
+    }
+    return Results.Json(new { media = cur });
+});
+
+app.ForPhone("video resume prompt").MapPost("/api/media/video-resume", async (bool? dismiss, ConfigStore cfg, MediaMonitor media, ControlDeck deck, VideoProgressStore progress, CancellationToken ct) =>
+{
+    if (!VideoProgressStore.HistoryAllowed(cfg.Get())) return Results.NotFound();
+    var shown = deck.EffectiveMedia(media.Snapshot());
+    if (shown is null || shown.ReadOnly || shown.MediaKind != "video") return Results.BadRequest(new { ok = false, error = "No active controllable video." });
+    var initialSessionId = VideoProgressStore.SessionIdOf(shown);
+    if (dismiss == true)
+    {
+        progress.DismissCurrent(shown);
+        StateSignal.Poke();
+        return Results.Json(new { ok = true, media = deck.EffectiveMedia(media.Snapshot()) });
+    }
+    if (progress.PeekResumePosMs(shown) is not > 0)
+        return Results.BadRequest(new { ok = false, error = "No saved resume position." });
+    var ok = await deck.RunWithMediaFocusAsync(async _ =>
+    {
+        var cur = deck.EffectiveMedia(media.Snapshot());
+        if (cur is null || cur.ReadOnly || cur.MediaKind != "video" || VideoProgressStore.SessionIdOf(cur) != initialSessionId)
+            return false;
+        var curResumeMs = progress.PeekResumePosMs(cur);
+        if (curResumeMs is not > 0 || !cur.CanSeek || cur.DurMs <= 0)
+            return false;
+        var seeked = await media.Control("seek", Math.Clamp(curResumeMs.Value, 0L, cur.DurMs));
+        if (seeked) progress.DismissCurrent(cur);
+        return seeked;
+    }, ct);
+    StateSignal.Poke();
+    return ok
+        ? Results.Json(new { ok = true, media = deck.EffectiveMedia(media.Snapshot()) })
+        : Results.BadRequest(new { ok = false, error = "Could not seek player to resume timestamp." });
+});
+
+app.ForPhone("video watch history").MapGet("/api/media/video-history", (int? limit, ConfigStore cfg, VideoProgressStore progress) =>
+{
+    if (!VideoProgressStore.HistoryAllowed(cfg.Get())) return Results.NotFound();
+    var items = progress.ListHistory(limit ?? 100);
+    return Results.Json(new { ok = true, items });
+});
+
+app.ForPhone("open video from history").MapPost("/api/media/video-open", (VideoOpenRequest body, ConfigStore cfg, VideoProgressStore progress, VideoLauncher launcher) =>
+{
+    if (!VideoProgressStore.OpenAllowed(cfg.Get())) return Results.NotFound();
+    if (string.IsNullOrWhiteSpace(body.Key))
+        return Results.BadRequest(new { ok = false, error = "Missing video key." });
+    var entry = progress.GetByKey(body.Key);
+    if (entry is null)
+        return Results.BadRequest(new { ok = false, error = "History entry not found." });
+    var result = launcher.Open(entry, body.FromStart);
+    StateSignal.Poke();
+    return result.Ok
+        ? Results.Json(new { ok = true, target = result.Target, posMs = result.PosMs, method = result.Method })
+        : Results.BadRequest(new { ok = false, error = result.Error ?? "Could not open video." });
+});
+
+app.ForPhone("delete video history").MapPost("/api/media/video-history/delete", (VideoHistoryDeleteRequest body, ConfigStore cfg, VideoProgressStore progress) =>
+{
+    if (!VideoProgressStore.HistoryAllowed(cfg.Get())) return Results.NotFound();
+    if (body.All)
+    {
+        var (count, saved) = progress.ClearHistoryWithStatus();
+        StateSignal.Poke();
+        return saved
+            ? Results.Json(new { ok = true, cleared = count })
+            : Results.Json(new { ok = false, error = "Could not save video history." }, statusCode: 500);
+    }
+    if (string.IsNullOrWhiteSpace(body.Key))
+        return Results.BadRequest(new { ok = false, error = "Missing video key." });
+    var (removed, entrySaved) = progress.RemoveEntry(body.Key);
+    StateSignal.Poke();
+    return entrySaved
+        ? Results.Json(new { ok = removed })
+        : Results.Json(new { ok = false, error = "Could not save video history." }, statusCode: 500);
 });
 // settings page only (not in Lan.AllowedOverLan): whether a Kodi answers at what is typed
 app.MapPost("/api/kodi/test", async (KodiConfig body, KodiMonitor kodi, CancellationToken ct) => Results.Json(await kodi.Test(body, ct)));

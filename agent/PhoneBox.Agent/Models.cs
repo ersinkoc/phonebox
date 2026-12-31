@@ -2,6 +2,31 @@ namespace PhoneBox.Agent;
 
 // Data shared by the Windows and the Linux / macOS implementations.
 
+public sealed record VideoMetadata(
+    string Status,
+    string Kind,
+    string Title,
+    string? EpisodeTitle = null,
+    int? Season = null,
+    int? Episode = null,
+    int? Year = null,
+    string? ImdbId = null,
+    double? Rating = null,
+    string? Genres = null,
+    string? Overview = null,
+    int PosterArtId = 0,
+    string? PosterKind = null,
+    string? Source = null,
+    string? RawTitle = null,
+    long? ResumePosMs = null,
+    long? ResumeSavedAtMs = null,
+    string? SourcePath = null,
+    string? SourceKind = null);
+
+public sealed record VideoOpenRequest(string Key, bool FromStart = false);
+
+public sealed record VideoHistoryDeleteRequest(string? Key = null, bool All = false);
+
 public sealed record MediaSnapshot(string App, string Title, string Artist, string Album, bool Playing,
     long PosMs, long DurMs, int ArtId, bool CanSeek, double PlaybackRate = 1.0)
 {
@@ -39,6 +64,13 @@ public sealed record MediaSnapshot(string App, string Title, string Artist, stri
     [System.Text.Json.Serialization.JsonIgnore]
     public string? Subtitle { get; init; }
 
+    /// <summary>Saved resume checkpoint offered when reopening an unfinished local video.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public long? ResumePosMs { get; init; }
+
+    /// <summary>Timestamp (Unix ms) when the saved resume checkpoint was recorded.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public long? ResumeSavedAtMs { get; init; }
     /// <summary><see cref="Album"/> is the radio station's name, shown in its place. Not sent to the phone.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public bool AlbumIsStation { get; init; }
