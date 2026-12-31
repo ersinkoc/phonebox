@@ -810,7 +810,7 @@ public sealed partial class ControlDeck : BackgroundService
                     && before.Devices.FirstOrDefault(d => d.Id == level.Id)?.HasVolume == false
                     ? (int?)null : level.Volume;
                 bool ok;
-                if (level.Kind == "device" && level.Muted is not null)
+                if (level.Kind == "device")
                 {
                     lock (_pttGate)
                     {
@@ -820,9 +820,7 @@ public sealed partial class ControlDeck : BackgroundService
                 }
                 else
                 {
-                    ok = level.Kind == "device"
-                        ? _native.Device(level.Id, volume, level.Muted)
-                        : _native.Session(level.Id, level.Volume, level.Muted);
+                    ok = _native.Session(level.Id, level.Volume, level.Muted);
                 }
                 if (!ok) return new(false, "Profile could not be applied completely");
             }
