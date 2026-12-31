@@ -2476,6 +2476,7 @@ for (const { id, label } of window.PhoneBoxThemes.slice(1)) {
 <script src="../panel/locale-zz-theme-tiles.js"></script>
 <script src="../panel/locale-zz-media-strip.js"></script>
 <script src="../panel/locale-zz-sessions-hide.js"></script>
+<script src="../panel/locale-zz-dnd.js"></script>
 <script src="../panel/i18n.js"></script>
 <script src="../panel/translation-notes.js"></script>
 <script src="../panel/appearance.js"></script>
@@ -2718,6 +2719,7 @@ const plain = (text) => String(text == null ? '' : text).replace(EMOJI_RE, '').r
 const COLORS = ['#ef4444', '#f97316', '#f59e0b', '#e5b84b', '#84cc16', '#22c55e', '#14b8a6', '#0ea5e9', '#2f80ed', '#6366f1', '#a855f7', '#ec4899', '#d97757', '#64748b', '#9ca3af'];
 const EMOJIS = ['⌨️', '💻', '📁', '📝', '🌐', '🎧', '🎵', '💬', '📧', '📅', '🧮', '⚙️', '✂️', '📊', '🔇', '🔊', '🌙', '🔒', '🚀', '🐙', '🐳', '🧪', '🛠️', '📦', '🎮', '📷', '🎙️', '⭐', '✳️', '🦊'];
 let osName = 'windows';
+let dndSwitch = false; // the computer's desktop has a do-not-disturb switch the deck can flip (GNOME, KDE)
 let raplStatus = null;
 let raplRuleExists = false;
 let raplUndoTarget = null;
@@ -10168,7 +10170,7 @@ function renderControlSettings() {
     btn(t('s.cd.plexCheck'),()=>{if(!plexSaved()){plexCheckSeq.n++;plexStatus.textContent=t('s.js.saveFirst');return;}plexGet('plex/check',plexCheckSeq,plexStatus,t('s.cd.plexChecking'),j=>{plexStatus.textContent=j.connected?(j.error||t('s.cd.connected')):j.error||t('s.cd.notConnected');});}),plexStatus);
   root.append(plex);
   const integration=h('details',{},h('summary',{},t('s.cd.audioInt')),field(t('s.cd.mixerExe'),c,'mixerExecutable'),field(t('s.cd.mixerDll'),c,'mixerLibrary'));root.append(integration);
-  const hintsRaw={shortcut:'Target: existing shortcut ID.',app:'Target: application shortcut ID.',macro:'Target: macro shortcut ID.',snippet:'Target: text shortcut ID.',meeting:'Target: meeting shortcut ID.',discord:'Target: Discord shortcut ID.',focus:'Target: work/focus macro shortcut ID.',project:'Target: folder/project shortcut ID.',keys:'Target: chord, e.g. Ctrl+Shift+M.',text:'Target: text to type.',task:'Target: executable shortcut ID. Output remains on the computer.',server:'Target: executable shortcut ID. Stop affects only the process started by this control.',sound:'Target: full sound file path. Device: output ID. Value: volume 0–100.',radio:'Target: direct HTTP(S) stream or Windows-only HLS (.m3u8) URL. Device: output ID. Value: volume 0–100.',playlist:'Target: spotify:playlist:… (also album, track or episode).',midi:'Target: hex MIDI bytes, e.g. B0 07 {value}. Device: numeric output port. Value: 0–127.',osc:'Target: OSC address, e.g. /volume. Device: host:port. Value: whole number (sent as an OSC float).',service:'Target: Windows service name. Argument: start, stop, restart.',workflow:'Target: owner/repo. Argument: workflow filename. Device: optional branch/ref.','window-layout':'Target: process name. Argument: left, right, center, max.','display-profile':'Target: monitor ID. Argument: JSON with width, height, hz, optional x/y.','audio-route':"Target: process.exe (Windows) or the application's name (Linux). Device: output ID. Requires SoundVolumeView on Windows or pactl on Linux.",mixer:'Target: Strip[0].Gain or Bus[0].Gain. Value: −60 to 12 dB.','mixer-mute':'Target: Strip[0].Mute (or supported toggle). Value: 0 or 1.',presentation:'Target: POWERPNT or soffice. Argument: start, next, prev, end, blank.'};
+  const hintsRaw={shortcut:'Target: existing shortcut ID.',app:'Target: application shortcut ID.',macro:'Target: macro shortcut ID.',snippet:'Target: text shortcut ID.',meeting:'Target: meeting shortcut ID.',discord:'Target: Discord shortcut ID.',focus:'Target: work/focus macro shortcut ID.',project:'Target: folder/project shortcut ID.',keys:'Target: chord, e.g. Ctrl+Shift+M.',text:'Target: text to type.',task:'Target: executable shortcut ID. Output remains on the computer.',server:'Target: executable shortcut ID. Stop affects only the process started by this control.',sound:'Target: full sound file path. Device: output ID. Value: volume 0–100.',radio:'Target: direct HTTP(S) stream or Windows-only HLS (.m3u8) URL. Device: output ID. Value: volume 0–100.',playlist:'Target: spotify:playlist:… (also album, track or episode).',midi:'Target: hex MIDI bytes, e.g. B0 07 {value}. Device: numeric output port. Value: 0–127.',osc:'Target: OSC address, e.g. /volume. Device: host:port. Value: whole number (sent as an OSC float).',service:'Target: Windows service name. Argument: start, stop, restart.',workflow:'Target: owner/repo. Argument: workflow filename. Device: optional branch/ref.','window-layout':'Target: process name. Argument: left, right, center, max.','display-profile':'Target: monitor ID. Argument: JSON with width, height, hz, optional x/y.','audio-route':"Target: process.exe (Windows) or the application's name (Linux). Device: output ID. Requires SoundVolumeView on Windows or pactl on Linux.",mixer:'Target: Strip[0].Gain or Bus[0].Gain. Value: −60 to 12 dB.','mixer-mute':'Target: Strip[0].Mute (or supported toggle). Value: 0 or 1.',presentation:'Target: POWERPNT or soffice. Argument: start, next, prev, end, blank.',dnd:'No target — flips the desktop’s do-not-disturb switch (GNOME or KDE). Not yet tried on a real desktop: it says Unknown rather than guessing.'};
   const hints = Object.fromEntries(Object.entries(hintsRaw).map(([k, v]) => [k, tl(v)]));
   hints['plex-playlist'] = t('s.cd.plexPlaylistHint');
   hints.streamerbot = t('s.cd.streamerbotHint');
@@ -10264,7 +10266,7 @@ function renderControlSettings() {
     actions.replaceChildren(...c.actions.map((a) => {
       if (a.enabled === undefined) a.enabled = true;
       const box = h('details', {}, h('summary', {}, a.label || a.id));
-      const kind = h('select', { 'aria-label': t('s.cd.controlKind') }, ...Object.keys(hints).map((k) => h('option', { value: k, selected: a.kind === k }, k)));
+      const kind = h('select', { 'aria-label': t('s.cd.controlKind') }, ...Object.keys(hints).filter((k) => k !== 'dnd' || dndSwitch || a.kind === k).map((k) => h('option', { value: k, selected: a.kind === k }, k)));
       const hint = h('p', { class: 'hint' }, hints[a.kind] || t('s.cd.selectKind'));
       const iconField = field(t('s.cd.iconUrl'), a, 'icon');
       iconField.hidden = a.kind !== 'radio';
@@ -11182,6 +11184,9 @@ async function loadInfo() {
     pill.querySelector('span').textContent = i.connected ? t('s.conn.connected') + (i.via ? ' · ' + i.via : '') : t('s.conn.notConnected');
     const osBefore = osName;
     osName = i.os || 'windows';
+    // the do-not-disturb binding kind appears only where the desktop has a switch (#2709 rework)
+    const dndBefore = dndSwitch;
+    dndSwitch = i.dndSwitch === true;
     const raplBefore = raplStatus;
     const raplRuleBefore = raplRuleExists;
     raplStatus = i.sensors?.rapl ?? null;
@@ -11193,6 +11198,7 @@ async function loadInfo() {
       if (cfg?.pages) renderRules(); // some conditions are per system
       if ($('controlSettings')?.childElementCount) renderControlSettings(); // the listening switch is per system
     }
+    if (dndSwitch !== dndBefore && $('controlSettings')?.childElementCount) renderControlSettings(); // the dnd kind appears or goes with the desktop
     $('codexMcp').hidden = i.os !== 'windows';
     $('copilotWatchWslOption').hidden = osName !== 'windows';
     $('lhmHelp').hidden = osName !== 'windows';
