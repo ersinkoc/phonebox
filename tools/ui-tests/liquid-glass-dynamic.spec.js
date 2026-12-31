@@ -1,5 +1,8 @@
 // Dynamic Liquid Glass (Tier 1 WebGL1 living 4-edge optics + Tier 2 Canvas / Tier 3 CSS fallbacks)
 const { test, expect } = require('@playwright/test');
+const { fakeWeather } = require('./weather');
+
+test.beforeEach(({ page }) => fakeWeather(page));
 
 const CARDS = [
   { id: 'clock', type: 'clock', x: 0, y: 0, w: 4, h: 3 },
