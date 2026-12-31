@@ -11019,15 +11019,19 @@ function zoneKnown(tz) {
 
 // `choose`, when given, takes the picked place instead of the weather location (World clocks); a place without a zone the
 // panel knows is listed but cannot be picked.
+const citySearchSeq = new WeakMap();
 async function searchCity(field = $('citySearch'), box = $('cityResults'), picked = null, choose = null) {
   const q = field.value.trim();
   if (!q) return;
+  const seq = (citySearchSeq.get(box) || 0) + 1;
+  citySearchSeq.set(box, seq);
   box.hidden = false;
   box.replaceChildren(h('button', { disabled: true }, t('s.searching')));
   try {
     const lang = window.PhoneBoxI18n ? window.PhoneBoxI18n.getLang() : 'en';
     const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=6&language=${encodeURIComponent(lang)}&format=json`);
     const j = await r.json();
+    if (citySearchSeq.get(box) !== seq) return; // superseded by a newer search (#1699 follow-up)
     const res = j.results || [];
     box.replaceChildren(...(res.length ? res.map((c) => h('button', { disabled: !!choose && !zoneKnown(c.timezone), title: choose && !zoneKnown(c.timezone) ? t('s.wc.noZone') : null, onclick: () => {
       if (choose) { choose(c); box.hidden = true; field.value = ''; return; }
@@ -11036,7 +11040,10 @@ async function searchCity(field = $('citySearch'), box = $('cityResults'), picke
       bindForm(); changed(); box.hidden = true; toast(`Location: ${c.name}`);
       picked?.();
     } }, c.name, ' ', h('small', {}, [c.admin1, c.country].filter(Boolean).join(', ')))) : [h('button', { disabled: true }, t('s.noResults'))]));
-  } catch (_) { box.replaceChildren(h('button', { disabled: true }, t('s.searchFailed'))); }
+  } catch (_) {
+    if (citySearchSeq.get(box) !== seq) return;
+    box.replaceChildren(h('button', { disabled: true }, t('s.searchFailed')));
+  }
 }
 
 // The Wi-Fi line follows the switch at once: the saved state alone said "Off" right after the switch was turned on,

@@ -491,3 +491,31 @@ test('the guide is translated, and reads right to left in Arabic', async ({ page
   await page.setViewportSize({ width: 420, height: 900 });
   expect(await page.evaluate(() => $('setupGuide').scrollWidth - $('setupGuide').clientWidth)).toBeLessThanOrEqual(0);
 });
+
+test('a slower earlier city search cannot overwrite a newer one (#1699 follow-up)', async ({ page }) => {
+  await open(page);
+  await page.evaluate(async () => {
+    let call = 0;
+    let releaseFirst;
+    const real = window.fetch.bind(window);
+    window.fetch = (url, init) => {
+      if (!String(url).includes('geocoding-api.open-meteo.com')) return real(url, init);
+      call++;
+      if (call === 1) return new Promise((resolve) => { releaseFirst = resolve; });
+      return Promise.resolve(new Response(JSON.stringify({
+        results: [{ name: 'Berlin', country: 'Germany', latitude: 52.52, longitude: 13.405, timezone: 'Europe/Berlin' }],
+      }), { headers: { 'Content-Type': 'application/json' } }));
+    };
+    const field = $('guideCity'), box = $('guideCityResults');
+    field.value = 'Lis';
+    const first = searchCity(field, box);
+    field.value = 'Berlin';
+    await searchCity(field, box);
+    releaseFirst(new Response(JSON.stringify({
+      results: [{ name: 'Lisbon', country: 'Portugal', latitude: 38.72, longitude: -9.14, timezone: 'Europe/Lisbon' }],
+    }), { headers: { 'Content-Type': 'application/json' } }));
+    await first;
+  });
+  await expect(page.locator('#guideCityResults')).toContainText('Berlin');
+  await expect(page.locator('#guideCityResults')).not.toContainText('Lisbon');
+});
