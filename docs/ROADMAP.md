@@ -360,6 +360,7 @@ people who proposed or prototyped something are credited in the [changelog](../C
 
 ## Waiting on a report
 
+- **USB cable pulled and put back** ([#2881](https://github.com/ersinkoc/phonebox/pull/2881)): the panel's stream now moves to Wi-Fi as soon as the cable goes, and back once it answers again. Tested without a phone only. Try it on one that is paired over Wi-Fi too, before the next release, with a loose contact as well.
 - **Do-not-disturb binding on GNOME** ([#2754](https://github.com/ersinkoc/phonebox/pull/2754)): the author tried it on Plasma 6.8; on GNOME it has only been tested without a desktop.
 - **Which read hung the live stream** ([#2139](https://github.com/ersinkoc/phonebox/issues/2139)): after about four hours on Wi-Fi, one read inside the phone's state never returned on a Windows 11 computer. Since #2142 that no longer stops the streams, and `agent.log` names the read (`state: the … read has not returned`). That line, or a `dotnet-stack report` (text stacks, never a memory dump), and whether an audio device changed at the time, tell what to fix.
 - **Now playing follows a "Loading" session** ([#2125](https://github.com/ersinkoc/phonebox/issues/2125)): NetEase CloudMusic publishes two media sessions and Now playing shows the empty one. The report was cut off after its title; the system, what Now playing shows and the log tell whether preferring the playing session of the same app is the fix.

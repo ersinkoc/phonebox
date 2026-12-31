@@ -235,6 +235,7 @@ body.pages-vertical #pager.sub-open { overflow-y: hidden; }
 #dots.pagebar .dot.has-alert::after { top: 5px; right: 5px; width: 8px; height: 8px; }
 #dots i { transition: width .25s, background .25s, transform .15s; }
 body.dots-hidden:not(.on-sub-page) #dots { display: none; }
+body.dots-hidden { --dots-floor: 0px; } /* a page padding of your own (appearance.js) then reaches the bottom edge */
 /* on a sub page the way back takes the place of the dots, also when the dots are turned off; a page bar that is always
    shown keeps its pages beside it */
 .sub-back {

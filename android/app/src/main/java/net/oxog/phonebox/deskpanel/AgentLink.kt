@@ -862,7 +862,7 @@ class AgentLink(private val context: Context, private val onConnectedRouteChange
 
     /**
      * Where a packet for [pc] may leave from: a link on a network the computer is on (its subnet holds one of the
-     * computer's paired or certificate-verified addresses, never a typed one, so never a cafÃ©'s or a hotel's network)
+     * computer's paired or certificate-verified addresses, never a typed one, so never a café's or a hotel's network)
      * whose Android network can be named, because the socket is bound to that network and nothing is sent without
      * it. Below API 22 a DatagramSocket cannot be bound to a network, so there is no link there at all.
      */
