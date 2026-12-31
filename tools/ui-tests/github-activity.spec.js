@@ -83,13 +83,33 @@ test('the radar keeps drawing when the arrows step years', async ({ page }) => {
   await open(page, 'github-activity', { view: 'radar', years: 2 });
   await expect(page.locator('.gha-radar-svg')).toBeVisible();
   const before = await page.locator('.gha-radar-svg').evaluate((el) => el.outerHTML);
+  // the demo derives its years from today: read the neighbouring option rather than assuming one
+  const years = await page.locator('.gh-year').locator('option').allTextContents();
+  const older = years[1];
   // the agent sends numeric years and the select hands back strings — the radar must survive that mix
   await page.locator('.gh-year-nav').first().click();
-  await expect(page.locator('.gh-year')).toHaveValue('2025');
+  await expect(page.locator('.gh-year')).toHaveValue(older);
   await expect(page.locator('.gha-radar-svg')).toBeVisible();
   // and it must redraw for the new year, not keep the stale shape
   const after = await page.locator('.gha-radar-svg').evaluate((el) => el.outerHTML);
   expect(after).not.toBe(before);
+});
+
+test('a widget asking two years offers only its own two, however much history the data carries', async ({ page }) => {
+  await open(page, 'github-activity', { years: 2 });
+  const sel = page.locator('.gh-year');
+  await expect(sel).toBeVisible();
+  // a third year the agent fetched for a neighbour widget must not appear in this switch
+  await page.evaluate(() => import('/panel/main.js').then((main) => {
+    const y = new Date().getUTCFullYear();
+    main.D.work.github.activity = [
+      { year: y, month: 6, commits: 5, pullRequests: 1, issues: 0, reviews: 0 },
+      { year: y - 1, month: 6, commits: 4, pullRequests: 0, issues: 1, reviews: 0 },
+      { year: y - 2, month: 6, commits: 3, pullRequests: 0, issues: 0, reviews: 1 }];
+    main.emit('work');
+  }));
+  await expect(sel.locator('option')).toHaveCount(2);
+  await expect(sel).toHaveValue(String(new Date().getUTCFullYear()));
 });
 
 test('the wall switches years too, and shows exactly that year\'s days', async ({ page }) => {
@@ -113,5 +133,6 @@ test('the wall switches years too, and shows exactly that year\'s days', async (
 test('without the years option the wall keeps its trailing window, as before', async ({ page }) => {
   await open(page, 'github', { layout: 'contributions' });
   await expect(page.locator('.gh-year')).toBeHidden();
+  await expect(page.locator('.gh-range')).toBeHidden(); // the range control comes with the years option
   await expect(page.locator('.gh-day:not(.none)')).toHaveCount(365);
 });

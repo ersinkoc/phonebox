@@ -2855,7 +2855,7 @@ W.github = {
         yearSel.value = calYear;
         drawCalendar(calList);
       },
-      noPrev: (st) => { const w = wallWindow(st.len, st.offset); return !calList || !calList.some((d) => d.date >= w.from); },
+      noPrev: (st) => { const w = wallWindow(st.len, st.offset); return !calList || !calList.some((d) => d.date < w.from); }, // nothing older than the window: no point sliding into empty days
       noNext: (st) => st.offset === 0,
       noYearPrev: () => yearsOf(calList).indexOf(calYear) >= yearsOf(calList).length - 1,
       noYearNext: () => yearsOf(calList).indexOf(calYear) <= 0,
@@ -2867,7 +2867,10 @@ W.github = {
       },
     });
     const drawCalendar = (list) => {
-      const years = +o?.years >= 2 ? yearsOf(list) : [];
+      // the widget's own years of history bound its switch: a neighbour asking for more must not
+      // offer years this widget never asked the agent for
+      const asked = Math.max(1, Math.floor(+o?.years) || 1);
+      const years = asked >= 2 ? yearsOf(list).slice(0, asked) : [];
       yearSel.hidden = years.length < 2;
       if (years.length > 1) {
         if (years.join(',') !== yearKey) {
@@ -2881,7 +2884,9 @@ W.github = {
       const win = +o?.days >= 1 ? Math.min(365, Math.floor(+o.days)) : 365; // as the agent reads it
       const st = range.state;
       const window = st.mode === 'days' ? wallWindow(st.len, st.offset) : null;
-      const key = [calGrid.clientWidth, calGrid.clientHeight, win, st.mode, st.len, st.offset, calYear, o?.ghColors, LOCALE, calKey].join('|');
+      // the Days window moves on its own each day: its bounds belong in the key, or a panel open across
+      // midnight keeps yesterday's wall and label when the data itself did not change
+      const key = [calGrid.clientWidth, calGrid.clientHeight, win, st.mode, st.len, st.offset, calYear, window ? window.from + '..' + window.to : '', o?.ghColors, LOCALE, calKey].join('|');
       if (key === calDrawn) return;
       calDrawn = key;
       drawContrib(contribWrap, calMonths, calDays, calGrid, list, o, window ? null : calYear, window);
@@ -2911,9 +2916,10 @@ W.github = {
         // Determine effective layout: if layout is 'counters' but no counter option is on, fall back to 'lists'
         const effectiveLayout = layout === 'counters' && !hasCounters ? 'lists' : layout;
 
-        // The range control belongs to the wall: hidden wherever the contributions layout is not live
+        // The range control belongs to the wall, and to the wall's years: without the years option
+        // there is no year to switch and no window to slide, exactly as before the switch existed
         wallShown = effectiveLayout === 'contributions';
-        range.group.style.display = wallShown ? '' : 'none';
+        range.group.style.display = wallShown && +o?.years >= 2 ? '' : 'none';
 
         // The contributions calendar is its own view: the counters and the lists step aside
         if (effectiveLayout === 'contributions') {
@@ -3157,8 +3163,11 @@ W['github-activity'] = {
     // the years either view can show, newest first; the switch only when more than a year is asked for and there
     const syncYears = () => {
       const wall = o.wall === true ? yearsIn(calList) : [];
-      const years = [...new Set([...wall, ...activityYearsIn(actList)])].sort().reverse();
-      const multi = +o?.years >= 2 && years.length > 1;
+      // the widget's own years of history bound its switch, as on the GitHub widget: a neighbour
+      // asking for more history must not offer years beyond this widget's range
+      const asked = Math.max(1, Math.floor(+o?.years) || 1);
+      const years = [...new Set([...wall, ...activityYearsIn(actList)])].sort().reverse().slice(0, asked);
+      const multi = asked >= 2 && years.length > 1;
       yearSel.hidden = !multi;
       prevYr.hidden = nextYr.hidden = !multi;
       curYears = multi ? years : [];

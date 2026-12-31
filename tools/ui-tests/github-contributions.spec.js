@@ -23,6 +23,9 @@ test('the year pager and the sliding window come with the years option', async (
   const before = await label.textContent();
   await page.locator('.gh-year-nav').first().click(); // slide the window back by its own length
   await expect(label).not.toHaveText(before);
+  // the demo's days stop 400 days back: one slide of 365 days reached the oldest days, and there is
+  // nothing older to slide into, so Previous gives up
+  await expect(page.locator('.gh-year-nav').first()).toBeDisabled();
   // and Year mode again: the pager steps years, the window controls leave
   await page.locator('.gh-wall-mode button', { hasText: 'Year' }).click();
   await expect(label).toBeHidden();
