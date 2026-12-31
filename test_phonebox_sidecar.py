@@ -125,7 +125,7 @@ class SpotifyTests(unittest.TestCase):
                 }
             if path == "me/player/devices":
                 return {"devices": [
-                    {"id": "pc1", "name": "DUMBELL50", "type": "Computer", "is_active": False, "is_restricted": False},
+                    {"id": "pc1", "name": "DESKTOP-PC", "type": "Computer", "is_active": False, "is_restricted": False},
                     {"id": "iphone1", "name": "iPhone", "type": "Smartphone", "is_active": True, "is_restricted": False},
                 ]}
             return None

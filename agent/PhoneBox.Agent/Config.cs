@@ -1156,7 +1156,7 @@ public sealed class UpdateConfig
 {
     /// <summary>Install new GitHub releases automatically (phone app over USB, agent in place).</summary>
     public bool Auto { get; set; } = true;
-    public string Repo { get; set; } = "MohaMedTArEk912/phonebox";
+    public string Repo { get; set; } = "ersinkoc/phonebox";
 }
 
 public sealed class ClaudeConfig

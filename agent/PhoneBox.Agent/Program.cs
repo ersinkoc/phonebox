@@ -1454,7 +1454,7 @@ var canvasClient = new HttpClient(new HttpClientHandler
 {
     Timeout = TimeSpan.FromSeconds(7), MaxResponseContentBufferSize = 65536
 };
-canvasClient.DefaultRequestHeaders.UserAgent.ParseAdd("PhoneBox/1.0 (+https://github.com/MohaMedTArEk912/phonebox)");
+canvasClient.DefaultRequestHeaders.UserAgent.ParseAdd("PhoneBox/1.0 (+https://github.com/ersinkoc/phonebox)");
 canvasClient.DefaultRequestHeaders.Accept.ParseAdd("application/json");
 app.Lifetime.ApplicationStopped.Register(canvasClient.Dispose);
 app.MapGet("/api/lyrics-studio/canvas/{id}", async (string id, HttpResponse response, CancellationToken ct) =>

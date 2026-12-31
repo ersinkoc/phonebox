@@ -18,7 +18,7 @@ from phonebox_local import AGENT, LOCAL, LOCAL_DIR
 
 PORT = 18767
 ADDRESS = f"http://127.0.0.1:{PORT}"
-PHONE = "c53c917a"
+PHONE = os.environ.get("PHONEBOX_PHONE_SERIAL", "")
 APPDATA_DIR = Path(os.environ["APPDATA"]) / "PhoneBox"
 KEY_FILE = LOCAL_DIR / "spotify-panel.key"
 COVER_CACHE_DIR = LOCAL_DIR / "spotify-covers"

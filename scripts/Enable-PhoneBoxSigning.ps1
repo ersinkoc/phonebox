@@ -1,15 +1,17 @@
 # Run locally once on the Windows PC that built the installed PhoneBox APK.
 [CmdletBinding()]
-param([switch]$UploadSigningKey)
+param(
+    [switch]$UploadSigningKey,
+    [string]$Repo = 'ersinkoc/phonebox',
+    [string]$ExpectedSha256 = ''
+)
 $ErrorActionPreference = 'Stop'
-$repo = 'MohaMedTArEk912/phonebox'
 $keytool = if (Get-Command keytool.exe -ErrorAction SilentlyContinue) { 'keytool.exe' } else { 'C:\Program Files\Java\jdk-21\bin\keytool.exe' }
 $key = Join-Path $HOME '.android\debug.keystore'
-$expected = 'c1a6d3fcdf77d60ce0f5790c4893ee2b79e2047cbd6947fdd74a6e1a5edf1ade'
 $cert = [IO.Path]::GetTempFileName()
 try {
     & $keytool -exportcert -keystore $key -storepass android -alias androiddebugkey -file $cert
-    if ($LASTEXITCODE -ne 0 -or (Get-FileHash -LiteralPath $cert).Hash -ne $expected) {
+    if ($LASTEXITCODE -ne 0 -or ($ExpectedSha256 -and (Get-FileHash -LiteralPath $cert).Hash -ne $ExpectedSha256)) {
         throw 'This is not the signing certificate used for your local PhoneBox build.'
     }
 } finally {
