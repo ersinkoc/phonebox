@@ -2782,6 +2782,7 @@ let picBusy = Promise.resolve(); // picture changes, Save and Revert run one at 
 const pagePics = new Map(); // page id -> { url, shown, refresh }: a page's own picture, for the preview and the thumbnail
 let cfgVersion = null; // version of the settings file this page loaded; a save over a newer one is refused
 let pluginData = null; // Settings › Plugins: the agent's last list, { plugins, limits } (declared here: applyLanguageUi draws it)
+let pluginListSeq = 0; // drops superseded /api/plugins answers (data or failure) and lets Rescan win (#1669)
 let pluginBusy = false; // one plugin upload or change at a time
 let spotifyOpen = false; // the Spotify connection section stays open across the re-render a save does
 let selKey = 0;
@@ -5804,11 +5805,13 @@ async function pluginCall(path, method = 'POST') {
 }
 
 async function loadPlugins(refresh = true) {
+  const seq = ++pluginListSeq;
   let body = null;
   try {
     const res = await fetch('/api/plugins');
     if (res.ok) body = await res.json();
   } catch (_) { }
+  if (seq !== pluginListSeq) return; // superseded by a newer load or Rescan (#1669)
   $('pluginList').setAttribute('aria-busy', 'false');
   if (!body || !Array.isArray(body.plugins)) {
     pluginData = null;
@@ -5931,6 +5934,7 @@ async function rescanPlugins() {
   $('pluginList').setAttribute('aria-busy', 'false');
   if (!body || !Array.isArray(body.plugins)) { pluginStatusLine(pluginMessage('network'), true); return; }
   adoptPluginVersion(body);
+  pluginListSeq++; // invalidate any in-flight loadPlugins() so it cannot overwrite the rescan (#1669)
   pluginData = body;
   renderPlugins();
   refreshCatalog();
