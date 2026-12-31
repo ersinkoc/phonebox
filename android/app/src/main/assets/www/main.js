@@ -1781,7 +1781,7 @@ export function keyButton(s, { cover = false, label = true, mark = null } = {}) 
     holdToRun(b, () => { haptic(); openFolder(s, b); }, () => {});
   } else if (s.subPage) { b.prepend(h('span', 'k-hold')); holdToRun(b, tap, () => { haptic(); open(); }); }
   // an inert tap keeps a folder open: only a hold that actually ran the key may close it
-  else if (s.holdToActivate) { b.prepend(h('span', 'k-hold')); holdToRun(b, (e) => e.stopPropagation(), run); }
+  else if (s.holdToActivate) { b.prepend(h('span', 'k-hold')); holdToRun(b, (e) => e.stopPropagation(), run, true); }
   else if (s.hold) { b.prepend(h('span', 'k-hold')); holdToRun(b, tap, () => runShortcut(mark || b, s.id, true)); }
   else b.addEventListener('click', tap);
   // Only an upload fills the key: a program's own icon is 32 px on Windows, 64 px on macOS, and on Linux whatever logo
@@ -1802,7 +1802,7 @@ const HOLD_MS = 500, HOLD_SLOP = 12;
 /** A key with a long press: a tap runs `tap`, holding it for half a second runs `hold` instead (and the tap that ends
  *  the hold does nothing). Moving the finger more than a few pixels turns it into a scroll, not a hold.
  *  Only the pointer that started the press counts (a second finger, or a mouse's right button, never starts or ends one). */
-function holdToRun(b, tap, hold) {
+function holdToRun(b, tap, hold, keys = false) {
   let timer = 0, held = false, owner = null, x0 = 0, y0 = 0;
   const cancel = () => { clearTimeout(timer); timer = 0; b.classList.remove('holding'); };
   b.addEventListener('pointerdown', (e) => {
@@ -1814,6 +1814,23 @@ function holdToRun(b, tap, hold) {
   b.addEventListener('pointermove', (e) => { if (timer && e.pointerId === owner && Math.hypot(e.clientX - x0, e.clientY - y0) > HOLD_SLOP) cancel(); });
   // the press is over when its own pointer lifts or is taken over (a scroll); `held` stays set until the click that follows
   for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, (e) => { if (e.pointerId === owner) { cancel(); owner = null; } });
+  // `keys`: Enter and Space are held like a finger, for a key that a tap doesn't run (a keyboard, a TV remote)
+  if (keys) {
+    const isKey = (e) => e.key === 'Enter' || e.key === ' ';
+    b.addEventListener('keydown', (e) => {
+      if (!isKey(e)) return;
+      e.preventDefault(); // no click of its own
+      if (e.repeat || timer || owner !== null) return;
+      held = false; b.classList.add('holding');
+      timer = setTimeout(() => { cancel(); if (!b.isConnected) return; held = true; hold(); }, HOLD_MS);
+    });
+    b.addEventListener('keyup', (e) => {
+      if (!isKey(e)) return;
+      e.preventDefault(); cancel();
+      if (held) b.click(); // ends the hold as the lifted finger does: a folder closes
+    });
+    b.addEventListener('blur', () => { if (owner === null) { cancel(); held = false; } });
+  }
   b.addEventListener('contextmenu', (e) => e.preventDefault()); // Android's WebView opens a menu on a long press
   b.addEventListener('click', (e) => { if (held) held = false; else tap(e); });
 }

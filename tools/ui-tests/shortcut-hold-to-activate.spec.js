@@ -55,6 +55,22 @@ test('holding a Hold to activate key runs the key itself once', async ({ page })
   expect(await runs(page)).toEqual(['guarded']);
 });
 
+test('Enter and Space have to be held as well', async ({ page }) => {
+  const key = await open(page);
+  await key(0).focus();
+  for (const name of ['Enter', ' ']) {
+    await page.evaluate(() => { window.__runs = []; });
+    await page.keyboard.press(name);
+    await page.waitForTimeout(700);
+    expect(await runs(page)).toEqual([]);
+    await page.keyboard.down(name);
+    await expect.poll(() => runs(page)).toEqual(['guarded']);
+    await page.keyboard.up(name);
+    await page.waitForTimeout(200);
+    expect(await runs(page)).toEqual(['guarded']);
+  }
+});
+
 test('turning Hold to activate on takes the long press away', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 860 });
   await page.goto('/settings/#shortcuts');
