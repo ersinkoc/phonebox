@@ -38,6 +38,28 @@ const mixed = [
   { name: 'quiet', status: 'unknown', beatAgo: 120_000 },
 ];
 
+test('session rows survive unchanged ticks and refresh when the session changes', async ({ page }) => {
+  await load(page);
+  await setWork(page, mixed);
+  const row = page.locator('button.sess.busy');
+  await expect(row).toHaveCount(1);
+  expect(await row.evaluate(async el => {
+    const { D, emit } = await import('/panel/main.js');
+    emit('tick');
+    D.work = JSON.parse(JSON.stringify(D.work));
+    emit('work');
+    return el.isConnected;
+  })).toBe(true);
+  await page.evaluate(async () => {
+    const { D, emit } = await import('/panel/main.js');
+    D.work.sessions[0].title = 'New title';
+    D.work.sessions[0].since -= 60000;
+    emit('work');
+  });
+  await expect(row.locator('.nm')).toHaveText('New title');
+  await expect(row.locator('.ds')).toHaveText('2m');
+});
+
 test('the headline counts finished and unknown WorkBuddy rows', async ({ page }) => {
   await load(page);
   await setWork(page, mixed);

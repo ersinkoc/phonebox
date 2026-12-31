@@ -1675,10 +1675,11 @@ W.sessions = {
     // Summary (#1580): how many run, are finished and need input; then by name only the last two
     const summary = o.layout === 'summary';
     const list = h('div', 's-list' + (o.layout === 'list' || summary ? ' s-rows' : ''), h('div', 'empty', t('sess.waitingData')));
+    let rowsKey, todayKey;
     const countCell = (kind, label) => {
       const n = h('b', null, '–');
       const cell = h('div', 's-count ' + kind, n, h('span', null, label));
-      return { cell, set: (v) => { n.textContent = String(v); cell.classList.toggle('zero', !v); } };
+      return { cell, set: (v) => { setText(n, v); cell.classList.toggle('zero', !v); } };
     };
     const counters = summary ? { running: countCell('busy', tp('Running')), finished: countCell('completed', tp('Finished')), waiting: countCell('waiting', tp('Needs input')) } : null;
     if (summary) box.classList.add('sess-summary');
@@ -2311,11 +2312,16 @@ W.sessions = {
           // a note beside the button says that the last page failed: it stays until Retry gets an answer
           histPaint(trailing, null, trailing && histBody.querySelector('.empty'));
         }
-        histWrap.hidden = !wbOn;
+        histWrap.toggleAttribute('hidden', !wbOn);
         }
         // Without a work frame there is nothing to judge: the dot goes away instead of keeping the colour of a frame
         // the phone no longer has. A green one there would claim "all clear" about a computer it cannot see.
-        if (!sessions) { if (light) light.hidden = true; wbFilter.hidden = true; edition = 'all'; paintEditions(); return; }
+        if (!sessions) {
+          light?.toggleAttribute('hidden', true);
+          wbFilter.toggleAttribute('hidden', true);
+          if (edition !== 'all') { edition = 'all'; paintEditions(); }
+          return;
+        }
         // no session at all is nothing to show (a finished or unknown one is still a session)
         hideWhenEmpty(sessions.length === 0);
         // The edition filter exists only on a machine running both editions (#1979): the agent
@@ -2325,7 +2331,7 @@ W.sessions = {
         // resets to all with it.
         const bothEditions = Array.isArray(D.work?.workbuddy?.editions)
           && D.work.workbuddy.editions.includes('cn') && D.work.workbuddy.editions.includes('global');
-        wbFilter.hidden = !bothEditions || wbHidden;
+        wbFilter.toggleAttribute('hidden', !bothEditions || wbHidden);
         if ((!bothEditions || wbHidden) && edition !== 'all') { edition = 'all'; paintEditions(); }
         // Which edition a row belongs to, read off the id's own prefix — no new field.
         // A non-WorkBuddy row (Claude, Codex…) carries no edition at all: nothing
@@ -2346,10 +2352,10 @@ W.sessions = {
         // one there would say "all clear" about chats the user asked not to see.
         if (light) {
           if (wbHidden) {
-            light.hidden = true;
+            light.toggleAttribute('hidden', true);
           } else {
           const verdict = lightOf(sessions, approvals.filter(isWorkBuddyApproval).length, agentClock());
-          light.hidden = false;
+          light.toggleAttribute('hidden', false);
           if (verdict !== painted) {
             painted = verdict;
             light.dataset.light = verdict;
@@ -2372,8 +2378,9 @@ W.sessions = {
         const daySource = D.work?.today || null;
         const split = daySource && bothEditions && edition !== 'all' ? daySource[edition] : undefined;
         const today = split !== undefined ? split : daySource;
+        const totals = wbHidden ? null : JSON.stringify(today);
         if (!today || wbHidden) { if (todayCard.childElementCount) todayCard.replaceChildren(); }
-        else {
+        else if (totals !== todayKey) {
           // the agent reads a bounded number of files per pass; when a pass had more than that,
           // the "+" says the day kept going — real numbers otherwise, no rounding of its own
           const cap = (n, more) => more ? n + '+' : String(n);
@@ -2392,12 +2399,13 @@ W.sessions = {
               todayStat(tp('Added'), h('b', 'add', '+' + shortNum(today.additions))),
               todayStat(tp('Removed'), h('b', 'del', '−' + shortNum(today.deletions)))));
         }
+        todayKey = totals;
         const counts = { waiting: 0, busy: 0, shell: 0, idle: 0 };
         listed.forEach((s) => (counts[s.status] = (counts[s.status] || 0) + 1));
         // the statuses that mean a turn is over count together as finished; unknown gets its own
         // fragment so a list of rows never reads as "no open sessions"
         const done = (counts.completed || 0) + (counts.failed || 0) + (counts.stopped || 0);
-        sum.textContent = [
+        setText(sum, [
           counts.busy + counts.shell ? tpv('{n} working', { n: counts.busy + counts.shell }) : '',
           counts.waiting ? tpv('{n} waiting', { n: counts.waiting }) : '',
           counts.idle ? tpv('{n} idle', { n: counts.idle }) : '',
@@ -2406,7 +2414,7 @@ W.sessions = {
         ].filter(Boolean).join(' · ')
           // rows that are all terminal or unknown are still sessions: the headline
           // names them instead of contradicting the list with "no open sessions"
-          || (listed.length ? tpv('{n} sessions', { n: listed.length }) : t('w.noOpenSessions'));
+          || (listed.length ? tpv('{n} sessions', { n: listed.length }) : t('w.noOpenSessions')));
         const sorted = [...sessions].sort((a, b) => (S_ORDER[a.status] ?? 9) - (S_ORDER[b.status] ?? 9) || b.since - a.since);
         // How far a session row itself draws a chat's step list: the agent's switch (a "compact"
         // or "full" row needs its per-step data). An older agent sends no field, which reads as
@@ -2438,7 +2446,21 @@ W.sessions = {
           shown = [...waiting, ...finished, ...all.filter((s) => s.status === 'unknown')];
           if (unnamed) emptyText = tp('Needs input');
         }
-        const rows = shown.length ? shown.map((s) => {
+        // Title sharing can change while the open session is filtered out of the list.
+        if (openDetail) {
+          const s = sessions.find((x) => x.id === openDetail.id);
+          if (s && openDetail.hadTitle && !s.title) { const d = openDetail; openDetail = null; d.dismiss(); }
+          else if (s) { setText(openDetail.titleEl, titleOf(s)); openDetail.hadTitle = !!s.title; }
+        }
+        // The click handler captures the whole session, including fields shown only in the details.
+        const now = clockNow();
+        const entries = shown.map((s) => ({
+          s, age: shortDur(now - s.since), reason: waitingReason(s),
+          prog: s.tool === 'workbuddy' ? D.work?.progress?.[s.id] : null,
+        }));
+        const key = JSON.stringify([entries, detail, bothEditions, emptyText]);
+        if (key === rowsKey) return;
+        const rows = entries.length ? entries.map(({ s, age, reason, prog }) => {
           // a stale row is one the agent itself judged not recent (WorkBuddy's flag, judged on the
           // computer's clock — the phone never compares its own clock to the computer's): it dims
           // and gets the badge, because the dot it shows is only as fresh as the feed. Other tools
@@ -2448,10 +2470,6 @@ W.sessions = {
           // and no flag (its write time is the row's own clock), so a quiet chat never wears the
           // badge a dead heartbeat earns.
           const stale = s.tool === 'workbuddy' && s.pid != null && s.recent === false;
-          // How far a WorkBuddy chat's own task list has got, keyed by the row's id. The agent sends an entry only
-          // for a chat that has a list, so a row without one draws nothing rather than an empty "0/0" — a chat with
-          // no plan is the ordinary case, not a state worth a line.
-          const prog = s.tool === 'workbuddy' ? (D.work?.progress?.[s.id] || null) : null;
           // compact: a per-step segment bar under the meta line, one segment per step in its state (the agent
           // sends the states without the names when names are not shared); an older agent's frame has no list,
           // and the bar then draws plain blocks
@@ -2468,12 +2486,12 @@ W.sessions = {
             h('span', 'sess-main', h('span', 'nm', titleOf(s)), h('span', 'sess-meta', [
               folderOf(s),
               [s.model, s.effort].filter(Boolean).join(' · ') || statusText(s),
-              waitingReason(s),
+              reason,
               // the running step's name, unless the full list below already shows it (past the 50 steps sent, it doesn't)
               prog ? tpv('{done}/{total} steps', { done: prog.done, total: prog.total })
                 + (prog.current && (detail !== 'full' || !prog.steps?.some((st) => st.status === 'in_progress')) ? ' · ' + prog.current : '') : '',
             ].filter(Boolean).join(' · ')), bar, list),
-            h('span', 'ds', shortDur(clockNow() - s.since)),
+            h('span', 'ds', age),
             stale ? h('span', 'stale-badge', tp('stale')) : null);
           // Each edition's chat wears its badge where the stale badge sits, in the
           // edition's own colour (Global blue, CN red): with both editions running,
@@ -2488,14 +2506,7 @@ W.sessions = {
           return row;
         }) : [h('div', 'empty', emptyText)];
         list.replaceChildren(...rows);
-        // keep an open details dialog's heading in sync with the latest frame: a title that was shared and is now
-        // removed (title sharing turned off) closes the dialog instead of keeping the stale title. A session missing
-        // from a frame leaves the dialog open, as before: it may have just ended while it is being read.
-        if (openDetail) {
-          const s = sessions.find((x) => x.id === openDetail.id);
-          if (s && openDetail.hadTitle && !s.title) { const d = openDetail; openDetail = null; d.dismiss(); }
-          else if (s) { openDetail.titleEl.textContent = titleOf(s); openDetail.hadTitle = !!s.title; }
-        }
+        rowsKey = key;
     };
     const destroy = () => {
       // a native request still in flight is cancelled with the widget; its promise is released so the turn ends

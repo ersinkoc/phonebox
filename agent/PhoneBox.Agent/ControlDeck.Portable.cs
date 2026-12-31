@@ -90,6 +90,9 @@ internal sealed class PortableDeckNative(
 
     public string? ActionState(DeckAction action)
     {
+        // the desktop's own switch: on/off when it answers, null when it does not (KDE without an
+        // Inhibited answer), so the row never claims a state nobody has seen
+        if (action.Kind == "dnd") return DndHandler.State() switch { true => "On", false => "Off", _ => null };
         if (action.Kind is not ("sound" or "radio")) return null;
         if (ResolvePlayer(isStream: action.Kind == "radio") is null) return null;
         lock (_gate) return _sounds.ContainsKey(action.Id) ? "Playing" : "Stopped";
