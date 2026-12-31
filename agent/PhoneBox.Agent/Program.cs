@@ -253,9 +253,8 @@ AddMonitor<WebsiteMonitor>(builder.Services);
 AddMonitor<TrelloMonitor>(builder.Services);
 AddMonitor<GitHubTaskLists>(builder.Services);
 AddMonitor<GiteaMonitor>(builder.Services);
-AddMonitor<JiraMonitor>(builder.Services);
-AddMonitor<LinearMonitor>(builder.Services);
-AddMonitor<TodoistMonitor>(builder.Services);
+// the integrations that describe themselves in one place (Integrations.cs): their services here, their routes below
+foreach (var integration in Integrations.All) integration.AddServices(builder.Services);
 AddMonitor<MailMonitor>(builder.Services);
 AddMonitor<ComputerTime>(builder.Services);
 builder.Services.AddSingleton<SteamLibrary>();
@@ -1427,36 +1426,7 @@ app.ForPhone("the Task board widget (GitHub)").MapGet("/api/task-lists", (string
 // Ticks or unticks one of those tasks on GitHub (only with the asking widget's own option on), by the ids in the answer above
 app.ForPhone("ticks a shown task by id (a widget option)").MapPost("/api/task-lists/tick", async (string? widget, string? list, string? task, bool done, HttpRequest req, GitHubTaskLists tasks) =>
     Results.Json(await tasks.SetDone(req.Headers["X-PhoneBox-Device"].ToString(), widget, list, task, done)));
-// Task board with Jira as its source: the last issues read, for the widget that asks (a phone request never asks Jira)
-app.ForPhone("the Task board widget (Jira)").MapGet("/api/jira", (string? widget, HttpRequest req, JiraMonitor jira, HttpResponse res) =>
-{
-    res.Headers.CacheControl = "no-store";
-    return jira.Board(req.Headers["X-PhoneBox-Device"].ToString(), widget) is { } board ? Results.Json(board) : Results.NotFound();
-});
-// Opens one of those issues in this computer's browser by its key (only with the asking widget's own option on)
-app.ForPhone("opens an issue on the computer by its key (a widget option)").MapPost("/api/jira/open", (string? widget, string? key, string? list, HttpRequest req, JiraMonitor jira) =>
-    jira.Open(req.Headers["X-PhoneBox-Device"].ToString(), widget, key, list) ? Results.Ok(new { ok = true }) : Results.BadRequest(new { ok = false }));
-// The same two for a Task board with Linear as its source
-app.ForPhone("the Task board widget (Linear)").MapGet("/api/linear", (string? widget, HttpRequest req, LinearMonitor linear, HttpResponse res) =>
-{
-    res.Headers.CacheControl = "no-store";
-    return linear.Board(req.Headers["X-PhoneBox-Device"].ToString(), widget) is { } board ? Results.Json(board) : Results.NotFound();
-});
-app.ForPhone("opens an issue on the computer by its key (a widget option)").MapPost("/api/linear/open", (string? widget, string? key, string? list, HttpRequest req, LinearMonitor linear) =>
-    linear.Open(req.Headers["X-PhoneBox-Device"].ToString(), widget, key, list) ? Results.Ok(new { ok = true }) : Results.BadRequest(new { ok = false }));
-// Task board with Todoist as its source: cached tasks (optional refresh), opt-in completion by opaque handle, and opt-in open on PC
-app.ForPhone("the Task board widget (Todoist)").MapGet("/api/todoist", async (string? widget, bool? refresh, HttpRequest req, TodoistMonitor todoist, HttpResponse res, CancellationToken ct) =>
-{
-    res.Headers.CacheControl = "no-store";
-    return await todoist.BoardAsync(req.Headers["X-PhoneBox-Device"].ToString(), widget, BrowserPanel.ForceAllowed(req.HttpContext, refresh), ct) is { } board
-        ? Results.Json(board) : Results.NotFound();
-});
-app.ForPhone("completes a shown task (a widget option)").MapPost("/api/todoist/complete", (string? widget, Guid task, string? list, HttpRequest req, TodoistMonitor todoist, CancellationToken ct) =>
-    todoist.CompleteAsync(req.Headers["X-PhoneBox-Device"].ToString(), widget, task, list, ct));
-app.ForPhone("opens a task on the computer (a widget option)").MapPost("/api/todoist/open", (string? widget, Guid? task, string? list, HttpRequest req, TodoistMonitor todoist) =>
-    todoist.Open(req.Headers["X-PhoneBox-Device"].ToString(), widget, task, list) ? Results.Ok(new { ok = true }) : Results.BadRequest(new { ok = false }));
-app.MapPost("/api/todoist/test", async (TodoistConfig? body, TodoistMonitor todoist, CancellationToken ct) =>
-    Results.Json(await todoist.TestAsync(body, ct)));
+foreach (var integration in Integrations.All) integration.MapRoutes(app);
 // Gitea: the cached pull requests only (a phone request never calls Gitea). The address and the token stay on the computer.
 app.ForPhone("the Gitea widget").MapGet("/api/gitea", (GiteaMonitor gitea, ConfigStore cfg, HttpResponse res) =>
 {
@@ -2858,16 +2828,8 @@ if (AppRestart.Requested && (AppRestart.Executable ?? Environment.ProcessPath) i
 }
 Environment.ExitCode = HostFailure.ExitCodeFor(restartUnderServiceManager, hostFailure.Failures.Count > 0);
 
-static void AddMonitor<T>(IServiceCollection s) where T : BackgroundService
-{
-    s.AddSingleton<T>();
-    Supervise<T>(s);
-}
-
-// a service that fails starts again on its own, instead of stopping the agent (see Supervised)
-static void Supervise<T>(IServiceCollection s) where T : BackgroundService =>
-    s.AddHostedService(sp => new Supervised<T>(sp.GetRequiredService<T>(), sp.GetRequiredService<ILogger<T>>(),
-        sp.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping));
+static void AddMonitor<T>(IServiceCollection s) where T : BackgroundService => s.AddMonitor<T>();
+static void Supervise<T>(IServiceCollection s) where T : BackgroundService => s.Supervise<T>();
 
 /// <summary>Body of POST /api/pair/claim.</summary>
 internal sealed record PairClaim(string? Code);

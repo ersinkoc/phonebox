@@ -1,4 +1,7 @@
 const { test, expect } = require('@playwright/test');
+const { fakeWeather } = require('./weather');
+
+test.beforeEach(({ page }) => fakeWeather(page));
 
 // The GitHub widget counters are controlled by options on the existing GitHub widget.
 // With all counter options off and layout = lists (default), the widget shows today's card unchanged.

@@ -7,9 +7,8 @@
 4. Commit the reviewed scope, push `main`, and wait for the build and Pages workflows to pass.
 5. Run the **release** workflow on that commit. Use a draft for artifact review, or publish after the gates pass.
 
-For Google Play, build the `play` flavour with the same signing key: `./gradlew bundlePlayRelease` in `android` writes
-`app/build/outputs/bundle/playRelease/app-play-release.aab`. The release workflow neither builds nor uploads it. In Play App Signing,
-choose to use your own key and give it the one the GitHub APK is signed with: with a key made by Google, neither app installs over the other.
+For Google Play, the release workflow builds the `play` flavour with the same signing key and keeps it as the run's artifact
+`play-bundle`; it is uploaded by hand in the Play Console ([GOOGLE-PLAY.md](GOOGLE-PLAY.md)).
 
 The release workflow reuses the build checks, then tests and smoke-runs the agent on native Windows x64/ARM64,
 Linux x64/ARM64, and macOS ARM64/Intel runners. It builds the signed APK, signs the macOS agent with PhoneBox's own certificate, creates

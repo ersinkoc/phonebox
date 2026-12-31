@@ -50,9 +50,9 @@ public sealed class DesktopCameraTests : IDisposable
     {
         Assert.False(new CameraConfig().Desktop);
         Assert.False(new CameraConfig().DesktopOverWifi);
-        foreach (var file in new[] { "config.default.json", "config.default.linux.json", "config.default.macos.json" })
+        foreach (var file in new[] { "windows", "linux", "macos" })
         {
-            var text = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, file));
+            var text = DefaultSettings.For(file);
             Assert.Contains("\"desktop\": false, \"desktopOverWifi\": false", text);
         }
     }

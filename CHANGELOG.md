@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.13.10 — 2026-12-30
+
+- **Task board: Todoist** ([#2806](https://github.com/ersinkoc/phonebox/pull/2806), thanks @bernardonogueira8): your inbox, what is due today, what is planned or all tasks. Connect it in Settings › Connections › Todoist. Completing a task from the phone and opening it on the computer are options, off by default.
+- **Clock: Flip clock and Seven-segment** ([#2813](https://github.com/ersinkoc/phonebox/pull/2813), thanks @metergames), two more choices of the *Look* option.
+- **Media remote: Slim strip** ([#2751](https://github.com/ersinkoc/phonebox/pull/2751), thanks @jacklu333333): buttons, position and volume in one row, one grid unit tall. Choose it under *Layout*.
+- **Pages one below the other** ([#2784](https://github.com/ersinkoc/phonebox/issues/2784), [#2790](https://github.com/ersinkoc/phonebox/pull/2790), thanks @sammyyakk): Settings › Display › *Direction of the pages*. Side by side stays the default.
+- **Custom HTML: your own pictures** ([#2815](https://github.com/ersinkoc/phonebox/pull/2815), thanks @metergames): upload PNG or WebP pictures for a widget in Settings and use them in its HTML.
+- **Taps** ([#2802](https://github.com/ersinkoc/phonebox/pull/2802), thanks @sammyyakk): after a cold start of the app they no longer wait, and two quick taps both count.
+- **Pairing over Wi-Fi** ([#2794](https://github.com/ersinkoc/phonebox/issues/2794), [#2799](https://github.com/ersinkoc/phonebox/pull/2799), thanks @sammyyakk): one button turns Wi-Fi on, restarts the agent if needed and shows the code. A code that ran out can be renewed in the same window.
+- **USB with several Windows accounts** ([#1361](https://github.com/ersinkoc/phonebox/issues/1361), [#2810](https://github.com/ersinkoc/phonebox/pull/2810), thanks @metergames): the phone follows the account that is in use. On Android 5 and 6 it also comes back when its first setup failed ([#2814](https://github.com/ersinkoc/phonebox/pull/2814), thanks @metergames).
+- **GitHub** ([#2728](https://github.com/ersinkoc/phonebox/pull/2728), thanks @elong365): tapping a counter filters the lists, and long lists scroll.
+- **Smart Stack** ([#2823](https://github.com/ersinkoc/phonebox/pull/2823)): a quick swipe also counts while the phone is busy.
+- **Page overview** ([#2816](https://github.com/ersinkoc/phonebox/issues/2816), [#2818](https://github.com/ersinkoc/phonebox/pull/2818), thanks @tuandinh0801): the small pictures keep their width on older iPads and iPhones, and turning the device rebuilds the page once.
+- **Orientation** ([#2807](https://github.com/ersinkoc/phonebox/issues/2807), [#2811](https://github.com/ersinkoc/phonebox/pull/2811)): the app no longer turns Android's auto-rotate back on when it is off.
+- **High contrast for e-ink** ([#2273](https://github.com/ersinkoc/phonebox/issues/2273), [#2817](https://github.com/ersinkoc/phonebox/pull/2817), thanks @psgonzalogr): the event under way, the idle player and the lines around buttons are black instead of grey.
+- **WorkBuddy · Today** ([#2812](https://github.com/ersinkoc/phonebox/pull/2812), thanks @elong365): the label and the count have a line each.
+- **Start of the panel** ([#2808](https://github.com/ersinkoc/phonebox/pull/2808), thanks @Gianlu1107): the check that notices a panel that did not start counts only the time it was on screen.
+- **Agent** ([#2826](https://github.com/ersinkoc/phonebox/pull/2826), [#2841](https://github.com/ersinkoc/phonebox/pull/2841)): a part of the agent that fails starts again on its own instead of ending the agent, and an address that is not meant for the phone is refused on the phone's connection.
+
 ## 0.13.9 — 2026-12-29
 
 - **Theme: Tiles** ([#2758](https://github.com/ersinkoc/phonebox/issues/2758), [#2779](https://github.com/ersinkoc/phonebox/pull/2779), [#2786](https://github.com/ersinkoc/phonebox/pull/2786), thanks @sammyyakk): Settings › Display › Theme. Flat tiles whose colours all come from your accent colour, with text that stays readable whatever you pick. **Light or dark** below it can follow the phone or the sun. A key's icon wears the key's colour, a key that is on is filled with the accent, and one with a long press fills up while you hold it. Please tell us what you think of it.

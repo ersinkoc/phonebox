@@ -2428,7 +2428,7 @@ public sealed partial class ConfigStore(string path)
 
     /// <summary>
     /// Puts back each write-only secret the settings page leaves out of a save: the MQTT password, the Slack token, the
-    /// Ollama and Jellyfin API keys, the Kodi password, the Klipper and OctoPrint printers' API keys, the Bambu Lab printers' access codes, the TrueNAS servers' API keys, the Trello key and token the mail accounts' passwords, the Gitea access token, the Jira token and the Linear API key. Every check runs on its own; true when any
+    /// Ollama and Jellyfin API keys, the Kodi password, the Klipper and OctoPrint printers' API keys, the Bambu Lab printers' access codes, the TrueNAS servers' API keys, the Trello key and token the mail accounts' passwords, the Gitea access token, and those of <see cref="Integrations"/>. Every check runs on its own; true when any
     /// put one back, so the body is written again from <paramref name="proposed"/>.
     /// </summary>
     internal static bool KeepWriteOnly(AgentConfig? proposed, AgentConfig current)
@@ -2450,9 +2450,7 @@ public sealed partial class ConfigStore(string path)
         kept |= TrueNasConfig.KeepApiKeys(proposed, current.TrueNas);
         kept |= TrelloConfig.KeepSecrets(proposed, current.Trello);
         kept |= GiteaConfig.KeepSecrets(proposed, current.Gitea);
-        kept |= JiraConfig.KeepSecrets(proposed, current.Jira);
-        kept |= LinearConfig.KeepSecrets(proposed, current.Linear);
-        kept |= TodoistConfig.KeepSecrets(proposed, current.Todoist);
+        foreach (var integration in Integrations.All) kept |= integration.KeepSecrets(proposed, current);
         kept |= MailConfig.KeepPasswords(proposed, current.Mail);
         kept |= JellyfinConfig.KeepApiKey(proposed, current.Jellyfin);
         kept |= KodiConfig.KeepPassword(proposed, current.Kodi);
@@ -3320,9 +3318,7 @@ public sealed partial class ConfigStore(string path)
         c.Websites = WebsiteConfig.Normalized(c.Websites);
         c.Trello = TrelloConfig.Normalized(c.Trello);
         c.Gitea = GiteaConfig.Normalized(c.Gitea);
-        c.Jira = JiraConfig.Normalized(c.Jira);
-        c.Linear = LinearConfig.Normalized(c.Linear);
-        c.Todoist = TodoistConfig.Normalized(c.Todoist);
+        foreach (var integration in Integrations.All) integration.Normalize(c);
         c.Mail = MailConfig.Normalized(c.Mail);
         c.Jellyfin = JellyfinConfig.Normalized(c.Jellyfin);
         c.Kodi = KodiConfig.Normalized(c.Kodi);

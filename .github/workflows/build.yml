@@ -79,6 +79,10 @@ jobs:
           # one retry: the first run may still hit a network error while it downloads the Robolectric runtime
           ./gradlew lintDebug assembleDebug testDebugUnitTest --no-daemon --console=plain \
             || ./gradlew lintDebug assembleDebug testDebugUnitTest --no-daemon --console=plain
+      # as release.yml builds it, but signed with the debug key: the shrunk build is made nowhere else before a release
+      - name: The Google Play bundle
+        working-directory: android
+        run: ./gradlew bundlePlayRelease --no-daemon --console=plain
       - name: Stream lifecycle regression checks (real Kotlin, gated completion)
         run: python3 tools/test-agent-stream.py
       # after the Gradle build, like the step above: it compiles with the Kotlin compiler that build cached, on the JDK 17 set up here

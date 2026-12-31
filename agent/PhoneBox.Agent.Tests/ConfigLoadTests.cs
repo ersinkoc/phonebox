@@ -25,7 +25,7 @@ public sealed class ConfigLoadTests : IDisposable
 
     private static JsonObject Defaults()
     {
-        using var stream = AppPaths.Resource("config.default.json")!;
+        using var stream = DefaultSettings.Open("windows");
         var doc = JsonNode.Parse(stream, documentOptions: Doc)!.AsObject();
         // keys a load makes when there are none would differ between two loads
         var lan = doc["lan"] as JsonObject ?? (JsonObject)(doc["lan"] = new JsonObject());

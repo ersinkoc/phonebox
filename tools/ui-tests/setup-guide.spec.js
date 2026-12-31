@@ -9,11 +9,14 @@ const AGENT = path.resolve(__dirname, '..', '..', 'agent', 'PhoneBox.Agent');
 const TEMPLATES = JSON.parse(fs.readFileSync(path.join(AGENT, 'templates.json'), 'utf8'));
 const template = (id) => TEMPLATES.find((x) => x.id === id);
 
-// The pages of a config.default*.json: the "pages" block is plain JSON in a file that has comments elsewhere (and
+// The pages of config.default.json: the "pages" block is plain JSON in a file that has comments elsewhere (and
 // "https://" inside strings), so only that block is cut out and parsed.
 function shippedFrom(file) {
   const text = fs.readFileSync(path.join(AGENT, file), 'utf8');
-  const block = /"pages"\s*:\s*(\[[\s\S]*?\n\s*\])/.exec(text)[1].split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n');
+  const pages = /"pages"\s*:\s*(\[[\s\S]*?\n\s*\])/.exec(text)[1];
+  // the guide has one list for all systems, so no page may be for some of them only
+  if (pages.includes('//@')) throw new Error(`${file}: a page is marked for some systems only`);
+  const block = pages.split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n');
   return JSON.parse(block).map((p) => [p.template, p.enabled !== false]);
 }
 const SHIPPED = shippedFrom('config.default.json');
@@ -451,11 +454,10 @@ test('the city search sets the weather city from the guide', async ({ page }) =>
   await expect(page.locator('#save')).toBeEnabled();
 });
 
-test('the pages the guide calls shipped are the ones the three default configs ship', async ({ page }) => {
+test('the pages the guide calls shipped are the ones the default config ships', async ({ page }) => {
   await page.goto('/settings/');
   const inPage = await page.evaluate(() => SHIPPED_PAGES);
   expect(inPage).toEqual(SHIPPED);
-  for (const file of ['config.default.linux.json', 'config.default.macos.json']) expect(shippedFrom(file), file).toEqual(SHIPPED);
   // and the agent expands each from a template that exists
   for (const [id] of SHIPPED) expect(template(id), id).toBeTruthy();
 });

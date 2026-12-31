@@ -54,9 +54,7 @@ internal static class SettingsSecrets
         OctoPrintConfig.Redact(settings); // and each OctoPrint printer's API key: "apiKeySet" instead
         TrueNasConfig.Redact(settings); // and each TrueNAS server's API key: "apiKeySet" instead
         TrelloConfig.Redact(settings); // and the Trello key and token: "keySet" and "tokenSet" instead
-        JiraConfig.Redact(settings); // and the Jira API token: "tokenSet" instead
-        LinearConfig.Redact(settings); // and the Linear API key: "apiKeySet" instead
-        TodoistConfig.Redact(settings); // and the Todoist API token: "tokenSet" instead
+        foreach (var integration in Integrations.All) integration.Redact(settings);
         GiteaConfig.Redact(settings); // and the Gitea access token: "tokenSet" instead
         MailConfig.Redact(settings); // and each mail account's password: "passwordSet" instead
         JellyfinConfig.Redact(settings); // and the Jellyfin API key: "apiKeySet" instead

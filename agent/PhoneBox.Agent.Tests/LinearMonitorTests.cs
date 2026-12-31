@@ -102,10 +102,11 @@ public sealed class LinearMonitorTests : IDisposable
     public void NoFileOfTheAgentHasALinearMutation()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "PhoneBox.Agent", "LinearMonitor.cs"))) dir = dir.Parent;
+        while (dir is not null && !Directory.Exists(Path.Combine(dir.FullName, "PhoneBox.Agent", "Integrations", "Linear"))) dir = dir.Parent;
         Assert.NotNull(dir);
-        foreach (var file in Directory.GetFiles(Path.Combine(dir.FullName, "PhoneBox.Agent"), "Linear*.cs"))
-            Assert.DoesNotContain("mutation", File.ReadAllText(file), StringComparison.OrdinalIgnoreCase);
+        var files = Directory.GetFiles(Path.Combine(dir.FullName, "PhoneBox.Agent"), "Linear*.cs", SearchOption.AllDirectories);
+        Assert.Contains(files, f => Path.GetFileName(f) == "LinearMonitor.cs");
+        Assert.All(files, f => Assert.DoesNotContain("mutation", File.ReadAllText(f), StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]

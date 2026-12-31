@@ -83,3 +83,14 @@ internal static class SupervisedWait
     internal static TimeSpan Before(TimeSpan wait, TimeSpan ran, TimeSpan first) => ran >= Steady ? first : wait;
     internal static TimeSpan After(TimeSpan wait) => wait * 2 < Longest ? wait * 2 : Longest;
 }
+
+/// <summary>Registers background services so that one that fails starts again on its own, instead of stopping the agent.</summary>
+internal static class SupervisedServices
+{
+    internal static IServiceCollection AddMonitor<T>(this IServiceCollection s) where T : BackgroundService => s.AddSingleton<T>().Supervise<T>();
+
+    /// <summary>For a service that is registered already.</summary>
+    internal static IServiceCollection Supervise<T>(this IServiceCollection s) where T : BackgroundService =>
+        s.AddHostedService(sp => new Supervised<T>(sp.GetRequiredService<T>(), sp.GetRequiredService<ILogger<T>>(),
+            sp.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping));
+}

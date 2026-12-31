@@ -3,6 +3,9 @@
 // Appearance precedence, degraded-mode resilience (no-shadows, e-ink, safe-gfx, reduced-motion), clean rollback, and
 // Settings integration.
 const { test, expect } = require('@playwright/test');
+const { fakeWeather } = require('./weather');
+
+test.beforeEach(({ page }) => fakeWeather(page));
 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 

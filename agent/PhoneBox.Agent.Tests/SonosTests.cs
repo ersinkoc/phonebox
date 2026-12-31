@@ -33,11 +33,11 @@ public sealed class SonosTests
         public readonly List<string> Asked = [];
         public Func<CancellationToken, Task<IPAddress[]>>? Resolve;
 
-        public Fixture()
+        public Fixture(TimeSpan? limit = null)
         {
             Write();
             Config = new ConfigStore(Path.Combine(_dir, "config.json"));
-            Monitor = new(Config, NullLogger<SonosMonitor>.Instance, new HttpClient(this, false), (_, ct) => Resolve?.Invoke(ct) ?? Task.FromResult(Addresses), () => Clock);
+            Monitor = new(Config, NullLogger<SonosMonitor>.Instance, new HttpClient(this, false), (_, ct) => Resolve?.Invoke(ct) ?? Task.FromResult(Addresses), () => Clock, limit);
             Monitor.Want();
         }
 
@@ -203,7 +203,8 @@ public sealed class SonosTests
     [Fact]
     public async Task ASpeakerIsStillAskedWhileItsNameCannotBeLookedUp()
     {
-        using var f = new Fixture { Addresses = [IPAddress.Parse("192.168.1.41")] };
+        // the search for the name is given up after 2 real seconds; a busy machine can be late by more than the 3 that are left of 5
+        using var f = new Fixture(TimeSpan.FromMinutes(1)) { Addresses = [IPAddress.Parse("192.168.1.41")] };
         f.Write(host: "speaker.local");
         await AskedAfter(f, 0);
         f.Resolve = _ => Task.FromException<IPAddress[]>(new SocketException((int)SocketError.HostNotFound));

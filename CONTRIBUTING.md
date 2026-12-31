@@ -60,9 +60,13 @@ open the issue for a new widget or setting.
 
 ## Settings, widgets and the phone app
 
-- **A new setting** goes in `Config.cs` (with a default and normalization of bad values), in all three
-  `config.default*.json` files, and in the settings page. Decide whether the phone needs it; if not, keep it out of
+- **A new setting** goes in `Config.cs` (with a default and normalization of bad values), in
+  `config.default.json` (one file for all systems; lines for some of them only stand between `//@only linux macos` and
+  `//@end`), and in the settings page. Decide whether the phone needs it; if not, keep it out of
   `ToPublic()`.
+- **A new service the agent connects to** goes into a folder of its own, `agent/PhoneBox.Agent/Integrations/<Name>/`, with a
+  line in `Integrations.cs`; `Integrations/Todoist` is the example. Its settings, secrets, reader and routes are wired up from
+  there, not in `Config.cs`, `SettingsSecrets.cs` and `Program.cs`.
 - **A new widget** needs its entry in `agent/PhoneBox.Agent/widgets.json`, the widget in
   `android/app/src/main/assets/www/widgets/`, an icon in `WIDGET_ICONS`, the README count (`tools/check-release.py`
   checks it) and, if it calls the agent, a mock in `tools/pages/demo.js` so the web demo and the UI tests can render
