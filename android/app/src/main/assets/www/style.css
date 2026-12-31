@@ -5085,4 +5085,6 @@ body.controls-top #minBtn { bottom: auto; top: max(28px, calc(env(safe-area-inse
 @supports not (aspect-ratio: 1) {
   .w-media.is-video:not(.media-look-cover) .art-wrap.is-video-frame { width: min(103.111cqh, 60.444cqw); }
 }
+/* one row in a narrow card: the wide picture would leave the title a letter or two */
+@container (max-width: 480px) { .w-media.is-video.media-look-row .art-wrap.is-video-frame { aspect-ratio: 1; } }
 .m-video-skips[hidden] { display: none; }
