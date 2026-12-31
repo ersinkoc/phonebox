@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.13.11 — 2026-12-31
+
+- **Shortcut keys: Hold to activate and Hide label** ([#2871](https://github.com/ersinkoc/phonebox/issues/2871), [#2872](https://github.com/ersinkoc/phonebox/issues/2872), [#2882](https://github.com/ersinkoc/phonebox/pull/2882), thanks @Devhoss): a key can ask to be held for half a second, so a stray tap does nothing, also on the Control Deck pads. Another option shows only its icon. Both are off by default and in the key's own settings.
+- **Emergency mute: one button for off and on** ([#2830](https://github.com/ersinkoc/phonebox/issues/2830), [#2890](https://github.com/ersinkoc/phonebox/pull/2890), thanks @tuandinh0801): the second press opens only the microphones and speakers the first one switched off. A second option shows only the icon. Both are off by default.
+- **Do-not-disturb on Linux** ([#2876](https://github.com/ersinkoc/phonebox/pull/2876), thanks @jacklu333333): a Control Deck binding for GNOME and KDE Plasma, shown on *Focus profiles* with its state. Tried on Plasma; reports from GNOME are welcome.
+- **AI sessions** (thanks @jacklu333333 and @ArkTarusov): *Hidden tools* leaves the tools you tick out of the widget ([#2804](https://github.com/ersinkoc/phonebox/pull/2804)), and rows that don't change are no longer drawn again ([#2880](https://github.com/ersinkoc/phonebox/pull/2880)).
+- **Theme: Liquid Glass** ([#2821](https://github.com/ersinkoc/phonebox/pull/2821), thanks @AnPhamSF): the glass now moves with the page, on more kinds of cards and also with the album's colours. It draws only while something moves, and phones that can't keep up get the still glass as before.
+- **Pomodoro: start and pause by tapping the time** ([#2832](https://github.com/ersinkoc/phonebox/issues/2832), [#2836](https://github.com/ersinkoc/phonebox/pull/2836), thanks @tuandinh0801), an option, off by default.
+- **Synced lyrics** ([#2863](https://github.com/ersinkoc/phonebox/pull/2863), thanks @cuongmc2407): songs in videos uploaded by another channel are found too.
+- **Camera** ([#2883](https://github.com/ersinkoc/phonebox/pull/2883), thanks @Gianlu1107): enlarge it with Enter or Space, and the focus comes back when it closes.
+- **App update over Wi-Fi** ([#2822](https://github.com/ersinkoc/phonebox/pull/2822), thanks @longforus): on phones whose installer never answers, such as Meizu's, the update opens the installer another way. Settings says what to do for a phone that is only on Wi-Fi.
+- **AI quotas: Antigravity** ([#2840](https://github.com/ersinkoc/phonebox/issues/2840), [#2848](https://github.com/ersinkoc/phonebox/pull/2848), thanks @mehmetnadir; [#2827](https://github.com/ersinkoc/phonebox/pull/2827), thanks @bcamarneiro): Ultra is shown as Ultra, and `agy` is found in `~/.local/bin`.
+- **Less work for the phone**: a silent Spectrum stops drawing ([#2833](https://github.com/ersinkoc/phonebox/issues/2833), [#2834](https://github.com/ersinkoc/phonebox/pull/2834), thanks @tznOG), and a paused track, the night clock and the screen brightness are only touched when they change ([#2851](https://github.com/ersinkoc/phonebox/pull/2851), [#2853](https://github.com/ersinkoc/phonebox/pull/2853), [#2857](https://github.com/ersinkoc/phonebox/pull/2857), thanks @ArkTarusov).
+- **Phone queue** ([#2867](https://github.com/ersinkoc/phonebox/pull/2867), thanks @Gianlu1107): it scrolls to the playing track, keeps the keyboard focus and doesn't read under the night screen.
+- **Plugins** ([#2869](https://github.com/ersinkoc/phonebox/pull/2869), thanks @Gianlu1107): a plugin whose recovery mark can't be saved stays closed and says so.
+- **Community add-ons**: Spectrum for PhoneBox ([#2865](https://github.com/ersinkoc/phonebox/pull/2865), thanks @ArkTarusov), and a newer Dekko row ([#2860](https://github.com/ersinkoc/phonebox/pull/2860), thanks @Aryan-Techie).
+
 ## 0.13.10 — 2026-12-30
 
 - **Task board: Todoist** ([#2806](https://github.com/ersinkoc/phonebox/pull/2806), thanks @bernardonogueira8): your inbox, what is due today, what is planned or all tasks. Connect it in Settings › Connections › Todoist. Completing a task from the phone and opening it on the computer are options, off by default.
