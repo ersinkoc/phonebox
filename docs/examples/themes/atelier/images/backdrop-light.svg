@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <pattern id="grid-minor" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#525B66" stroke-opacity="0.08" stroke-width="1"/>
+    </pattern>
+    <pattern id="grid-major" width="160" height="160" patternUnits="userSpaceOnUse">
+      <rect width="160" height="160" fill="url(#grid-minor)"/>
+      <path d="M 160 0 L 0 0 0 160" fill="none" stroke="#A35215" stroke-opacity="0.13" stroke-width="1"/>
+    </pattern>
+    <radialGradient id="vellum-shade" cx="50%" cy="48%" r="72%">
+      <stop offset="0%" stop-color="#F6F1E6" stop-opacity="0.45"/>
+      <stop offset="72%" stop-color="#ECE6DA" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#C9BCA4" stop-opacity="0.42"/>
+    </radialGradient>
+  </defs>
+  <rect width="1280" height="720" fill="#ECE6DA"/>
+  <rect width="1280" height="720" fill="url(#grid-major)"/>
+  <!-- Registration compass arcs -->
+  <g fill="none" stroke="#A35215" stroke-opacity="0.14">
+    <circle cx="1140" cy="110" r="210" stroke-width="1"/>
+    <circle cx="1140" cy="110" r="260" stroke-width="0.75" stroke-dasharray="6 8"/>
+    <circle cx="1140" cy="110" r="340" stroke-width="0.75" stroke-opacity="0.09"/>
+    <line x1="900" y1="110" x2="1280" y2="110" stroke-width="0.75"/>
+    <line x1="1140" y1="0" x2="1140" y2="390" stroke-width="0.75"/>
+  </g>
+  <g fill="none" stroke="#525B66" stroke-opacity="0.11">
+    <circle cx="95" cy="640" r="170" stroke-width="1"/>
+    <circle cx="95" cy="640" r="220" stroke-width="0.75" stroke-dasharray="3 9"/>
+  </g>
+  <line x1="0" y1="680" x2="1280" y2="680" stroke="#A35215" stroke-opacity="0.12" stroke-width="1"/>
+  <rect width="1280" height="720" fill="url(#vellum-shade)"/>
+</svg>

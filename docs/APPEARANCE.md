@@ -336,3 +336,10 @@ iPad and older Android WebViews draw the custom font at its own weights.
 - The phone downloads the file only while a widget on a shown page uses Custom font.
 - It applies to widgets. The night clock and the panel's own overlays keep the theme's font.
 - Without an uploaded file, **Custom font** looks like the original font.
+
+## Custom theme packages
+
+Custom theme packages let you install declarative themes — CSS stylesheets, dark and light modes, bundled fonts,
+images or SVGs, sound cues, and translated names — as a folder or `.zip` without rebuilding PhoneBox. See
+[CUSTOM-THEMES.md](CUSTOM-THEMES.md) for the manifest format, limits, and compatibility checklist, and
+[docs/examples/themes/atelier/](examples/themes/atelier/) for a complete reference pack.

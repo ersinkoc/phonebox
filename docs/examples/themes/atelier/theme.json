@@ -1,0 +1,27 @@
+{
+  "api": 1,
+  "id": "atelier",
+  "name": "Atelier",
+  "description": "Precision studio drafting desk theme with Dark Slate and Light Vellum modes, bundled monospace font, SVG artwork, and tactile audio.",
+  "version": "1.0.0",
+  "author": "PhoneBox",
+  "license": "MIT",
+  "accent": "217, 138, 64",
+  "lightSide": true,
+  "lightBase": "white",
+  "pagerFadeMs": 220,
+  "preview": "images/preview.svg",
+  "css": ["theme.css"],
+  "lightCss": ["theme-light.css"],
+  "fonts": [
+    { "family": "Atelier Mono", "src": "fonts/ShareTechMono-Regular.ttf", "style": "normal" }
+  ],
+  "sounds": {
+    "tap": "sounds/tap.wav",
+    "page": "sounds/page.wav",
+    "finish": "sounds/finish.wav",
+    "approval": "sounds/approval.wav",
+    "notify": "sounds/notify.wav"
+  },
+  "locales": ["en", "de"]
+}

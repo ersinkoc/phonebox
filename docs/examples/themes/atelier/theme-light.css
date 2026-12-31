@@ -1,0 +1,291 @@
+/* Atelier — Drafting Vellum Light Mode (data-theme-side="light")
+   Warm low-glare studio paper with slate ink and burnished copper registration marks.
+   Strictly Chromium 80 compatible. */
+
+html[data-theme="custom:atelier"][data-theme-side="light"],
+body[data-theme-side="light"][data-theme="white"] {
+  --at-bg: #ECE6DA;
+  --at-card: rgba(247, 243, 234, 0.94);
+  --at-card-hi: #F1EBDF;
+  --at-well: #E2DAC9;
+  --at-line: rgba(163, 82, 21, 0.40);
+  --at-accent: #A35215;
+  --at-accent-soft: rgba(163, 82, 21, 0.16);
+  --at-text: #1F242B;
+  --at-muted: #525B66;
+  --at-dim: #5F6873;
+
+  /* PhoneBox core variables */
+  --bg: #ECE6DA;
+  --card-rgb: 247, 243, 234;
+  --card-alpha: .94;
+  --card-hi: #F1EBDF;
+  --line: rgba(163, 82, 21, 0.40);
+  --text: #1F242B;
+  --muted: #525B66;
+  --dim: #5F6873;
+  --ambient: 163, 82, 21;
+
+  /* Daylight high-contrast metric inks (>= 4.5:1 on vellum) */
+  --cpu: #15803D;
+  --gpu: #A35215;
+  --ram: #92400E;
+  --swap: #9A3412;
+  --disk: #334155;
+  --net: #0369A1;
+  --up: #3F6212;
+  --ping: #0C4A6E;
+  --gputemp: #9A3412;
+  --hotspot: #B91C1C;
+  --gpupower: #92400E;
+  --gpuclock: #1F242B;
+  --cputemp: #9A3412;
+  --cpupower: #3F6212;
+  --ok: #15803D;
+  --warn: #B45309;
+  --err: #B91C1C;
+  --info: #0369A1;
+  --signal: #A35215;
+  color-scheme: light;
+}
+
+/* ---------- Backdrop: Drafting Vellum Grid ---------- */
+html[data-theme="custom:atelier"][data-theme-side="light"] body::before {
+  display: block;
+  opacity: 1;
+  background-color: #ECE6DA;
+  background-image: url("images/backdrop-light.svg");
+  background-size: cover;
+  background-position: center center;
+  background-repeat: no-repeat;
+}
+
+/* ---------- Readability Overrides Against White Base ---------- */
+html[data-theme="custom:atelier"][data-theme-side="light"] .w-stat .t-val,
+html[data-theme="custom:atelier"][data-theme-side="light"] .w-stat .t-sub {
+  text-shadow: none;
+  color: var(--text);
+}
+
+html[data-theme="custom:atelier"][data-theme-side="light"] .w-title,
+html[data-theme="custom:atelier"][data-theme-side="light"] .g-label,
+html[data-theme="custom:atelier"][data-theme-side="light"] .q-name,
+html[data-theme="custom:atelier"][data-theme-side="light"] .m-app {
+  color: var(--at-accent);
+}
+
+html[data-theme="custom:atelier"][data-theme-side="light"] .date,
+html[data-theme="custom:atelier"][data-theme-side="light"] .m-artist {
+  color: var(--muted);
+}
+
+html[data-theme="custom:atelier"][data-theme-side="light"] .m-row span:last-child {
+  color: var(--text);
+}
+
+html[data-theme="custom:atelier"][data-theme-side="light"] .w-clock.bare-card,
+html[data-theme="custom:atelier"][data-theme-side="light"] .w-sessions.card,
+html[data-theme="custom:atelier"][data-theme-side="light"] .w-media.card {
+  --card-rgb: 241, 235, 223;
+  --card-alpha: .95;
+}
+
+/* ---------- Vellum Cards & Burnished Copper Brackets ---------- */
+html[data-theme="custom:atelier"][data-theme-side="light"] .w.card:not([data-widget-surface="flat"]):not([data-widget-surface="borderless"]):not([data-widget-surface="glass"]):not(.w-shortcuts):not(.w-processes):not(.w-quotas):not(.w-note):not(.w-image):not(.w-discord-bar):not(.bare-html),
+html[data-theme="custom:atelier"][data-theme-side="light"] .q-card,
+html[data-theme="custom:atelier"][data-theme-side="light"] .proc {
+  background: var(--tile-card, var(--card));
+  border: 1px solid var(--at-line);
+  box-shadow: inset 0 1px 0 rgba(255, 253, 247, 0.72), inset 0 -1px 0 rgba(31, 36, 43, 0.12), 0 4px 12px rgba(45, 38, 28, 0.14);
+}
+
+html[data-theme="custom:atelier"][data-theme-side="light"] .w-media.card::before,
+html[data-theme="custom:atelier"][data-theme-side="light"] .w-sessions.card::before,
+html[data-theme="custom:atelier"][data-theme-side="light"] .w-meters.card::before {
+  background: url("images/corner-light.svg") top left / contain no-repeat;
+}
+
+html[data-theme="custom:atelier"][data-theme-side="light"] .chip,
+html[data-theme="custom:atelier"][data-theme-side="light"] .q-plan {
+  background: var(--at-well);
+  border-color: rgba(82, 91, 102, 0.28);
+  color: var(--text);
+}
+
+html[data-theme="custom:atelier"][data-theme-side="light"] .q-plan {
+  color: var(--at-accent);
+}
+
+/* ---------- Appearance Override Defaults ---------- */
+html[data-theme="custom:atelier"][data-theme-side="light"] .w:not([data-widget-controls]) {
+  --widget-control-default-rgb: 31, 36, 43;
+  --widget-control-bg: rgba(234, 226, 210, 0.96);
+}
+
+html[data-theme="custom:atelier"][data-theme-side="light"] .w:not([data-widget-sliders]) {
+  --widget-slider-track: #232830;
+  --widget-slider-fill: #A35215;
+  --widget-slider-thumb: #F7F3EA;
+  --widget-slider-solid: #A35215;
+}
+
+/* ---------- Keys & Studio Controls ---------- */
+html[data-theme="custom:atelier"][data-theme-side="light"] .key:not(.k-cover) {
+  background: rgba(247, 243, 234, 0.96);
+  border: 1px solid var(--at-line);
+  box-shadow: inset 0 2px 0 var(--k, var(--at-accent)), 0 2px 4px rgba(45, 38, 28, 0.14);
+}
+
+html[data-theme="custom:atelier"][data-theme-side="light"] .key:not(.k-cover) .k-label,
+html[data-theme="custom:atelier"][data-theme-side="light"] .key:not(.k-cover) .k-icon {
+  color: var(--text);
+}
+
+html[data-theme="custom:atelier"][data-theme-side="light"] .w:not(.remote-strip-mode):not([data-widget-controls]) .deck-button,
+html[data-theme="custom:atelier"][data-theme-side="light"] .w:not(.remote-strip-mode):not([data-widget-controls]) .deck-hold,
+html[data-theme="custom:atelier"][data-theme-side="light"] .pb,
+html[data-theme="custom:atelier"][data-theme-side="light"] .mini-btn {
+  background: var(--widget-control-bg);
+  border-color: var(--at-line);
+  color: var(--text);
+  box-shadow: inset 0 1px 0 rgba(255, 253, 247, 0.72), 0 1px 3px rgba(45, 38, 28, 0.14);
+}
+
+html[data-theme="custom:atelier"][data-theme-side="light"] .pb.main,
+html[data-theme="custom:atelier"][data-theme-side="light"] .w-media .ic.play {
+  background: #A35215;
+  border-color: #7C3D0E;
+  color: #FAF6EE;
+}
+
+/* ---------- Meters & Dials ---------- */
+html[data-theme="custom:atelier"][data-theme-side="light"] .track,
+html[data-theme="custom:atelier"][data-theme-side="light"] .qr-bar-track,
+html[data-theme="custom:atelier"][data-theme-side="light"] .w:not([data-widget-sliders]) .vb,
+html[data-theme="custom:atelier"][data-theme-side="light"] .w-media .bar::before {
+  background: #232830;
+  border-color: #A35215;
+}
+
+html[data-theme="custom:atelier"][data-theme-side="light"] .g-dial .bg,
+html[data-theme="custom:atelier"][data-theme-side="light"] .q-dial .bg {
+  stroke: rgba(82, 91, 102, 0.28);
+}
+
+html[data-theme="custom:atelier"][data-theme-side="light"] .q-left {
+  color: #166534;
+}
+
+html[data-theme="custom:atelier"][data-theme-side="light"] .q-pace.fast {
+  color: #9A3412;
+}
+
+html[data-theme="custom:atelier"][data-theme-side="light"] .q-pace.over {
+  color: #B91C1C;
+}
+
+html[data-theme="custom:atelier"][data-theme-side="light"] .q-pace.calm {
+  color: #166534;
+}
+
+/* ---------- Sessions & Permission Prompt Modal ---------- */
+html[data-theme="custom:atelier"][data-theme-side="light"] .sess {
+  background: rgba(241, 235, 223, 0.94);
+  border-color: rgba(163, 82, 21, 0.28);
+  color: var(--text);
+}
+
+html[data-theme="custom:atelier"][data-theme-side="light"] .sess.waiting {
+  background: rgba(185, 28, 28, 0.11);
+  border-color: #B91C1C;
+}
+
+html[data-theme="custom:atelier"][data-theme-side="light"] #approval {
+  background: rgba(31, 36, 43, 0.62);
+}
+
+html[data-theme="custom:atelier"][data-theme-side="light"] .ap-card {
+  background: #F7F3EA;
+  border-color: #B91C1C;
+  color: var(--text);
+}
+
+html[data-theme="custom:atelier"][data-theme-side="light"] .ap-detail {
+  background: #ECE6DA;
+  border-color: var(--at-line);
+  color: var(--text);
+}
+
+/* ---------- Navigation & Overview ---------- */
+html[data-theme="custom:atelier"][data-theme-side="light"] #dots {
+  background: rgba(245, 240, 230, 0.95);
+  border-color: var(--at-line);
+}
+
+html[data-theme="custom:atelier"][data-theme-side="light"] #dots i {
+  background: rgba(82, 91, 102, 0.36);
+}
+
+html[data-theme="custom:atelier"][data-theme-side="light"] #dots i.on {
+  background: #A35215;
+}
+
+html[data-theme="custom:atelier"][data-theme-side="light"] #dots.pagebar .dot.on {
+  background: rgba(163, 82, 21, 0.16);
+  color: var(--text);
+}
+
+html[data-theme="custom:atelier"][data-theme-side="light"] #overview {
+  background: #ECE6DA;
+  color: var(--text);
+}
+
+html[data-theme="custom:atelier"][data-theme-side="light"] .ov-tile {
+  background: #F7F3EA;
+  border-color: var(--at-line);
+  color: var(--text);
+}
+
+html[data-theme="custom:atelier"][data-theme-side="light"] #ptitle,
+html[data-theme="custom:atelier"][data-theme-side="light"] .toast,
+html[data-theme="custom:atelier"][data-theme-side="light"] #navCard,
+html[data-theme="custom:atelier"][data-theme-side="light"] #navChip {
+  background: rgba(247, 243, 234, 0.98);
+  border-color: var(--at-line);
+  color: var(--text);
+}
+
+/* ---------- Idle Media Contrast & Slender Scrollbars ---------- */
+html[data-theme="custom:atelier"][data-theme-side="light"] .w-media.idle .m-progress,
+html[data-theme="custom:atelier"][data-theme-side="light"] .w-media.idle .m-controls .ic:not(.play) {
+  opacity: .88;
+  color: #3E4752;
+}
+
+html[data-theme="custom:atelier"][data-theme-side="light"] .w-media .times {
+  color: #3E4752;
+}
+
+html[data-theme="custom:atelier"][data-theme-side="light"] .w-media .art-ph {
+  background: linear-gradient(145deg, #DED4C0, #C9BCA4);
+  color: #4A392B;
+}
+
+html[data-theme="custom:atelier"][data-theme-side="light"] ::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+html[data-theme="custom:atelier"][data-theme-side="light"] ::-webkit-scrollbar-track {
+  background: rgba(82, 91, 102, 0.12);
+  border-radius: 3px;
+}
+
+html[data-theme="custom:atelier"][data-theme-side="light"] ::-webkit-scrollbar-thumb {
+  background: rgba(163, 82, 21, 0.42);
+  border-radius: 3px;
+}
+
+html[data-theme="custom:atelier"][data-theme-side="light"] ::-webkit-scrollbar-thumb:hover {
+  background: rgba(163, 82, 21, 0.72);
+}

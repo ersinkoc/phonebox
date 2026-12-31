@@ -218,4 +218,58 @@ public class ThemePackageTests : IDisposable
     {
         Assert.Equal(expected, Lan.AllowedOverLan(new PathString(path)));
     }
+
+    [Fact]
+    public void ReferenceThemePackLoadsCleanlyWithZeroWarnings()
+    {
+        var cursor = new DirectoryInfo(AppContext.BaseDirectory);
+        string? themeDir = null;
+        while (cursor is not null)
+        {
+            var candidate = Path.Combine(cursor.FullName, "docs", "examples", "themes", "atelier");
+            if (Directory.Exists(candidate))
+            {
+                themeDir = candidate;
+                break;
+            }
+            cursor = cursor.Parent;
+        }
+        Assert.NotNull(themeDir);
+
+        var files = ThemePackage.FromDirectory(themeDir);
+        var loaded = ThemePackage.Load(files);
+        Assert.Equal("atelier", loaded.Manifest.Id);
+        Assert.True(loaded.Manifest.LightSide);
+        Assert.Equal("white", loaded.Manifest.LightBase);
+        Assert.Equal("217, 138, 64", loaded.Manifest.Accent);
+        Assert.Equal(220, loaded.Manifest.PagerFadeMs);
+        Assert.Empty(loaded.Warnings);
+        Assert.StartsWith("data:image/svg+xml;base64,", ThemePackage.PreviewDataUri(loaded));
+        Assert.Contains("@font-face { font-family: \"Atelier Mono\";", loaded.DarkCss);
+        Assert.Contains($"url(\"/agent/api/theme/atelier/asset/images/backdrop-dark.svg?v={loaded.Rev}\")", loaded.DarkCss);
+        Assert.Contains($"url(\"/agent/api/theme/atelier/asset/images/corner-dark.svg?v={loaded.Rev}\")", loaded.DarkCss);
+        Assert.NotNull(loaded.LightCssCompiled);
+        Assert.Contains($"url(\"/agent/api/theme/atelier/asset/images/backdrop-light.svg?v={loaded.Rev}\")", loaded.LightCssCompiled);
+        Assert.Contains($"url(\"/agent/api/theme/atelier/asset/images/corner-light.svg?v={loaded.Rev}\")", loaded.LightCssCompiled);
+
+        foreach (var slot in new[] { "tap", "page", "finish", "approval", "notify" })
+        {
+            Assert.True(loaded.Manifest.Sounds.TryGetValue(slot, out var relPath));
+            Assert.True(loaded.Files.ContainsKey(relPath));
+        }
+
+        Assert.True(loaded.Strings.ContainsKey("en"));
+        Assert.True(loaded.Strings.ContainsKey("de"));
+
+        var store = new ThemeStore(_dir, NullLogger<ThemeStore>.Instance, "0.13.11");
+        var zip = MakeZip(files, prefix: "atelier/");
+        var installed = store.Install(ThemePackage.FromZip(zip));
+        var cfg = new AgentConfig();
+        cfg.Display.Theme = "custom:atelier";
+        var ann = store.Announce(cfg);
+        Assert.NotNull(ann);
+        Assert.Equal(installed.Rev, ann.Rev);
+        Assert.True(ann.LightSide);
+        Assert.Equal(5, ann.Sounds.Count);
+    }
 }
