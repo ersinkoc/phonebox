@@ -9844,6 +9844,7 @@ function clearForKind(s, k) {
   if (s.folder) return;
   s.folder = [];
   s.longPress = null;
+  s.holdToActivate = false;
   delete s.stateKey; delete s.offCmd; delete s.offArgs;
   if (s.icon === '⭐') s.icon = ''; // a new key's icon: without one the phone shows the keys inside
   // a folder runs nothing, so no other key can hold it, cycle through it or run it when held
@@ -9950,7 +9951,7 @@ function actionFields(s, upd, text, cmdIn, preset) {
   fields.push(h('div', { class: 'field' }, h('label', { for: 'keySubPage' }, t('s.k.subPage')),
     h('select', { id: 'keySubPage', onchange: (e) => {
       s.subPage = e.target.value || null;
-      if (s.subPage) s.longPress = null; else s.subPageHold = false; // the page takes the long press
+      if (s.subPage) { s.longPress = null; s.holdToActivate = false; } else s.subPageHold = false; // the page takes the long press
       changed(); renderEditor();
     } },
       h('option', { value: '' }, t('s.k.subPageNone')),
@@ -9964,6 +9965,16 @@ function actionFields(s, upd, text, cmdIn, preset) {
       t('s.k.subPageHold')));
     return fields;
   }
+  // hold to activate: a tap does nothing and only a long press runs this key itself
+  fields.push(h('label', { class: 'check', style: { marginTop: '4px' } },
+    h('input', { type: 'checkbox', checked: !!s.holdToActivate, onchange: (e) => {
+      s.holdToActivate = e.target.checked;
+      if (s.holdToActivate) s.longPress = null;
+      changed(); renderEditor();
+    } }),
+    t('s.k.holdToActivate')),
+  h('span', { class: 'hint', style: { display: 'block', marginBottom: '10px' } }, t('s.k.holdToActivateHint')));
+  if (s.holdToActivate) return fields;
   // holding the key on the phone runs another key (a key that was never saved has no id to point at yet)
   const others = cfg.shortcuts.filter((o) => o !== s && o.id && !o.folder);
   fields.push(h('div', { class: 'field' }, h('label', {}, t('s.k.longPress')),

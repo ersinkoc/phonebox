@@ -1780,6 +1780,8 @@ export function keyButton(s, { cover = false, label = true, mark = null } = {}) 
     b.setAttribute('aria-haspopup', 'dialog');
     holdToRun(b, () => { haptic(); openFolder(s, b); }, () => {});
   } else if (s.subPage) { b.prepend(h('span', 'k-hold')); holdToRun(b, tap, () => { haptic(); open(); }); }
+  // an inert tap keeps a folder open: only a hold that actually ran the key may close it
+  else if (s.holdToActivate) { b.prepend(h('span', 'k-hold')); holdToRun(b, (e) => e.stopPropagation(), run); }
   else if (s.hold) { b.prepend(h('span', 'k-hold')); holdToRun(b, tap, () => runShortcut(mark || b, s.id, true)); }
   else b.addEventListener('click', tap);
   // Only an upload fills the key: a program's own icon is 32 px on Windows, 64 px on macOS, and on Linux whatever logo
@@ -1807,13 +1809,13 @@ function holdToRun(b, tap, hold) {
     if (owner !== null || (e.pointerType === 'mouse' && e.button !== 0)) return;
     owner = e.pointerId; held = false; x0 = e.clientX; y0 = e.clientY; cancel();
     b.classList.add('holding'); // the Tiles theme fills the key while it is held
-    timer = setTimeout(() => { cancel(); held = true; hold(); }, HOLD_MS);
+    timer = setTimeout(() => { cancel(); if (!b.isConnected) return; held = true; hold(); }, HOLD_MS);
   });
   b.addEventListener('pointermove', (e) => { if (timer && e.pointerId === owner && Math.hypot(e.clientX - x0, e.clientY - y0) > HOLD_SLOP) cancel(); });
   // the press is over when its own pointer lifts or is taken over (a scroll); `held` stays set until the click that follows
   for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, (e) => { if (e.pointerId === owner) { cancel(); owner = null; } });
   b.addEventListener('contextmenu', (e) => e.preventDefault()); // Android's WebView opens a menu on a long press
-  b.addEventListener('click', () => { if (held) held = false; else tap(); });
+  b.addEventListener('click', (e) => { if (held) held = false; else tap(e); });
 }
 
 /** Shows another shortcut's face on a key: a cycle key shows the key that ran last, with its icon (emoji, program icon or
