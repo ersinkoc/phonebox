@@ -82,6 +82,27 @@ test('a key press does not end the hold of a finger', async ({ page }) => {
   await page.mouse.up();
 });
 
+test('a Control Deck pad asks for the hold too', async ({ page }) => {
+  await page.addInitScript((config) => localStorage.setItem('pb-demo-config', config), JSON.stringify({
+    night: { enabled: false }, rules: [], shortcuts: SHORTCUTS,
+    pages: [{ id: 'pad', title: 'Pad', widgets: [{ id: 'h', type: 'hotkeys', x: 0, y: 0, w: 12, h: 6 }] }],
+  }));
+  await page.goto('/panel/');
+  const key = (name) => page.locator('.deck-actions button', { hasText: name });
+  await expect(key('Guarded')).toBeVisible();
+  await page.evaluate(() => {
+    const original = window.fetch; window.__runs = [];
+    window.fetch = (input, init) => { const u = new URL(String(input.url || input), location.href); if (u.pathname.endsWith('/controls/command/action')) window.__runs.push(u.searchParams.get('id')); return original(input, init); };
+  });
+  await key('Guarded').click();
+  await page.waitForTimeout(300);
+  expect(await runs(page)).toEqual([]);
+  await press(page, key('Guarded'), 700);
+  await expect.poll(() => runs(page)).toEqual(['shortcut:guarded']);
+  await key('Plain').click();
+  await expect.poll(() => runs(page)).toEqual(['shortcut:guarded', 'shortcut:plain']);
+});
+
 test('turning Hold to activate on takes the long press away', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 860 });
   await page.goto('/settings/#shortcuts');

@@ -1,4 +1,4 @@
-import { API, roomLux, torchOn, PREVIEW, PANEL_HEADERS, api, applyState, bridge, buzz, curPage, D, dimmed, eInk, emojiIcon, evSeq, fmtTime, h, en, haptic, icon, idle, invalidatePhoneAudio, online, phoneAudio, phoneVolume, loadPanelPicture, nightOn, pages, toast, store, scrollBehavior, t, tp, tpv, clockNow } from '../main.js';
+import { API, roomLux, torchOn, PREVIEW, PANEL_HEADERS, api, applyState, bridge, buzz, curPage, D, dimmed, eInk, emojiIcon, evSeq, fmtTime, h, en, haptic, holdToRun, icon, idle, invalidatePhoneAudio, online, phoneAudio, phoneVolume, loadPanelPicture, nightOn, pages, toast, store, scrollBehavior, t, tp, tpv, clockNow } from '../main.js';
 import { W } from '../registry.js';
 import { wholeTitle } from './helpers.js';
 import { roomFollower, roomLevel } from './room-light.js';
@@ -802,6 +802,7 @@ function actionsView(box, options, type) {
     grid.replaceChildren(...items.map(item => {
       const label = h('span', '', item.name), state = h('small', '', tp(item.state || 'Ready'));
       const b = button('', async () => { await deckCommand(item.kind === 'profile' ? 'profile' : 'action', { id: item.id, op: item.kind === 'radio' ? 'toggle' : (type === 'app-dock' ? 'focus' : '') }); signature = ''; });
+      if (item.holdToActivate === true) { const run = b.onclick; b.onclick = null; holdToRun(b, () => {}, run, true); }
       b.disabled = item.available === false;
       b.append(label, state);
       if (type === 'soundboard') return h('div', 'deck-task', b, button(tp('Stop'), () => deckCommand('sound-stop', { id: item.id }), tp('Stop') + ' ' + item.name));

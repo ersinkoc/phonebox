@@ -28,6 +28,21 @@ public sealed class ControlDeckUnmuteTests : IDisposable
     private static async Task<int> ToUnmute(ControlDeck deck) =>
         JsonSerializer.SerializeToElement(await deck.Snapshot(default)).GetProperty("micsToUnmute").GetInt32();
 
+    [Fact]
+    public async Task APadLearnsWhichOfItsControlsMustBeHeld()
+    {
+        File.WriteAllText(_cfg, """
+            {"shortcuts":[{"id":"a","label":"A","cmd":"builtin:macro","holdToActivate":true},{"id":"b","label":"B","cmd":"builtin:macro"}],
+             "controls":{"actions":[{"id":"ma","label":"MA","kind":"macro","target":"a","enabled":true},{"id":"mb","label":"MB","kind":"macro","target":"b","enabled":true}]}}
+            """);
+        using var deck = Deck(new MicsNative(("desk", true)));
+        var snap = JsonSerializer.SerializeToElement(await deck.Snapshot(default), JsonSerializerOptions.Web);
+        string[] Held(string list) => [.. snap.GetProperty(list).EnumerateArray()
+            .Where(i => i.TryGetProperty("holdToActivate", out var h) && h.GetBoolean()).Select(i => i.GetProperty("id").GetString()!)];
+        Assert.Equal(["a"], Held("shortcuts"));
+        Assert.Equal(["ma"], Held("actions"));
+    }
+
     [Theory]
     [InlineData("panic")]
     [InlineData("mics-camera-off")]

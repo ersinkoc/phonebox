@@ -1802,12 +1802,13 @@ const HOLD_MS = 500, HOLD_SLOP = 12;
 /** A key with a long press: a tap runs `tap`, holding it for half a second runs `hold` instead (and the tap that ends
  *  the hold does nothing). Moving the finger more than a few pixels turns it into a scroll, not a hold.
  *  Only the pointer that started the press counts (a second finger, or a mouse's right button, never starts or ends one). */
-function holdToRun(b, tap, hold, keys = false) {
+export function holdToRun(b, tap, hold, keys = false) {
   let timer = 0, held = false, owner = null, x0 = 0, y0 = 0;
+  let down = null; // the key that holds it: another one, or a finger on the same button, is not ended by it
   const cancel = () => { clearTimeout(timer); timer = 0; b.classList.remove('holding'); };
   b.addEventListener('pointerdown', (e) => {
     if (owner !== null || (e.pointerType === 'mouse' && e.button !== 0)) return;
-    owner = e.pointerId; held = false; x0 = e.clientX; y0 = e.clientY; cancel();
+    owner = e.pointerId; down = null; held = false; x0 = e.clientX; y0 = e.clientY; cancel();
     b.classList.add('holding'); // the Tiles theme fills the key while it is held
     timer = setTimeout(() => { cancel(); if (!b.isConnected) return; held = true; hold(); }, HOLD_MS);
   });
@@ -1817,7 +1818,6 @@ function holdToRun(b, tap, hold, keys = false) {
   // `keys`: Enter and Space are held like a finger, for a key that a tap doesn't run (a keyboard, a TV remote)
   if (keys) {
     const isKey = (e) => e.key === 'Enter' || e.key === ' ';
-    let down = null; // the key that holds it: another one, or a finger on the same button, is not ended by it
     b.addEventListener('keydown', (e) => {
       if (!isKey(e)) return;
       e.preventDefault(); // no click of its own
