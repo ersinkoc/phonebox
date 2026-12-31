@@ -239,7 +239,7 @@ class AgentLink(private val context: Context, private val onConnectedRouteChange
      * One switch for the app, read on every use so every AgentLink instance sees a change.
      */
     var autoSearch: Boolean
-        get() = prefs.getBoolean(AUTO_SEARCH, false)
+        get() = prefs.getBoolean(AUTO_SEARCH, true)
         set(on) { prefs.edit().putBoolean(AUTO_SEARCH, on).apply() }
 
     /**
@@ -628,6 +628,21 @@ class AgentLink(private val context: Context, private val onConnectedRouteChange
             UsbProbe.Result.STALLED -> { usbHealth.down(); false }
             UsbProbe.Result.REFUSED -> false
         }
+    }
+
+    /** Probes whether the USB adb-reverse tunnel is currently reachable and accepting connections. */
+    internal fun isUsbReady(): Boolean {
+        val pin = UsbKey.pin(context) ?: return false
+        return when (UsbProbe.check(usbFactoryFor(pin), "127.0.0.1", USB_PORT)) {
+            UsbProbe.Result.REACHABLE -> { usbHealth.ok(); true }
+            UsbProbe.Result.STALLED -> { usbHealth.down(); false }
+            UsbProbe.Result.REFUSED -> false
+        }
+    }
+
+    /** Marks the USB tunnel down right after unplugging so the next request fails over to Wi-Fi immediately. */
+    internal fun markUsbDisconnected() {
+        usbHealth.down()
     }
 
     private fun usbFactoryFor(pin: String): SSLSocketFactory =

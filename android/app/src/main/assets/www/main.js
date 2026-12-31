@@ -131,7 +131,7 @@ export const FALLBACK_PAGES = [{
 export const DEFAULT_CFG = {
   weather: { city: 'Tallinn', lat: 59.437, lon: 24.745, unit: 'celsius', model: '' },
   night: { enabled: true, start: '00:30', end: '07:30', brightness: 0.02 },
-  display: { showSeconds: true, computerTimeZone: false, idleReturnSec: 90, vibrate: true, confirmHighRiskSecondTap: true, finishToast: true, finishToastSec: 3, finishStyle: 'banner', finishSound: false, approvalSound: false, notifySound: false, notifySpeak: false, tapSound: false, minimizeButton: false, finishTone: 'rising', approvalTone: 'beeps', notifyTone: 'beeps', notifyWith: 'both', finishSoundVolume: 70, volumeKeys: true, vibratePageWrap: true, otherPcsAsking: false, nightWhenUnreachable: false, unreachableNightDelayMin: 5, controlsSide: 'none', pageBar: 'dots', pageBarSide: 'bottom' },
+  display: { showSeconds: true, computerTimeZone: false, idleReturnSec: 0, vibrate: true, confirmHighRiskSecondTap: true, finishToast: true, finishToastSec: 3, finishStyle: 'banner', finishSound: false, approvalSound: false, notifySound: false, notifySpeak: false, tapSound: false, minimizeButton: false, finishTone: 'rising', approvalTone: 'beeps', notifyTone: 'beeps', notifyWith: 'both', finishSoundVolume: 70, volumeKeys: true, vibratePageWrap: true, otherPcsAsking: false, nightWhenUnreachable: false, unreachableNightDelayMin: 5, controlsSide: 'none', pageBar: 'dots', pageBarSide: 'bottom' },
   opencode: { alwaysCountdownSec: 10 },
   workBuddy: { alwaysCountdownSec: 10 },
   pages: FALLBACK_PAGES,
@@ -2181,11 +2181,13 @@ window.onPhoneMedia = (json) => {
   if (!phoneTrack && !hadPhone && !shown?.phone && !wasPhone && swapOn === wasSwap) return;
   media = shown;
   emit('state');
+  window.dispatchEvent(new Event('phonebox:media'));
 };
 export const setMediaState = (m, fresh = true) => {
   if (fresh && D.state) D.state.media = m || null; // the agent's own reading, never the phone's
   media = effectiveMedia(m, fresh);
   emit('state');
+  window.dispatchEvent(new Event('phonebox:media'));
 };
 // The state frame carries the agent's last media reading; it reads the players every second only while someone asks.
 // A Now playing or Synced lyrics widget on the page on screen asks every few seconds (#523: on macOS each reading
@@ -4699,16 +4701,10 @@ export function requestBack(rule) {
   soon();
 }
 
-/** Seconds of no touch after which this page goes home (0 = stay). */
-const idleLimit = () => pages[curPage]?.idleSec ?? dsp().idleReturnSec ?? 90;
+/** Seconds of no touch after which this page goes home (disabled: stay on current page). */
+const idleLimit = () => 0;
 function idleDue() {
-  if (pagePaused) return false;
-  const idle = idleLimit();
-  if (!(idle > 0)) return false;
-  const maxHold = (dsp().holdMaxMin ?? 30) * 60_000;
-  const held = ruleHold && curPage === ruleHold.page && (!maxHold || Date.now() - ruleHold.at < maxHold);
-  return !held && Date.now() - Math.max(lastTouch, lastNav) > idle * 1000
-    && (curPage !== homeIndex() || !!sheet || !$('overview').hidden);
+  return false;
 }
 
 function softGo(i) {
