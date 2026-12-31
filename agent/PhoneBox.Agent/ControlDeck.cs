@@ -724,7 +724,7 @@ public sealed partial class ControlDeck : BackgroundService
             }
             var micsLeftOut = _micsToReopen.Count > mics.Length;
             var outputsLeftOut = _outputsToReopen.Count > outputs.Length;
-            var pendingMics = mics.Count(m => _panicPending.Contains(m.Id));
+            var pendingMics = _panicPending.Count; // also one that is not to be opened again: its mute is still being tried
             var micsToOpen = mics.Where(m => !_panicPending.Contains(m.Id)).ToArray();
             if (micsToOpen.Length == 0 && outputs.Length == 0)
             {

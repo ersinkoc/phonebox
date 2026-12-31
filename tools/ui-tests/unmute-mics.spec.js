@@ -79,7 +79,7 @@ test('the toggle button mutes and then restores the speakers that were on', asyn
   await page.getByRole('button', { name: 'Mute audio + microphones' }).click();
   expect((await mic(page)).muted).toBe(true);
   await page.getByRole('button', { name: 'Unmute audio + microphones' }).click();
-  await expect(page.locator('#toast')).toHaveText('Microphones unmuted');
+  await expect(page.locator('#toast')).toHaveText('Audio and microphones unmuted');
   expect((await mic(page)).muted).toBe(false);
   expect((await state(page)).audio.devices.filter((d) => d.direction === 'output').map((d) => [d.id, d.muted])).toEqual(speakers);
 });
