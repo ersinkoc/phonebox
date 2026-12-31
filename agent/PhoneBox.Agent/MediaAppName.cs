@@ -18,6 +18,17 @@ internal static class MediaAppName
         // Zen, built on Firefox, reports a hash of its install folder too: F0DC299D809B9700 for the default one (#2017)
         if (l.Contains("f0dc299d809b9700") || l is "zen" or "zen.exe" || l.EndsWith("\\zen.exe")) return "Zen";
         if (l.Contains("msedge")) return "Edge";
+        if (l.Contains("zunevideo") || l.Contains("video.ui")) return "Movies & TV";
+        if (l.Contains("mpv")) return "mpv";
+        if (l.Contains("mpc-hc")) return "MPC-HC";
+        if (l.Contains("mpc-be")) return "MPC-BE";
+        if (l.Contains("potplayer")) return "PotPlayer";
+        if (l.Contains("stremio")) return "Stremio";
+        if (l.Contains("jellyfin")) return "Jellyfin";
+        if (l.Contains("plex")) return "Plex";
+        if (l.Contains("netflix")) return "Netflix";
+        if (l.Contains("primevideo") || l.Contains("amazonvideo")) return "Prime Video";
+        if (l.Contains("disney")) return "Disney+";
         if (l.Contains("zune") || l.Contains("media")) return "Media Player";
         // only where a word starts: a browser's id ends in a random hash that can hold the letters ("Vivaldi.Q7K2VLCAE…")
         if (System.Text.RegularExpressions.Regex.IsMatch(l, "(?<![a-z0-9])vlc")) return "VLC";

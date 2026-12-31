@@ -31,7 +31,15 @@ public static class StateSignal
         var afterRate = MediaTimeline.NormalizePlaybackRate(after.PlaybackRate);
         if (before.Title != after.Title || before.Artist != after.Artist || before.App != after.App
             || before.Playing != after.Playing || before.DurMs != after.DurMs || before.PosKnown != after.PosKnown
-            || before.ArtId != after.ArtId || Math.Abs(beforeRate - afterRate) > 0.001) return true;
+            || before.ArtId != after.ArtId
+            || before.MediaKind != after.MediaKind
+            || before.Video?.Status != after.Video?.Status
+            || before.Video?.PosterArtId != after.Video?.PosterArtId
+            || before.Video?.Title != after.Video?.Title
+            || before.Video?.EpisodeTitle != after.Video?.EpisodeTitle
+            || before.Video?.ResumePosMs != after.Video?.ResumePosMs
+            || before.Video?.SourcePath != after.Video?.SourcePath
+            || Math.Abs(beforeRate - afterRate) > 0.001) return true;
         // a seek: the position moved by clearly more than the second or two of playback between two readings
         var maxStepMs = Math.Max(3000, (long)Math.Ceiling(3000 * afterRate));
         return Math.Abs(after.PosMs - before.PosMs) > maxStepMs;

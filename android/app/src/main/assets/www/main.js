@@ -2202,11 +2202,13 @@ window.onPhoneMedia = (json) => {
   if (!phoneTrack && !hadPhone && !shown?.phone && !wasPhone && swapOn === wasSwap) return;
   media = shown;
   emit('state');
+  window.dispatchEvent(new Event('phonebox:media'));
 };
 export const setMediaState = (m, fresh = true) => {
   if (fresh && D.state) D.state.media = m || null; // the agent's own reading, never the phone's
   media = effectiveMedia(m, fresh);
   emit('state');
+  window.dispatchEvent(new Event('phonebox:media'));
 };
 // The state frame carries the agent's last media reading; it reads the players every second only while someone asks.
 // A Now playing or Synced lyrics widget on the page on screen asks every few seconds (#523: on macOS each reading

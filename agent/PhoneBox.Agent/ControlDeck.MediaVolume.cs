@@ -153,4 +153,67 @@ public sealed partial class ControlDeck
         try { return new(MediaVolumeOutcome.Applied, Summarize(MediaSessions(media.SourceId, media.App, _native.Audio().Sessions)) ?? intended); }
         catch { return new(MediaVolumeOutcome.Applied, intended); }
     }
+
+    /// <summary>Brings the active media player's window to the foreground (Windows only).</summary>
+    public bool FocusMediaPlayer(MediaSnapshot? media)
+    {
+#if WINDOWS
+        if (media is null) return false;
+        try
+        {
+            var audio = Audio();
+            if (audio.Available)
+            {
+                var pids = MediaSessions(media.SourceId, media.App, audio.Sessions)
+                    .OrderByDescending(s => s.Peak)
+                    .Select(s => s.Pid)
+                    .Distinct()
+                    .ToList();
+                var currentSession = System.Diagnostics.Process.GetCurrentProcess().SessionId;
+                foreach (var pid in pids)
+                {
+                    try
+                    {
+                        using var proc = System.Diagnostics.Process.GetProcessById(pid);
+                        if (proc.SessionId == currentSession && proc.MainWindowHandle != 0 && WindowsDeckNative.FocusWindow(proc.MainWindowHandle))
+                            return true;
+                    }
+                    catch { }
+                }
+            }
+        }
+        catch { }
+
+        var candidates = new List<string>();
+        switch (media.App)
+        {
+            case "Chrome": candidates.Add("chrome"); break;
+            case "Edge": candidates.Add("msedge"); break;
+            case "Firefox": candidates.Add("firefox"); break;
+            case "Zen": candidates.Add("zen"); break;
+            case "VLC": candidates.Add("vlc"); break;
+            case "MPC-HC": candidates.Add("mpc-hc64"); candidates.Add("mpc-hc"); break;
+            case "MPC-BE": candidates.Add("mpc-be64"); candidates.Add("mpc-be"); break;
+            case "PotPlayer": candidates.Add("PotPlayerMini64"); candidates.Add("PotPlayerMini"); break;
+            case "mpv": candidates.Add("mpv"); break;
+            case "Stremio": candidates.Add("stremio"); break;
+            case "Jellyfin": candidates.Add("JellyfinMediaPlayer"); break;
+            case "Plex": candidates.Add("Plex"); break;
+            case "Movies & TV": candidates.Add("Video.UI"); break;
+            case "Media Player": candidates.Add("Microsoft.Media.Player"); break;
+        }
+        if (!string.IsNullOrWhiteSpace(media.SourceId))
+        {
+            foreach (var w in IdWords(media.SourceId))
+                if (!candidates.Contains(w, StringComparer.OrdinalIgnoreCase)) candidates.Add(w);
+        }
+        foreach (var name in candidates)
+        {
+            try { if (WindowsDeckNative.Focus(name)) return true; } catch { }
+        }
+        return false;
+#else
+        return false;
+#endif
+    }
 }

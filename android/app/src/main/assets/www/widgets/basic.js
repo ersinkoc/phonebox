@@ -7,6 +7,7 @@ import { invalidateDeckState, deckState, listenToggleButton, isSilencingSpeakers
 import { lyricAt, lyricKeyOf, createLyricFetcher } from './lyrics.js';
 import { parseWidgets } from './stack.js';
 import { every, emptyHider, wholeTitle } from './helpers.js';
+import { openVideoRemote } from './video-remote.js';
 
 function bindProcessLink(box, sortTarget) {
   if (!hasProcessesPage()) return;
@@ -470,11 +471,29 @@ W.media = {
     // Several players on the computer (Chrome and Spotify, ...): swipe the cover and title sideways, or tap the "1 / 2"
     // next to the app name, to show the next one. The swipe stays on the widget: it does not turn the page.
     const top = q('.m-top'), appRow = q('.m-app');
+    const videoPill = h('span', 'm-video-pill');
+    videoPill.hidden = true;
+    appRow.append(videoPill);
     const counter = h('button', 'm-players');
     counter.type = 'button';
     counter.setAttribute('aria-label', t('w.upNext'));
     counter.style.cssText = 'margin-left:6px;opacity:.7;font-weight:600;cursor:pointer;padding:0 4px;background:none;border:0;color:inherit;font:inherit';
     appRow.append(counter);
+    const videoBtn = h('button', 'm-video-btn');
+    videoBtn.type = 'button';
+    videoBtn.hidden = source === 'phone';
+    videoBtn.setAttribute('aria-label', 'Open video history');
+    videoBtn.title = 'Video History';
+    videoBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 9.5v5l4.5-2.5z" fill="currentColor"/></svg>';
+    appRow.append(videoBtn);
+    videoBtn.addEventListener('click', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      haptic();
+      const m = current();
+      const isVid = !!(m && !m.phone && !m.idle && m.mediaKind === 'video');
+      openVideoRemote(isVid ? { perApp } : { perApp, tab: 'history' });
+    });
     // the card follows the finger, slides out on release and the next player's card slides in from the other side
     const EASE = 'cubic-bezier(.22,.8,.3,1)';
     const setTop = (x, alpha, ms) => {
@@ -517,6 +536,39 @@ W.media = {
     // optional synced lyric line under the title (#945 follow-up): the same agent lookup the lyrics widget
     // uses (authorized for a media widget only with this option on), showing just the line being sung
     const lyricEl = o.lyrics === true ? q('.m-lyric') : null;
+    const resumeRow = h('div', 'm-resume');
+    const resumeTxt = h('span', 'm-resume-txt');
+    const resumeGo = h('button', 'm-resume-go', 'Continue');
+    resumeGo.type = 'button';
+    const resumeDismiss = h('button', 'm-resume-x', '✕');
+    resumeDismiss.type = 'button';
+    resumeDismiss.setAttribute('aria-label', 'Dismiss continue watching');
+    resumeRow.append(resumeTxt, resumeGo, resumeDismiss);
+    resumeRow.hidden = true;
+    q('.m-progress').before(resumeRow);
+    resumeGo.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      const m = current();
+      const ms = m?.video?.resumePosMs;
+      if (!m || !(ms > 0)) return;
+      haptic();
+      seekMedia(ms, m);
+      try {
+        const res = await api('/media/video-resume', 'POST', 6000);
+        if (res?.media) setMediaState(res.media);
+        emit('tick');
+      } catch { toast('Could not resume playback'); }
+    });
+    resumeDismiss.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      haptic();
+      resumeRow.hidden = true;
+      try {
+        const res = await api('/media/video-resume?dismiss=true', 'POST', 5000);
+        if (res?.media) setMediaState(res.media);
+        emit('tick');
+      } catch {}
+    });
     let lyricLines = [];
     let lyricTrack = '';
     const lyricFetcher = lyricEl ? createLyricFetcher(`widget=${encodeURIComponent(widgetKey)}`, true) : null;
@@ -575,6 +627,12 @@ W.media = {
       artTap = null;
       if (dx > 10 || dy > 10) return;
       const sw = resolved(), m = sw.media;
+      if (m && !m.phone && !m.idle && m.mediaKind === 'video') {
+        e.stopPropagation();
+        haptic();
+        openVideoRemote({ perApp });
+        return;
+      }
       if (!(m?.phone || source === 'phone' || sw.swapPhone)) return;
       const pkg = m?.phone ? (m.pkg || '') : (phoneMediaPlayers().find((p) => p.selected)?.pkg || '');
       if (!pkg) return;
@@ -960,11 +1018,34 @@ W.media = {
         q('.m-swap').hidden = !sw.swapOn; // while the phone has a song in an Auto mode, also when the computer shows nothing
         q('.m-swap').classList.toggle('phone', sw.swapPhone);
         renderPhonePlayers(sw, m);
-        const canOpenArt = !!(m?.phone && m.pkg) || ((source === 'phone' || sw.swapPhone) && phoneMediaPlayers().some((p) => p.selected));
+        const isVideo = !!(m && !m.phone && !m.idle && m.mediaKind === 'video');
+        const vm = isVideo ? m.video : null;
+        box.classList.toggle('is-video', isVideo);
+        videoBtn.hidden = source === 'phone';
+        videoBtn.setAttribute('aria-label', isVideo ? 'Open video remote' : 'Open video history');
+        videoBtn.title = isVideo ? 'Video Remote' : 'Video History';
+        videoPill.hidden = !isVideo;
+        if (isVideo) {
+          const epTag = vm?.season != null && vm?.episode != null
+            ? `S${String(vm.season).padStart(2, '0')}E${String(vm.episode).padStart(2, '0')}`
+            : vm?.season != null ? `S${String(vm.season).padStart(2, '0')}` : '';
+          videoPill.textContent = epTag || (vm?.kind === 'movie' ? 'MOVIE' : vm?.kind === 'series' ? 'SERIES' : 'VIDEO');
+        }
+        const resumeMs = isVideo && vm?.resumePosMs > 0 ? vm.resumePosMs : 0;
+        resumeRow.hidden = !resumeMs;
+        if (resumeMs) resumeTxt.textContent = `Continue from ${fmtTime(resumeMs)}?`;
+        const canOpenArt = isVideo || !!(m?.phone && m.pkg) || ((source === 'phone' || sw.swapPhone) && phoneMediaPlayers().some((p) => p.selected));
         artWrap.classList.toggle('art-openable', canOpenArt);
+        artWrap.classList.toggle('is-video-poster', !!(isVideo && vm?.posterArtId > 0));
         if (!m) {
           endScrub(false);
-          box.classList.remove('playing');
+          box.classList.remove('playing', 'is-video');
+          videoBtn.hidden = source === 'phone';
+          videoBtn.setAttribute('aria-label', 'Open video history');
+          videoBtn.title = 'Video History';
+          videoPill.hidden = true;
+          resumeRow.hidden = true;
+          artWrap.classList.remove('is-video-poster');
           q('.m-app-name').textContent = tp('Media');
           counter.textContent = '';
           counter.hidden = true;

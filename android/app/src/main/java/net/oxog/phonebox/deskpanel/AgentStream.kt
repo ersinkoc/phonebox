@@ -27,6 +27,8 @@ class AgentStream(
      *  what is copied in the gap would be lost. */
     private val rotateOnWifi: Boolean = true,
     private val wifiRotateMs: Long = WIFI_ROTATE_MS,
+    /** Dynamic check for whether a Wi-Fi stream should rotate to look for USB (defaults to true). */
+    private val shouldRotateWifi: () -> Boolean = { true },
     /** Where the last SSE `id:` this stream delivered is kept, for a `Last-Event-ID` header on the next connection (the
      *  agent then replays what came in between). Null for the panel's stream: no ids are kept and no header is sent. One
      *  [EventIds] can outlive the stream, so a replacement stream in the same process resumes where this one ended. */
@@ -48,6 +50,7 @@ class AgentStream(
 
     private val gate = Any()
     @Volatile private var running = false
+    @Volatile private var forceReconnect = false
     // each start() / stop() advances generation; a thread from an earlier one (still connecting or closing)
     // sees the change and ends without touching replacement state or firing post-stop callbacks
     @Volatile private var generation = 0
@@ -76,6 +79,20 @@ class AgentStream(
             current = null
             worker = thread
             thread = null
+        }
+        try { active?.close() } catch (_: Exception) {}
+        worker?.interrupt()
+    }
+
+    /** Closes the active connection and wakes the loop to reconnect immediately on the best route (USB preferred). */
+    fun reconnectNow() {
+        val active: Closeable?
+        val worker: Thread?
+        synchronized(gate) {
+            if (!running) return
+            forceReconnect = true
+            active = current
+            worker = thread
         }
         try { active?.close() } catch (_: Exception) {}
         worker?.interrupt()
@@ -148,7 +165,7 @@ class AgentStream(
                                 event = "message"
                                 data.setLength(0)
                                 id = null
-                                if (rotateOnWifi && route == AgentLink.Route.WIFI && System.currentTimeMillis() - since > wifiRotateMs) break
+                                if (rotateOnWifi && route == AgentLink.Route.WIFI && shouldRotateWifi() && System.currentTimeMillis() - since > wifiRotateMs) break
                             }
                             line.startsWith("event:") -> event = line.substring(6).trim()
                             line.startsWith("data:") -> {
@@ -166,6 +183,11 @@ class AgentStream(
                 synchronized(gate) { if (current === body) current = null } // a newer thread may own it already
             }
             if (opened) dispatch(gen, "close", "{}")
+            if (forceReconnect) {
+                forceReconnect = false
+                failures = 0
+                continue
+            }
             if (opened) failures = 0
             // under the gate, like dispatch: stop() then waits for a report in flight, and none is made after it returns (a late
             // one would overwrite the state of a stopped or replacement stream). [onFailure] must not block either.

@@ -336,6 +336,14 @@ class MainActivity : Activity(), SensorEventListener {
     @Volatile private var standbyAgentDataAt = 0L   // elapsedRealtime of the agent's last answer, either transport
     @Volatile private var standbyUsbLink = false    // an enumerated USB data link proves that computer is running
     @Volatile private var standbyPlugged = true     // USB charge state: the "power" criterion, and probe timing
+    private var wifiNetworkCallback: android.net.ConnectivityManager.NetworkCallback? = null
+    private val panelWifiLock by lazy {
+        val wifi = applicationContext.getSystemService(WIFI_SERVICE) as? android.net.wifi.WifiManager
+        @Suppress("DEPRECATION")
+        val mode = if (Build.VERSION.SDK_INT >= 29) android.net.wifi.WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+            else android.net.wifi.WifiManager.WIFI_MODE_FULL_HIGH_PERF
+        try { wifi?.createWifiLock(mode, "PhoneBox:panel")?.apply { setReferenceCounted(false) } } catch (_: Exception) { null }
+    }
     @Volatile private var standbyHostAlive = true   // what standby acts on; reconciled by standbyTick
     @Volatile private var standbyFromAgent = false  // have we read display.standby from the agent yet?
     @Volatile private var standbyHostLocked = false // the agent says the computer's session is locked (Windows lock option)
@@ -469,6 +477,22 @@ class MainActivity : Activity(), SensorEventListener {
                 if (up == standbyUsbLink) return
                 standbyUsbLink = up
                 Log.i("PhoneBox", "power standby: USB data link -> $up")
+                if (!up) {
+                    link.markUsbDisconnected()
+                    if (link.route == AgentLink.Route.USB) stream.reconnectNow()
+                } else {
+                    for (delayMs in longArrayOf(1500L, 4000L)) {
+                        standbyHandler.postDelayed({
+                            if (destroyed || !standbyUsbLink || link.route == AgentLink.Route.USB) return@postDelayed
+                            Thread({
+                                if (!destroyed && standbyUsbLink && link.route != AgentLink.Route.USB && link.isUsbReady()) {
+                                    Log.i("PhoneBox", "USB tunnel ready: upgrading route from ${link.route} to USB")
+                                    stream.reconnectNow()
+                                }
+                            }, "pb-usb-upgrade").apply { isDaemon = true }.start()
+                        }, delayMs)
+                    }
+                }
                 standbyHandler.removeCallbacks(standbyTick)
                 standbyHandler.post(standbyTick)
             }
@@ -694,10 +718,28 @@ class MainActivity : Activity(), SensorEventListener {
             report = { silent -> logStall(silent) })
         // while the agent can't be reached, the stream asks every second at first (a restart, #2441), then less and less
         // often, up to every 30 s (#1035): each attempt costs a connection, and the panel's own poll still notices the computer coming back
-        stream = AgentStream(link, retryMaxMs = PANEL_STREAM_RETRY_MAX_MS, quickRetries = PANEL_STREAM_QUICK_RETRIES) { event, data ->
+        stream = AgentStream(link, retryMaxMs = PANEL_STREAM_RETRY_MAX_MS, quickRetries = PANEL_STREAM_QUICK_RETRIES,
+            shouldRotateWifi = { standbyUsbLink }) { event, data ->
             markHostAnswer()   // a beat on the live stream is proof of life too
             val js = "window.onAgentStream && window.onAgentStream(${JSONObject.quote(event)}, ${JSONObject.quote(data)})"
             runOnUiThread { if (!destroyed) web.evaluateJavascript(js, null) }
+        }
+
+        runCatching {
+            val cm = applicationContext.getSystemService(CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
+            val req = android.net.NetworkRequest.Builder()
+                .addTransportType(android.net.NetworkCapabilities.TRANSPORT_WIFI)
+                .build()
+            val cb = object : android.net.ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: android.net.Network) {
+                    if (!destroyed && link.route == AgentLink.Route.NONE) {
+                        Log.i("PhoneBox", "Wi-Fi available: reconnecting stream")
+                        stream.reconnectNow()
+                    }
+                }
+            }
+            wifiNetworkCallback = cb
+            cm?.registerNetworkCallback(req, cb)
         }
 
         web = createPanelWebView() ?: run { showWebViewFailure(); return }
@@ -1503,6 +1545,7 @@ class MainActivity : Activity(), SensorEventListener {
         flushChatResults()
         notifySystemTheme(web) // the phone's light/dark setting may have changed meanwhile
         link.searchesAutomatically = true // the automatic Wi-Fi search runs from here only, while the panel is on screen
+        try { panelWifiLock?.acquire() } catch (_: Exception) {}
         stream.start()
         if (otherPcsWatchLazy.isInitialized()) otherPcsWatch.update()
         // the phone's own music for the Now playing widget: told about every change while the panel is on screen, and
@@ -1565,6 +1608,7 @@ class MainActivity : Activity(), SensorEventListener {
         sensors?.unregisterListener(this)
         sensorHandler.removeCallbacks(lightFlush)
         stream.stop()
+        try { if (panelWifiLock?.isHeld == true) panelWifiLock?.release() } catch (_: Exception) {}
         stopChecks()
         stopGraphicsWatch()
         // the trackpad's Wi-Fi socket and its reader thread are not kept for a hidden panel, and a late touch (a tap's
@@ -1596,6 +1640,14 @@ class MainActivity : Activity(), SensorEventListener {
         standbyUsbReceiver?.let { runCatching { unregisterReceiver(it) } }
         standbyScreenReceiver?.let { runCatching { unregisterReceiver(it) } }
         standbyProbes.shutdownNow()
+        try { if (panelWifiLock?.isHeld == true) panelWifiLock?.release() } catch (_: Exception) {}
+        wifiNetworkCallback?.let { cb ->
+            runCatching {
+                val cm = applicationContext.getSystemService(CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
+                cm?.unregisterNetworkCallback(cb)
+            }
+            wifiNetworkCallback = null
+        }
         if (otherPcsWatchLazy.isInitialized()) otherPcsWatch.close()
         fdChecks.shutdownNow()
         dictation.cancel(0)

@@ -2,6 +2,31 @@ namespace PhoneBox.Agent;
 
 // Data shared by the Windows and the Linux / macOS implementations.
 
+public sealed record VideoMetadata(
+    string Status,
+    string Kind,
+    string Title,
+    string? EpisodeTitle = null,
+    int? Season = null,
+    int? Episode = null,
+    int? Year = null,
+    string? ImdbId = null,
+    double? Rating = null,
+    string? Genres = null,
+    string? Overview = null,
+    int PosterArtId = 0,
+    string? PosterKind = null,
+    string? Source = null,
+    string? RawTitle = null,
+    long? ResumePosMs = null,
+    long? ResumeSavedAtMs = null,
+    string? SourcePath = null,
+    string? SourceKind = null);
+
+public sealed record VideoOpenRequest(string Key, bool FromStart = false);
+
+public sealed record VideoHistoryDeleteRequest(string? Key = null, bool All = false);
+
 public sealed record MediaSnapshot(string App, string Title, string Artist, string Album, bool Playing,
     long PosMs, long DurMs, int ArtId, bool CanSeek, double PlaybackRate = 1.0)
 {
@@ -26,6 +51,22 @@ public sealed record MediaSnapshot(string App, string Title, string Artist, stri
     /// <summary>Known to be a film, an episode or a channel: its title is never looked up as a song's. Not sent to the phone.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public bool NotMusic { get; init; }
+
+    /// <summary>Detected playback kind: "video" or "music". Left out when unknown.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? MediaKind { get; init; }
+
+    /// <summary>Normalized title, online metadata and season/movie poster info when playing a video.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public VideoMetadata? Video { get; init; }
+
+    /// <summary>OS-reported playback type hint ("video", "music", "image"). Not sent to the phone.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? PlaybackTypeHint { get; init; }
+
+    /// <summary>OS-reported subtitle (episode/channel subtitle when available). Not sent to the phone.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? Subtitle { get; init; }
 
     /// <summary><see cref="Album"/> is the radio station's name, shown in its place. Not sent to the phone.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
