@@ -209,6 +209,8 @@ people who proposed or prototyped something are credited in the [changelog](../C
   [#942](https://github.com/ersinkoc/phonebox/issues/942)): a page shown over the current one, opened by a tap on a
   widget (a per-widget option, off by default, only on widgets without a tap action) or by a rule's existing `goto`
   with *While active*; out of the dots, the page bar and the overview. Layout only: nothing new is sent to the agent.
+  First step ([#2897](https://github.com/ersinkoc/phonebox/issues/2897)): the option *On tap: open page* for the pages and
+  sub pages there are; RAM keeps opening Processes when nothing is chosen, and the CPU double-tap stays.
 - **Discord: per-person volume and voice settings** ([#946](https://github.com/ersinkoc/phonebox/issues/946)): behind
   the widget's Control option, only ids the agent read itself, read only while shown; builds on the soundboard
   ([#930](https://github.com/ersinkoc/phonebox/pull/930)).
