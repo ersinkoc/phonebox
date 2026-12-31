@@ -325,6 +325,19 @@ public sealed class ControlDeckUnmuteTests : IDisposable
     }
 
     [Fact]
+    public async Task ADeviceOpenedElsewhereLeavesNothingToOpenSoTheNextTapMutes()
+    {
+        var native = new MicsNative(("desk", false));
+        using var deck = Deck(native);
+        Assert.True((await Act(deck, "panic")).Ok);
+        native.Device("spk", null, false); // the volume keys, or the system's own mixer
+        native.Device("desk", null, false);
+        await Task.Delay(500); // the deck keeps a listing for 400 ms
+        Assert.Equal(0, await OutputsToUnmute(deck));
+        Assert.Equal(0, JsonSerializer.SerializeToElement(await deck.Snapshot(default)).GetProperty("micsClosed").GetInt32());
+    }
+
+    [Fact]
     public async Task TheUsersOwnOutputMuteChoiceWins()
     {
         var native = new MicsNative(("desk", true));

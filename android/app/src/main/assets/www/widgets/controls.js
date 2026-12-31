@@ -1573,7 +1573,7 @@ export function registerDeckWidget(type, title, mode = type) {
         if (mode === 'panic' && (o.toggle === true || o.iconOnly === true)) {
           const toggle = o.toggle === true, iconOnly = o.iconOnly === true;
           let canUnmute = false;
-          const canUnmuteFrom = (s) => !s.panicPending && ((s.micsToUnmute || 0) + (s.outputsToUnmute || 0)) > 0;
+          const canUnmuteFrom = (s) => !s.panicPending && ((s.micsClosed || 0) + (s.outputsToUnmute || 0)) > 0;
           const name = () => (toggle && canUnmute) ? tp('Unmute audio + microphones') : label;
           const face = () => iconOnly ? icon((toggle && canUnmute) ? 'volume-2' : 'volume-x') : name();
           const paint = (b) => {

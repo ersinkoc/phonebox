@@ -804,7 +804,8 @@
       shortcuts: (c.shortcuts || []).map((x) => ({ id: x.id, name: x.label, kind: { 'builtin:keys': 'keys', 'builtin:text': 'text', 'builtin:macro': 'macro' }[x.cmd] || (String(x.cmd).startsWith('builtin:') ? 'shortcut' : 'app'), state: null, available: true, holdToActivate: x.holdToActivate === true || undefined })),
       profiles: (controls.profiles || []).map((x) => ({ id: x.id, name: x.label, kind: 'profile', state: null, available: true })),
       micsToUnmute: portable ? 0 : deckDevices().filter((d) => d.direction === 'input' && deckReopen.has(d.id)).length,
-      outputsToUnmute: portable ? 0 : deckDevices().filter((d) => d.direction === 'output' && deckOutputsReopen.has(d.id)).length,
+      micsClosed: portable ? 0 : deckDevices().filter((d) => d.direction === 'input' && d.muted && deckReopen.has(d.id)).length,
+      outputsToUnmute: portable ? 0 : deckDevices().filter((d) => d.direction === 'output' && d.muted && deckOutputsReopen.has(d.id)).length,
       equalizer: equalizerState() };
   }
   const deckLeases = new Map();

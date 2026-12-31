@@ -293,6 +293,7 @@ public sealed partial class ControlDeck : BackgroundService
             ducking = _duckPercent is not null,
             micsToUnmute = MicsToUnmute(),
             outputsToUnmute = OutputsToUnmute(),
+            micsClosed = MicsClosed(),
             panicPending = HasPanicPending(),
             equalizer = _equalizer.State(),
             sleep,
@@ -700,6 +701,14 @@ public sealed partial class ControlDeck : BackgroundService
         }
     }
 
+    /// <summary>How many of the microphones emergency mute closed are closed now: one opened elsewhere since gives the toggle nothing to open.</summary>
+    private int MicsClosed()
+    {
+        string[] ids;
+        lock (_pttGate) ids = [.. _micsToReopen];
+        return ids.Length == 0 ? 0 : Audio().Devices.Count(d => d.Direction == "input" && d.Muted && ids.Contains(d.Id));
+    }
+
     /// <summary>How many outputs the emergency-mute toggle would open: the ones panic actually switched off, still present.</summary>
     private int OutputsToUnmute()
     {
@@ -712,7 +721,7 @@ public sealed partial class ControlDeck : BackgroundService
         var present = audio.Devices.Where(d => d.CanControl && d.Direction == "output" && ids.Contains(d.Id)).Select(d => d.Id).ToHashSet();
         if (present.Count < ids.Length && audio.Complete)
             lock (_pttGate) if (recorded == _outputsRecorded) _outputsToReopen.RemoveWhere(id => ids.Contains(id) && !present.Contains(id));
-        return present.Count;
+        return audio.Devices.Count(d => d.Muted && present.Contains(d.Id)); // one opened elsewhere meanwhile is nothing to open: the next tap mutes
     }
 
     /// <summary>
