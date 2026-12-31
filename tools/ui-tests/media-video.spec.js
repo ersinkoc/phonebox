@@ -54,15 +54,17 @@ test('nothing leaves the card, in any look and size', async ({ page }) => {
   for (const look of ['classic', 'cover', 'row']) {
     for (const [size, viewport] of [[[12, 6], { width: 900, height: 420 }], [[6, 4], { width: 780, height: 360 }], [[4, 6], { width: 780, height: 360 }], [[12, 3], { width: 360, height: 760 }]]) {
       await open(page, { videoMode: true, look }, size, viewport);
-      await show(page);
-      await expect(pill(page)).toHaveCount(1);
-      const out = await page.evaluate(() => {
-        const card = document.querySelector('.w-media').getBoundingClientRect();
-        return [...document.querySelectorAll('.w-media .art-wrap, .w-media .m-title, .w-media .m-video-pill, .w-media .m-skip, .w-media [data-media]')]
-          .filter((e) => e.checkVisibility()).filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.left < card.left - 1 || r.right > card.right + 1 || r.top < card.top - 1 || r.bottom > card.bottom + 1); })
-          .map((e) => e.className || e.dataset.media);
-      });
-      expect(out, `${look} ${size} ${viewport.width}`).toEqual([]);
+      for (const app of ['VLC', 'Prime Video', 'A player with a long name']) {
+        await show(page, { app });
+        await expect(page.locator('.w-media .m-app-name')).toHaveText(app);
+        const out = await page.evaluate(() => {
+          const card = document.querySelector('.w-media').getBoundingClientRect();
+          return [...document.querySelectorAll('.w-media .art-wrap, .w-media .m-title, .w-media .m-video-pill, .w-media .m-skip, .w-media [data-media]')]
+            .filter((e) => e.checkVisibility()).filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.left < card.left - 1 || r.right > card.right + 1 || r.top < card.top - 1 || r.bottom > card.bottom + 1); })
+            .map((e) => e.className || e.dataset.media);
+        });
+        expect(out, `${look} ${size} ${viewport.width} ${app}`).toEqual([]);
+      }
     }
   }
 });
