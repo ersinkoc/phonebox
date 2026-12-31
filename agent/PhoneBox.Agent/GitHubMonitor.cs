@@ -110,11 +110,13 @@ public sealed class GitHubMonitor(ILogger<GitHubMonitor> log, ConfigStore? confi
     private readonly Lock _snapshotLock = config?.GitHubSelectionLock ?? new();
     private readonly Dictionary<string, HostState> _states = new(StringComparer.Ordinal);
     // The contributions calendar changes slowly, and only a widget that shows it asks for it: one request every
-    // 15 minutes, through gh's own sign-in. A failed one keeps the last answer of the same host.
-    private sealed record Calendar(string Host, IReadOnlyList<GhContribDay> List);
+    // 15 minutes, through gh's own sign-in. A failed one keeps the last answer of the same host. Both caches belong
+    // to the signed-in account behind the host, not to the host alone: switching accounts on one host must not
+    // publish the previous account's counts under the new one's name.
+    private sealed record Calendar(string Host, string? User, IReadOnlyList<GhContribDay> List);
     private Calendar? _calendar;
     // The activity graph's monthly counts ride the same request and the same rhythm.
-    private sealed record ActivityCache(string Host, IReadOnlyList<GhActivityMonth> List);
+    private sealed record ActivityCache(string Host, string? User, IReadOnlyList<GhActivityMonth> List);
     private ActivityCache? _activity;
     private (string Host, string Key, long Until)? _calendarWait;
     private static readonly TimeSpan CalendarEvery = TimeSpan.FromMinutes(15);
@@ -310,6 +312,7 @@ public sealed class GitHubMonitor(ILogger<GitHubMonitor> log, ConfigStore? confi
         bool withNotes, withCounters;
         HostState[] states;
         string? contribHost = null;
+        string? contribUser = null;
         var contribDays = 0;
         var contribYears = 1;
         var activityWanted = false;
@@ -340,9 +343,11 @@ public sealed class GitHubMonitor(ILogger<GitHubMonitor> log, ConfigStore? confi
             contribYears = ContribYearsBy(cfg);
             activityWanted = ActivityWantedBy(cfg);
             activityYears = ActivityYearsBy(cfg);
-            if (contribDays > 0 || activityWanted) contribHost = targets.FirstOrDefault(target => target.SignedIn)?.Host;
-            if (_calendar?.Host != contribHost) _calendar = null; // not shown any more, or another account's
-            if (_activity?.Host != contribHost) _activity = null;
+            var contribTarget = contribDays > 0 || activityWanted ? targets.FirstOrDefault(target => target.SignedIn) : null;
+            contribHost = contribTarget?.Host;
+            contribUser = contribTarget?.User;
+            if (_calendar is { } cal && (cal.Host != contribHost || cal.User != contribUser)) _calendar = null; // not shown any more, or another account's
+            if (_activity is { } act && (act.Host != contribHost || act.User != contribUser)) _activity = null;
             if (contribHost is null) _calendarWait = null; // a layout chosen again is filled at once
             ApplyTargets(targets);
             states = targets.Where(target => target.SignedIn)
@@ -350,7 +355,7 @@ public sealed class GitHubMonitor(ILogger<GitHubMonitor> log, ConfigStore? confi
         }
 
         var contribFetch = contribHost is not null
-            ? FetchContributionsAsync(contribHost, contribDays, contribYears, activityWanted, activityYears, RunSelectedHostApi, ct)
+            ? FetchContributionsAsync(contribHost, contribUser, contribDays, contribYears, activityWanted, activityYears, RunSelectedHostApi, ct)
             : Task.CompletedTask;
         await Task.WhenAll(contribFetch, Task.WhenAll(states.Select(PollHostAsync)));
 
@@ -466,9 +471,10 @@ public sealed class GitHubMonitor(ILogger<GitHubMonitor> log, ConfigStore? confi
     }
 
     private const string ContribCalendar = "contributionsCollection(from: $from) { contributionCalendar { weeks { contributionDays { date contributionCount } } } }";
-    // The four category counts of one month, verified against GitHub's current schema (the Users reference's
-    // ContributionsCollection): commits, pull requests opened, issues opened and pull request reviews left.
-    private const string ActivityTotals = "totalCommitContributions totalPullRequestContributions totalIssueContributions totalPullRequestReviewContributions";
+    // The month's contribution counts, verified against GitHub's current schema (the Users reference's
+    // ContributionsCollection): commits, pull requests opened, issues opened, pull request reviews left and
+    // repositories created — the month's calendar counts the last one too, so the commits axis has to leave it out.
+    private const string ActivityTotals = "totalCommitContributions totalPullRequestContributions totalIssueContributions totalPullRequestReviewContributions totalRepositoryContributions";
 
     // each aliased month also answers its own calendar; GitHub's anonymous one is capped at a year from $from
     private const string ActivityCal = "contributionCalendar { weeks { contributionDays { date contributionCount } } }";
@@ -483,8 +489,12 @@ public sealed class GitHubMonitor(ILogger<GitHubMonitor> log, ConfigStore? confi
         var sb = new StringBuilder(calendar ? "query($from: DateTime!) { viewer { " + ContribCalendar : "query { viewer {");
         foreach (var (alias, year, month) in months)
         {
-            var to = new DateTimeOffset(year, month, 1, 0, 0, 0, TimeSpan.Zero).AddMonths(1);
-            sb.Append($" {alias}: contributionsCollection(from: \"{year:0000}-{month:00}-01T00:00:00Z\", to: \"{to:yyyy-MM-ddTHH:mm:ssZ}\") {{ {ActivityTotals} {ActivityCal} }}");
+            var start = new DateTimeOffset(year, month, 1, 0, 0, 0, TimeSpan.Zero);
+            // the dates go out in the invariant format: a Buddhist-calendar culture (th-TH) would
+            // otherwise answer the years of the request in its own, and the span would outrun the year GitHub answers
+            var from = start.ToString("yyyy-MM-ddTHH:mm:ssZ", System.Globalization.CultureInfo.InvariantCulture);
+            var to = start.AddMonths(1).ToString("yyyy-MM-ddTHH:mm:ssZ", System.Globalization.CultureInfo.InvariantCulture);
+            sb.Append($" {alias}: contributionsCollection(from: \"{from}\", to: \"{to}\") {{ {ActivityTotals} {ActivityCal} }}");
         }
         return sb.Append(" } }").ToString();
     }
@@ -503,25 +513,28 @@ public sealed class GitHubMonitor(ILogger<GitHubMonitor> log, ConfigStore? confi
         return list;
     }
 
-    // Called with both locks held: the calendar goes out only while its host is still chosen and signed in.
+    // Called with both locks held: the calendar goes out only while its host is still chosen and signed in,
+    // and the same account is still behind it.
     private void PublishCalendar(IReadOnlyList<GitHubHostTarget> targets)
     {
-        var shown = _calendar is { } c && targets.Any(target => target.SignedIn && target.Host == c.Host) ? c.List : null;
+        var shown = _calendar is { } c && targets.Any(target => target.SignedIn && target.Host == c.Host && target.User == c.User) ? c.List : null;
         if (_snap is { } snap && !ReferenceEquals(snap.Contributions, shown)) _snap = snap with { Contributions = shown };
     }
 
     // The same for the activity graph's monthly counts.
     private void PublishActivity(IReadOnlyList<GitHubHostTarget> targets)
     {
-        var shown = _activity is { } a && targets.Any(target => target.SignedIn && target.Host == a.Host) ? a.List : null;
+        var shown = _activity is { } a && targets.Any(target => target.SignedIn && target.Host == a.Host && target.User == a.User) ? a.List : null;
         if (_snap is { } snap && !ReferenceEquals(snap.Activity, shown)) _snap = snap with { Activity = shown };
     }
 
-    private async Task FetchContributionsAsync(string host, int days, int years, bool activityWanted, int activityYears,
+    private async Task FetchContributionsAsync(string host, string? user, int days, int years, bool activityWanted, int activityYears,
         Func<string, string[], CancellationToken, Task<string>> run, CancellationToken ct)
     {
         var now = DateTimeOffset.UtcNow;
-        var key = $"{days}|{years}|{(activityWanted ? activityYears : 0)}";
+        // the wait belongs to the account too: switching accounts on the same host asks at once,
+        // not a quarter of an hour later under the old account's cooldown
+        var key = $"{days}|{years}|{(activityWanted ? activityYears : 0)}|{user}";
         lock (_snapshotLock)
         {
             if (_calendarWait is { } w && w.Host == host && w.Key == key && now.ToUnixTimeMilliseconds() < w.Until) return;
@@ -530,10 +543,18 @@ public sealed class GitHubMonitor(ILogger<GitHubMonitor> log, ConfigStore? confi
         try
         {
             var from = ContribStart(days, years, now);
-            // the wall can show a trailing window of up to a year, and Year mode walks further back still;
-            // the months have to start early enough for whichever the widgets ask
+            // the wall can show a trailing window of up to a year, Year mode walks back to the oldest
+            // calendar year, and the activity graph to its own window; the months start early enough for
+            // whichever asks the furthest — a calendar of several years would otherwise lose everything
+            // between its oldest January and the trailing year
             var january = new DateTimeOffset(now.Year - activityYears + 1, 1, 1, 0, 0, 0, TimeSpan.Zero);
-            var monthsStart = days > 0 && now.AddDays(-365) < january ? now.AddDays(-365) : january;
+            var monthsStart = from;
+            if (activityWanted && january < monthsStart) monthsStart = january;
+            if (days > 0)
+            {
+                var trailing = now.AddDays(-MaxCalendarDays);
+                if (trailing < monthsStart) monthsStart = trailing;
+            }
             var months = (activityWanted || days > 0) ? ActivityMonths(monthsStart, now) : [];
             var query = BuildContribQuery(days > 0, months);
             var args = new List<string> { "graphql", "-f", "query=" + query };
@@ -541,13 +562,26 @@ public sealed class GitHubMonitor(ILogger<GitHubMonitor> log, ConfigStore? confi
             using var doc = JsonDocument.Parse(await run(host, args.ToArray(), ct));
             // the stitched per-month calendars cover the whole ask; the anonymous one alone stops at a year
             var stitched = days > 0 && months.Count > 0 ? ParseStitchedCalendar(doc.RootElement, months) : null;
+            if (stitched is not null)
+            {
+                // a month's own calendar carries the days after today too; the wall's trailing window
+                // would otherwise fill up with days that have not come yet
+                var today = now.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+                var kept = stitched.Where(d => string.CompareOrdinal(d.Date, today) <= 0).ToArray();
+                stitched = kept.Length > 0 ? kept : null;
+            }
             var list = stitched ?? (days > 0 ? ParseContributions(doc.RootElement) : null);
-            var activity = activityWanted ? ParseActivity(doc.RootElement, months) : null;
+            // the graph shows the activity widget's own window only: the months the calendar ask adds
+            // before it are the wall's, not the graph's
+            var firstYear = now.Year - activityYears + 1;
+            var activity = activityWanted ? ParseActivity(doc.RootElement, months.Where(m => m.Year >= firstYear).ToArray()) : null;
             lock (_snapshotLock)
             lock (_hosts.DiscoveryLock)
             {
-                if (list is not null) _calendar = new Calendar(host, list);
-                if (activity is not null) _activity = new ActivityCache(host, activity);
+                // the account behind the host can change while the ask is out; the answer is not the new account's
+                if (!CurrentTargets().Any(target => target.SignedIn && target.Host == host && target.User == user)) return;
+                if (list is not null) _calendar = new Calendar(host, user, list);
+                if (activity is not null) _activity = new ActivityCache(host, user, activity);
                 PublishCalendar(CurrentTargets()); // shown now, not with the next reading
                 PublishActivity(CurrentTargets());
             }
@@ -580,11 +614,12 @@ public sealed class GitHubMonitor(ILogger<GitHubMonitor> log, ConfigStore? confi
                 var prs = Cnt(coll, "totalPullRequestContributions");
                 var issues = Cnt(coll, "totalIssueContributions");
                 var reviews = Cnt(coll, "totalPullRequestReviewContributions");
+                var repos = Cnt(coll, "totalRepositoryContributions");
                 // the profile graph counts commits on every branch while the category total only sees the
                 // default branch's; the month's own calendar carries the graph's number, so take that and
-                // let the commits axis read like GitHub's own page
+                // let the commits axis read like GitHub's own page — less the repository creations it counts too
                 var daySum = CalendarDaySum(coll);
-                var commits = daySum > 0 ? Math.Max(0, daySum - prs - issues - reviews) : Cnt(coll, "totalCommitContributions");
+                var commits = daySum > 0 ? Math.Max(0, daySum - prs - issues - reviews - repos) : Cnt(coll, "totalCommitContributions");
                 list.Add(new GhActivityMonth(year, month, commits, prs, issues, reviews));
             }
         return list;
