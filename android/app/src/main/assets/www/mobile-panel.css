@@ -1099,3 +1099,12 @@ body.pb-host-pc.controls-top:has(#pbPower) #dots:not(.pb-vertical) {max-width:ca
   body.pb-host-pc #pbAndroid {right:16px}
   body.pb-host-pc #pbPages {max-width:min(360px,calc(100vw - 96px))}
 }
+
+/* Hide floating PWA controls and page dots while the full-screen Video Control Screen is open */
+body.pb-video-open #dots,
+body.pb-video-open #pbPower,
+body.pb-video-open #pbMouse,
+body.pb-video-open #pbAndroid,
+body.pb-video-open #pbSpeaker,
+body.pb-video-open #ptitle {display:none !important}
+body.pb-video-open #pager {touch-action:none}

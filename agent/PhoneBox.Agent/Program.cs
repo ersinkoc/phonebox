@@ -266,6 +266,8 @@ builder.Services.AddSingleton(sp => new GameCovers(sp.GetRequiredService<ILogger
     wanted: () => GameCovers.WantedBy(sp.GetRequiredService<ConfigStore>().Get())));
 builder.Services.AddSingleton<OtherGames>();
 builder.Services.AddSingleton(sp => new LyricsService(sp.GetRequiredService<ConfigStore>(), sp.GetRequiredService<ILogger<LyricsService>>()));
+builder.Services.AddSingleton<VideoProgressStore>();
+builder.Services.AddSingleton<VideoMetadataService>();
 AddMonitor<BatteryMonitor>(builder.Services);
 AddMonitor<SpotifyRemoteMonitor>(builder.Services);
 AddMonitor<RuleEngine>(builder.Services);
@@ -1657,7 +1659,8 @@ object State(IServiceProvider sp, long? ev, bool includeAndroid = true, string? 
     var cfgStore = sp.GetRequiredService<ConfigStore>();
     var cfgNow = StateParts.Read("config", () => cfgStore.Get());
     var deck = sp.GetRequiredService<ControlDeck>();
-    var mediaNow = StateParts.Read("media", () => deck.EffectiveMedia(sp.GetRequiredService<MediaMonitor>().Peek()));
+    var videoMeta = sp.GetRequiredService<VideoMetadataService>();
+    var mediaNow = StateParts.Read("media", () => videoMeta.Enrich(deck.EffectiveMedia(sp.GetRequiredService<MediaMonitor>().Peek())));
     var audioControl = sp.GetRequiredService<AudioControl>();
     var audioNow = StateParts.Read("audio", () => audioControl.Snapshot());
     var zoneNow = LocalZone.Now();
@@ -3143,10 +3146,11 @@ app.MapPost("/api/phones/{id}/allow", (string id, HttpRequest req, ConfigStore c
     return PhoneAccessResponse(PhoneAccess.SetBlocked(cfg, id, blocked: false, expected, usbLink), cfg);
 });
 
-app.MapGet("/api/art", (int? id, string? t, HttpResponse res, MediaMonitor media, KodiMonitor kodi, SonosMonitor sonos, SpotifyRemoteMonitor spotifyRemote) =>
+app.MapGet("/api/art", (int? id, string? t, HttpResponse res, MediaMonitor media, KodiMonitor kodi, SonosMonitor sonos, SpotifyRemoteMonitor spotifyRemote, VideoMetadataService videoMeta) =>
 {
     if (!string.IsNullOrWhiteSpace(t)) res.Headers.CacheControl = "private, max-age=86400";
-    return id >= SpotifyRemoteMonitor.FirstArtId ? (spotifyRemote.Art(id.Value) is { } spCover ? Results.File(spCover.Bytes, spCover.Mime) : Results.NotFound())
+    return id >= VideoMetadataService.FirstArtId ? (videoMeta.Art(id.Value) is { } vPoster ? Results.File(vPoster.Bytes, vPoster.Mime) : Results.NotFound())
+        : id >= SpotifyRemoteMonitor.FirstArtId ? (spotifyRemote.Art(id.Value) is { } spCover ? Results.File(spCover.Bytes, spCover.Mime) : Results.NotFound())
         : id >= SonosMonitor.FirstArtId ? (sonos.Art(id.Value) is { } cover ? Results.File(cover.Bytes, cover.Mime) : Results.NotFound())
         : id >= KodiMonitor.FirstArtId ? (kodi.Art(id.Value) is { } picture ? Results.File(picture.Bytes, picture.Mime) : Results.NotFound())
         : media.Art is { } art ? Results.File(art.Bytes, art.Mime) : Results.NotFound();
@@ -3159,16 +3163,133 @@ app.MapGet("/api/art", (int? id, string? t, HttpResponse res, MediaMonitor media
 app.MapGet("/api/media/apps", (HttpRequest req, MediaMonitor media) =>
     req.HttpContext.Connection.LocalPort != Port ? Results.NotFound()
         : Results.Json(new { apps = media.Players().Select(p => new { key = p.Key, name = p.Name }) }));
-app.MapGet("/api/media", (HttpRequest req, MediaMonitor media, ControlDeck deck, KodiMonitor kodi, SonosMonitor sonos, ConfigStore cfg) =>
+app.MapGet("/api/media", (HttpRequest req, MediaMonitor media, ControlDeck deck, KodiMonitor kodi, SonosMonitor sonos, ConfigStore cfg, VideoMetadataService videoMeta) =>
 {
     kodi.Want();
     if (SonosMonitor.ShownOn(cfg.Get(), req.Headers["X-PhoneBox-Device"].ToString())) sonos.Want();
-    return Results.Json(new { media = deck.EffectiveMedia(media.Snapshot()) });
+    return Results.Json(new { media = videoMeta.Enrich(deck.EffectiveMedia(media.Snapshot())) });
+});
+
+app.MapGet("/api/media/video-search", async (string? q, int? season, int? episode, VideoMetadataService videoMeta, CancellationToken ct) =>
+{
+    var results = await videoMeta.SearchAsync(q ?? "", season, episode, ct);
+    return Results.Json(new { ok = true, results });
+});
+
+app.MapPost("/api/media/video-select", async (VideoSelectRequest body, MediaMonitor media, ControlDeck deck, VideoMetadataService videoMeta, CancellationToken ct) =>
+{
+    var current = deck.EffectiveMedia(media.Snapshot());
+    if (current is null) return Results.BadRequest(new { error = "Nothing playing." });
+    await videoMeta.ApplySelectionAsync(current, body, ct);
+    return Results.Json(new { ok = true, media = videoMeta.Enrich(deck.EffectiveMedia(media.Snapshot())) });
+});
+
+app.MapPost("/api/media/video-resume", async (bool? dismiss, MediaMonitor media, ControlDeck deck, VideoMetadataService videoMeta, VideoProgressStore progress, CancellationToken ct) =>
+{
+    var shown = videoMeta.Enrich(deck.EffectiveMedia(media.Snapshot()));
+    if (shown is null || shown.ReadOnly) return Results.BadRequest(new { ok = false, error = "No active controllable video." });
+    if (dismiss == true)
+    {
+        progress.DismissCurrent(shown);
+        StateSignal.Poke();
+        return Results.Json(new { ok = true, media = videoMeta.Enrich(deck.EffectiveMedia(media.Snapshot())) });
+    }
+    var resumeMs = shown.Video?.ResumePosMs ?? progress.PeekResumePosMs(shown);
+    if (resumeMs is not > 0)
+        return Results.BadRequest(new { ok = false, error = "No saved resume position." });
+    progress.DismissCurrent(shown);
+    var ok = await deck.RunWithMediaFocusAsync(async _ =>
+    {
+        if (shown.CanSeek && shown.DurMs > 0)
+            return await media.Control("seek", Math.Clamp(resumeMs.Value, 0L, shown.DurMs));
+        return false;
+    }, ct);
+    StateSignal.Poke();
+    return ok
+        ? Results.Json(new { ok = true, media = videoMeta.Enrich(deck.EffectiveMedia(media.Snapshot())) })
+        : Results.BadRequest(new { ok = false, error = "Could not seek player to resume timestamp." });
+});
+
+app.MapPost("/api/media/skip", async (int? deltaSec, MediaMonitor media, ControlDeck deck, VideoMetadataService videoMeta, CancellationToken ct) =>
+{
+    var delta = Math.Clamp(deltaSec ?? 10, -300, 300);
+    if (delta == 0) return Results.Json(new { ok = true, media = videoMeta.Enrich(deck.EffectiveMedia(media.Snapshot())) });
+    var outcome = await deck.RunWithMediaFocusAsync(async token =>
+    {
+        var sys = media.Snapshot();
+        var shown = deck.EffectiveMedia(sys);
+        if (shown is null || shown.ReadOnly) return (Ok: false, Media: shown);
+        if (shown.CanSeek && shown.DurMs > 0)
+        {
+            var cur = MediaTimeline.AdvancePositionMs(shown.PosMs, shown.AgeMs, shown.Playing, shown.PlaybackRate, shown.DurMs);
+            var target = Math.Clamp(cur + delta * 1000L, 0L, shown.DurMs);
+            var ok = await media.Control("seek", target);
+            if (ok) return (Ok: true, Media: deck.EffectiveMedia(media.Snapshot()));
+        }
+        // Fallback: focus the active video player and send its skip keystroke.
+        if (!deck.FocusMediaPlayer(shown)) return (Ok: false, Media: shown);
+        var forward = delta > 0;
+        var abs = Math.Abs(delta);
+        var spec = shown.App switch
+        {
+            "VLC" => abs >= 20 ? (forward ? "Alt+Right" : "Alt+Left") : (forward ? "Shift+Right" : "Shift+Left"),
+            "Chrome" or "Edge" or "Firefox" or "Zen" or "YouTube" => abs >= 10 ? (forward ? "L" : "J") : (forward ? "Right" : "Left"),
+            _ => forward ? "Right" : "Left",
+        };
+        try { KeySender.SendKeys(spec); return (Ok: true, Media: deck.EffectiveMedia(media.Snapshot())); }
+        catch { return (Ok: false, Media: shown); }
+    }, ct);
+    StateSignal.Poke();
+    return outcome.Ok
+        ? Results.Json(new { ok = true, media = videoMeta.Enrich(outcome.Media) })
+        : Results.BadRequest(new { ok = false, media = videoMeta.Enrich(outcome.Media) });
+});
+
+app.MapPost("/api/media/video-action", (string? action, MediaMonitor media, ControlDeck deck) =>
+{
+    var shown = deck.EffectiveMedia(media.Snapshot());
+    if (shown is null || shown.ReadOnly) return Results.BadRequest(new { ok = false, error = "No active controllable player." });
+    var act = (action ?? "").Trim().ToLowerInvariant();
+    var focused = deck.FocusMediaPlayer(shown);
+    if (act == "focus") return Results.Json(new { ok = focused });
+    if (!focused) return Results.BadRequest(new { ok = false, error = "Player window not found." });
+
+    string? keys = (act, shown.App) switch
+    {
+        ("fullscreen", "MPC-HC" or "MPC-BE" or "Media Player" or "Movies & TV") => "Alt+Enter",
+        ("fullscreen", _) => "F",
+        ("subtitles", "VLC" or "mpv") => "V",
+        ("subtitles", "MPC-HC" or "MPC-BE") => "S",
+        ("subtitles", "PotPlayer") => "Alt+H",
+        ("subtitles", _) => "C",
+        ("audio", "VLC") => "B",
+        ("audio", "MPC-HC" or "MPC-BE" or "PotPlayer") => "A",
+        ("audio", "mpv") => "Shift+3",
+        ("audio", _) => "B",
+        ("speeddown", "mpv" or "VLC") => "bracketleft",
+        ("speedup", "mpv" or "VLC") => "bracketright",
+        ("speedreset", "mpv") => "backspace",
+        ("speedreset", "VLC") => "equals",
+        ("speeddown", _) => "Shift+comma",
+        ("speedup", _) => "Shift+period",
+        ("speedreset", _) => "Shift+n",
+        _ => null,
+    };
+    if (keys is null) return Results.BadRequest(new { ok = false, error = "Unknown action." });
+    try
+    {
+        KeySender.SendKeys(keys);
+        return Results.Json(new { ok = true });
+    }
+    catch (Exception ex)
+    {
+        return Results.BadRequest(new { ok = false, error = ex.Message });
+    }
 });
 // settings page only (not in Lan.AllowedOverLan): whether a Kodi answers at what is typed
 app.MapPost("/api/kodi/test", async (KodiConfig body, KodiMonitor kodi, CancellationToken ct) => Results.Json(await kodi.Test(body, ct)));
 app.MapPost("/api/sonos/test", async (SonosConfig body, SonosMonitor sonos, CancellationToken ct) => Results.Json(await sonos.Test(body, ct)));
-app.MapPost("/api/media/{action}", async (string action, long? ms, MediaMonitor media, ControlDeck deck, SpotifyRemoteMonitor spotifyRemote, CancellationToken ct) =>
+app.MapPost("/api/media/{action}", async (string action, long? ms, MediaMonitor media, ControlDeck deck, SpotifyRemoteMonitor spotifyRemote, VideoMetadataService videoMeta, CancellationToken ct) =>
 {
     var outcome = await deck.RunWithMediaFocusAsync(async token =>
     {
@@ -3189,17 +3310,17 @@ app.MapPost("/api/media/{action}", async (string action, long? ms, MediaMonitor 
         return (Ok: ok, Media: deck.EffectiveMedia(media.Snapshot()));
     }, ct);
     StateSignal.Poke();
-    return outcome.Ok ? Results.Json(new { ok = true, media = outcome.Media }) : Results.BadRequest();
+    return outcome.Ok ? Results.Json(new { ok = true, media = videoMeta.Enrich(outcome.Media) }) : Results.BadRequest();
 });
 
 // Now Playing swipes between the players that have a media session (Windows)
-app.MapPost("/api/media/select", async (int? step, MediaMonitor media, ControlDeck deck, ConfigStore cfg) =>
+app.MapPost("/api/media/select", async (int? step, MediaMonitor media, ControlDeck deck, ConfigStore cfg, VideoMetadataService videoMeta) =>
 {
     // the same opt-in as the volume row: only while an enabled Now Playing widget allows controlling the player
     if (!ControlDeck.MediaVolumeAllowed(cfg.Get())) return Results.NotFound();
     var ok = await media.Select(step ?? 1);
     if (ok) StateSignal.Poke();
-    return ok ? Results.Json(new { ok = true, media = deck.EffectiveMedia(media.Snapshot()) }) : Results.BadRequest();
+    return ok ? Results.Json(new { ok = true, media = videoMeta.Enrich(deck.EffectiveMedia(media.Snapshot())) }) : Results.BadRequest();
 });
 
 // Now Playing's volume row: the playing app's own volume in the mixer (Chrome for a YouTube video, Spotify for

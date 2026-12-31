@@ -18,7 +18,11 @@ PORT = 18766
 CONNECT_TARGETS = {"chatgpt.com:443", "auth.openai.com:443", "api.openai.com:443", "api.spotify.com:443", "spotify-canva.vercel.app:443", "accounts.spotify.com:443", "api.github.com:443", "github.com:443",
                    "release-assets.githubusercontent.com:443", "objects.githubusercontent.com:443",
                    "raw.githubusercontent.com:443", "lrclib.net:443", "api.lyrics.ovh:443", "lyricsplus.binimum.org:443", "api.betterlyrics.org:443",
-                   "daily-cloudcode-pa.googleapis.com:443", "oauth2.googleapis.com:443", "www.googleapis.com:443"}
+                   "daily-cloudcode-pa.googleapis.com:443", "oauth2.googleapis.com:443", "www.googleapis.com:443",
+                   "api.tvmaze.com:443", "static.tvmaze.com:443",
+                   "v3.sg.media-imdb.com:443", "m.media-amazon.com:443",
+                   "itunes.apple.com:443", "is1-ssl.mzstatic.com:443", "is2-ssl.mzstatic.com:443",
+                   "is3-ssl.mzstatic.com:443", "is4-ssl.mzstatic.com:443", "is5-ssl.mzstatic.com:443"}
 LOCAL = build_opener(ProxyHandler({}))
 AGENT = "http://127.0.0.1:8765"
 LOCAL_DIR = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "PhoneBox"

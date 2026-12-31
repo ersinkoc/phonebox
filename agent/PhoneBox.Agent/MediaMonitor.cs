@@ -3,7 +3,7 @@ using Windows.Media.Control;
 namespace PhoneBox.Agent;
 
 /// <summary>Watches and controls the current Windows media session (Spotify, browsers, ...).</summary>
-public sealed class MediaMonitor(ILogger<MediaMonitor> log, ConfigStore? config = null) : BackgroundService
+public sealed class MediaMonitor(ILogger<MediaMonitor> log, ConfigStore? config = null, VideoProgressStore? progress = null) : BackgroundService
 {
     private GlobalSystemMediaTransportControlsSessionManager? _mgr;
     private volatile MediaSnapshot? _snap;
@@ -153,7 +153,7 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log, ConfigStore? config 
     {
         var s = Shown();
         Observe(s);
-        if (s is null) { _snap = null; _control = null; _art.Clear(); return; }
+        if (s is null) { _snap = null; _control = null; _art.Clear(); progress?.Observe(null); return; }
         var revision = Interlocked.Read(ref _revision);
 
         var props = await s.TryGetMediaPropertiesAsync();
@@ -188,13 +188,27 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log, ConfigStore? config 
         catch (Exception ex) { log.LogDebug("cover art: {Msg}", ex.Message); }
 
         var players = Counted(); // for the "1 / 2" on Now playing and its swipe: the apps that count
+        var appName = MediaAppName.Friendly(s.SourceAppUserModelId);
+        var title = props.Title ?? "";
+        var artist = props.Artist ?? "";
+        var album = props.AlbumTitle ?? "";
+        var subtitle = props.Subtitle ?? "";
+        var playbackType = props.PlaybackType switch
+        {
+            Windows.Media.MediaPlaybackType.Video => "video",
+            Windows.Media.MediaPlaybackType.Music => "music",
+            Windows.Media.MediaPlaybackType.Image => "image",
+            _ => (string?)null,
+        };
+        var mediaKind = VideoDetector.Classify(
+            appName, s.SourceAppUserModelId, title, artist, album, timeline.DurMs, playbackType, notMusic: false, subtitle: subtitle);
 
         _control = s; // the session Control/PauseAsync use is published with the snapshot that describes it
-        _snap = new MediaSnapshot(
-            App: MediaAppName.Friendly(s.SourceAppUserModelId),
-            Title: props.Title ?? "",
-            Artist: props.Artist ?? "",
-            Album: props.AlbumTitle ?? "",
+        var nextSnap = new MediaSnapshot(
+            App: appName,
+            Title: title,
+            Artist: artist,
+            Album: album,
             Playing: playing,
             PosMs: timeline.PosMs,
             DurMs: timeline.DurMs,
@@ -204,8 +218,14 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log, ConfigStore? config 
         {
             PosKnown = timeline.PositionKnown,
             SampledAt = sampledAt, SourceId = s.SourceAppUserModelId,
+            MediaKind = mediaKind,
+            NotMusic = mediaKind == "video",
+            PlaybackTypeHint = playbackType,
+            Subtitle = subtitle,
             Players = players.Count, PlayerIndex = Math.Max(0, players.FindIndex(x => x.SourceAppUserModelId == s.SourceAppUserModelId)),
         };
+        progress?.Observe(nextSnap);
+        _snap = nextSnap;
     }
 
     public async Task<bool> Control(string action, long? ms)
