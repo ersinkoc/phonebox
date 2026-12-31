@@ -5687,7 +5687,7 @@ async function addBrowser() {
   const add = $('browserAdd');
   if (add.disabled) return;
   add.disabled = true;
-  const mine = ++browserAttempt;
+  let mine = ++browserAttempt;
   let r;
   try { r = await (await fetch('/api/browsers/start?viewOnly=' + ($('browserAccess').value === 'view'), { method: 'POST' })).json(); } catch (_) { toast(t('s.js.pairFailed'), true); add.disabled = false; return; }
   const cancel = () => fetch('/api/browsers/cancel?attempt=' + encodeURIComponent(r.attempt), { method: 'POST' }).catch(() => {});
@@ -5701,6 +5701,7 @@ async function addBrowser() {
     h('code', { id: 'browserCode', style: { fontSize: '28px', letterSpacing: '3px', userSelect: 'all' } }, r.code),
     left);
   runModalClose(); // displaced dialog cleanup runs before replacing the modal body (#1656 review note)
+  mine = ++browserAttempt; // cleanup of a prior browser pairing increments browserAttempt: keep this one current
   $('modalBody').replaceChildren(
     h('h3', {}, t('s.browser.add')),
     h('p', { class: 'hint', style: 'margin:0' }, t('s.browser.open')),
@@ -12398,10 +12399,10 @@ function mdBlocks(md) {
 }
 let changelogRun = 0; // a closed dialog ignores its late answer
 async function openChangelog() {
+  runModalClose(); // displaced dialog cleanup runs before taking the new generation (#1656 review note)
   const run = ++changelogRun;
   const title = h('h3', {}, t('s.upd.changelogTitle'));
   const body = h('div', { class: 'changelog', 'aria-live': 'polite' }, h('p', { class: 'hint' }, t('s.upd.changelogLoading')));
-  runModalClose(); // displaced dialog cleanup runs before replacing the modal body (#1656 review note)
   $('modalBody').replaceChildren(title, body);
   $('modalClose').textContent = t('s.ha.close');
   onModalClose = () => { changelogRun++; $('modalClose').textContent = t('s.cancel'); $('updChangelog').focus(); };

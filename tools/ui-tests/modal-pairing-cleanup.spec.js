@@ -133,3 +133,56 @@ test('remaining shared modal openers also run the displaced dialog cleanup (#165
   });
   expect(cleaned).toEqual([1, 1, 1]);
 });
+
+test('opening changelog twice in a row keeps the second answer (#1656 review note)', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => {
+    const real = window.fetch.bind(window);
+    window.fetch = (url, init) => {
+      if (String(url).includes('/api/update/changelog')) {
+        return Promise.resolve(new Response(JSON.stringify({
+          from: '0.13.8', latest: '0.13.9',
+          releases: [{ version: '0.13.9', date: '2026-12-30', notes: ['Fixed modal cleanup'], url: 'https://github.com/ersinkoc/phonebox/releases' }],
+        }), { headers: { 'Content-Type': 'application/json' } }));
+      }
+      return real(url, init);
+    };
+  });
+  await page.evaluate(async () => { await openChangelog(); await openChangelog(); });
+  await expect(page.locator('#modalBody')).toContainText('0.13.9');
+  await expect(page.locator('#modalBody')).toContainText('Fixed modal cleanup');
+});
+
+test('opening Add a browser twice in a row keeps the second countdown and cancels the first (#1656 review note)', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => {
+    const real = window.fetch.bind(window);
+    window.__bAttempt = 0;
+    window.__bCancelled = [];
+    window.fetch = (url, init) => {
+      const u = String(url);
+      if (u.startsWith('/api/browsers/start')) {
+        return Promise.resolve(new Response(JSON.stringify({
+          enabled: true, code: 'CODE-' + (++window.__bAttempt), expiresAt: Date.now() + 60000,
+          attempt: window.__bAttempt, claims: 0, urls: ['https://192.0.2.1:8767/panel/'], qr: null, check: '00',
+        }), { headers: { 'Content-Type': 'application/json' } }));
+      }
+      if (u.startsWith('/api/browsers/cancel')) {
+        window.__bCancelled.push(u.split('=')[1]);
+        return Promise.resolve(new Response('{}', { headers: { 'Content-Type': 'application/json' } }));
+      }
+      if (u === '/api/browsers') {
+        return Promise.resolve(new Response(JSON.stringify({ claims: 0, browsers: [] }), { headers: { 'Content-Type': 'application/json' } }));
+      }
+      return real(url, init);
+    };
+  });
+  await page.evaluate(async () => { await addBrowser(); await addBrowser(); });
+  await expect(page.locator('#browserCode')).toHaveText('CODE-2');
+  const left = page.locator('.pair-qr small');
+  await expect(left).toContainText(/0:\d\d/);
+  const first = await left.textContent();
+  await expect.poll(() => left.textContent(), { timeout: 4000 }).not.toBe(first);
+  expect(await page.evaluate(() => window.__bCancelled)).toEqual(['1']);
+  await page.evaluate(() => closeModal());
+});
