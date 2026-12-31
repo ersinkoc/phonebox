@@ -10778,10 +10778,11 @@ function drawEInkContrast() {
 }
 // Built-in Tiles and custom themes with lightSide: true expose the Light or dark selector.
 function drawThemeMode() {
-  const id = cfg.display?.theme;
+  const id = cfg?.display?.theme;
   const builtIn = window.PhoneBoxThemes.find(t => t.id === id);
   const custom = customThemesData.find(e => e.valid && e.theme?.value === id)?.theme;
-  $('themeModeField').hidden = !(builtIn?.lightSide || custom?.lightSide);
+  const field = $('themeModeField');
+  if (field) field.hidden = !(builtIn?.lightSide || custom?.lightSide);
 }
 
 let customThemesData = [];
@@ -10891,8 +10892,8 @@ async function loadCustomThemes() {
     customThemesData = Array.isArray(data.themes) ? data.themes : [];
     syncCustomThemeSelect();
     renderCustomThemes();
-    queuePreview();
-  } catch (_) {}
+    if (cfg) queuePreview();
+  } catch (err) { console.warn('custom themes load failed', err); }
 }
 async function uploadCustomTheme(files, isZip) {
   if (!files || !files.length) return;
@@ -10918,6 +10919,7 @@ async function uploadCustomTheme(files, isZip) {
 function bindForm() {
   drawEInkContrast();
   drawThemeMode();
+  renderCustomThemes();
   checkLyricsFolder(); checkLyricsServer();
   drawWallpaperCrop();
   drawToastColorsReset();

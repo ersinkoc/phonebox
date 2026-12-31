@@ -6541,6 +6541,7 @@ function dropCustomTheme() {
   customThemeAppliedKey = '';
   const el = document.getElementById('pbCustomThemeStyle');
   if (el) el.remove();
+  paintedTheme = null;
 }
 function applyCustomTheme(ct, isLight) {
   const side = isLight ? 'light' : 'dark';
@@ -6552,6 +6553,8 @@ function applyCustomTheme(ct, isLight) {
     ensureCustomThemeStyle().textContent = cssText;
     customThemeAppliedKey = key;
     cssVars.clear();
+    // Force mounted widgets to re-read metric/accent CSS variables now that the fetched stylesheet is active.
+    paintedTheme = null;
     repaintWidgets('custom:' + ct.id);
     window.dispatchEvent(new Event('phonebox-fontstyle'));
   };
