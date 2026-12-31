@@ -31,6 +31,7 @@ internal sealed partial class WindowsDeckNative(MediaMonitor? mediaMonitor = nul
             var devices = new List<DeckDevice>();
             var sessions = new List<DeckSession>();
             var defaults = new Dictionary<string, string>();
+            var complete = true;
             try
             {
                 using var en = new MMDeviceEnumerator();
@@ -74,10 +75,10 @@ internal sealed partial class WindowsDeckNative(MediaMonitor? mediaMonitor = nul
                                 catch (COMException) { /* A session can end during enumeration; keep the other sessions. */ }
                             }
                         }
-                        catch (Exception ex) when (ex is COMException or NotSupportedException or InvalidOperationException) { }
+                        catch (Exception ex) when (ex is COMException or NotSupportedException or InvalidOperationException) { complete = false; }
                     }
                 }
-                return new(true, null, devices, sessions, defaults);
+                return new(true, null, devices, sessions, defaults) { Complete = complete };
             }
             catch { return new(false, "Windows audio is unavailable", devices, sessions); }
         }

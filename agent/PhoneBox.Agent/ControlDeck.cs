@@ -293,6 +293,7 @@ public sealed partial class ControlDeck : BackgroundService
             ducking = _duckPercent is not null,
             micsToUnmute = MicsToUnmute(),
             outputsToUnmute = OutputsToUnmute(),
+            panicPending = HasPanicPending(),
             equalizer = _equalizer.State(),
             sleep,
         };
@@ -671,6 +672,9 @@ public sealed partial class ControlDeck : BackgroundService
         }
     }
 
+    /// <summary>True while a microphone refused its emergency mute and is still waiting to be muted.</summary>
+    private bool HasPanicPending() { lock (_pttGate) return _panicPending.Count > 0; }
+
     /// <summary>How many outputs the emergency-mute toggle would open: the ones panic actually switched off, still present.</summary>
     private int OutputsToUnmute()
     {
@@ -708,19 +712,23 @@ public sealed partial class ControlDeck : BackgroundService
             }
             var micsLeftOut = _micsToReopen.Count > mics.Length;
             var outputsLeftOut = _outputsToReopen.Count > outputs.Length;
-            if (mics.Length == 0 && outputs.Length == 0)
+            var pendingMics = mics.Count(m => _panicPending.Contains(m.Id));
+            var micsToOpen = mics.Where(m => !_panicPending.Contains(m.Id)).ToArray();
+            if (micsToOpen.Length == 0 && outputs.Length == 0)
             {
+                if (pendingMics > 0)
+                    return new(false, "A microphone is still waiting to be muted",
+                        Mics: "pending", Outputs: outputsLeftOut ? "failed" : "none");
                 return micsLeftOut || outputsLeftOut
                     ? new(false, "An audio device muted by PhoneBox could not be read",
                         Mics: micsLeftOut ? "failed" : "none",
                         Outputs: outputsLeftOut ? "failed" : "none")
                     : new(false, "No audio device muted by PhoneBox to unmute", Mics: "none", Outputs: "none");
             }
-            var micsOk = !micsLeftOut;
+            var micsOk = !micsLeftOut && pendingMics == 0;
             var reopenedMics = 0;
-            foreach (var mic in mics)
+            foreach (var mic in micsToOpen)
             {
-                _panicPending.Remove(mic.Id);
                 bool opened;
                 try { opened = _native.Device(mic.Id, null, false); }
                 catch (Exception ex) { _log.LogDebug(ex, "Unmuting {Id} failed", mic.Id); opened = false; }
@@ -739,11 +747,13 @@ public sealed partial class ControlDeck : BackgroundService
             }
             Invalidate();
             var all = micsOk && outputsOk;
-            var micsState = mics.Length == 0 && !micsLeftOut ? "none" : (micsOk ? "unmuted" : "failed");
+            var micsState = micsToOpen.Length == 0 && !micsLeftOut && pendingMics == 0 ? "none"
+                : pendingMics > 0 ? "pending"
+                : (micsOk ? "unmuted" : "failed");
             var outputsState = outputs.Length == 0 && !outputsLeftOut ? "none" : (outputsOk ? "unmuted" : "failed");
             _log.LogInformation("Unmute audio + microphones: {Mics} mic(s) and {Outputs} output(s) opened again{Failed}",
                 reopenedMics, reopenedOutputs, all ? "" : ", some failed");
-            return new(all, all ? null : "An audio device could not be unmuted", Mics: micsState, Outputs: outputsState);
+            return new(all, all ? null : (pendingMics > 0 ? "A microphone is still waiting to be muted" : "An audio device could not be unmuted"), Mics: micsState, Outputs: outputsState);
         }
     }
 
@@ -787,9 +797,21 @@ public sealed partial class ControlDeck : BackgroundService
                 var volume = level.Kind == "device"
                     && before.Devices.FirstOrDefault(d => d.Id == level.Id)?.HasVolume == false
                     ? (int?)null : level.Volume;
-                var ok = level.Kind == "device"
-                    ? _native.Device(level.Id, volume, level.Muted)
-                    : _native.Session(level.Id, level.Volume, level.Muted);
+                bool ok;
+                if (level.Kind == "device" && level.Muted is not null)
+                {
+                    lock (_pttGate)
+                    {
+                        ok = _native.Device(level.Id, volume, level.Muted);
+                        if (ok) { _panicPending.Remove(level.Id); _micsToReopen.Remove(level.Id); _outputsToReopen.Remove(level.Id); }
+                    }
+                }
+                else
+                {
+                    ok = level.Kind == "device"
+                        ? _native.Device(level.Id, volume, level.Muted)
+                        : _native.Session(level.Id, level.Volume, level.Muted);
+                }
                 if (!ok) return new(false, "Profile could not be applied completely");
             }
             foreach (var pair in profile.Defaults) { audioRole(pair.Key, out var role); if (!_native.DefaultDevice(pair.Value, role)) return new(false, "A profile's audio role could not be restored"); }

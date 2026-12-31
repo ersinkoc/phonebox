@@ -95,14 +95,22 @@ async function micsOn() {
   return r.mics;
 }
 // "Unmute audio + microphones" (#2830): opens again only the microphones and outputs the emergency mute switched off
+function panicOnText(r) {
+  const m = r.mics, o = r.outputs;
+  if (m === 'pending') return tp('A microphone could not be muted; retrying');
+  if (m === 'none' && o === 'none') return tp('No audio device muted by PhoneBox to unmute');
+  if (m === 'failed' && o === 'failed') return tp('Audio and microphones could not be unmuted');
+  if (m === 'failed') return tp('A microphone could not be unmuted');
+  if (o === 'failed') return tp('An output could not be unmuted');
+  if (m === 'unmuted' && o === 'unmuted') return tp('Audio and microphones unmuted');
+  if (o === 'unmuted') return tp('Audio unmuted');
+  return tp('Microphones unmuted');
+}
 async function panicOn() {
   let r;
   try { r = await deckCommand('panic-on'); }
   catch (e) { if (!e.result?.mics && !e.result?.outputs) throw e; r = e.result; }
-  const text = r.ok ? tp('Microphones unmuted')
-    : (r.mics === 'none' && r.outputs === 'none') ? tp('No microphone muted by PhoneBox to unmute')
-    : tp('A microphone could not be unmuted');
-  toast(text, r.ok ? 'ok' : 'err', '', 4);
+  toast(panicOnText(r), r.ok ? 'ok' : 'err', '', 4);
   return r;
 }
 function slider(label, send, max = 100, followFocused = false) {
@@ -1563,6 +1571,7 @@ export function registerDeckWidget(type, title, mode = type) {
         if (mode === 'panic' && (o.toggle === true || o.iconOnly === true)) {
           const toggle = o.toggle === true, iconOnly = o.iconOnly === true;
           let canUnmute = false;
+          const canUnmuteFrom = (s) => !s.panicPending && ((s.micsToUnmute || 0) + (s.outputsToUnmute || 0)) > 0;
           const name = () => (toggle && canUnmute) ? tp('Unmute audio + microphones') : label;
           const face = () => iconOnly ? icon((toggle && canUnmute) ? 'volume-2' : 'volume-x') : name();
           const paint = (b) => {
@@ -1571,13 +1580,21 @@ export function registerDeckWidget(type, title, mode = type) {
             b.setAttribute('aria-label', name());
           };
           const run = async () => {
+            let r = null;
+            let stamp = epoch;
+            const wasUnmute = canUnmute;
             try {
-              if (canUnmute) await panicOn();
+              if (wasUnmute) r = await panicOn();
               else await action();
             } finally {
+              stamp = epoch;
               const s = await deckState(true).catch(() => null);
-              if (s) {
-                canUnmute = ((s.micsToUnmute || 0) + (s.outputsToUnmute || 0)) > 0;
+              if (stamp === epoch) {
+                if (s) {
+                  canUnmute = canUnmuteFrom(s);
+                } else if (wasUnmute && r) {
+                  canUnmute = r.mics !== 'pending' && (r.mics === 'failed' || r.outputs === 'failed');
+                }
                 paint(main);
               }
             }
@@ -1603,10 +1620,12 @@ export function registerDeckWidget(type, title, mode = type) {
           const unmute = button(tp('Unmute microphones'), micsOn); unmute.hidden = true;
           if (!toggle) box.append(unmute);
           component = {
-            render(data) {
-              canUnmute = ((data.micsToUnmute || 0) + (data.outputsToUnmute || 0)) > 0;
+            render(data, fresh = true) {
+              if (fresh) {
+                canUnmute = canUnmuteFrom(data);
+                paint(main);
+              }
               if (!toggle) unmute.hidden = !(data.micsToUnmute > 0);
-              paint(main);
             },
             destroy() { press?.destroy(); },
           };
@@ -1665,7 +1684,7 @@ export function registerDeckWidget(type, title, mode = type) {
           if (loading || !alive || (!render && !component)) return;
           loading = true;
           const stamp = epoch;
-          try { const data = await deckState(false, !!meterView && meterShown(meterView)); /* a neighbour or dimmed page asks for no levels */ if (alive && (!muteOnly || stamp === epoch)) { render?.(data, stamp === epoch); component?.render(data); box.classList.remove('deck-offline'); if (meterView) kickLevels(); } }
+          try { const data = await deckState(false, !!meterView && meterShown(meterView)); /* a neighbour or dimmed page asks for no levels */ if (alive && (!muteOnly || stamp === epoch)) { render?.(data, stamp === epoch); component?.render(data, stamp === epoch); box.classList.remove('deck-offline'); if (meterView) kickLevels(); } }
           catch (_) { if (alive && (!muteOnly || stamp === epoch)) { if (muteOnly) render({}); else box.classList.add('deck-offline'); } }
           finally { loading = false; }
         },

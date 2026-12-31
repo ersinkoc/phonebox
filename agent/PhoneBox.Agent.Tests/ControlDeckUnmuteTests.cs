@@ -324,6 +324,43 @@ public sealed class ControlDeckUnmuteTests : IDisposable
         Assert.True(native.Muted("spk"));
     }
 
+    [Fact]
+    public async Task PanicPendingStaysTrueAndPanicOnDoesNotCancelAFailedMicMute()
+    {
+        var native = new MicsNative(("desk", false)) { FailMute = true };
+        using var deck = Deck(native);
+        Assert.False((await Act(deck, "panic")).Ok);
+        Assert.False(native.Muted("desk"));
+        var snap = JsonSerializer.SerializeToElement(await deck.Snapshot(default));
+        Assert.True(snap.GetProperty("panicPending").GetBoolean());
+
+        native.FailMute = false;
+        var blocked = await Act(deck, "panic-on");
+        Assert.False(blocked.Ok);
+        Assert.Equal("pending", blocked.Mics);
+        // retrying panic mutes the mic and clears panicPending
+        Assert.True((await Act(deck, "panic")).Ok);
+        Assert.True(native.Muted("desk"));
+        snap = JsonSerializer.SerializeToElement(await deck.Snapshot(default));
+        Assert.False(snap.GetProperty("panicPending").GetBoolean());
+    }
+
+    [Fact]
+    public async Task ProfileMuteClearsRestoreLists()
+    {
+        var profileCfg = """{"controls":{"profiles":[{"id":"quiet","name":"Quiet","levels":[{"kind":"device","id":"spk","volume":60,"muted":true},{"kind":"device","id":"desk","volume":80,"muted":true}]}]}}""";
+        File.WriteAllText(_cfg, profileCfg);
+        var native = new MicsNative(("desk", false));
+        using var deck = Deck(native);
+        Assert.True((await Act(deck, "panic")).Ok);
+        Assert.Equal(1, await OutputsToUnmute(deck));
+        Assert.Equal(1, await ToUnmute(deck));
+
+        Assert.True((await Act(deck, "profile", "quiet")).Ok);
+        Assert.Equal(0, await OutputsToUnmute(deck));
+        Assert.Equal(0, await ToUnmute(deck));
+    }
+
     public void Dispose()
     {
         try { Directory.Delete(_dir, recursive: true); } catch (IOException) { }
