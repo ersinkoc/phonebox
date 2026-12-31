@@ -1458,7 +1458,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Calendar": "التقويم",
       "Calm": "اهدأ",
       "Calm 5-5": "هادئ 5-5",
-      "Camera": "غرفة",
+      "Camera": "كاميرا",
       "Caption": "العنوان",
       "Caption (empty = none)": "العنوان (فارغ = لا شيء)",
       "Cards at a time (0 = all)": "عدد البطاقات في كل مرة (صفر = جميعها)",

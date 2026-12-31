@@ -1,4 +1,4 @@
-import { API, BROWSER, D, PANEL_HEADERS, bridge, cfg, curPage, h, haptic, icon, loadConfig, pages, pushIsOn, t, toast, tp, tpv, transport } from '../main.js';
+import { API, BROWSER, D, I18n, PANEL_HEADERS, bridge, cfg, curPage, h, haptic, icon, loadConfig, pages, pushIsOn, t, toast, tp, tpv, transport } from '../main.js';
 import { W } from '../registry.js';
 import { trackpadLink } from './trackpad-link.js';
 import { canPlayNative, canPlayVideo, nativeScreenVideo, screenVideo } from './screen-video.js';
@@ -190,27 +190,59 @@ W.camera = {
 
     // Tap to enlarge: the picture, its caption and its signs move into a layer over the whole page and back, so the
     // widget keeps its place in the layout and the same two image layers go on showing the pictures
-    let view = null, watch = null, steer = null;
+    const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+    let view = null, watch = null, steer = null, returnFocus = null, trapFocus = null;
     const shrink = () => {
       if (!view) return;
       clearInterval(watch);
+      if (trapFocus) { document.removeEventListener('keydown', trapFocus); trapFocus = null; }
       if (steer) { steer.stop(); steer = null; }
       while (view.firstChild) box.append(view.firstChild);
+      const restore = returnFocus;
+      returnFocus = null;
       view.remove();
       view = null;
       if (enlarged === self) enlarged = null;
+      if (restore && restore.isConnected && alive && onPage()) {
+        try { restore.focus({ preventScroll: true }); } catch (_) { restore.focus(); }
+      }
       for (const resume of resumes) resume();
     };
     const enlarge = () => {
       if (view || enlarged || !onPage()) return;
+      returnFocus = document.activeElement === box || box.contains(document.activeElement) ? box : null;
       enlarged = self;
       view = h('div', 'cam cam-big');
       view.setAttribute('role', 'dialog');
       view.setAttribute('aria-modal', 'true');
+      view.setAttribute('aria-label', String(o.caption || '').trim() || I18n.tc('Camera'));
+      view.tabIndex = -1;
       while (box.firstChild) view.append(box.firstChild);
       if (control()) steer = steering(view, shrink);
       else view.addEventListener('click', () => { haptic(); shrink(); });
       document.body.append(view);
+      try { view.focus({ preventScroll: true }); } catch (_) { view.focus(); }
+      trapFocus = (e) => {
+        if (e.key !== 'Tab' || !view) return;
+        const items = [...view.querySelectorAll(FOCUSABLE)].filter((el) => !el.hidden && !el.closest('[hidden]') && !el.classList.contains('cam-type') && el.getClientRects().length > 0);
+        if (!items.length) {
+          e.preventDefault();
+          try { view.focus({ preventScroll: true }); } catch (_) { view.focus(); }
+          return;
+        }
+        const first = items[0], last = items[items.length - 1], active = document.activeElement;
+        if (!view.contains(active)) {
+          e.preventDefault();
+          (e.shiftKey ? last : first).focus();
+        } else if (e.shiftKey && (active === first || active === view)) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && active === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      };
+      document.addEventListener('keydown', trapFocus);
       // another page, the night screen or a Smart Stack turning away puts it back; the page's updates don't reach a
       // widget whose page is gone, so this looks for itself
       watch = setInterval(() => { if (!onPage()) shrink(); }, 400);
@@ -948,13 +980,31 @@ W.camera = {
         },
       };
     };
+    // A button hides its children from screen readers, so carry the alert state in the box name while shown.
+    const boxName = () => {
+      const name = String(o.caption || '').trim() || I18n.tc('Camera');
+      return frame && !frame.hidden ? `${name}, ${frame.getAttribute('aria-label')}` : name;
+    };
+    const makeTappable = () => {
+      box.classList.add('cam-tap');
+      box.tabIndex = 0;
+      box.setAttribute('role', 'button');
+      box.setAttribute('aria-label', boxName());
+      box.addEventListener('click', () => { haptic(); enlarge(); });
+      box.addEventListener('keydown', (e) => {
+        if (e.target !== box) return;
+        if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') {
+          e.preventDefault();
+          haptic();
+          enlarge();
+        }
+      });
+    };
     if (control()) {
-      box.classList.add('cam-tap');
       box.append(h('div', 'cam-hint', icon('mouse'), h('span', null, tp('Tap to control'))));
-      box.addEventListener('click', () => { haptic(); enlarge(); });
+      makeTappable();
     } else if (o.enlarge === true) {
-      box.classList.add('cam-tap');
-      box.addEventListener('click', () => { haptic(); enlarge(); });
+      makeTappable();
     }
     const resume = () => { if (visible()) loop(); };
     resumes.add(resume);
@@ -963,7 +1013,10 @@ W.camera = {
       needs: frame ? ['tick', 'push'] : undefined, // without a key the widget does not hear of pushed values at all
       update(kind) {
         // own keys only: "__proto__" or "constructor" must not find something on every object
-        if (kind === 'push') frame.hidden = !pushIsOn(Object.prototype.hasOwnProperty.call(D.push, alertKey) ? D.push[alertKey] : null);
+        if (kind === 'push') {
+          frame.hidden = !pushIsOn(Object.prototype.hasOwnProperty.call(D.push, alertKey) ? D.push[alertKey] : null);
+          if (box.getAttribute('role') === 'button') box.setAttribute('aria-label', boxName());
+        }
         else if (visible()) loop();
       },
       destroy() {
