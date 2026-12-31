@@ -260,4 +260,28 @@ public sealed class DndTests : IDisposable
             Environment.SetEnvironmentVariable("XDG_CURRENT_DESKTOP", saved);
         }
     }
+
+    /// <summary>The desktop's own name is not enough for KDE, and a gsettings key is not enough for GNOME: GTK installs that
+    /// schema on XFCE as well. The service that follows the switch has to be on the bus.</summary>
+    [Theory]
+    [InlineData("KDE", "", null)]
+    [InlineData("KDE", "org.kde.kglobalaccel", "kde")]
+    [InlineData("XFCE", "org.kde.kglobalaccel org.gnome.Shell", null)]
+    [InlineData("ubuntu:GNOME", "", "gnome")]
+    [InlineData("", "", null)]
+    [InlineData("", "org.gnome.Shell", "gnome")]
+    [InlineData("", "org.kde.kglobalaccel", "kde")]
+    public void TheDesktopIsTheOneWhoseServiceAnswers(string desktop, string onBus, string? expected)
+    {
+        var saved = Environment.GetEnvironmentVariable("XDG_CURRENT_DESKTOP");
+        try
+        {
+            Environment.SetEnvironmentVariable("XDG_CURRENT_DESKTOP", desktop);
+            DndHandler.TestWhich = tool => tool is "dbus-send" or "gsettings" ? "/usr/bin/" + tool : null;
+            DndHandler.TestRun = (_, tool, args) => tool == "gsettings" ? "true" // the schema is readable everywhere
+                : onBus.Split(' ', StringSplitOptions.RemoveEmptyEntries).Any(s => args.Contains("string:" + s)) ? "    string \":1.23\"" : null;
+            Assert.Equal(expected, DndHandler.DetectLinux(CancellationToken.None));
+        }
+        finally { Environment.SetEnvironmentVariable("XDG_CURRENT_DESKTOP", saved); }
+    }
 }

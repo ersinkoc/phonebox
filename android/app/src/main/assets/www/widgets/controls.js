@@ -783,7 +783,7 @@ function mediaView(box, options, mode, heading) {
 const groups = {
   'app-dock': ['app', 'shortcut'], hotkeys: ['keys'], 'macro-pad': ['macro', 'streamerbot'], 'window-layouts': ['window-layout'],
   'project-launcher': ['project', 'app'], snippets: ['snippet', 'text'], presentation: ['presentation'],
-  'display-profiles': ['display-profile'], 'focus-profile': ['focus', 'macro'],
+  'display-profiles': ['display-profile'], 'focus-profile': ['focus', 'macro', 'dnd'],
   'meeting-controls': ['meeting'], 'discord-controls': ['discord'], 'meeting-profile': ['meeting', 'macro'],
   'task-runner': ['task'], 'dev-servers': ['server'], services: ['service'], 'workflow-runner': ['workflow'], 'script-pad': ['task', 'shortcut', 'streamerbot'],
   soundboard: ['sound'], radio: ['radio'], playlists: ['playlist'], 'plex-playlists': ['plex-playlist'], 'audio-routing': ['audio-route'],

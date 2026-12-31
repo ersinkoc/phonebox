@@ -13,12 +13,14 @@ namespace PhoneBox.Agent;
 public static class DndHandler
 {
     private static string? _platform;
-    private static (long At, bool? Value)? _stateCache;
+    private static (long At, bool? Value)? _stateCache; // read and written under _cacheLock, like _flips
+    private static int _flips; // a read that began before a flip must not be kept as the state after it
     private const long StateCacheMs = 2000;
     // detection and a flip must not queue behind each other: a flip holds the switch for seconds,
     // and /api/info waits on detection — one lock for each keeps the settings page responsive
     private static readonly Lock _detectLock = new();
     private static readonly Lock _flipLock = new();
+    private static readonly Lock _cacheLock = new(); // held only for the assignment, never while a tool runs
 
     // Test seams (null = the real thing): detection, tool lookup, command execution.
     internal static Func<string?>? TestDetect;
@@ -72,29 +74,30 @@ public static class DndHandler
     /// operating-system gate that ends the answer before a fake runner ever sees a call.</summary>
     internal static string? DetectLinux(CancellationToken ct)
     {
-        // Linux and the BSDs: the desktop names itself when the session says; else the tools decide
+        // Linux and the BSDs: the desktop names itself when the session says; else what answers on the bus decides
         var desktop = Environment.GetEnvironmentVariable("XDG_CURRENT_DESKTOP") ?? "";
         if (desktop.Contains("GNOME", StringComparison.OrdinalIgnoreCase)) return "gnome";
-        if (desktop.Contains("KDE", StringComparison.OrdinalIgnoreCase) || desktop.Contains("PLASMA", StringComparison.OrdinalIgnoreCase)) return "kde";
-        if (Which("gsettings") is not null
-            && Run(2000, ct, "gsettings", "get", "org.gnome.desktop.notifications", "show-banners") is not null) return "gnome";
-        if (PlasmaAnswers(ct)) return "kde";
+        if (desktop.Contains("KDE", StringComparison.OrdinalIgnoreCase) || desktop.Contains("PLASMA", StringComparison.OrdinalIgnoreCase))
+            return OnBus("org.kde.kglobalaccel", ct) ? "kde" : null; // not up yet: asked again next time, null is not remembered
+        if (desktop.Length > 0) return null; // another desktop, which said so
+        // a readable gsettings key proves nothing: GTK installs that schema on XFCE too, where nothing follows it
+        if (Which("gsettings") is not null && OnBus("org.gnome.Shell", ct)) return "gnome";
+        if (OnBus("org.kde.kglobalaccel", ct)) return "kde";
         return null;
     }
 
-    /// <summary>Asks Plasma once whether the shortcut service is really on the bus: an installed
-    /// dbus-send alone does not make a desktop KDE — XFCE ships one too, and would be offered a
-    /// binding whose flip could never land.</summary>
-    private static bool PlasmaAnswers(CancellationToken ct)
+    /// <summary>Whether a desktop's own service is really on the bus: an installed dbus-send alone does not
+    /// make a desktop KDE — XFCE ships one too, and would be offered a binding whose flip could never land.</summary>
+    private static bool OnBus(string service, CancellationToken ct)
     {
         var tool = Dbus();
         if (tool is null) return false;
         var args = tool == "dbus-send"
-            ? new[] { "--print-reply", "--session", "--dest=org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus.GetNameOwner", "string:org.kde.kglobalaccel" }
-            : new[] { "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus.GetNameOwner", "org.kde.kglobalaccel" };
+            ? new[] { "--print-reply", "--session", "--dest=org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus.GetNameOwner", "string:" + service }
+            : new[] { "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus.GetNameOwner", service };
         var output = Run(2000, ct, tool, args);
         // GetNameOwner answers with the owner's unique name (":1.23"), not the name asked for: a reply
-        // that came back means Plasma is on the bus; an error means nobody owns the name.
+        // that came back means the service is on the bus; an error means nobody owns the name.
         var o = output ?? "";
         return o.Contains("method return", StringComparison.Ordinal) || o.Contains(":1.", StringComparison.Ordinal);
     }
@@ -141,16 +144,24 @@ public static class DndHandler
     {
         if (TestRun is null)
         {
-            var now = Environment.TickCount64;
-            if (_stateCache is { } cached && now - cached.At < StateCacheMs) return cached.Value;
+            int flips;
+            lock (_cacheLock)
+            {
+                if (_stateCache is { } cached && Environment.TickCount64 - cached.At < StateCacheMs) return cached.Value;
+                flips = _flips;
+            }
             var value = StateCore(ct);
             // the two seconds run from the end of the read, and a cancelled read populates nothing:
             // a timed-out answer must not sit in the cache pretending to be current
-            if (!ct.IsCancellationRequested) _stateCache = (Environment.TickCount64, value);
+            lock (_cacheLock)
+                if (!ct.IsCancellationRequested && flips == _flips) _stateCache = (Environment.TickCount64, value);
             return value;
         }
         return StateCore(ct);
     }
+
+    /// <summary>Forgets the state from before a flip, also one that is being read right now.</summary>
+    private static void Flipped() { lock (_cacheLock) { _stateCache = null; _flips++; } }
 
     private static bool? StateCore(CancellationToken ct)
     {
@@ -186,7 +197,7 @@ public static class DndHandler
                     if (current is null) return (false, null); // the platform did not answer; do not guess
                     var args = new[] { "set", "org.gnome.desktop.notifications", "show-banners", current.Value ? "true" : "false" };
                     var done = Run(3000, ct, "gsettings", args);
-                    _stateCache = null; // the deck must not show the pre-flip state for two seconds
+                    Flipped();
                     return done is null ? (false, null) : (true, !current.Value);
                 }
             case "kde":
@@ -200,7 +211,7 @@ public static class DndHandler
                     ? new[] { "--print-reply", "--session", "--dest=org.kde.kglobalaccel", "/component/plasmashell", "org.kde.kglobalaccel.Component.invokeShortcut", "string:toggle do not disturb" }
                     : new[] { "org.kde.kglobalaccel", "/component/plasmashell", "org.kde.kglobalaccel.Component.invokeShortcut", "toggle do not disturb" };
                 var taken = Run(3000, ct, tool, flip);
-                _stateCache = null; // the deck must not show the pre-flip state for two seconds
+                Flipped();
                 if (taken is null) return (false, null); // the desktop did not answer the flip
                 return (true, KdeInhibited(ct)); // the state that follows, read back rather than assumed
             default:

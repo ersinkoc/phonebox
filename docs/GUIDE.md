@@ -33,6 +33,9 @@ Open **Settings → General → Control Deck** to define computer-side bindings 
 matching widgets in Pages. Executable shortcuts and macros are configured in Shortcuts first; phone requests contain
 only configured IDs. PC audio listening and hold-to-confirm power buttons require separate desktop opt-ins.
 
+On Linux with GNOME or KDE Plasma, the binding kind **dnd** switches the desktop's do-not-disturb. Its button is on
+the **Focus profiles** widget and shows On, Off or, when the desktop does not say, Unknown.
+
 For a one-tap PC microphone toggle, go to **Settings → Pages → Add widget → Control Deck → Microphone** and
 choose **Mute only** under **Layout**. It fits a 2×2 tile and shows the selected input's mute state. Leave
 **Device** blank to follow the computer's default microphone, or choose a specific input. You can also switch
