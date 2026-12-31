@@ -1020,4 +1020,49 @@ public sealed class LyricsServiceTests : IDisposable
         Assert.Equal("error", (await Ask(lyrics, Track("Fourth", "Artist"))).Status);
         Assert.Equal(3, lrclib.Asked.Count);
     }
+
+    [Fact]
+    public async Task AVideoFromAnotherChannelIsSearchedByTheArtistInItsTitle()
+    {
+        // the channel is not the artist, so the title stays "Artist - Song", a name LRCLIB does not have
+        var lrclib = new Lrclib(req => Json(
+            Uri.UnescapeDataString(req.RequestUri!.Query) == "?track_name=crying over you&artist_name=JUSTATEE, BINZ"
+                ? """[{"trackName":"Crying Over You","artistName":"JustaTee, Binz","duration":343,"syncedLyrics":"[00:01.00] one"}]"""
+                : "[]"));
+        using var lyrics = new LyricsService(Config("lyrics"), NullLogger<LyricsService>.Instance, lrclib);
+        var found = await Ask(lyrics, Track("JUSTATEE, BINZ - crying over you (lyrics)", "TPT Music For Life", durMs: 342_000));
+        Assert.Equal("ok", found.Status);
+        Assert.Contains("one", found.Synced);
+        // the title as the player named it is still asked first
+        Assert.Equal(2, lrclib.Asked.Count);
+        Assert.Contains("TPT Music For Life", Uri.UnescapeDataString(lrclib.Asked[0]));
+    }
+
+    [Fact]
+    public async Task AVersionNoteAfterADashDoesNotBringAnotherSong()
+    {
+        // "Hello - Live" is not a song "Live" by "Hello": the search finds other live songs of a like-named artist
+        var lrclib = new Lrclib(req => Json(Uri.UnescapeDataString(req.RequestUri!.Query).Contains("artist_name=Hello", StringComparison.Ordinal)
+            ? """[{"trackName":"Skyfall - Live","artistName":"Hello Tribute","duration":200,"syncedLyrics":"[00:01.00] other"}]"""
+            : "[]"));
+        using var lyrics = new LyricsService(Config("lyrics"), NullLogger<LyricsService>.Instance, lrclib);
+        Assert.Equal("notfound", (await Ask(lyrics, Track("Hello - Live", "Adele"))).Status);
+    }
+
+    [Fact]
+    public async Task TheArtistInTheTitleDoesNotReplaceAMatchOfTheTrackAsNamed()
+    {
+        var lrclib = new Lrclib(_ => Json("""[{"trackName":"Song - Live","artistName":"Artist","duration":215,"syncedLyrics":"[00:01.00] wide"}]"""));
+        using var lyrics = new LyricsService(Config("lyrics"), NullLogger<LyricsService>.Instance, lrclib);
+        Assert.Contains("wide", (await Ask(lyrics, Track("Song - Live", "Artist"))).Synced);
+        Assert.Single(lrclib.Asked);
+    }
+
+    [Fact]
+    public void ATitleIsSplitAtItsDashForTheLastSearches()
+    {
+        Assert.Equal([("Song (Live)", "A & B"), ("Song (Live)", "A"), ("Song", "A & B"), ("Song", "A")], LyricsService.TitleSplitQueries("A & B - Song (Live)"));
+        Assert.Empty(LyricsService.TitleSplitQueries("Song"));
+        Assert.Empty(LyricsService.TitleSplitQueries("Semi-Charmed Life"));
+    }
 }

@@ -419,6 +419,84 @@ test('Escape and Back put an enlarged camera back without opening the overview',
   await expect(big.locator('.cam-img.on')).toHaveCount(1);
 });
 
+test('Enter and Space enlarge a camera and return focus when closed', async ({ page }) => {
+  await show(page, { cameras: [CAM, CAM2], pages: TWO_CAMS });
+  const big = page.locator('.w.cam-tap');
+  await expect(big.locator('.cam-img.on')).toHaveCount(1);
+  await expect(big).toHaveAttribute('role', 'button');
+  await expect(big).toHaveAttribute('tabindex', '0');
+  await expect(big).toHaveAttribute('aria-label', 'Camera');
+
+  await big.focus();
+  await page.keyboard.press('Enter');
+  const view = page.locator('.cam-big');
+  await expect(view).toBeVisible();
+  await expect(view).toBeFocused();
+  // Tab and Shift+Tab keep focus inside the open dialog
+  await page.keyboard.press('Tab');
+  await expect(view).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(view).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(view).toHaveCount(0);
+  await expect(big).toBeFocused();
+
+  await page.keyboard.press(' ');
+  await expect(view).toBeVisible();
+  await page.evaluate(() => window.onAndroidBack());
+  await expect(view).toHaveCount(0);
+  await expect(big).toBeFocused();
+  // after closing, Tab moves focus normally again (no lingering trap)
+  await page.keyboard.press('Tab');
+  await expect(big).not.toBeFocused();
+});
+
+test('enlargeable camera without caption or name falls back to localized aria-label', async ({ page }) => {
+  await show(page, { widget: { enlarge: true }, cameras: [] });
+  const big = page.locator('.w.cam-tap');
+  await expect(big).toHaveAttribute('role', 'button');
+  await expect(big).toHaveAttribute('aria-label', 'Camera');
+});
+
+test('control-enabled camera moves focus into dialog without focusing an input and traps Tab', async ({ page }) => {
+  await showScreen(page, { desktop: true });
+  await page.evaluate(() => {
+    const c = JSON.parse(localStorage.getItem('pb-demo-config'));
+    c.pages[0].widgets[0].options = { camera: 'screen00001', control: true };
+    localStorage.setItem('pb-demo-config', JSON.stringify(c));
+  });
+  await page.reload();
+  const big = page.locator('.w.cam-tap');
+  await expect(big).toBeVisible();
+  await big.focus();
+  await page.keyboard.press('Enter');
+  const view = page.locator('.cam-big');
+  await expect(view).toBeVisible();
+  await expect(view).toBeFocused();
+  // Tab moves through controls inside the dialog and stays trapped there
+  // and never on the hidden field, whose text goes to the computer
+  const onButton = () => page.evaluate(() => document.activeElement.matches('.cam-big button'));
+  for (const key of ['Tab', 'Tab', 'Shift+Tab', 'Shift+Tab', 'Shift+Tab', 'Tab']) {
+    await page.keyboard.press(key);
+    expect(await onButton(), key).toBe(true);
+  }
+  await page.locator('.cam-type').evaluate((el) => el.focus());
+  await page.keyboard.press('Shift+Tab');
+  expect(await onButton()).toBe(true);
+  // a permission prompt over the camera keeps its own Tab order
+  const stolen = await page.evaluate(() => {
+    document.getElementById('approval').hidden = false;
+    const e = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+    document.activeElement.dispatchEvent(e);
+    document.getElementById('approval').hidden = true;
+    return e.defaultPrevented;
+  });
+  expect(stolen).toBe(false);
+  await page.keyboard.press('Escape');
+  await expect(view).toHaveCount(0);
+  await expect(big).toBeFocused();
+});
+
 test('without Tap to enlarge a tap leaves the camera where it is', async ({ page }) => {
   await show(page, { cameras: [CAM, CAM2], pages: TWO_CAMS });
   const other = page.locator('.w.cam:not(.cam-tap)');

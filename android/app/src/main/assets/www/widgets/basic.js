@@ -245,8 +245,8 @@ W.clock = {
           if (face) face(now, h12);
           else setText(hh, h12 ? String(H % 12 || 12) : pad(H));
           setText(ap, h12 ? clockPeriod(now) : '');
-          mm.textContent = pad(now.getMinutes());
-          ss.textContent = cfg.display?.showSeconds === false ? '' : pad(now.getSeconds());
+          setText(mm, pad(now.getMinutes()));
+          setText(ss, cfg.display?.showSeconds === false ? '' : pad(now.getSeconds()));
           // the colon blinks once a second from here, not from a CSS animation: a running animation makes the browser draw a frame
           // on every display refresh (120 a second on some phones) for something that changes once a second.
           // Blinking colon off leaves it steady; no-colon-blink also stops the Terminal theme's animation
@@ -426,6 +426,7 @@ W.media = {
     };
     const showTitle = wholeTitle(q('.m-title'), box);
     const sourceIcon = q('.m-source-icon');
+    let sourceApp;
     const sourceIcons = {
       YouTube: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="4" width="22" height="16" rx="5" fill="#ff0033"/><path d="m10 8 6 4-6 4z" fill="#fff"/></svg>',
       'YouTube Music': '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#ff0033"/><circle cx="12" cy="12" r="6.5" fill="none" stroke="#fff" stroke-width="1.4"/><path d="m10 8.5 5.5 3.5-5.5 3.5z" fill="#fff"/></svg>',
@@ -525,7 +526,7 @@ W.media = {
       const hasPos = !!(m && (Number(m.durMs) > 0 || m.posKnown === true));
       const at = lyricLines.length && hasPos ? lyricAt(lyricLines, mediaPosMs(m)) : -1;
       const line = at >= 0 ? lyricLines[at].text : '';
-      lyricEl.hidden = !line;
+      lyricEl.toggleAttribute('hidden', !line);
       if (line) { if (lyricEl.textContent !== line) lyricEl.textContent = line; }
       else if (lyricEl.textContent) lyricEl.textContent = '';
     };
@@ -708,7 +709,7 @@ W.media = {
       if (playerDrag?.armed) return;
       const players = source === 'pc' ? [] : phoneMediaPlayers();
       const show = players.length > 0 && (source === 'phone' || sw.swapPhone);
-      playersBar.hidden = !show;
+      playersBar.toggleAttribute('hidden', !show);
       if (!show) return;
       const activePkg = m?.phone && m.pkg ? m.pkg : (players.find((p) => p.selected)?.pkg || '');
       const sig = players.map((p) => `${p.pkg}:${p.pkg === activePkg ? 1 : 0}:${p.pinned ? 1 : 0}:${p.playing ? 1 : 0}`).join('|');
@@ -752,13 +753,24 @@ W.media = {
     // the song will continue from; it seeks on release, not while moving. Meanwhile the once-a-second state and the 250 ms
     // refresh leave the bar alone (see update()).
     const bar = q('.bar'), tip = q('.scrub-tip');
-    let scrub = null, seekTimer = 0, ariaSec = -1; // scrub: { id, ms, key } while held
+    let scrub = null, seekTimer = 0;
     const canScrub = (m = current()) => !!(m && m.durMs > 0 && m.canSeek);
     // which song a held bar belongs to: a different one underneath (next track) cancels the scrub instead of seeking it
     const trackKey = (m = current()) => (m ? [m.phone ? 'phone' : 'computer', m.app, m.title, m.durMs].join('\n') : ''); // the source too: a pending seek must not follow a switch to the other one
+    const barAttr = (name, value) => {
+      if (bar.getAttribute(name) !== String(value)) bar.setAttribute(name, value);
+    };
     const paintAria = (ms) => {
-      bar.setAttribute('aria-valuenow', Math.round(ms / 1000));
-      bar.setAttribute('aria-valuetext', fmtTime(ms));
+      barAttr('aria-valuenow', Math.round(ms / 1000));
+      barAttr('aria-valuetext', fmtTime(ms));
+    };
+    const paintPosition = (m) => {
+      // Different rounding on state and fast ticks would move a paused bar back and forth.
+      const pos = mediaPosMs(m), px = boxOf(bar)[0], at = pos / m.durMs;
+      const width = +((px ? Math.round(at * px) / px : at) * 100).toFixed(2) + '%';
+      if (q('.fill').style.width !== width || box.classList.contains('no-position')) setFill(width);
+      setText(q('.m-pos'), fmtTime(pos));
+      paintAria(pos);
     };
     const nowMs = (m = current()) => mediaPosMs(m);
     const msFrom = (clientX, m = current()) => {
@@ -838,7 +850,7 @@ W.media = {
       }
       q('.m-progress').after(row);
     }
-    const paintVol = (v) => { vol.style.setProperty('--p', v + '%'); q('.vol-val').textContent = v; };
+    const paintVol = (v) => { vol.style.setProperty('--p', v + '%'); setText(q('.vol-val'), v); };
     let volSend = null, prevVolSend = null;
     const cancelVolumeDrag = () => {
       clearTimeout(volTimer);
@@ -920,12 +932,7 @@ W.media = {
         if (kind === 'fast') {
           if (!m || scrub) return; // while the bar is held it shows the chosen time, not the song's
           if (m.durMs > 0) {
-            const pos = mediaPosMs(m);
-            // to the next whole pixel: four times a second a hair's breadth would lay the page out for nothing to see
-            const px = boxOf(q('.bar'))[0], at = pos / m.durMs, width = +((px ? Math.round(at * px) / px : at) * 100).toFixed(2) + '%';
-            if (q('.fill').style.width !== width) setFill(width);
-            setText(q('.m-pos'), fmtTime(pos));
-            if (Math.floor(pos / 1000) !== ariaSec) { ariaSec = Math.floor(pos / 1000); paintAria(pos); } // once a second, not every 250 ms
+            paintPosition(m);
             paintLyric(m);
           } else if (m.app === 'Internet Radio') {
             const pos = mediaPosMs(m);
@@ -950,67 +957,64 @@ W.media = {
         box.classList.toggle('muted-on', !!a?.muted);
         if (a) {
           if (!volDragging) { vol.value = a.volume; paintVol(a.volume); }
-        } else q('.vol-val').textContent = 'n/a';
+        } else setText(q('.vol-val'), 'n/a');
         box.classList.toggle('idle', !m || !!m.idle);
         for (const b of mediaBtns) b.disabled = m?.readOnly === true; // shown only (Kodi): the agent takes no command for it
         // a player that gives no length (Firefox's own MPRIS player on Linux, #932): an empty bar and no times, not a
         // "0:00 / 0:00" that reads as the start of the video; a radio stream keeps its LIVE
         box.classList.toggle('no-length', !!m && !(m.durMs > 0) && m.app !== 'Internet Radio');
         box.classList.toggle('phone-song', !!m?.phone || source === 'phone' || sw.swapPhone); // phone-only / phone tracks need no computer: the offline message stays off
-        q('.m-swap').hidden = !sw.swapOn; // while the phone has a song in an Auto mode, also when the computer shows nothing
+        q('.m-swap').toggleAttribute('hidden', !sw.swapOn);
         q('.m-swap').classList.toggle('phone', sw.swapPhone);
         renderPhonePlayers(sw, m);
         const canOpenArt = !!(m?.phone && m.pkg) || ((source === 'phone' || sw.swapPhone) && phoneMediaPlayers().some((p) => p.selected));
         artWrap.classList.toggle('art-openable', canOpenArt);
+        if (sourceApp !== m?.app) {
+          sourceApp = m?.app;
+          sourceIcon.innerHTML = sourceIcons[sourceApp] || '';
+        }
         if (!m) {
           endScrub(false);
           box.classList.remove('playing');
-          q('.m-app-name').textContent = tp('Media');
-          counter.textContent = '';
-          counter.hidden = true;
+          setText(q('.m-app-name'), tp('Media'));
+          setText(counter, '');
+          counter.toggleAttribute('hidden', true);
           top.style.touchAction = '';
-          sourceIcon.replaceChildren();
           showTitle(t('w.nothingPlaying'));
-          q('.m-artist').textContent = t('w.pressToResume');
+          setText(q('.m-artist'), t('w.pressToResume'));
           setFill('0', false);
-          q('.m-pos').textContent = q('.m-dur').textContent = '0:00';
-          ariaSec = -1; paintAria(0); bar.setAttribute('aria-disabled', 'true');
+          setText(q('.m-pos'), '0:00');
+          setText(q('.m-dur'), '0:00');
+          paintAria(0); barAttr('aria-disabled', 'true');
           if (artKey !== '') { artKey = ''; img.classList.remove('on'); setArtColor(null); }
           return;
         }
         box.classList.toggle('playing', m.playing);
-        q('.m-app-name').textContent = m.app || tp('Media');
+        setText(q('.m-app-name'), m.app || tp('Media'));
         const canSwitch = perApp && !m.phone && m.players > 1;
-        counter.textContent = canSwitch ? `‹ ${(m.playerIndex || 0) + 1} / ${m.players} ›` : '';
-        counter.hidden = !canSwitch;
+        setText(counter, canSwitch ? `‹ ${(m.playerIndex || 0) + 1} / ${m.players} ›` : '');
+        counter.toggleAttribute('hidden', !canSwitch);
         top.style.touchAction = canSwitch ? 'pan-y' : '';
-        sourceIcon.innerHTML = sourceIcons[m.app] || '';
         showTitle(m.idle ? t('w.nothingPlaying') : (m.title || tp('Unknown track')));
-        q('.m-artist').textContent = m.idle ? t('w.pressToResume') : ([m.artist, m.album].filter(Boolean).join(' · ') || '—');
+        setText(q('.m-artist'), m.idle ? t('w.pressToResume') : ([m.artist, m.album].filter(Boolean).join(' · ') || '—'));
         if (m.app === 'Internet Radio' && !(m.durMs > 0)) {
           setFill(m.playing ? '100%' : '0', false);
-          q('.m-pos').textContent = fmtTime(m.posMs || 0);
-          q('.m-dur').textContent = m.playing ? tp('LIVE') : '0:00';
+          setText(q('.m-pos'), fmtTime(m.posMs || 0));
+          setText(q('.m-dur'), m.playing ? tp('LIVE') : '0:00');
         } else {
-          q('.m-dur').textContent = fmtTime(m.durMs);
-          if (!(m.durMs > 0)) { setFill('0', false); q('.m-pos').textContent = '0:00'; } // nothing left from the song before
+          setText(q('.m-dur'), fmtTime(m.durMs));
+          if (!(m.durMs > 0)) { setFill('0', false); setText(q('.m-pos'), '0:00'); }
         }
         // the slider's range and value for assistive technology (its maximum defaults to 100 without this)
         if (m.durMs > 0) {
-          bar.setAttribute('aria-valuemax', Math.max(1, Math.round(m.durMs / 1000)));
-          bar.setAttribute('aria-disabled', String(!m.canSeek));
-          if (!scrub) {
-            const pos = nowMs(m);
-            setFill((pos / m.durMs) * 100 + '%');
-            q('.m-pos').textContent = fmtTime(pos);
-            ariaSec = Math.floor(pos / 1000);
-            paintAria(pos);
-          }
+          barAttr('aria-valuemax', Math.max(1, Math.round(m.durMs / 1000)));
+          barAttr('aria-disabled', !m.canSeek);
+          if (!scrub) paintPosition(m);
         } else {
           // no known length (a live stream): no range to move on, and nothing left over from the song before
-          bar.setAttribute('aria-valuemax', '0');
-          bar.setAttribute('aria-disabled', 'true');
-          ariaSec = -1; paintAria(0);
+          barAttr('aria-valuemax', '0');
+          barAttr('aria-disabled', 'true');
+          paintAria(0);
         }
         const nextArtKey = m.artId ? `${m.phone ? 'p' : 'c'}:${m.artId}` : '';
         if (nextArtKey !== artKey) {
@@ -1671,10 +1675,11 @@ W.sessions = {
     // Summary (#1580): how many run, are finished and need input; then by name only the last two
     const summary = o.layout === 'summary';
     const list = h('div', 's-list' + (o.layout === 'list' || summary ? ' s-rows' : ''), h('div', 'empty', t('sess.waitingData')));
+    let rowsKey, todayKey;
     const countCell = (kind, label) => {
       const n = h('b', null, '–');
       const cell = h('div', 's-count ' + kind, n, h('span', null, label));
-      return { cell, set: (v) => { n.textContent = String(v); cell.classList.toggle('zero', !v); } };
+      return { cell, set: (v) => { setText(n, v); cell.classList.toggle('zero', !v); } };
     };
     const counters = summary ? { running: countCell('busy', tp('Running')), finished: countCell('completed', tp('Finished')), waiting: countCell('waiting', tp('Needs input')) } : null;
     if (summary) box.classList.add('sess-summary');
@@ -2307,11 +2312,16 @@ W.sessions = {
           // a note beside the button says that the last page failed: it stays until Retry gets an answer
           histPaint(trailing, null, trailing && histBody.querySelector('.empty'));
         }
-        histWrap.hidden = !wbOn;
+        histWrap.toggleAttribute('hidden', !wbOn);
         }
         // Without a work frame there is nothing to judge: the dot goes away instead of keeping the colour of a frame
         // the phone no longer has. A green one there would claim "all clear" about a computer it cannot see.
-        if (!sessions) { if (light) light.hidden = true; wbFilter.hidden = true; edition = 'all'; paintEditions(); return; }
+        if (!sessions) {
+          light?.toggleAttribute('hidden', true);
+          wbFilter.toggleAttribute('hidden', true);
+          if (edition !== 'all') { edition = 'all'; paintEditions(); }
+          return;
+        }
         // no session at all is nothing to show (a finished or unknown one is still a session)
         hideWhenEmpty(sessions.length === 0);
         // The edition filter exists only on a machine running both editions (#1979): the agent
@@ -2321,7 +2331,7 @@ W.sessions = {
         // resets to all with it.
         const bothEditions = Array.isArray(D.work?.workbuddy?.editions)
           && D.work.workbuddy.editions.includes('cn') && D.work.workbuddy.editions.includes('global');
-        wbFilter.hidden = !bothEditions || wbHidden;
+        wbFilter.toggleAttribute('hidden', !bothEditions || wbHidden);
         if ((!bothEditions || wbHidden) && edition !== 'all') { edition = 'all'; paintEditions(); }
         // Which edition a row belongs to, read off the id's own prefix — no new field.
         // A non-WorkBuddy row (Claude, Codex…) carries no edition at all: nothing
@@ -2342,10 +2352,10 @@ W.sessions = {
         // one there would say "all clear" about chats the user asked not to see.
         if (light) {
           if (wbHidden) {
-            light.hidden = true;
+            light.toggleAttribute('hidden', true);
           } else {
           const verdict = lightOf(sessions, approvals.filter(isWorkBuddyApproval).length, agentClock());
-          light.hidden = false;
+          light.toggleAttribute('hidden', false);
           if (verdict !== painted) {
             painted = verdict;
             light.dataset.light = verdict;
@@ -2368,8 +2378,9 @@ W.sessions = {
         const daySource = D.work?.today || null;
         const split = daySource && bothEditions && edition !== 'all' ? daySource[edition] : undefined;
         const today = split !== undefined ? split : daySource;
+        const totals = wbHidden ? null : JSON.stringify(today);
         if (!today || wbHidden) { if (todayCard.childElementCount) todayCard.replaceChildren(); }
-        else {
+        else if (totals !== todayKey) {
           // the agent reads a bounded number of files per pass; when a pass had more than that,
           // the "+" says the day kept going — real numbers otherwise, no rounding of its own
           const cap = (n, more) => more ? n + '+' : String(n);
@@ -2388,12 +2399,13 @@ W.sessions = {
               todayStat(tp('Added'), h('b', 'add', '+' + shortNum(today.additions))),
               todayStat(tp('Removed'), h('b', 'del', '−' + shortNum(today.deletions)))));
         }
+        todayKey = totals;
         const counts = { waiting: 0, busy: 0, shell: 0, idle: 0 };
         listed.forEach((s) => (counts[s.status] = (counts[s.status] || 0) + 1));
         // the statuses that mean a turn is over count together as finished; unknown gets its own
         // fragment so a list of rows never reads as "no open sessions"
         const done = (counts.completed || 0) + (counts.failed || 0) + (counts.stopped || 0);
-        sum.textContent = [
+        setText(sum, [
           counts.busy + counts.shell ? tpv('{n} working', { n: counts.busy + counts.shell }) : '',
           counts.waiting ? tpv('{n} waiting', { n: counts.waiting }) : '',
           counts.idle ? tpv('{n} idle', { n: counts.idle }) : '',
@@ -2402,7 +2414,7 @@ W.sessions = {
         ].filter(Boolean).join(' · ')
           // rows that are all terminal or unknown are still sessions: the headline
           // names them instead of contradicting the list with "no open sessions"
-          || (listed.length ? tpv('{n} sessions', { n: listed.length }) : t('w.noOpenSessions'));
+          || (listed.length ? tpv('{n} sessions', { n: listed.length }) : t('w.noOpenSessions')));
         const sorted = [...sessions].sort((a, b) => (S_ORDER[a.status] ?? 9) - (S_ORDER[b.status] ?? 9) || b.since - a.since);
         // How far a session row itself draws a chat's step list: the agent's switch (a "compact"
         // or "full" row needs its per-step data). An older agent sends no field, which reads as
@@ -2434,7 +2446,21 @@ W.sessions = {
           shown = [...waiting, ...finished, ...all.filter((s) => s.status === 'unknown')];
           if (unnamed) emptyText = tp('Needs input');
         }
-        const rows = shown.length ? shown.map((s) => {
+        // Title sharing can change while the open session is filtered out of the list.
+        if (openDetail) {
+          const s = sessions.find((x) => x.id === openDetail.id);
+          if (s && openDetail.hadTitle && !s.title) { const d = openDetail; openDetail = null; d.dismiss(); }
+          else if (s) { setText(openDetail.titleEl, titleOf(s)); openDetail.hadTitle = !!s.title; }
+        }
+        // The click handler captures the whole session, including fields shown only in the details.
+        const now = clockNow();
+        const entries = shown.map((s) => ({
+          s, age: shortDur(now - s.since), reason: waitingReason(s),
+          prog: s.tool === 'workbuddy' ? D.work?.progress?.[s.id] : null,
+        }));
+        const key = JSON.stringify([entries, detail, bothEditions, emptyText]);
+        if (key === rowsKey) return;
+        const rows = entries.length ? entries.map(({ s, age, reason, prog }) => {
           // a stale row is one the agent itself judged not recent (WorkBuddy's flag, judged on the
           // computer's clock — the phone never compares its own clock to the computer's): it dims
           // and gets the badge, because the dot it shows is only as fresh as the feed. Other tools
@@ -2444,10 +2470,6 @@ W.sessions = {
           // and no flag (its write time is the row's own clock), so a quiet chat never wears the
           // badge a dead heartbeat earns.
           const stale = s.tool === 'workbuddy' && s.pid != null && s.recent === false;
-          // How far a WorkBuddy chat's own task list has got, keyed by the row's id. The agent sends an entry only
-          // for a chat that has a list, so a row without one draws nothing rather than an empty "0/0" — a chat with
-          // no plan is the ordinary case, not a state worth a line.
-          const prog = s.tool === 'workbuddy' ? (D.work?.progress?.[s.id] || null) : null;
           // compact: a per-step segment bar under the meta line, one segment per step in its state (the agent
           // sends the states without the names when names are not shared); an older agent's frame has no list,
           // and the bar then draws plain blocks
@@ -2464,12 +2486,12 @@ W.sessions = {
             h('span', 'sess-main', h('span', 'nm', titleOf(s)), h('span', 'sess-meta', [
               folderOf(s),
               [s.model, s.effort].filter(Boolean).join(' · ') || statusText(s),
-              waitingReason(s),
+              reason,
               // the running step's name, unless the full list below already shows it (past the 50 steps sent, it doesn't)
               prog ? tpv('{done}/{total} steps', { done: prog.done, total: prog.total })
                 + (prog.current && (detail !== 'full' || !prog.steps?.some((st) => st.status === 'in_progress')) ? ' · ' + prog.current : '') : '',
             ].filter(Boolean).join(' · ')), bar, list),
-            h('span', 'ds', shortDur(clockNow() - s.since)),
+            h('span', 'ds', age),
             stale ? h('span', 'stale-badge', tp('stale')) : null);
           // Each edition's chat wears its badge where the stale badge sits, in the
           // edition's own colour (Global blue, CN red): with both editions running,
@@ -2484,14 +2506,7 @@ W.sessions = {
           return row;
         }) : [h('div', 'empty', emptyText)];
         list.replaceChildren(...rows);
-        // keep an open details dialog's heading in sync with the latest frame: a title that was shared and is now
-        // removed (title sharing turned off) closes the dialog instead of keeping the stale title. A session missing
-        // from a frame leaves the dialog open, as before: it may have just ended while it is being read.
-        if (openDetail) {
-          const s = sessions.find((x) => x.id === openDetail.id);
-          if (s && openDetail.hadTitle && !s.title) { const d = openDetail; openDetail = null; d.dismiss(); }
-          else if (s) { openDetail.titleEl.textContent = titleOf(s); openDetail.hadTitle = !!s.title; }
-        }
+        rowsKey = key;
     };
     const destroy = () => {
       // a native request still in flight is cancelled with the widget; its promise is released so the turn ends

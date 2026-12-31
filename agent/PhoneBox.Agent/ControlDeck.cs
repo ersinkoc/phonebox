@@ -286,7 +286,7 @@ public sealed partial class ControlDeck : BackgroundService
             // now, not as they were before the media await above)
             monitors = BrightnessShown(_config.Get()) ? _monitors : _monitors.Select(m => m with { Brightness = null }).ToArray(),
             powerPlans = _plans, midi = _midi, hardwareLoading = _hardwareJob?.IsCompleted == false,
-            actions = c.Controls.Actions.Where(a => a.Enabled).Select(Describe).ToArray(),
+            actions = c.Controls.Actions.Where(a => a.Enabled).Select(a => Describe(a, ct)).ToArray(),
             shortcuts = c.Shortcuts.Select(DescribeShortcut),
             profiles = c.Controls.Profiles.Select(p => new DeckItem(p.Id, p.Label, "profile")),
             allowListening = ListeningAllowed(c), allowPower = c.Controls.AllowPower,
@@ -918,6 +918,13 @@ public sealed partial class ControlDeck : BackgroundService
             case StreamerBot.Kind: return StreamerBot.Allowed(c, action.Id) ? await StreamerBot.Run(action, ct) : new(false, StreamerBot.NotAllowed);
             case "audio-route": return await RouteAudio(action.Target, action.Device, ct, action.Id);
             case "mixer": case "mixer-mute": return MixerAction(action, value);
+            case "dnd":
+                // the desktop's own switch, flipped as the platform does it; the on/off after it comes
+                // from ActionState's read, so the result only says whether the desktop took the call
+                var (flipped, _) = DndHandler.Toggle(ct);
+                return flipped ? new(true)
+                    : new(false, DndHandler.HasSwitch(ct) ? "The desktop did not take or answer the flip"
+                        : "This desktop has no do-not-disturb switch the agent can reach");
             default:
                 var ok = await _native.PlatformAction(action.Kind, action.Target, action.Argument, value ?? action.Value, ct);
                 return new(ok, ok ? null : "Integration is unavailable or requires setup on the computer");

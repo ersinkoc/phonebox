@@ -30,6 +30,43 @@ async function openNight(page, { torch = 'flash', torchMin = 5, flash = true } =
 const calls = (page) => page.evaluate(() => window.__torch);
 const night = /(^|\s)night($|\s)/;
 
+test('light readings leave system brightness alone after leaving the night screen', async ({ page }) => {
+  await openNight(page);
+  const readings = await page.evaluate(async () => {
+    const panel = await import('/panel/main.js');
+    panel.cfg.display.autoBrightness = false;
+    window.__brightness.length = 0;
+    panel.setNight(false);
+    window.onAndroidSensor('light', 1);
+    window.onAndroidSensor('light', 50);
+    panel.cfg.display.autoBrightness = true;
+    window.onAndroidSensor('light', 0);
+    panel.cfg.display.autoBrightness = false;
+    window.onAndroidSensor('light', 20);
+    return window.__brightness;
+  });
+  expect(readings).toEqual([-1, 0.05, -1]);
+});
+
+test('a failed brightness change can be retried at the same light level', async ({ page }) => {
+  await openNight(page);
+  const errors = [];
+  page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()); });
+  const readings = await page.evaluate(async () => {
+    const panel = await import('/panel/main.js');
+    panel.cfg.display.autoBrightness = false;
+    window.__brightness.length = 0;
+    const set = window.Android.setBrightness;
+    window.Android.setBrightness = () => { throw new Error('Brightness unavailable'); };
+    panel.setNight(false);
+    window.Android.setBrightness = set;
+    window.onAndroidSensor('light', 5);
+    return window.__brightness;
+  });
+  expect(errors.some(text => text.includes('Failed to set panel brightness'))).toBe(true);
+  expect(readings).toEqual([-1]);
+});
+
 test('the flashlight icon is only on the night screen when it is switched on', async ({ page }) => {
   await openNight(page, { torch: 'off' });
   await expect(page.locator('#nTorch')).toBeHidden();
