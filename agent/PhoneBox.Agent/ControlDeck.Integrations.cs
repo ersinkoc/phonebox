@@ -261,6 +261,7 @@ public sealed partial class ControlDeck
         var rev = action.Kind == "radio"
             ? RadioLogoCache.CacheKey(action, _config.Get().Controls.AllowOnlineRadioLogos)[..12]
             : null;
-        return new(action.Id, action.Label, action.Kind, state, available, rev);
+        var hold = RunsShortcut(action.Kind) && _config.Get().Shortcuts.Any(s => s.Id == action.Target && s.HoldToActivate);
+        return new(action.Id, action.Label, action.Kind, state, available, rev) { HoldToActivate = hold };
     }
 }

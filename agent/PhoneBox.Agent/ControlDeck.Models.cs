@@ -63,7 +63,12 @@ public sealed class DeckProfile
     public Dictionary<string, string> Defaults { get; set; } = [];
 }
 public sealed record DeckLevel(string Kind, string Id, int Volume, bool Muted);
-public sealed record DeckItem(string Id, string Name, string Kind, string? State = null, bool Available = true, string? Rev = null);
+public sealed record DeckItem(string Id, string Name, string Kind, string? State = null, bool Available = true, string? Rev = null)
+{
+    /// <summary>The shortcut it runs asks for a hold (<see cref="Shortcut.HoldToActivate"/>): a tap on a pad does nothing either.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool HoldToActivate { get; init; }
+}
 /// <summary>An audio device. HasVolume is false for a device whose volume the computer cannot set: a monitor's
 /// speakers, or a device with only a mute (CanControl stays true for that one, so its mute works). Hidden is an output the
 /// user left out of the widgets' lists (<see cref="ControlDeckConfig.HiddenOutputs"/>): it is still sent, as the default

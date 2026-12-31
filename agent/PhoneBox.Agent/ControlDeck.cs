@@ -959,7 +959,7 @@ public sealed partial class ControlDeck : BackgroundService
         }
         catch { return false; }
     }
-    private static DeckItem DescribeShortcut(Shortcut s) => new(s.Id, s.Label, ShortcutKind(s), ShortcutRunning(s) ? "Running" : null);
+    private static DeckItem DescribeShortcut(Shortcut s) => new(s.Id, s.Label, ShortcutKind(s), ShortcutRunning(s) ? "Running" : null) { HoldToActivate = s.HoldToActivate };
     /// <summary>What kind of control a shortcut is to the pads, which show only their own kinds.</summary>
     internal static string ShortcutKind(Shortcut s) => s.Cmd switch
     { "builtin:keys" => "keys", "builtin:text" => "text", "builtin:macro" => "macro", _ when s.Cmd.StartsWith("builtin:", StringComparison.Ordinal) => "shortcut", _ => "app" };

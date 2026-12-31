@@ -2476,6 +2476,7 @@ for (const { id, label } of window.PhoneBoxThemes.slice(1)) {
 <script src="../panel/locale-zz-theme-tiles.js"></script>
 <script src="../panel/locale-zz-media-strip.js"></script>
 <script src="../panel/locale-zz-sessions-hide.js"></script>
+<script src="../panel/locale-zz-key-options.js"></script>
 <script src="../panel/locale-zz-dnd.js"></script>
 <script src="../panel/i18n.js"></script>
 <script src="../panel/translation-notes.js"></script>
@@ -9845,6 +9846,7 @@ function clearForKind(s, k) {
   if (s.folder) return;
   s.folder = [];
   s.longPress = null;
+  s.holdToActivate = false;
   delete s.stateKey; delete s.offCmd; delete s.offArgs;
   if (s.icon === '⭐') s.icon = ''; // a new key's icon: without one the phone shows the keys inside
   // a folder runs nothing, so no other key can hold it, cycle through it or run it when held
@@ -9854,6 +9856,12 @@ function clearForKind(s, k) {
 /** Takes a key out of the lists of the keys that cycle through it or hold it as a folder. */
 function forgetKey(id) {
   for (const o of cfg.shortcuts) for (const list of ['cycle', 'folder']) if (Array.isArray(o[list])) o[list] = o[list].filter((x) => x !== id);
+}
+function hideLabelField(s) {
+  return [h('label', { class: 'check', style: { marginTop: '4px' } },
+    h('input', { type: 'checkbox', checked: !!s.hideLabel, onchange: (e) => { s.hideLabel = e.target.checked; changed(); } }),
+    t('s.k.hideLabel')),
+    h('span', { class: 'hint', style: { display: 'block', marginBottom: '10px' } }, t('s.k.hideLabelHint'))];
 }
 function actionFields(s, upd, text, cmdIn, preset) {
   const kind = kindOf(s);
@@ -9866,7 +9874,7 @@ function actionFields(s, upd, text, cmdIn, preset) {
       changed(); renderEditor(); renderDeckKeysOnly(); renderChargeShortcuts();
       // a key opens a folder or a sub page, not both: with a page chosen below, a folder is not offered
     } }, ...Object.entries(KINDS()).map(([k, l]) => h('option', { value: k, selected: k === kind, disabled: k === 'folder' && !!s.subPage }, l))))];
-  if (kind === 'folder') return [...fields, ...folderFields(s)];
+  if (kind === 'folder') return [...fields, ...folderFields(s), ...hideLabelField(s)];
   if (kind === 'run') {
     fields.push(
       h('div', { class: 'field' }, h('label', {}, t('s.k.command')), cmdIn, preset,
@@ -9924,6 +9932,7 @@ function actionFields(s, upd, text, cmdIn, preset) {
   preset.addEventListener('change', drawOnOff);
   drawOnOff();
   fields.push(onOff);
+  fields.push(...hideLabelField(s));
   if (kind === 'run' && !s.toggle) {
     // the agent gives a number only to a key that starts a program or opens an address: a built-in command (lock,
     // wake…), typed or picked as a preset, has no range
@@ -9944,7 +9953,7 @@ function actionFields(s, upd, text, cmdIn, preset) {
   fields.push(h('div', { class: 'field' }, h('label', { for: 'keySubPage' }, t('s.k.subPage')),
     h('select', { id: 'keySubPage', onchange: (e) => {
       s.subPage = e.target.value || null;
-      if (s.subPage) s.longPress = null; else s.subPageHold = false; // the page takes the long press
+      if (s.subPage) { s.longPress = null; s.holdToActivate = false; } else s.subPageHold = false; // the page takes the long press
       changed(); renderEditor();
     } },
       h('option', { value: '' }, t('s.k.subPageNone')),
@@ -9958,6 +9967,16 @@ function actionFields(s, upd, text, cmdIn, preset) {
       t('s.k.subPageHold')));
     return fields;
   }
+  // hold to activate: a tap does nothing and only a long press runs this key itself
+  fields.push(h('label', { class: 'check', style: { marginTop: '4px' } },
+    h('input', { type: 'checkbox', checked: !!s.holdToActivate, onchange: (e) => {
+      s.holdToActivate = e.target.checked;
+      if (s.holdToActivate) s.longPress = null;
+      changed(); renderEditor();
+    } }),
+    t('s.k.holdToActivate')),
+  h('span', { class: 'hint', style: { display: 'block', marginBottom: '10px' } }, t('s.k.holdToActivateHint')));
+  if (s.holdToActivate) return fields;
   // holding the key on the phone runs another key (a key that was never saved has no id to point at yet)
   const others = cfg.shortcuts.filter((o) => o !== s && o.id && !o.folder);
   fields.push(h('div', { class: 'field' }, h('label', {}, t('s.k.longPress')),
