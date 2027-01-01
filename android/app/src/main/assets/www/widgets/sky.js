@@ -3,18 +3,35 @@ import { W } from '../registry.js';
 import { cached, every, fresh } from './helpers.js';
 
 // ---------------------------------------------------------------- sky & air
+const MOON_MONTH = 29.530588853; // days from one new moon to the next, on average
+/**
+ * How far the moon is past new, in degrees (180 = full). It runs up to 14 hours ahead of or behind a steady pace, which would
+ * put "Full moon tonight" on the wrong evening, so the largest of its swings count (Meeus, Astronomical Algorithms, chapter 48).
+ */
+function moonAngle(ms) {
+  const c = (ms - Date.UTC(2000, 0, 1, 12)) / 864e5 / 36525; // centuries
+  const sin = (deg) => Math.sin((deg * Math.PI) / 180);
+  const moon = 297.8501921 + 445267.1114034 * c, sunOrbit = 357.5291092 + 35999.0502909 * c, moonOrbit = 134.9633964 + 477198.8675055 * c;
+  const angle = moon + 6.289 * sin(moonOrbit) - 2.1 * sin(sunOrbit) + 1.274 * sin(2 * moon - moonOrbit) + 0.658 * sin(2 * moon)
+    + 0.214 * sin(2 * moonOrbit);
+  return ((angle % 360) + 360) % 360;
+}
+/** Days from `date` until the moon is next at `angle`: 180 is full, 360 is new. */
+export function moonIn(date, angle) {
+  let days = ((angle - moonAngle(+date)) / 360) * MOON_MONTH;
+  // at the steady pace so far: from the angle it really has by then, go on or back
+  for (let i = 0; i < 4; i++) days += (((angle - moonAngle(+date + days * 864e5) + 540) % 360) - 180) / 360 * MOON_MONTH;
+  return days;
+}
 export function moonPhase(date) {
-  const syn = 29.530588853;
-  const age = ((((date - Date.UTC(2000, 0, 6, 18, 14)) / 864e5) % syn) + syn) % syn;
+  const angle = moonAngle(+date);
   const names = ['New moon', 'Waxing crescent', 'First quarter', 'Waxing gibbous', 'Full moon', 'Waning gibbous', 'Last quarter', 'Waning crescent'];
-  const i = Math.floor(((age + syn / 16) % syn) / (syn / 8));
-  return { name: names[i], age, illum: (1 - Math.cos((2 * Math.PI * age) / syn)) / 2 };
+  return { name: names[Math.floor(((angle + 22.5) % 360) / 45)], angle, illum: (1 - Math.cos((angle * Math.PI) / 180)) / 2 };
 }
 
 // The lit part of the moon in a 100 × 100 box (outer edge on the lit side, back along the terminator, an ellipse).
-export function moonLitPath({ age, illum }, r = 44) {
-  const syn = 29.530588853;
-  const rx = Math.abs(Math.cos((2 * Math.PI * age) / syn)) * r, waxing = age < syn / 2, gibbous = illum > 0.5;
+export function moonLitPath({ angle, illum }, r = 44) {
+  const rx = Math.abs(Math.cos((angle * Math.PI) / 180)) * r, waxing = angle < 180, gibbous = illum > 0.5;
   return waxing ? `M50 ${50 - r} A${r} ${r} 0 0 1 50 ${50 + r} A${rx.toFixed(2)} ${r} 0 0 ${gibbous ? 1 : 0} 50 ${50 - r}Z`
     : `M50 ${50 - r} A${r} ${r} 0 0 0 50 ${50 + r} A${rx.toFixed(2)} ${r} 0 0 ${gibbous ? 0 : 1} 50 ${50 - r}Z`;
 }
@@ -145,17 +162,15 @@ W.moon = {
         const hour = Math.floor(now / 36e5);
         if (hour === shown) return;
         shown = hour;
-        const syn = 29.530588853;
-        const age = ((((now - Date.UTC(2000, 0, 6, 18, 14)) / 864e5) % syn) + syn) % syn;
         const m = moonPhase(now);
         q('.mo-lit').setAttribute('d', moonLitPath(m));
         q('.mo-name').textContent = tp(m.name);
         q('.mo-ill').textContent = tpv('{n}% lit', { n: Math.round(m.illum * 100) });
-        const next = (target, which) => {
-          const dd = ((target - age) % syn + syn) % syn;
+        const next = (angle, which) => {
+          const dd = moonIn(now, angle);
           return dd < 0.5 ? tp(`${which} tonight`) : dd < 1.5 ? tp(`${which} tomorrow`) : tpv(`${which} in {n} days`, { n: Math.round(dd) });
         };
-        q('.mo-next').textContent = age < syn / 2 ? next(syn / 2, 'Full moon') : next(syn, 'New moon');
+        q('.mo-next').textContent = m.angle < 180 ? next(180, 'Full moon') : next(360, 'New moon');
       },
     };
   },
