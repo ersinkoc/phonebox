@@ -358,6 +358,8 @@ public class ThemePackageTests : IDisposable
             "body { background-image: image-set(var(--missing, \"https://attacker.example/a.png\") 1x); }",
             ":root { --u: \"https://attacker.example/a.png\"; } body { background-image: -webkit-image-set(var(--u) 1x); }",
             @":root { --u: ""https://attacker.example/a.png""; } body { background-image: cross-fade(50% v\61 r(--u), ""images/bg.png""); }",
+            "body { background-image: -webkit-image-set(env(pb-missing, \"https://attacker.example/a.png\") 1x); }",
+            "body { background-image: image-set(attr(data-bg url, \"https://attacker.example/a.png\") 1x); }",
             "body::before { content: \"/*\"; }\nbody { background: url(\"https://attacker.example/a.png\"); }",
             "body::before { content: \"\n} body { background: url(\"https://attacker.example/a.png\"); }",
         };
@@ -367,11 +369,15 @@ public class ThemePackageTests : IDisposable
                 ThemePackage.Load(MinimalTheme(css: css))).Problem.Code);
         }
 
-        // Valid local asset inside image-set() is rewritten while type(...) keeps its MIME string intact.
-        var imageSetFiles = MinimalTheme(css: "body { background-image: image-set(\"images/filters.svg\" 1x type(\"image/svg+xml\")); }");
+        // Valid local asset inside image-set() is rewritten while type(...) and gradients stay intact.
+        var imageSetFiles = MinimalTheme(css: """
+            body { background-image: image-set("images/filters.svg" 1x type("image/svg+xml")); }
+            div { background-image: image-set(linear-gradient(rgb(0, 0, 0), rgb(1, 1, 1)) 1x, "images/filters.svg" 2x type("image/svg+xml")); }
+            """);
         imageSetFiles["images/filters.svg"] = Encoding.UTF8.GetBytes("<svg xmlns=\"http://www.w3.org/2000/svg\"><filter id=\"blur\"/></svg>");
         var loadedSet = ThemePackage.Load(imageSetFiles);
         Assert.Contains($"image-set(\"/agent/api/theme/hunters-guild/asset/images/filters.svg?v={loadedSet.Rev}\" 1x type(\"image/svg+xml\"))", loadedSet.DarkCss);
+        Assert.Contains($"image-set(linear-gradient(rgb(0, 0, 0), rgb(1, 1, 1)) 1x, \"/agent/api/theme/hunters-guild/asset/images/filters.svg?v={loadedSet.Rev}\" 2x type(\"image/svg+xml\"))", loadedSet.DarkCss);
 
         // Decoded quotes, backslashes, and parentheses are escaped before emission in url().
         var escapedFiles = MinimalTheme(css: """

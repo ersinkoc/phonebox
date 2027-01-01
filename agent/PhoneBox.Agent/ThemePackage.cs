@@ -514,7 +514,7 @@ public static partial class ThemePackage
                 if (i < css.Length && css[i] == '(')
                 {
                     var lowered = ident.ToLowerInvariant();
-                    if (lowered == "var" && imageFuncDepth > 0)
+                    if (imageFuncDepth > 0 && !IsAllowedInsideImageFunction(lowered))
                         throw new ThemeException("theme.cssExternalUrl", cssPath);
                     funcStack.Push(lowered);
                     if (IsImageArgFunction(lowered)) imageFuncDepth++;
@@ -595,6 +595,16 @@ public static partial class ThemePackage
 
     private static bool IsImageArgFunction(string name) =>
         name is "image" or "image-set" or "-webkit-image-set" or "cross-fade" or "-webkit-cross-fade";
+
+    private static bool IsAllowedInsideImageFunction(string name) =>
+        IsImageArgFunction(name) || name is
+            "type" or
+            "linear-gradient" or "repeating-linear-gradient" or "-webkit-linear-gradient" or
+            "radial-gradient" or "repeating-radial-gradient" or "-webkit-radial-gradient" or
+            "conic-gradient" or "repeating-conic-gradient" or
+            "rgb" or "rgba" or "hsl" or "hsla" or "hwb" or "lab" or "lch" or "oklab" or "oklch" or
+            "color" or "color-mix" or "light-dark" or
+            "calc" or "min" or "max" or "clamp";
 
     private static string EscapeCssString(string value, char quote = '"')
     {
