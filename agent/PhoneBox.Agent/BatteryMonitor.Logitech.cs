@@ -706,7 +706,7 @@ public sealed partial class BatteryMonitor
                 return answer;
             }, cache);
             if (device is not null) found.Add(IdentifyLogitech(device, path, index));
-            state.Asked(index, answered, cutShort);
+            state.Asked(index, answered, cut: cutShort && device is null); // with its level read, it had its turn
         }
         return found;
     }
