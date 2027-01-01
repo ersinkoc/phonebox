@@ -342,6 +342,44 @@ public class ThemePackageTests : IDisposable
         Assert.Empty(loaded.Warnings);
         Assert.Contains("content: \"@import url(https://example.com) :is(.a)\";", loaded.DarkCss);
         Assert.Contains($"url(\"/agent/api/theme/hunters-guild/asset/images/filters.svg?v={loaded.Rev}#blur\")", loaded.DarkCss);
-        Assert.Contains("url(#local)", loaded.DarkCss);
+        Assert.Contains("url(\"#local\")", loaded.DarkCss);
+    }
+
+    [Fact]
+    public void TokenizedCssScannerBlocksImageSetCrossFadeAndEscapesUrlOutput()
+    {
+        var payloads = new[]
+        {
+            "body { background-image: -webkit-image-set(\"https://attacker.example/a.png\" 1x); }",
+            "body { background-image: image-set(\"https://attacker.example/a.png\" 1x); }",
+            "body { background-image: cross-fade(\"https://attacker.example/a.png\", \"images/bg.png\"); }",
+            "body { background-image: -webkit-cross-fade(\"https://attacker.example/a.png\", \"images/bg.png\"); }",
+            @"body { background-image: im\61 ge-set(""https://attacker.example/a.png"" 1x); }",
+            "body::before { content: \"/*\"; }\nbody { background: url(\"https://attacker.example/a.png\"); }",
+            "body::before { content: \"\n} body { background: url(\"https://attacker.example/a.png\"); }",
+        };
+        foreach (var css in payloads)
+        {
+            Assert.Equal("theme.cssExternalUrl", Assert.Throws<ThemeException>(() =>
+                ThemePackage.Load(MinimalTheme(css: css))).Problem.Code);
+        }
+
+        // Valid local asset inside image-set() is rewritten while type(...) keeps its MIME string intact.
+        var imageSetFiles = MinimalTheme(css: "body { background-image: image-set(\"images/filters.svg\" 1x type(\"image/svg+xml\")); }");
+        imageSetFiles["images/filters.svg"] = Encoding.UTF8.GetBytes("<svg xmlns=\"http://www.w3.org/2000/svg\"><filter id=\"blur\"/></svg>");
+        var loadedSet = ThemePackage.Load(imageSetFiles);
+        Assert.Contains($"image-set(\"/agent/api/theme/hunters-guild/asset/images/filters.svg?v={loadedSet.Rev}\" 1x type(\"image/svg+xml\"))", loadedSet.DarkCss);
+
+        // Decoded quotes, backslashes, and parentheses are escaped before emission in url().
+        var escapedFiles = MinimalTheme(css: """
+            .inj { mask: url("#x\22){}body{background:url(https://attacker.example/a.png)}/*"); }
+            .frag { filter: url("images/filters.svg#a\22 b\29 c\\d"); }
+            .unq { clip-path: url(#x\29{}body{}); }
+            """);
+        escapedFiles["images/filters.svg"] = Encoding.UTF8.GetBytes("<svg xmlns=\"http://www.w3.org/2000/svg\"><filter id=\"blur\"/></svg>");
+        var loadedEscaped = ThemePackage.Load(escapedFiles);
+        Assert.Contains(@".inj { mask: url(""#x\22 \29 {}\28 https://attacker.example/a.png\29""); }".Replace(@"\28 https://attacker.example/a.png\29", @"body{background:url\28 https://attacker.example/a.png\29 }/*"), loadedEscaped.DarkCss);
+        Assert.Contains($".frag {{ filter: url(\"/agent/api/theme/hunters-guild/asset/images/filters.svg?v={loadedEscaped.Rev}#a\\22 b\\29 c\\5c d\"); }}", loadedEscaped.DarkCss);
+        Assert.Contains(@".unq { clip-path: url(""#x\29 {}" + "body{}\"); }", loadedEscaped.DarkCss);
     }
 }

@@ -6452,11 +6452,51 @@ function ensureCustomThemeStyle() {
   else document.head.appendChild(el);
   return el;
 }
+function revokeCustomThemeBlobs(blobs) {
+  if (!Array.isArray(blobs)) return;
+  for (const u of blobs) {
+    try { URL.revokeObjectURL(u); } catch (_) {}
+  }
+}
+function pruneCustomThemeCache(keepPrefix) {
+  for (const [k, entry] of customThemeCssCache.entries()) {
+    if (!keepPrefix || k.indexOf(keepPrefix) !== 0) {
+      revokeCustomThemeBlobs(entry && entry.blobs);
+      customThemeCssCache.delete(k);
+    }
+  }
+}
+async function resolveCustomThemeAssets(ct, cssText) {
+  const prefix = `${API}/theme/${encodeURIComponent(ct.id)}/asset/`;
+  const escaped = prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  // Match asset URL up to (but not including) any SVG #fragment so fragments stay attached to the blob: URL.
+  const re = new RegExp(`${escaped}[A-Za-z0-9_.~%/-]+(?:\\?v=[A-Za-z0-9_.~%-]+)?`, 'g');
+  const matches = cssText.match(re);
+  if (!matches || !matches.length) return { cssText, blobs: [] };
+  const unique = Array.from(new Set(matches));
+  const urlMap = new Map();
+  const created = [];
+  try {
+    await Promise.all(unique.map(async (assetUrl) => {
+      const r = await fetch(assetUrl, { headers: PANEL_HEADERS });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const blob = await r.blob();
+      const objUrl = URL.createObjectURL(blob);
+      created.push(objUrl);
+      urlMap.set(assetUrl, objUrl);
+    }));
+  } catch (err) {
+    revokeCustomThemeBlobs(created);
+    throw err;
+  }
+  return { cssText: cssText.replace(re, (m) => urlMap.get(m) || m), blobs: created };
+}
 function dropCustomTheme() {
   customThemeWantKey = '';
   clearTimeout(customThemeRetryTimer);
   customThemeRetryTimer = 0;
   customThemeRetryCount = 0;
+  if (customThemeCssCache.size) pruneCustomThemeCache('');
   if (!customThemeAppliedKey && !document.getElementById('pbCustomThemeStyle')) return;
   customThemeAppliedKey = '';
   const el = document.getElementById('pbCustomThemeStyle');
@@ -6471,11 +6511,12 @@ function applyCustomTheme(ct, isLight) {
   if (key === customThemeAppliedKey && document.getElementById('pbCustomThemeStyle')) return;
   clearTimeout(customThemeRetryTimer);
   customThemeRetryTimer = 0;
-  const commit = (cssText) => {
+  const commit = (entry) => {
     if (customThemeWantKey !== key) return;
     customThemeRetryCount = 0;
-    ensureCustomThemeStyle().textContent = cssText;
+    ensureCustomThemeStyle().textContent = entry.cssText;
     customThemeAppliedKey = key;
+    pruneCustomThemeCache(`${ct.id}|${ct.rev}|`);
     cssVars.clear();
     // Recalculate album art tint bounds for the newly applied custom theme palette.
     tintBoundsOf = null;
@@ -6489,10 +6530,14 @@ function applyCustomTheme(ct, isLight) {
   const url = `${API}/theme/${encodeURIComponent(ct.id)}/css?v=${encodeURIComponent(ct.rev)}&side=${side}`;
   fetch(url, { headers: PANEL_HEADERS })
     .then((r) => (r.ok ? r.text() : Promise.reject(new Error('HTTP ' + r.status))))
-    .then((cssText) => {
-      if (customThemeCssCache.size > 12) customThemeCssCache.clear();
-      customThemeCssCache.set(key, cssText);
-      commit(cssText);
+    .then((cssText) => (customThemeWantKey === key ? resolveCustomThemeAssets(ct, cssText) : null))
+    .then((entry) => {
+      if (!entry) return;
+      if (customThemeWantKey !== key) { revokeCustomThemeBlobs(entry.blobs); return; }
+      const prev = customThemeCssCache.get(key);
+      if (prev) revokeCustomThemeBlobs(prev.blobs);
+      customThemeCssCache.set(key, entry);
+      commit(entry);
     })
     .catch((err) => {
       console.warn('custom theme css failed', err);

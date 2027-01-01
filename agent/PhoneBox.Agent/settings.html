@@ -10811,6 +10811,7 @@ function drawThemeMode() {
 }
 
 let customThemesData = [];
+let customThemesSeq = 0; // drops stale /api/themes GET answers superseded by a newer load or mutation
 function previewCustomTheme() {
   const val = cfg?.display?.theme;
   const found = customThemesData.find(e => e.valid && e.theme?.value === val)?.theme;
@@ -10913,6 +10914,7 @@ function renderCustomThemes() {
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error?.code || 'HTTP ' + res.status);
         adoptPluginVersion(data);
+        customThemesSeq++;
         customThemesData = data.themes || [];
         if (cfg?.display?.theme === 'custom:' + e.id) { setPath(cfg, 'display.theme', 'default'); changed(); }
         syncCustomThemeSelect();
@@ -10926,10 +10928,12 @@ function renderCustomThemes() {
   }
 }
 async function loadCustomThemes() {
+  const seq = ++customThemesSeq;
   try {
     const res = await fetch('/api/themes');
-    if (!res.ok) return;
+    if (!res.ok || seq !== customThemesSeq) return;
     const data = await res.json();
+    if (seq !== customThemesSeq) return;
     customThemesData = Array.isArray(data.themes) ? data.themes : [];
     syncCustomThemeSelect();
     renderCustomThemes();
@@ -10950,6 +10954,7 @@ async function uploadCustomTheme(files, isZip) {
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error?.code ? `${data.error.code}${data.error.detail ? ' (' + data.error.detail + ')' : ''}` : 'HTTP ' + res.status);
     adoptPluginVersion(data);
+    customThemesSeq++;
     customThemesData = data.themes?.themes || [];
     syncCustomThemeSelect();
     renderCustomThemes();
@@ -13339,6 +13344,7 @@ if ($('customThemeInstallZip')) {
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const data = await res.json();
       adoptPluginVersion(data);
+      customThemesSeq++;
       customThemesData = Array.isArray(data.themes) ? data.themes : [];
       syncCustomThemeSelect();
       renderCustomThemes();

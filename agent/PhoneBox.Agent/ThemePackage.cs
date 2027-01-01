@@ -379,7 +379,7 @@ public static partial class ThemePackage
                 _ => "truetype",
             };
             var url = AssetUrl(m.Id, font.Src, rev);
-            sb.Append("@font-face { font-family: \"").Append(font.Family).Append("\"; src: url(\"").Append(url).Append("\") format(\"").Append(format).Append("\"); font-display: swap;");
+            sb.Append("@font-face { font-family: \"").Append(font.Family).Append("\"; src: url(").Append(EscapeCssString(url)).Append(") format(\"").Append(format).Append("\"); font-display: swap;");
             if (font.Weight is not null) sb.Append(" font-weight: ").Append(font.Weight).Append(';');
             if (font.Style is not null) sb.Append(" font-style: ").Append(font.Style).Append(';');
             sb.Append(" }\n");
@@ -413,6 +413,7 @@ public static partial class ThemePackage
         var baseDir = Path.GetDirectoryName(cssPath.Replace('/', Path.DirectorySeparatorChar))?.Replace('\\', '/') ?? "";
         var sb = new StringBuilder(css.Length + 64);
         var codeOnly = new StringBuilder(css.Length);
+        var funcStack = new Stack<string>();
         var i = 0;
 
         while (i < css.Length)
@@ -428,15 +429,33 @@ public static partial class ThemePackage
                 i = stop;
                 continue;
             }
-            // Quoted strings: copy verbatim, hide from resource and warning scans
+            // Quoted strings: rewrite URL arguments inside image-set()/cross-fade(), otherwise copy verbatim and hide from scans
             if (c is '"' or '\'')
             {
+                if (funcStack.Count > 0 && IsImageArgFunction(funcStack.Peek()))
+                {
+                    i++; // skip opening quote
+                    var inner = ReadCssStringBody(css, ref i, c)
+                        ?? throw new ThemeException("theme.cssExternalUrl", cssPath);
+                    var replaced = RewriteUrl(themeId, cssPath, baseDir, inner.Trim(), files, rev);
+                    var emitted = EscapeCssString(replaced, c);
+                    sb.Append(emitted);
+                    codeOnly.Append(emitted);
+                    continue;
+                }
                 var start = i;
                 i++;
                 while (i < css.Length)
                 {
-                    if (css[i] == '\\' && i + 1 < css.Length) { i += 2; continue; }
+                    if (css[i] == '\\')
+                    {
+                        if (i + 2 < css.Length && css[i + 1] == '\r' && css[i + 2] == '\n') { i += 3; continue; }
+                        if (i + 1 < css.Length) { i += 2; continue; }
+                        i++;
+                        continue;
+                    }
                     if (css[i] == c) { i++; break; }
+                    if (css[i] is '\n' or '\r' or '\f') break; // CSS <bad-string-token> ends at an unescaped newline
                     i++;
                 }
                 sb.Append(css, start, i - start);
@@ -454,7 +473,7 @@ public static partial class ThemePackage
                 codeOnly.Append(css, start, i - start);
                 continue;
             }
-            // Identifiers / functions: inspect url(...) and src(...) including escaped forms (e.g. \75 rl(...))
+            // Identifiers / functions: inspect url(...) and src(...) including escaped forms (e.g. \75 rl(...)), and track other function contexts
             if (IsCssIdentStart(c, css, i))
             {
                 var start = i;
@@ -471,7 +490,8 @@ public static partial class ThemePackage
                     if (i < css.Length && css[i] is '"' or '\'')
                     {
                         quote = css[i++];
-                        inner = ReadCssStringBody(css, ref i, quote);
+                        inner = ReadCssStringBody(css, ref i, quote)
+                            ?? throw new ThemeException("theme.cssExternalUrl", cssPath);
                         while (i < css.Length && char.IsWhiteSpace(css[i])) i++;
                         if (i >= css.Length || css[i] != ')')
                             throw new ThemeException("theme.cssExternalUrl", cssPath);
@@ -485,15 +505,34 @@ public static partial class ThemePackage
                         i++; // skip ')'
                     }
                     var replaced = RewriteUrl(themeId, cssPath, baseDir, inner.Trim(), files, rev);
-                    var emitted = quote != '\0'
-                        ? $"{funcName}({quote}{replaced}{quote})"
-                        : (replaced.StartsWith('#') ? $"{funcName}({replaced})" : $"{funcName}(\"{replaced}\")");
+                    var emitted = $"{funcName}({EscapeCssString(replaced, quote != '\0' ? quote : '"')})";
                     sb.Append(emitted);
                     codeOnly.Append(emitted);
                     continue;
                 }
+                if (i < css.Length && css[i] == '(')
+                {
+                    funcStack.Push(ident.ToLowerInvariant());
+                    i++; // skip '('
+                }
                 sb.Append(css, start, i - start);
                 codeOnly.Append(css, start, i - start);
+                continue;
+            }
+            if (c == '(')
+            {
+                funcStack.Push("");
+                sb.Append(c);
+                codeOnly.Append(c);
+                i++;
+                continue;
+            }
+            if (c == ')')
+            {
+                if (funcStack.Count > 0) funcStack.Pop();
+                sb.Append(c);
+                codeOnly.Append(c);
+                i++;
                 continue;
             }
 
@@ -527,13 +566,14 @@ public static partial class ThemePackage
         return sb.ToString();
     }
 
-    private static string ReadCssStringBody(string s, ref int i, char quote)
+    private static string? ReadCssStringBody(string s, ref int i, char quote)
     {
         var sb = new StringBuilder();
         while (i < s.Length)
         {
             var c = s[i];
-            if (c == quote) { i++; break; }
+            if (c == quote) { i++; return sb.ToString(); }
+            if (c is '\n' or '\r' or '\f') return null;
             if (c == '\\')
             {
                 if (i + 1 < s.Length && s[i + 1] == '\n') { i += 2; continue; }
@@ -545,6 +585,26 @@ public static partial class ThemePackage
             sb.Append(c);
             i++;
         }
+        return null;
+    }
+
+    private static bool IsImageArgFunction(string name) =>
+        name is "image-set" or "-webkit-image-set" or "cross-fade" or "-webkit-cross-fade";
+
+    private static string EscapeCssString(string value, char quote = '"')
+    {
+        var sb = new StringBuilder(value.Length + 8);
+        sb.Append(quote);
+        foreach (var ch in value)
+        {
+            if (ch == '\0')
+                sb.Append("\\fffd ");
+            else if (ch is '"' or '\'' or '\\' or '(' or ')' || ch < 0x20 || ch == 0x7F)
+                sb.Append('\\').Append(((int)ch).ToString("x")).Append(' ');
+            else
+                sb.Append(ch);
+        }
+        sb.Append(quote);
         return sb.ToString();
     }
 
