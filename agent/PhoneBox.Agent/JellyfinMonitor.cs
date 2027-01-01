@@ -91,20 +91,10 @@ public sealed class JellyfinMonitor : IDisposable
         ConnectCallback = async (ctx, ct) =>
         {
             var host = ctx.DnsEndPoint.Host;
-            List<IPAddress> addresses = ctx.InitialRequestMessage.RequestUri?.Scheme != "https" ? await KlipperMonitor.LocalAddressesAsync(host, resolve, ct)
+            List<IPAddress> addresses = ctx.InitialRequestMessage.RequestUri?.Scheme != "https" ? await LocalNetwork.AddressesAsync(host, resolve, ct)
                 : IPAddress.TryParse(host, out var literal) ? [literal] : [.. await resolve(host, ct)];
             if (addresses.Count == 0) throw new SocketException((int)SocketError.HostNotFound);
-            for (var i = 0; ; i++)
-            {
-                var socket = new Socket(addresses[i].AddressFamily, SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
-                try
-                {
-                    await socket.ConnectAsync(new IPEndPoint(addresses[i], ctx.DnsEndPoint.Port), ct);
-                    return new NetworkStream(socket, ownsSocket: true);
-                }
-                catch (SocketException) when (i < addresses.Count - 1) { socket.Dispose(); } // the next address
-                catch { socket.Dispose(); throw; }
-            }
+            return await LocalNetwork.ConnectAsync(addresses, ctx.DnsEndPoint.Port, ct);
         },
     };
 
@@ -365,7 +355,7 @@ public sealed class JellyfinMonitor : IDisposable
         // the time ran out: whatever the stopped read threw, it is a timeout
         if (limit.IsCancellationRequested) return "timeout";
         if (e is JsonException) return "notJellyfin";
-        for (var inner = e; inner is not null; inner = inner.InnerException) if (inner is KlipperMonitor.NotLocalException) return "notLocal";
+        for (var inner = e; inner is not null; inner = inner.InnerException) if (inner is LocalNetwork.NotLocalException) return "notLocal";
         return WebsiteMonitor.ErrorKind(e);
     }
 

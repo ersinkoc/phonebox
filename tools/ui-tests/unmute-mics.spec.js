@@ -2,13 +2,13 @@
 // they closed, and only those; the button is not there until there is something to open.
 const { test, expect } = require('@playwright/test');
 
-async function show(page, type) {
+async function show(page, type, options = {}) {
   await page.goto('/panel/style.css');
-  await page.evaluate((type) => {
+  await page.evaluate(({ type, options }) => {
     localStorage.clear();
     localStorage.setItem('pb-demo-config', JSON.stringify({ night: { enabled: false }, shortcuts: [],
-      pages: [{ id: 'controls', title: 'Controls', widgets: [{ id: 'privacy', type, x: 0, y: 0, w: 6, h: 6, options: {} }] }] }));
-  }, type);
+      pages: [{ id: 'controls', title: 'Controls', widgets: [{ id: 'privacy', type, x: 0, y: 0, w: 6, h: 6, options }] }] }));
+  }, { type, options });
   await page.goto('/panel/');
   await expect(page.locator('body')).not.toHaveClass(/night/);
 }
@@ -68,4 +68,26 @@ test('the button and its answer are translated', async ({ page }) => {
   await expect(unmute).toBeVisible();
   await unmute.click();
   await expect(page.locator('#toast')).toHaveText('Mikrofone wieder eingeschaltet');
+});
+
+// #2830: one button mutes, then restores the microphones and the speakers that were on. Off, the two buttons stay.
+test('the toggle button mutes and then restores the speakers that were on', async ({ page }) => {
+  await show(page, 'panic-mute', { toggle: true });
+  const { id } = await mic(page);
+  expect((await command(page, `command/device?id=${id}&muted=false`)).ok).toBe(true);
+  const speakers = (await state(page)).audio.devices.filter((d) => d.direction === 'output').map((d) => [d.id, d.muted]);
+  await page.getByRole('button', { name: 'Mute audio + microphones' }).click();
+  expect((await mic(page)).muted).toBe(true);
+  await page.getByRole('button', { name: 'Unmute audio + microphones' }).click();
+  await expect(page.locator('#toast')).toHaveText('Audio and microphones unmuted');
+  expect((await mic(page)).muted).toBe(false);
+  expect((await state(page)).audio.devices.filter((d) => d.direction === 'output').map((d) => [d.id, d.muted])).toEqual(speakers);
+});
+
+test('the icon-only button keeps its name and hides the text', async ({ page }) => {
+  await show(page, 'panic-mute', { iconOnly: true });
+  const mute = page.getByRole('button', { name: 'Mute audio + microphones' });
+  await expect(mute).toBeVisible();
+  await expect(mute).toHaveText('');
+  await expect(page.locator('.control-deck .w-title')).toBeHidden();
 });

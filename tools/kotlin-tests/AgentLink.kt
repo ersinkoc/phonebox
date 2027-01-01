@@ -16,6 +16,7 @@ class AgentLink(
     private val computer: () -> String = { "mac" },
     private val next: () -> InputStream,
 ) {
+    internal fun currentUsbGeneration(): Int = 0
     class Reply(val code: Int, val body: InputStream)
     enum class Route { USB, WIFI, NONE }
     class Stream(val route: Route, val reply: Reply, val computer: String)

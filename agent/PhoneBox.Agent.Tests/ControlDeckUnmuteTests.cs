@@ -28,6 +28,24 @@ public sealed class ControlDeckUnmuteTests : IDisposable
     private static async Task<int> ToUnmute(ControlDeck deck) =>
         JsonSerializer.SerializeToElement(await deck.Snapshot(default)).GetProperty("micsToUnmute").GetInt32();
 
+    private static async Task<int> OutputsToUnmute(ControlDeck deck) =>
+        JsonSerializer.SerializeToElement(await deck.Snapshot(default)).GetProperty("outputsToUnmute").GetInt32();
+
+    [Fact]
+    public async Task APadLearnsWhichOfItsControlsMustBeHeld()
+    {
+        File.WriteAllText(_cfg, """
+            {"shortcuts":[{"id":"a","label":"A","cmd":"builtin:macro","holdToActivate":true},{"id":"b","label":"B","cmd":"builtin:macro"}],
+             "controls":{"actions":[{"id":"ma","label":"MA","kind":"macro","target":"a","enabled":true},{"id":"mb","label":"MB","kind":"macro","target":"b","enabled":true}]}}
+            """);
+        using var deck = Deck(new MicsNative(("desk", true)));
+        var snap = JsonSerializer.SerializeToElement(await deck.Snapshot(default), JsonSerializerOptions.Web);
+        string[] Held(string list) => [.. snap.GetProperty(list).EnumerateArray()
+            .Where(i => i.TryGetProperty("holdToActivate", out var h) && h.GetBoolean()).Select(i => i.GetProperty("id").GetString()!)];
+        Assert.Equal(["a"], Held("shortcuts"));
+        Assert.Equal(["ma"], Held("actions"));
+    }
+
     [Theory]
     [InlineData("panic")]
     [InlineData("mics-camera-off")]
@@ -238,6 +256,160 @@ public sealed class ControlDeckUnmuteTests : IDisposable
         Assert.False(native.Muted("desk"));
     }
 
+    [Fact]
+    public async Task PanicOnOpensOutputsAndMicrophonesThatPanicSwitchedOff()
+    {
+        var native = new MicsNative(("desk", false), ("headset", true));
+        native.PlugOutput("hdmi", muted: true);
+        using var deck = Deck(native);
+        Assert.Equal(0, await OutputsToUnmute(deck));
+
+        Assert.True((await Act(deck, "panic")).Ok);
+        Assert.True(native.Muted("spk"));
+        Assert.True(native.Muted("hdmi"));
+        Assert.True(native.Muted("desk"));
+        Assert.True(native.Muted("headset"));
+        Assert.Equal(1, await OutputsToUnmute(deck));
+        Assert.Equal(1, await ToUnmute(deck));
+
+        var result = await Act(deck, "panic-on");
+        Assert.True(result.Ok);
+        Assert.Equal("unmuted", result.Mics);
+        Assert.Equal("unmuted", result.Outputs);
+        Assert.False(native.Muted("spk"));
+        Assert.True(native.Muted("hdmi")); // was already muted
+        Assert.False(native.Muted("desk"));
+        Assert.True(native.Muted("headset")); // was already muted
+        Assert.Equal(0, await OutputsToUnmute(deck));
+        Assert.Equal(0, await ToUnmute(deck));
+    }
+
+    [Fact]
+    public async Task PanicOnKeepsAFailedOutputAndForgetsAGoneOutput()
+    {
+        var native = new MicsNative(("desk", false));
+        native.PlugOutput("hp", muted: false);
+        using var deck = Deck(native);
+        Assert.True((await Act(deck, "panic")).Ok);
+        Assert.Equal(2, await OutputsToUnmute(deck));
+
+        native.UnplugOutput("hp");
+        native.FailOutputUnmute = true;
+        var failed = await Act(deck, "panic-on");
+        Assert.False(failed.Ok);
+        Assert.Equal("unmuted", failed.Mics);
+        Assert.Equal("failed", failed.Outputs);
+        Assert.False(native.Muted("desk"));
+        Assert.True(native.Muted("spk"));
+        Assert.Equal(1, await OutputsToUnmute(deck)); // hp is gone, spk stays
+
+        native.FailOutputUnmute = false;
+        var retry = await Act(deck, "panic-on");
+        Assert.True(retry.Ok);
+        Assert.Equal("none", retry.Mics);
+        Assert.Equal("unmuted", retry.Outputs);
+        Assert.False(native.Muted("spk"));
+        Assert.Equal(0, await OutputsToUnmute(deck));
+    }
+
+    [Fact]
+    public async Task FailedOutputMuteIsNotRecordedForPanicOn()
+    {
+        var native = new MicsNative(("desk", true));
+        native.FailOutputMute = true;
+        using var deck = Deck(native);
+        Assert.False((await Act(deck, "panic")).Ok);
+        Assert.False(native.Muted("spk"));
+        Assert.Equal(0, await OutputsToUnmute(deck));
+        Assert.Equal(0, await ToUnmute(deck));
+    }
+
+    [Fact]
+    public async Task ADeviceOpenedElsewhereLeavesNothingToOpenSoTheNextTapMutes()
+    {
+        var native = new MicsNative(("desk", false));
+        using var deck = Deck(native);
+        Assert.True((await Act(deck, "panic")).Ok);
+        native.Device("spk", null, false); // the volume keys, or the system's own mixer
+        native.Device("desk", null, false);
+        await Task.Delay(500); // the deck keeps a listing for 400 ms
+        Assert.Equal(0, await OutputsToUnmute(deck));
+        Assert.Equal(0, JsonSerializer.SerializeToElement(await deck.Snapshot(default)).GetProperty("micsClosed").GetInt32());
+    }
+
+    [Fact]
+    public async Task TheUsersOwnOutputMuteChoiceWins()
+    {
+        var native = new MicsNative(("desk", true));
+        using var deck = Deck(native);
+        Assert.True((await Act(deck, "panic")).Ok);
+        Assert.Equal(1, await OutputsToUnmute(deck));
+
+        Assert.True((await Act(deck, "device", "spk", muted: false)).Ok);
+        Assert.True((await Act(deck, "device", "spk", muted: true)).Ok);
+        Assert.Equal(0, await OutputsToUnmute(deck));
+        Assert.Equal("none", (await Act(deck, "panic-on")).Outputs);
+        Assert.True(native.Muted("spk"));
+    }
+
+    [Fact]
+    public async Task PanicPendingStaysTrueAndPanicOnDoesNotCancelAFailedMicMute()
+    {
+        var native = new MicsNative(("desk", false)) { FailMute = true };
+        using var deck = Deck(native);
+        Assert.False((await Act(deck, "panic")).Ok);
+        Assert.False(native.Muted("desk"));
+        var snap = JsonSerializer.SerializeToElement(await deck.Snapshot(default));
+        Assert.True(snap.GetProperty("panicPending").GetBoolean());
+
+        native.FailMute = false;
+        var blocked = await Act(deck, "panic-on");
+        Assert.False(blocked.Ok);
+        Assert.Equal("pending", blocked.Mics);
+        // retrying panic mutes the mic and clears panicPending
+        Assert.True((await Act(deck, "panic")).Ok);
+        Assert.True(native.Muted("desk"));
+        snap = JsonSerializer.SerializeToElement(await deck.Snapshot(default));
+        Assert.False(snap.GetProperty("panicPending").GetBoolean());
+    }
+
+    [Fact]
+    public async Task ProfileMuteClearsRestoreLists()
+    {
+        var profileCfg = """{"controls":{"profiles":[{"id":"quiet","name":"Quiet","levels":[{"kind":"device","id":"spk","volume":60,"muted":true},{"kind":"device","id":"desk","volume":80,"muted":true}]}]}}""";
+        File.WriteAllText(_cfg, profileCfg);
+        var native = new MicsNative(("desk", false));
+        using var deck = Deck(native);
+        Assert.True((await Act(deck, "panic")).Ok);
+        Assert.Equal(1, await OutputsToUnmute(deck));
+        Assert.Equal(1, await ToUnmute(deck));
+
+        Assert.True((await Act(deck, "profile", "quiet")).Ok);
+        Assert.Equal(0, await OutputsToUnmute(deck));
+        Assert.Equal(0, await ToUnmute(deck));
+    }
+
+    [Fact]
+    public async Task UnpluggingAFailedMuteMicClearsPanicPendingAndAllowsPanicOnToOpenOutputs()
+    {
+        var native = new MicsNative(("desk", false)) { FailMute = true };
+        using var deck = Deck(native);
+        Assert.False((await Act(deck, "panic")).Ok);
+        Assert.True(native.Muted("spk"));
+        var snap = JsonSerializer.SerializeToElement(await deck.Snapshot(default));
+        Assert.True(snap.GetProperty("panicPending").GetBoolean());
+
+        // unplugging the mic removes it from both _micsToReopen and _panicPending on a complete listing
+        native.Unplug("desk");
+        var restored = await Act(deck, "panic-on");
+        Assert.True(restored.Ok);
+        Assert.Equal("none", restored.Mics);
+        Assert.Equal("unmuted", restored.Outputs);
+        Assert.False(native.Muted("spk"));
+        snap = JsonSerializer.SerializeToElement(await deck.Snapshot(default));
+        Assert.False(snap.GetProperty("panicPending").GetBoolean());
+    }
+
     public void Dispose()
     {
         try { Directory.Delete(_dir, recursive: true); } catch (IOException) { }
@@ -253,8 +425,8 @@ public sealed class ControlDeckUnmuteTests : IDisposable
     {
         private readonly Lock _gate = new();
         private readonly Dictionary<string, bool> _mics = [];
-        private bool _speakerMuted;
-        public volatile bool FailMute, FailUnmute;
+        private readonly Dictionary<string, bool> _outputs = new() { ["spk"] = false };
+        public volatile bool FailMute, FailUnmute, FailOutputMute, FailOutputUnmute;
         public volatile bool Available = true;
         public volatile bool Complete = true;
         public Action? OnAudio;
@@ -265,16 +437,19 @@ public sealed class ControlDeckUnmuteTests : IDisposable
             foreach (var (id, muted) in mics) _mics[id] = muted;
         }
 
-        public bool Muted(string id) { lock (_gate) return id == "spk" ? _speakerMuted : _mics[id]; }
+        public bool Muted(string id) { lock (_gate) return _outputs.TryGetValue(id, out var o) ? o : _mics[id]; }
         public void Unplug(string id) { lock (_gate) _mics.Remove(id); }
         public void Plug(string id, bool muted) { lock (_gate) _mics[id] = muted; }
+        public void UnplugOutput(string id) { lock (_gate) _outputs.Remove(id); }
+        public void PlugOutput(string id, bool muted) { lock (_gate) _outputs[id] = muted; }
 
         public DeckAudio Audio()
         {
             OnAudio?.Invoke();
             lock (_gate)
                 return new(Available, null,
-                    [new("spk", "Speakers", "output", true, 60, _speakerMuted, 0, 2, CanControl: true),
+                    [.. _outputs.Select(o => new DeckDevice(o.Key, o.Key, "output", o.Key == "spk", 60, o.Value, 0, 2,
+                         CanControl: true)),
                      .. _mics.Select(m => new DeckDevice(m.Key, m.Key, "input", false, 80, m.Value, 0, 1,
                          CanControl: true))], []) { Complete = Complete };
         }
@@ -284,7 +459,12 @@ public sealed class ControlDeckUnmuteTests : IDisposable
             Calls.Enqueue((id, muted));
             lock (_gate)
             {
-                if (id == "spk") { if (muted is { } s) _speakerMuted = s; return true; }
+                if (_outputs.ContainsKey(id))
+                {
+                    if (muted == true && FailOutputMute || muted == false && FailOutputUnmute) return false;
+                    if (muted is { } s) _outputs[id] = s;
+                    return true;
+                }
                 if (!_mics.ContainsKey(id)) return false;
                 if (muted == true && FailMute || muted == false && FailUnmute) return false;
                 if (muted is { } m) _mics[id] = m;

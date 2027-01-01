@@ -27,16 +27,16 @@ internal static class BridgeApi
     /// </summary>
     public static void Map(IEndpointRouteBuilder app, RequestGate gate)
     {
-        app.MapPost("/api/bridge/battery", (HttpContext ctx, ConfigStore _) =>
+        app.ForPhone("the phone's battery report").MapPost("/api/bridge/battery", (HttpContext ctx, ConfigStore _) =>
             PostBatteryAsync(ctx, () => Authorized(gate, ctx)));
-        app.MapPost("/api/bridge/clipboard", (HttpContext ctx, ConfigStore cfg) =>
+        app.ForPhone("a copy made on the phone, for the Mac").MapPost("/api/bridge/clipboard", (HttpContext ctx, ConfigStore cfg) =>
             PostClipboardAsync(ctx, ctx.RequestServices.GetService<ClipboardBridge>(), cfg, () => Authorized(gate, ctx)));
-        app.MapPost("/api/bridge/notification", (HttpContext ctx, ConfigStore _) =>
+        app.ForPhone("the phone's notifications, for the Mac").MapPost("/api/bridge/notification", (HttpContext ctx, ConfigStore _) =>
             PostNotificationAsync(ctx, ctx.RequestServices.GetService<NotificationBridge>(), () => Authorized(gate, ctx)));
         // the Settings page's test button; not on the Wi-Fi allow-list (Lan.cs), so only this computer can ask for it
         app.MapPost("/api/bridge/notification/test", (HttpContext ctx) =>
             PostTestNotification(ctx.RequestServices.GetService<NotificationBridge>(), DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()));
-        app.MapGet("/api/bridge/stream", async (HttpContext ctx, ConfigStore cfg, BridgeStream bridge, IHostApplicationLifetime life) =>
+        app.ForPhone("the Mac's copies, for the phone").MapGet("/api/bridge/stream", async (HttpContext ctx, ConfigStore cfg, BridgeStream bridge, IHostApplicationLifetime life) =>
         {
             // what the request came with, so the open stream can be checked again with exactly that (see StreamAsync)
             var (port, https, method, path, origin, key, deviceId) = (ctx.Connection.LocalPort, ctx.Request.IsHttps, ctx.Request.Method,

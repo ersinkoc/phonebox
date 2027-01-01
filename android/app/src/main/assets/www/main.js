@@ -18,6 +18,10 @@ import { showFinishCard, closeTopFinishCard } from './finish-card.js';
 import { watchOtherPcs } from './other-pcs.js';
 import { notifyVoice, stopNotifyVoice } from './notify-voice.js';
 import { activeQuotaWindow } from './quota-active-hours.js';
+import { boxOf, changeColor, chart, gameChart, highContrast, HIST, sizeCanvas, sparkLine, stockChart, whiteChartDash } from './charts.js';
+export { boxOf, changeColor, chart, gameChart, highContrast, HIST, sizeCanvas, sparkLine, stockChart, whiteChartDash };
+import { dualRingSvg, ringSvg } from './rings.js';
+export { dualRingSvg, ringSvg };
 import { cached } from './widgets/helpers.js';
 import './widgets/basic.js';
 import { closeFolder, folderGlyph, isFolder, openFolder } from './folder.js';
@@ -341,7 +345,6 @@ export let pushVersion = null;
 /** Latest data from the agent and the web; widgets read from here. */
 export const D = { state: null, quotas: null, llamaswap: null, work: null, procs: null, procsApp: null, push: {}, weather: null, calendar: null, notes: store.get('notes', []) };
 
-export const HIST = 90;
 export const hist = { cpu: [], gpu: [], ram: [], swap: [], vram: [], down: [], up: [], ping: [], gputemp: [], cputemp: [], hotspot: [], gpupower: [], gpuclock: [], cpupower: [], pcbattery: [], cpuclock: [], cpuclockavg: [] };
 export const pushHist = (k, v) => { const a = hist[k]; a.push(v ?? 0); if (a.length > HIST) a.shift(); };
 // the agent numbers its samples (pc.seq); a state sent again for a media or volume change carries the same one and
@@ -866,6 +869,7 @@ const fmtNightClock = (d) => fmtClock(d.getHours(), d.getMinutes(), clockPeriod(
 // phone held upright or a 12-hour time with its period fits instead of being cut off (#1207)
 function showNightClock(d) {
   const el = $('nClock'), text = fmtNightClock(d);
+  if (el.textContent === text) return;
   el.textContent = text;
   el.style.setProperty('--n', String(Math.max(5, text.length)));
 }
@@ -912,17 +916,6 @@ export const cssVar = (name) => {
   if (!cssVars.has(name)) cssVars.set(name, getComputedStyle(document.body).getPropertyValue(name).trim());
   return cssVars.get(name);
 };
-/** An element's inner size, kept by an observer: asking the element itself between two updates lays the page out each time. */
-const boxes = new WeakMap();
-const boxWatch = new ResizeObserver((entries) => { for (const { target } of entries) boxes.set(target, [target.clientWidth, target.clientHeight]); });
-export function boxOf(el) {
-  let box = boxes.get(el);
-  if (!box) {
-    box = [el.clientWidth, el.clientHeight];
-    if (box[0] && box[1] && el.nodeType === 1) { boxes.set(el, box); boxWatch.observe(el); } // not laid out yet: ask again next time
-  }
-  return box;
-}
 /** Sets a text only when it is another one: the same text again would still lay the page out anew. */
 export const setText = (el, text) => { const s = String(text ?? ''); if (el.textContent !== s) el.textContent = s; };
 export const color = (c) => (c && c.startsWith('--') ? cssVar(c) : c);
@@ -1109,84 +1102,6 @@ function toastChanges(line, files, total) {
   // capture, because the panel's own widgets stop their taps from reaching anything else
   document.addEventListener('pointerdown', away, true);
   toastTimer = setTimeout(fold, CHANGE_LIST_SECONDS * 1000);
-}
-
-// ---------------------------------------------------------------- charts
-export function sizeCanvas(c, [cw, ch] = [c.clientWidth, c.clientHeight]) {
-  const dpr = window.devicePixelRatio || 1;
-  const w = Math.max(1, Math.round(cw * dpr)), hh = Math.max(1, Math.round(ch * dpr));
-  if (c.width !== w || c.height !== hh) { c.width = w; c.height = hh; }
-  return [c.getContext('2d'), w, hh, dpr];
-}
-
-/** E-ink's High contrast look is on (applyTheme): charts then draw a thick line and no pale fill. */
-export const highContrast = () => document.body.classList.contains('e-ink-contrast');
-
-export function whiteChartDash(index) {
-  return index ? [2 + index, 3] : [];
-}
-
-/** Draws series as area charts. series: [{ data, color, max }] */
-export function chart(canvas, series, opts = {}) {
-  const box = boxOf(canvas); // drawn with every state, between other widgets' updates
-  if (!box[0]) return;
-  const [g, w, hh, dpr] = sizeCanvas(canvas, box);
-  g.clearRect(0, 0, w, hh);
-  const white = document.body.dataset.theme === 'white', strong = highContrast();
-  if (opts.grid) {
-    g.strokeStyle = strong ? '#666' : white ? '#bcbcbc' : 'rgba(255,255,255,0.06)';
-    g.lineWidth = 1;
-    for (let i = 1; i < 4; i++) { const y = Math.round((hh * i) / 4) + 0.5; g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
-  }
-  const top = 4 * dpr, step = w / (HIST - 1);
-  const rendered = (white ? series.map((s, i) => ({ ...s, dash: whiteChartDash(i) })) : series)
-    .filter(s => s.data.length >= 2);
-  const trace = ({ data, max = 1 }) => {
-    max = max || 1;
-    const x0 = w - (data.length - 1) * step;
-    const y = v => hh - (Math.min(v, max) / max) * (hh - top);
-    g.beginPath();
-    g.moveTo(x0, y(data[0]));
-    for (let i = 1; i < data.length; i++) g.lineTo(x0 + i * step, y(data[i]));
-    return x0;
-  };
-  // Draw all shading first so a higher series cannot paint over a different series' line.
-  // On e-ink with High contrast there is none: a pale fill is dithered into grey dots.
-  if (!strong) for (const s of rendered) {
-    const x0 = trace(s);
-    g.lineTo(w, hh);
-    g.lineTo(x0, hh);
-    g.closePath();
-    const grad = g.createLinearGradient(0, 0, 0, hh);
-    grad.addColorStop(0, s.color + (white ? '18' : '55'));
-    grad.addColorStop(1, s.color + '00');
-    g.fillStyle = grad;
-    g.fill();
-  }
-  g.lineWidth = (strong ? 3 : 1.6) * dpr;
-  g.lineJoin = 'round';
-  for (const s of rendered) {
-    trace(s);
-    g.strokeStyle = s.color;
-    if (white) g.setLineDash(s.dash.map(length => length * dpr));
-    g.stroke();
-  }
-  if (white) g.setLineDash([]);
-}
-
-export function ringSvg(pct, elapsed) {
-  const r = 42, c = 2 * Math.PI * r;
-  const off = c * (1 - Math.max(0, Math.min(100, pct)) / 100);
-  let tick = '';
-  if (elapsed != null) {
-    const a = elapsed * 2 * Math.PI;
-    const p = (rad) => [50 + Math.cos(a) * rad, 50 + Math.sin(a) * rad].map((v) => v.toFixed(1));
-    const [x1, y1] = p(35), [x2, y2] = p(49);
-    const points = `x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"`;
-    tick = `<line class="pace-outline" ${points}/><line class="pace" ${points}/>`;
-  }
-  return `<svg viewBox="0 0 100 100"><circle class="bg" cx="50" cy="50" r="${r}"/>` +
-    `<circle class="fg" cx="50" cy="50" r="${r}" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}"/>${tick}</svg>`;
 }
 
 // ---------------------------------------------------------------- metrics (stat, gauge, chart widgets)
@@ -1759,16 +1674,19 @@ const ICON_SIZE_CLASSES = [...ICON_SIZES].map((z) => 'k-isz-' + z);
 export function keyButton(s, { cover = false, label = true, mark = null } = {}) {
   const glyph = keyGlyph(s);
   const icon = h('span', 'k-icon', glyph);
-  const b = h('button', 'key' + (isTile(glyph) ? ' k-tile' : '') + (s.toggle ? ' toggle' : '') + (s.cycle ? ' cycle' : '') + (label ? '' : ' k-nolabel'), icon, h('span', 'k-label', s.label));
+  // the key's own Hide label option turns the name off wherever the key is drawn
+  const named = label && s.hideLabel !== true;
+  const b = h('button', 'key' + (isTile(glyph) ? ' k-tile' : '') + (s.toggle ? ' toggle' : '') + (s.cycle ? ' cycle' : '') + (named ? '' : ' k-nolabel'), icon, h('span', 'k-label', s.label));
   dressKey(b, s);
   // The agent accepts a blank label, and a filled key hides its icon, so the id keeps the button named when no text
   // is shown; visible text names it otherwise.
   const name = String(s.label || '').trim();
-  if (!label || !name) b.setAttribute('aria-label', name || s.id);
+  if (!named || !name) b.setAttribute('aria-label', name || s.id);
   b.style.setProperty('--k', s.color || '#6b7280');
   if (ICON_SIZES.has(s.iconSize)) b.classList.add('k-isz-' + s.iconSize);
   b.dataset.id = s.id;
   b._cover = cover;
+  b._label = label; // a widget that hides the name (Big button's Show the label) keeps it hidden on any face
   // a key with a sub page: a tap runs it and opens the page, a long press only opens the page
   const run = () => runShortcut(mark || b, s.id);
   const open = () => openSubPage(s.subPage);
@@ -1777,6 +1695,8 @@ export function keyButton(s, { cover = false, label = true, mark = null } = {}) 
     b.setAttribute('aria-haspopup', 'dialog');
     holdToRun(b, () => { haptic(); openFolder(s, b); }, () => {});
   } else if (s.subPage) { b.prepend(h('span', 'k-hold')); holdToRun(b, tap, () => { haptic(); open(); }); }
+  // an inert tap keeps a folder open: only a hold that actually ran the key may close it
+  else if (s.holdToActivate) { b.prepend(h('span', 'k-hold')); holdToRun(b, (e) => e.stopPropagation(), run, true); }
   else if (s.hold) { b.prepend(h('span', 'k-hold')); holdToRun(b, tap, () => runShortcut(mark || b, s.id, true)); }
   else b.addEventListener('click', tap);
   // Only an upload fills the key: a program's own icon is 32 px on Windows, 64 px on macOS, and on Linux whatever logo
@@ -1797,20 +1717,40 @@ const HOLD_MS = 500, HOLD_SLOP = 12;
 /** A key with a long press: a tap runs `tap`, holding it for half a second runs `hold` instead (and the tap that ends
  *  the hold does nothing). Moving the finger more than a few pixels turns it into a scroll, not a hold.
  *  Only the pointer that started the press counts (a second finger, or a mouse's right button, never starts or ends one). */
-function holdToRun(b, tap, hold) {
+export function holdToRun(b, tap, hold, keys = false) {
   let timer = 0, held = false, owner = null, x0 = 0, y0 = 0;
+  let down = null; // the key that holds it: another one, or a finger on the same button, is not ended by it
   const cancel = () => { clearTimeout(timer); timer = 0; b.classList.remove('holding'); };
   b.addEventListener('pointerdown', (e) => {
     if (owner !== null || (e.pointerType === 'mouse' && e.button !== 0)) return;
-    owner = e.pointerId; held = false; x0 = e.clientX; y0 = e.clientY; cancel();
+    owner = e.pointerId; down = null; held = false; x0 = e.clientX; y0 = e.clientY; cancel();
     b.classList.add('holding'); // the Tiles theme fills the key while it is held
-    timer = setTimeout(() => { cancel(); held = true; hold(); }, HOLD_MS);
+    timer = setTimeout(() => { cancel(); if (!b.isConnected) return; held = true; hold(); }, HOLD_MS);
   });
   b.addEventListener('pointermove', (e) => { if (timer && e.pointerId === owner && Math.hypot(e.clientX - x0, e.clientY - y0) > HOLD_SLOP) cancel(); });
   // the press is over when its own pointer lifts or is taken over (a scroll); `held` stays set until the click that follows
   for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, (e) => { if (e.pointerId === owner) { cancel(); owner = null; } });
+  // `keys`: Enter and Space are held like a finger, for a key that a tap doesn't run (a keyboard, a TV remote)
+  if (keys) {
+    const isKey = (e) => e.key === 'Enter' || e.key === ' ';
+    b.addEventListener('keydown', (e) => {
+      if (!isKey(e)) return;
+      e.preventDefault(); // no click of its own
+      if (e.repeat || timer || owner !== null) return;
+      down = e.key; held = false; b.classList.add('holding');
+      timer = setTimeout(() => { cancel(); if (!b.isConnected) return; held = true; hold(); }, HOLD_MS);
+    });
+    b.addEventListener('keyup', (e) => {
+      if (!isKey(e)) return;
+      e.preventDefault();
+      if (e.key !== down) return;
+      down = null; cancel();
+      if (held) b.click(); // ends the hold as the lifted finger does: a folder closes
+    });
+    b.addEventListener('blur', () => { if (down !== null) { down = null; cancel(); held = false; } });
+  }
   b.addEventListener('contextmenu', (e) => e.preventDefault()); // Android's WebView opens a menu on a long press
-  b.addEventListener('click', () => { if (held) held = false; else tap(); });
+  b.addEventListener('click', (e) => { if (held) held = false; else tap(e); });
 }
 
 /** Shows another shortcut's face on a key: a cycle key shows the key that ran last, with its icon (emoji, program icon or
@@ -1826,10 +1766,15 @@ export function setKeyFace(b, s, cover = false) {
   const glyph = keyGlyph(s);
   b.classList.toggle('k-tile', isTile(glyph));
   icon.replaceChildren(glyph);
+  // the face's own Hide label option follows the key that is shown; a widget that hides labels keeps them hidden
+  const named = b._label !== false && s.hideLabel !== true;
+  b.classList.toggle('k-nolabel', !named);
   b.querySelector('.k-label').textContent = s.label;
   dressKey(b, s);
   // a key that had no visible name is named by its id; the name follows the face
-  if (b.hasAttribute('aria-label')) b.setAttribute('aria-label', String(s.label || '').trim() || s.id);
+  const name = String(s.label || '').trim();
+  if (!named || !name) b.setAttribute('aria-label', name || s.id);
+  else b.removeAttribute('aria-label');
   if (s.iconRev != null) applyShortcutIcon(b, icon, s.id, s.iconRev, cover && s.iconUpload === true, s.iconUpload === true);
 }
 
@@ -5990,7 +5935,7 @@ function applyNightText() {
 }
 function renderTorch() {
   const off = PREVIEW || torchMode() === 'off';
-  if ($('nTorch')) $('nTorch').hidden = off;
+  $('nTorch')?.toggleAttribute('hidden', off);
   if (off) setTorch(false);
 }
 $('nTorch')?.addEventListener('click', () => setTorch(true));
@@ -6031,14 +5976,16 @@ export let lastBrightness = null;
 export const luxToBrightness = (l) => Math.max(0.05, Math.min(1, 0.05 + (0.95 * Math.log10(l + 1)) / 3));
 
 export function applyBrightness(force = false) {
-  if (!bridge) return;
+  if (!bridge?.setBrightness) return;
   let v = -1; // the phone's own setting
   if (torchOn === 'screen') v = 1;
   else if (nightOn) v = cfg.night?.brightness ?? 0.02;
   else if (cfg.display?.autoBrightness && lux != null) v = luxToBrightness(lux);
-  if (!force && lastBrightness != null && v >= 0 && lastBrightness >= 0 && Math.abs(v - lastBrightness) < 0.04) return;
-  lastBrightness = v;
-  try { bridge.setBrightness(v); } catch (_) {}
+  if (!force && lastBrightness != null && Math.abs(v - lastBrightness) < 0.04) return;
+  try {
+    bridge.setBrightness(v);
+    lastBrightness = v;
+  } catch (e) { console.error('Failed to set panel brightness', v, e); }
 }
 
 window.onAndroidSensor = (kind, value) => {
@@ -6205,7 +6152,7 @@ export function tick() {
   if (lastHour12 !== null && hour12() !== lastHour12) { buildLayout(); renderRulesBtn(); }
   const now = wallNow();
   showNightClock(now);
-  $('nDate').textContent = now.toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' });
+  setText($('nDate'), now.toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' }));
   if (aodOn && nightOn) renderAodWeather();
   const nowMs = Date.now();
   const touching = isTouching(nowMs);
@@ -6726,12 +6673,12 @@ function wakeRender() {
   // stopped before the hidden check below, because the phone may have left the network and hidden the button meanwhile
   if (!waking && wakeTicker) { clearInterval(wakeTicker); wakeTicker = 0; }
   const offline = document.body.classList.contains('offline');
-  box.hidden = !(offline && wakeAvailable());
+  box.toggleAttribute('hidden', !(offline && wakeAvailable()));
   if (box.hidden) return;
   const btn = box.querySelector('button');
-  btn.textContent = t(waking ? 'panel.waking' : 'panel.wake');
+  setText(btn, t(waking ? 'panel.waking' : 'panel.wake'));
   btn.disabled = waited < WAKE_COOLDOWN_MS;
-  box.querySelector('.note').textContent = wakeAt && !waking ? t('panel.wakeFailed') : '';
+  setText(box.querySelector('.note'), wakeAt && !waking ? t('panel.wakeFailed') : '');
 }
 /** One burst for the active computer, at most every 10 s: a tap on the Wake button, or a Custom HTML widget that may (#1511). */
 export function wakeComputer() {

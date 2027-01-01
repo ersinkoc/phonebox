@@ -12,5 +12,15 @@
     <application>
         <!-- The package installer's answer for the app's own update (AppUpdate); only the installer's PendingIntent reaches it -->
         <receiver android:name=".AppUpdate$Receiver" android:exported="false" />
+        <!-- Fallback when an OEM package installer never delivers PackageInstaller's status broadcast (#1274) -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="net.oxog.phonebox.deskpanel.appupdate"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/app_update_paths" />
+        </provider>
     </application>
 </manifest>

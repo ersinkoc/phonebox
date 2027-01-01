@@ -30,15 +30,9 @@ internal sealed class CoachSpeech(HttpMessageHandler? handler = null) : IDisposa
             var host = ctx.DnsEndPoint.Host;
             resolve ??= System.Net.Dns.GetHostAddressesAsync;
             var addresses = System.Net.IPAddress.TryParse(host, out var literal) ? [literal] : await resolve(host, ct);
-            if (GiteaConfig.LocalAddress(host)) addresses = [.. addresses.Where(a => KlipperConfig.IsLocal(a) || FeedHttp.IsPrivate(a))]; // the second for Tailscale
+            if (GiteaConfig.LocalAddress(host)) addresses = [.. addresses.Where(a => LocalNetwork.IsLocal(a) || FeedHttp.IsPrivate(a))]; // the second for Tailscale
             if (addresses.Length == 0) throw new HttpRequestException("no address for the speech server");
-            var socket = new System.Net.Sockets.Socket(System.Net.Sockets.SocketType.Stream, System.Net.Sockets.ProtocolType.Tcp) { NoDelay = true };
-            try
-            {
-                await socket.ConnectAsync(addresses, ctx.DnsEndPoint.Port, ct);
-                return new System.Net.Sockets.NetworkStream(socket, ownsSocket: true);
-            }
-            catch { socket.Dispose(); throw; }
+            return await LocalNetwork.ConnectAsync(addresses, ctx.DnsEndPoint.Port, ct);
         },
     };
 

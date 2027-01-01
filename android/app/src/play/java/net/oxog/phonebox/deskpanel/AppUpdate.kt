@@ -13,6 +13,6 @@ class AppUpdate(context: Context, link: AgentLink) {
 
     companion object {
         var onState: ((String) -> Unit)? = null
-        fun onPanelResumed() {}
+        fun onPanelResumed(context: Context) {}
     }
 }

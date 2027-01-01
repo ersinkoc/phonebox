@@ -2,9 +2,9 @@
 cask "phonebox" do
   arch arm: "arm64", intel: "x64"
 
-  version "0.13.9"
-  sha256 arm:   "13b17a1deb83e55633d6801c6a73f6a557b41d93f3d6641d5e3f6cfe8bc1892e",
-         intel: "adf020744800e833aa6598f4dec5d60e965836432516aa8525418791bf27a0c7"
+  version "0.13.11"
+  sha256 arm:   "d18fd0f9886d5edf8fc0edab0e25f4f070a4e6396b334b3959af11ddce6a4604",
+         intel: "465bda9de13373c23d80cec518bc35b2565376d46b1cef7b09c952aa32fa0de6"
 
   url "https://github.com/ersinkoc/phonebox/releases/download/v#{version}/PhoneBox-#{version}-osx-#{arch}.dmg"
   name "PhoneBox"

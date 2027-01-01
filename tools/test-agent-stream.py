@@ -33,7 +33,8 @@ def main():
     dependencies = [artifact(*(dep.findtext("m:" + key, namespaces=NS) for key in ["groupId", "artifactId", "version"]))
                     for dep in pom.findall("m:dependencies/m:dependency", NS)]
     stdlib = artifact("org.jetbrains.kotlin", "kotlin-stdlib", version)
-    annotations = sorted((cache / "org.jetbrains/annotations").glob("*/*/annotations-*.jar"))
+    annotations = sorted(jar for jar in (cache / "org.jetbrains/annotations").glob("*/*/annotations-*.jar")
+                         if jar.name == f"annotations-{jar.parent.parent.name}.jar")
     if not annotations:
         raise SystemExit("Missing cached JetBrains annotations; run the Android Gradle build first")
     classpath = os.pathsep.join(map(str, [stdlib, annotations[-1]]))

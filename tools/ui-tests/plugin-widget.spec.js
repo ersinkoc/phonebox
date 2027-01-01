@@ -608,3 +608,68 @@ setTimeout(function () {
   expect(heard).not.toContain('evil');
   expect(heard).toContain('pc');
 });
+
+test('a visible plugin does not open its frame if its recovery marker cannot be written', async ({ page }) => {
+  await open(page, {
+    before: (p) => p.addInitScript(() => {
+      const orig = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (k, v) {
+        if (k === 'pb-plugin-run' && v !== '{}') throw new DOMException('Quota exceeded', 'QuotaExceededError');
+        return orig.call(this, k, v);
+      };
+    }),
+  });
+  await expect(note(page)).toHaveText('Plugins are off on this device: it cannot restart a panel that a plugin freezes');
+  await expect(page.locator('.w-plugin iframe.plugin-frame')).toHaveCount(0);
+});
+
+test('chunked measures the whole serialized data message including envelope overhead', async ({ page }) => {
+  await page.goto('/panel/');
+  const result = await page.evaluate(async () => {
+    const { chunked } = await import('/panel/widgets/plugin.js');
+    const limit = 200;
+    const parts = chunked({ a: 'x'.repeat(80), b: 'y'.repeat(80), c: 'z'.repeat(80) }, limit);
+    const sizes = parts.map((value, i) => JSON.stringify({ k: 'data', kind: 'state', value, more: i < parts.length - 1 }).length);
+    const fits = chunked({ a: 'x'.repeat(143) }, limit);
+    const fitsSize = JSON.stringify({ k: 'data', kind: 'state', value: fits[0], more: false }).length;
+    const over = chunked({ a: 'x'.repeat(144) }, limit);
+    const overSize = JSON.stringify({ k: 'data', kind: 'state', value: over[0], more: false }).length;
+    return { sizes, fits: fits[0], fitsSize, over: over[0], overSize };
+  });
+  expect(result.sizes.length).toBeGreaterThan(1);
+  for (const s of result.sizes) expect(s).toBeLessThanOrEqual(200);
+  expect(result.fits.a).toBe('x'.repeat(143));
+  expect(result.fitsSize).toBe(200);
+  expect(result.over.a).toEqual({ truncated: true });
+  expect(result.overSize).toBeLessThanOrEqual(200);
+});
+
+test('a swipe inside a plugin counts as activity when there is only one page', async ({ page }) => {
+  await open(page, {
+    pages: [{ id: 'one', title: 'One', enabled: true, widgets: [widget({ options: { swipe: true } })] }],
+    bundleFor: swipeBundle,
+  });
+  const frame = await pluginFrame(page);
+  await expect.poll(() => frame.evaluate(() => typeof window.__send)).toBe('function');
+  await page.waitForTimeout(1500);
+  const before = await lastTouch(page);
+  await frame.evaluate(() => window.__send({ k: 'swipe', dir: 1 }, 1));
+  await expect.poll(() => lastTouch(page)).toBeGreaterThan(before);
+});
+
+test('a swipe inside a plugin counts as activity when there is one main page and one sub page', async ({ page }) => {
+  await open(page, {
+    pages: [
+      { id: 'one', title: 'One', enabled: true, widgets: [widget({ options: { swipe: true } })] },
+      { id: 'sub', title: 'Sub', enabled: true, subPage: true, widgets: [{ id: 'k', type: 'clock', x: 0, y: 0, w: 6, h: 4 }] },
+    ],
+    bundleFor: swipeBundle,
+  });
+  const frame = await pluginFrame(page);
+  await expect.poll(() => frame.evaluate(() => typeof window.__send)).toBe('function');
+  await page.waitForTimeout(1500);
+  const before = await lastTouch(page);
+  await frame.evaluate(() => window.__send({ k: 'swipe', dir: 1 }, 1));
+  await expect.poll(() => lastTouch(page)).toBeGreaterThan(before);
+  expect(await curPageOf(page)).toBe(0);
+});

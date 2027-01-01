@@ -33,7 +33,7 @@ public sealed class AntigravityTests
         Assert.Equal(
             [Path.Combine("C:/Users/u", ".gemini", "bin", "agy.exe"), Path.Combine("C:/Users/u/AppData/Local", "agy", "bin", "agy.exe")],
             QuotaMonitor.AntigravityCliCandidates(true, "C:/Users/u", "C:/Users/u/AppData/Local"));
-        Assert.Equal([Path.Combine("/home/u", ".gemini", "bin", "agy")],
+        Assert.Equal([Path.Combine("/home/u", ".gemini", "bin", "agy"), Path.Combine("/home/u", ".local", "bin", "agy")],
             QuotaMonitor.AntigravityCliCandidates(false, "/home/u", ""));
         Assert.Empty(QuotaMonitor.AntigravityCliCandidates(false, "", ""));
     }
@@ -799,44 +799,21 @@ public sealed class AntigravityTests
     }
 
     /// <summary>
-    /// Verifies that the plan name is parsed from planInfo or falls back to userTier.
+    /// The user's tier names the subscription; planInfo is only the fallback, since it says "Pro" for Ultra too (#2840).
     /// </summary>
-    [Fact]
-    public void ParseAntigravityPlan_ExtractsPlanName_FallsBackToUserTier()
+    [Theory]
+    [InlineData("""{"userStatus":{"planStatus":{"planInfo":{"planName":"Pro","teamsTier":"TEAMS_TIER_PRO"}},"userTier":{"id":"g1-ultra-tier","name":"Google AI Ultra"}}}""", "Ultra")]
+    [InlineData("""{"userStatus":{"planStatus":{"planInfo":{"planName":"Pro"}},"userTier":{"name":"Google AI Pro"}}}""", "Pro")]
+    [InlineData("""{"userStatus":{"planStatus":{"planInfo":{"planName":"Pro"}},"userTier":{"name":"Another plan"}}}""", "Another plan")]
+    [InlineData("""{"userStatus":{"userTier":{"name":"Google AI Ultra"}}}""", "Ultra")]
+    [InlineData("""{"userStatus":{"planStatus":{"planInfo":{"planName":"Pro"}},"userTier":{"name":" "}}}""", "Pro")]
+    [InlineData("""{"userStatus":{"planStatus":{"planInfo":{"planName":"Pro"}},"userTier":{"id":"g1-ultra-tier"}}}""", "Pro")]
+    [InlineData("""{"userStatus":{"planStatus":{"planInfo":{"planName":"Pro"}}}}""", "Pro")]
+    [InlineData("{}", null)]
+    public void ParseAntigravityPlan_PrefersUserTier_FallsBackToPlanInfo(string json, string? expected)
     {
-        var jsonWithPlanName = """
-        {
-            "userStatus": {
-                "planStatus": {
-                    "planInfo": {
-                        "planName": "Pro"
-                    }
-                },
-                "userTier": {
-                    "name": "Google AI Pro"
-                }
-            }
-        }
-        """;
-
-        using var doc1 = JsonDocument.Parse(jsonWithPlanName);
-        Assert.Equal("Pro", QuotaMonitor.ParseAntigravityPlan(doc1.RootElement));
-
-        var jsonWithTierOnly = """
-        {
-            "userStatus": {
-                "userTier": {
-                    "name": "Google AI Ultra"
-                }
-            }
-        }
-        """;
-
-        using var doc2 = JsonDocument.Parse(jsonWithTierOnly);
-        Assert.Equal("Google AI Ultra", QuotaMonitor.ParseAntigravityPlan(doc2.RootElement));
-
-        using var docEmpty = JsonDocument.Parse("{}");
-        Assert.Null(QuotaMonitor.ParseAntigravityPlan(docEmpty.RootElement));
+        using var doc = JsonDocument.Parse(json);
+        Assert.Equal(expected, QuotaMonitor.ParseAntigravityPlan(doc.RootElement));
     }
 
     [Fact]

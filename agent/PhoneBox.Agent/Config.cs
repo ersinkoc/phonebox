@@ -346,7 +346,7 @@ public sealed class AgentConfig
         shortcuts = Shortcuts.Select(s =>
         {
             var pic = shortcutIcon?.Invoke(s);
-            return new { s.Id, s.Label, s.Icon, s.Color, iconSize = s.IconSize, iconStyle = s.IconStyle, toggle = s.Toggle || PhoneBox.Agent.Shortcuts.HasOwnState(s.Cmd), hold = s.LongPress is not null,
+            return new { s.Id, s.Label, s.Icon, s.Color, iconSize = s.IconSize, iconStyle = s.IconStyle, toggle = s.Toggle || PhoneBox.Agent.Shortcuts.HasOwnState(s.Cmd), hold = s.LongPress is not null, hideLabel = s.HideLabel, holdToActivate = s.HoldToActivate,
                 // the sub page the key opens, only while this phone has it: otherwise the key is an ordinary one
                 subPage = s.SubPage is not null && PagesFor(deviceId).Any(p => p.Id == s.SubPage && p.Enabled) ? s.SubPage : null, s.SubPageHold,
                 s.Folder, s.FolderKeepOpen,
@@ -1844,7 +1844,7 @@ public sealed class RuleConfig : RuleCondition
     [JsonIgnore]
     public string? LoadProblem { get; set; }
 
-    public static readonly string[] Triggers = ["session-waiting", "session-busy", "session-ended", "media-playing", "media-title", "process-running", "app-in-front", "title-in-front", "url-in-front", "mic-in-use", "camera-in-use", "obs-live", "calendar-event", "calendar-soon",
+    public static readonly string[] Triggers = ["session-waiting", "session-busy", "session-ended", "media-playing", "video-playing", "media-title", "process-running", "app-in-front", "title-in-front", "url-in-front", "mic-in-use", "camera-in-use", "obs-live", "calendar-event", "calendar-soon",
         "cpu-above", "cpu-temp-above", "phone-battery-temp-above", "phone-battery-below", "phone-battery-above", "idle", "time", "push", "quota-above", "quota-below", "quota-error", "quota-stale", "review-requested", "ci-failed", "battery-low", "ping-high", "website-down", "trello-due", "mail-unread", "mail-from", "always", "discord-joined", "discord-left"];
     public static readonly string[] Actions = ["goto", "notify", "push", "shortcut", "night"];
     /// <summary>The actions that happen on a phone, so they can run on chosen ones.</summary>
@@ -2375,6 +2375,10 @@ public sealed class Shortcut
     public string? SubPage { get; set; }
     /// <summary>With <see cref="SubPage"/>: only a long press opens the page, and a tap just runs the key.</summary>
     public bool SubPageHold { get; set; }
+    /// <summary>Draws the key without its name on the phone; the label stays for screen readers and the settings.</summary>
+    public bool HideLabel { get; set; }
+    /// <summary>A tap does nothing: only a long press runs this key's own action. Takes the place of <see cref="LongPress"/>.</summary>
+    public bool HoldToActivate { get; set; }
     /// <summary>Ids of the keys this key holds as a folder: a tap opens them in a window on the phone, and the key itself runs
     /// nothing. Null = not a folder; an empty list is a folder with nothing in it. A key has a folder or a
     /// <see cref="SubPage"/>, never both, and a folder holds no folder.</summary>
@@ -2431,7 +2435,7 @@ public sealed partial class ConfigStore(string path)
 
     /// <summary>
     /// Puts back each write-only secret the settings page leaves out of a save: the MQTT password, the Slack token, the
-    /// Ollama and Jellyfin API keys, the Kodi password, the Klipper and OctoPrint printers' API keys, the Bambu Lab printers' access codes, the TrueNAS servers' API keys, the Trello key and token the mail accounts' passwords, the Gitea access token, the Jira token and the Linear API key. Every check runs on its own; true when any
+    /// Ollama and Jellyfin API keys, the Kodi password, the Klipper and OctoPrint printers' API keys, the Bambu Lab printers' access codes, the TrueNAS servers' API keys, the Trello key and token the mail accounts' passwords, the Gitea access token, and those of <see cref="Integrations"/>. Every check runs on its own; true when any
     /// put one back, so the body is written again from <paramref name="proposed"/>.
     /// </summary>
     internal static bool KeepWriteOnly(AgentConfig? proposed, AgentConfig current)
@@ -2454,9 +2458,7 @@ public sealed partial class ConfigStore(string path)
         kept |= TrueNasConfig.KeepApiKeys(proposed, current.TrueNas);
         kept |= TrelloConfig.KeepSecrets(proposed, current.Trello);
         kept |= GiteaConfig.KeepSecrets(proposed, current.Gitea);
-        kept |= JiraConfig.KeepSecrets(proposed, current.Jira);
-        kept |= LinearConfig.KeepSecrets(proposed, current.Linear);
-        kept |= TodoistConfig.KeepSecrets(proposed, current.Todoist);
+        foreach (var integration in Integrations.All) kept |= integration.KeepSecrets(proposed, current);
         kept |= MailConfig.KeepPasswords(proposed, current.Mail);
         kept |= JellyfinConfig.KeepApiKey(proposed, current.Jellyfin);
         kept |= KodiConfig.KeepPassword(proposed, current.Kodi);
@@ -3272,6 +3274,7 @@ public sealed partial class ConfigStore(string path)
             s.Args = s.Cwd = s.StateKey = s.OffCmd = s.OffArgs = s.LongPress = s.SubPage = null;
             s.Steps = null;
             s.Toggle = false;
+            s.HoldToActivate = false; // a folder runs nothing, so there is no action to hold for
         }
         // the keys in it must exist (a deleted one drops out), once each, and none of them is a folder (itself included)
         var folderKeys = c.Shortcuts.Where(s => s.Folder is null).Select(s => s.Id).ToHashSet(StringComparer.Ordinal);
@@ -3284,6 +3287,7 @@ public sealed partial class ConfigStore(string path)
             if (s.SubPage is not null && !c.Pages.Any(p => p.Id == s.SubPage)) s.SubPage = null;
             if (s.SubPage is null) { s.SubPageHold = false; continue; }
             s.LongPress = null;
+            s.HoldToActivate = false; // the page already owns the hold
             s.Cmd ??= ""; // a key may open its page and do nothing else
         }
         // a long press runs another key: drop a blank, self-referencing or dangling target, or a folder (it runs nothing), so the phone never offers a hold that does nothing
@@ -3292,6 +3296,9 @@ public sealed partial class ConfigStore(string path)
             s.LongPress = s.LongPress?.Trim();
             if (string.IsNullOrEmpty(s.LongPress) || s.LongPress == s.Id || !folderKeys.Contains(s.LongPress)) s.LongPress = null;
         }
+        // hold to activate: the hold runs the key's own action, so it takes the place of a long-press target
+        foreach (var s in c.Shortcuts)
+            if (s.HoldToActivate) s.LongPress = null;
         // a cycle key: the keys it runs must exist (a deleted or renamed one drops out), and none of them is the cycle itself or a folder
         foreach (var s in c.Shortcuts)
         {
@@ -3325,9 +3332,7 @@ public sealed partial class ConfigStore(string path)
         c.Websites = WebsiteConfig.Normalized(c.Websites);
         c.Trello = TrelloConfig.Normalized(c.Trello);
         c.Gitea = GiteaConfig.Normalized(c.Gitea);
-        c.Jira = JiraConfig.Normalized(c.Jira);
-        c.Linear = LinearConfig.Normalized(c.Linear);
-        c.Todoist = TodoistConfig.Normalized(c.Todoist);
+        foreach (var integration in Integrations.All) integration.Normalize(c);
         c.Mail = MailConfig.Normalized(c.Mail);
         c.Jellyfin = JellyfinConfig.Normalized(c.Jellyfin);
         c.Kodi = KodiConfig.Normalized(c.Kodi);

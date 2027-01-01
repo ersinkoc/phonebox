@@ -18,11 +18,12 @@ probably several features.
 
 | Block | What it is | Where it lives |
 |---|---|---|
-| Reader / monitor | Code that reads the computer or a service and keeps a snapshot in memory. Started once as a hosted service, polled only while something shows it. | `agent/PhoneBox.Agent/*Monitor*.cs`, `*Quota*.cs`, `Gpus.cs`, `AudioControl.cs`, `ControlDeck*.cs`, `Unix/` (Linux and macOS), `*.Windows.cs`. Registered by `AddMonitor<T>` in `Program.cs`. |
-| Config model | The one `config.json`: a section class per subject, with a default, normalization of bad values, and an entry in all three default files. | `Config.cs` (`AgentConfig`, `ConfigStore`), `config.default.json`, `config.default.linux.json`, `config.default.macos.json`. Per-subject classes sit beside it (`MailConfig.cs`, `KlipperConfig.cs`, `ControlDeck.Models.cs` ...). |
+| Reader / monitor | Code that reads the computer or a service and keeps a snapshot in memory. Started once as a hosted service, polled only while something shows it. One that fails is started again on the same object (`Supervised.cs`), so its `ExecuteAsync` must be able to run twice: subscribe and unsubscribe in the same run, and pass its token to every loop it starts. | `agent/PhoneBox.Agent/*Monitor*.cs`, `*Quota*.cs`, `Gpus.cs`, `AudioControl.cs`, `ControlDeck*.cs`, `Unix/` (Linux and macOS), `*.Windows.cs`. Registered by `AddMonitor<T>`: for a new service in its own `Integrations/<Name>/<Name>Integration.cs`, for the older ones in `Program.cs`. |
+| Integration | One service described in one place: how its settings are repaired, which secrets are taken out of them and kept, its reader and its routes. | `Integrations/<Name>/`, one line in `Integrations/Integrations.cs`. Jira, Linear and Todoist so far. `IntegrationsTests` holds every one in the list to the same rules. |
+| Config model | The one `config.json`: a section class per subject, with a default, normalization of bad values, and an entry in the default file. | `Config.cs` (`AgentConfig`, `ConfigStore`), `config.default.json` (`DefaultSettings.cs` picks the lines of a system). Per-subject classes sit beside it (`MailConfig.cs`, `KlipperConfig.cs`, `ControlDeck.Models.cs` ...). |
 | Phone-facing config | What the phone may see of the config. Secrets never. | `AgentConfig.ToPublic()` in `Config.cs`. `StackWidgets.PublicOptions` strips command text from widget options. |
 | `/api` surface | Endpoints. Settings, tests and pairing are local-only; the phone gets a fixed allow-list. | `Program.cs` (`app.MapGet/MapPost`). The state frame every widget reads is `State()` in `Program.cs`, sent by `/api/state` and the `/api/stream` event stream. |
-| Phone allow-list | The paths the phone, the USB link and a paired browser may call. Adding one is a security decision. | `Lan.AllowedOverLan` in `Lan.cs` (also used by `UsbLink.cs` and `BrowserPanel.cs`); webhooks in `Lan.IsWebhook`. |
+| Phone allow-list | The paths the phone, the USB link and a paired browser may call. Adding one is a security decision, and the route says so where it is defined: `app.ForPhone("why").MapGet(...)`. CI fails when the marks and the list differ. | `PhoneRoutes.cs`, `Lan.AllowedOverLan` in `Lan.cs` (also used by `UsbLink.cs` and `BrowserPanel.cs`); webhooks in `Lan.IsWebhook`. |
 | Per-widget permission | How an action on the computer is gated: an option on the widget, read with `Widgets(enabledPagesOnly: true)`, so removing the widget turns it off. | `AgentConfig.Widgets`, `PanelWidgets.Find`, e.g. `AllowKill`, `control` options. |
 | Catalog entry | The widget's type, category, name, icon, description, size and options. The Settings editor and the option form are drawn from it. | `agent/PhoneBox.Agent/widgets.json` (`Catalog.cs` reads sizes only). |
 | Panel widget | The code that draws a widget on the phone: `W[type] = { needs: [...], create(box, ctx) }`. `needs` names the data kinds that wake it (`tick`, `fast`, `state`, `push`, ...). | `android/app/src/main/assets/www/widgets/*.js` (`registry.js` holds `W`; `main.js` mounts them and holds `WIDGET_ICONS`). |
@@ -220,7 +221,8 @@ proposes targets; it does not consolidate anything.
 
 - **Rule:** a reader states which systems it supports and degrades to an empty state on the others; the phone never
   throws. Platform code lives in `*.Windows.cs`, `*.Linux.cs` and `Unix/`; checks use `OperatingSystem.IsWindows()`
-  and friends. The Linux and macOS default pages are in `config.default.linux.json` and `config.default.macos.json`.
+  and friends. The default settings of all three are in `config.default.json`; what
+  is for some of them only stands between `//@only linux macos` and `//@end`.
 - **Today:** Windows only: `computer-time`, `app-console`, `clipboard`, the screen
   camera source. Device batteries read on all three systems (`BatteryMonitor*.cs`): Bluetooth and the HID readers
   on Windows, UPower and the direct receiver reader on Linux, ioreg and system_profiler on macOS, each source

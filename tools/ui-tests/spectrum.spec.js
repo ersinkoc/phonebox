@@ -211,6 +211,8 @@ test('spectrum bars climb to a new frame instead of jumping to it', async ({ pag
   await stopFrames(page);
   await page.clock.runFor(4000);
   expect(await lit(page)).toBe(0);
+  // from here on time moves only when the test says so: a slow runner must not let the bars climb on their own meanwhile
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
   await pushFrame(page, Array(48).fill(100));
   await page.clock.runFor(40);
   const early = await lit(page);
@@ -218,6 +220,29 @@ test('spectrum bars climb to a new frame instead of jumping to it', async ({ pag
   const settled = await lit(page);
   // one frame in, the bars are on their way and not there yet
   expect(early).toBeGreaterThan(0);
-  // a loaded runner draws fewer, longer frames, so the first one gets further: a jump would leave no gap at all
   expect(settled).toBeGreaterThan(early * 1.25);
+});
+
+test('spectrum bars stop redrawing once silent zero-frames settle (#2833)', async ({ page }) => {
+  await page.clock.install();
+  await show(page, { bars: 24, segments: true, peaks: true });
+  await stopFrames(page);
+  await page.clock.runFor(4000);
+  await pushFrame(page, Array(48).fill(0));
+  await page.clock.runFor(100);
+  await page.locator('.w-spectrum canvas').evaluate((el) => {
+    window.__silentDraws = 0;
+    const ctx = el.getContext('2d');
+    const clear = ctx.clearRect;
+    ctx.clearRect = function (...args) {
+      window.__silentDraws++;
+      return clear.apply(this, args);
+    };
+  });
+  // keep pushing silent frames every ~33 ms like the agent does while the PC is silent
+  for (let i = 0; i < 30; i++) {
+    await pushFrame(page, Array(48).fill(0));
+    await page.clock.runFor(35);
+  }
+  expect(await page.evaluate(() => window.__silentDraws)).toBe(0);
 });

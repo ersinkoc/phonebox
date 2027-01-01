@@ -322,16 +322,20 @@ public sealed partial class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log,
     /// </summary>
     internal Func<string, CancellationToken, Task> StartDetachedServer { get; init; } = StartDetachedServerAsync;
 
+    private bool _ranBefore;
+
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
+        var firstRun = !_ranBefore; // after a failure this runs again (Supervised): what the agent's end calls is set once
+        _ranBefore = true;
 #if WINDOWS
-        Microsoft.Win32.SystemEvents.SessionEnding += (_, _) => MarkSessionEnding();
+        if (firstRun) Microsoft.Win32.SystemEvents.SessionEnding += (_, _) => MarkSessionEnding();
 #endif
         // rounds end on their own token too: a stop cancels the one that is running, so the rule can come off before
         // the agent's port closes instead of after it (RemoveBeforeThePortCloses)
         using var rounds = CancellationTokenSource.CreateLinkedTokenSource(ct);
         _rounds = rounds;
-        lifetime?.ApplicationStopping.Register(RemoveBeforeThePortCloses);
+        if (firstRun) lifetime?.ApplicationStopping.Register(RemoveBeforeThePortCloses);
         TakeHandoff(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
 
         Stream? trackStream = null;
@@ -1181,7 +1185,9 @@ public sealed partial class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log,
             // the rule off before the port closes (RemoveBeforeThePortCloses)
             CancellationToken stop;
             try { stop = _rounds?.Token ?? CancellationToken.None; }
-            catch (ObjectDisposedException) { return; } // the loop has ended: the agent is stopping
+            // the loop has ended: the agent is stopping (_stopping below), or the loop failed and starts again soon (Supervised),
+            // and then the lock shortcut still works
+            catch (ObjectDisposedException) { stop = lifetime?.ApplicationStopping ?? CancellationToken.None; }
             using var calls = CancellationTokenSource.CreateLinkedTokenSource(ct, stop);
             foreach (var d in _devices)
             {

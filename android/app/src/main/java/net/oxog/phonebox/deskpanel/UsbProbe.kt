@@ -55,6 +55,21 @@ internal class UsbHealth(
     // elapsed time, not the wall clock: a clock set back an hour must not skip a working tunnel for that hour
     private val clock: () -> Long = { SystemClock.elapsedRealtime() },
 ) {
+    @Volatile var generation = 0
+        private set
+
+    @Synchronized fun disconnect() {
+        generation++
+        down()
+    }
+
+    // Check and publish under the same lock as disconnect, keeping network I/O outside.
+    @Synchronized fun updateIfCurrent(gen: Int, update: UsbHealth.() -> Unit): Boolean {
+        if (generation != gen) return false
+        update()
+        return true
+    }
+
     private var okUntil = 0L
     private var downUntil = 0L
 

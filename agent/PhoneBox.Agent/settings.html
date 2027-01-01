@@ -2485,6 +2485,9 @@ for (const { id, label } of window.PhoneBoxThemes.slice(1)) {
 <script src="../panel/locale-zz-liquid-glass.js"></script>
 <script src="../panel/locale-zz-theme-tiles.js"></script>
 <script src="../panel/locale-zz-media-strip.js"></script>
+<script src="../panel/locale-zz-sessions-hide.js"></script>
+<script src="../panel/locale-zz-key-options.js"></script>
+<script src="../panel/locale-zz-dnd.js"></script>
 <script src="../panel/i18n.js"></script>
 <script src="../panel/translation-notes.js"></script>
 <script src="../panel/appearance.js"></script>
@@ -2727,6 +2730,7 @@ const plain = (text) => String(text == null ? '' : text).replace(EMOJI_RE, '').r
 const COLORS = ['#ef4444', '#f97316', '#f59e0b', '#e5b84b', '#84cc16', '#22c55e', '#14b8a6', '#0ea5e9', '#2f80ed', '#6366f1', '#a855f7', '#ec4899', '#d97757', '#64748b', '#9ca3af'];
 const EMOJIS = ['⌨️', '💻', '📁', '📝', '🌐', '🎧', '🎵', '💬', '📧', '📅', '🧮', '⚙️', '✂️', '📊', '🔇', '🔊', '🌙', '🔒', '🚀', '🐙', '🐳', '🧪', '🛠️', '📦', '🎮', '📷', '🎙️', '⭐', '✳️', '🦊'];
 let osName = 'windows';
+let dndSwitch = false; // the computer's desktop has a do-not-disturb switch the deck can flip (GNOME, KDE)
 let raplStatus = null;
 let raplRuleExists = false;
 let raplUndoTarget = null;
@@ -2788,6 +2792,7 @@ let picBusy = Promise.resolve(); // picture changes, Save and Revert run one at 
 const pagePics = new Map(); // page id -> { url, shown, refresh }: a page's own picture, for the preview and the thumbnail
 let cfgVersion = null; // version of the settings file this page loaded; a save over a newer one is refused
 let pluginData = null; // Settings › Plugins: the agent's last list, { plugins, limits } (declared here: applyLanguageUi draws it)
+let pluginListSeq = 0; // drops superseded /api/plugins answers (data or failure) and lets Rescan win (#1669)
 let pluginBusy = false; // one plugin upload or change at a time
 let spotifyOpen = false; // the Spotify connection section stays open across the re-render a save does
 let selKey = 0;
@@ -2795,7 +2800,7 @@ let selKey = 0;
 let guideInfo = null;          // the last /api/info answer
 let guidePhonesLoaded = false; // /api/phones was read at least once (an empty list before that says nothing)
 let guideLatched = false;      // the card is open; once open it stays until the reader closes it
-let guideWay = 'usb', guideAsk = false, guideBusy = false, guideMessage = {}, guideSavedPage = null, guideView = '';
+let guideWay = 'usb', guideAsk = false, guideBusy = false, guideMessage = {}, guideSavedPage = null, guideView = '', guidePendingLook = null;
 let guideResumePending = false, guideResumeGeneral = false; // a restart for Wi-Fi pairing was asked from the guide: open the pairing codes once the agent listens on Wi-Fi
 let guideResumeSince = 0;
 
@@ -4035,9 +4040,9 @@ function wireCanvasDrop(canvas) {
     canvas.dataset.dropAt = key;
     const plan = dropPlan(curPage(), palDrag, cell.x, cell.y);
     if (plan.auto) return;
-    const cols = +canvas.dataset.cols, rect = plan.view || { x: cell.x, y: cell.y, w: 1, h: 1 };
+    const cols = +canvas.dataset.cols, ok = !!plan.spot, rect = plan.view || { x: cell.x, y: cell.y, w: 1, h: 1 };
     for (let y = rect.y; y < rect.y + rect.h; y++)
-      for (let x = rect.x; x < rect.x + rect.w; x++) canvas.children[y * cols + x]?.classList.add(plan.view ? 'drop-ok' : 'drop-no');
+      for (let x = rect.x; x < rect.x + rect.w; x++) canvas.children[y * cols + x]?.classList.add(ok ? 'drop-ok' : 'drop-no');
   };
   canvas.ondragleave = (e) => { if (!canvas.contains(e.relatedTarget)) clear(); };
   canvas.ondrop = (e) => {
@@ -5697,7 +5702,7 @@ async function addBrowser() {
   const add = $('browserAdd');
   if (add.disabled) return;
   add.disabled = true;
-  const mine = ++browserAttempt;
+  let mine = ++browserAttempt;
   let r;
   try { r = await (await fetch('/api/browsers/start?viewOnly=' + ($('browserAccess').value === 'view'), { method: 'POST' })).json(); } catch (_) { toast(t('s.js.pairFailed'), true); add.disabled = false; return; }
   const cancel = () => fetch('/api/browsers/cancel?attempt=' + encodeURIComponent(r.attempt), { method: 'POST' }).catch(() => {});
@@ -5710,6 +5715,8 @@ async function addBrowser() {
     h('b', {}, t('s.browser.code')),
     h('code', { id: 'browserCode', style: { fontSize: '28px', letterSpacing: '3px', userSelect: 'all' } }, r.code),
     left);
+  runModalClose(); // displaced dialog cleanup runs before replacing the modal body (#1656 review note)
+  mine = ++browserAttempt; // cleanup of a prior browser pairing increments browserAttempt: keep this one current
   $('modalBody').replaceChildren(
     h('h3', {}, t('s.browser.add')),
     h('p', { class: 'hint', style: 'margin:0' }, t('s.browser.open')),
@@ -5810,11 +5817,13 @@ async function pluginCall(path, method = 'POST') {
 }
 
 async function loadPlugins(refresh = true) {
+  const seq = ++pluginListSeq;
   let body = null;
   try {
     const res = await fetch('/api/plugins');
     if (res.ok) body = await res.json();
   } catch (_) { }
+  if (seq !== pluginListSeq) return; // superseded by a newer load or Rescan (#1669)
   $('pluginList').setAttribute('aria-busy', 'false');
   if (!body || !Array.isArray(body.plugins)) {
     pluginData = null;
@@ -5937,6 +5946,7 @@ async function rescanPlugins() {
   $('pluginList').setAttribute('aria-busy', 'false');
   if (!body || !Array.isArray(body.plugins)) { pluginStatusLine(pluginMessage('network'), true); return; }
   adoptPluginVersion(body);
+  pluginListSeq++; // invalidate any in-flight loadPlugins() so it cannot overwrite the rescan (#1669)
   pluginData = body;
   renderPlugins();
   refreshCatalog();
@@ -5979,6 +5989,7 @@ function reviewPlugin(e, opener) {
 // the shared dialog gets a dialog role, focus on its title and the confirm button next to Cancel while a plugin dialog is
 // open, and gives all of that back when it closes; a staged upload is forgotten unless it was installed
 function pluginDialogShell(confirm, { opener, token, settled }) {
+  runModalClose(); // displaced dialog cleanup runs before replacing listeners or buttons (#1656 review note)
   const box = $('modal').querySelector('.modal-box');
   $('pluginConfirm')?.remove();
   $('modalClose').before(confirm);
@@ -8244,6 +8255,7 @@ function openFeedImportModal() {
     toast(toastMsg + limitMsg);
   };
 
+  runModalClose(); // displaced dialog cleanup runs before replacing the modal body (#1656 review note)
   $('modalBody').replaceChildren(
     h('h3', {}, t('s.feeds.importTitle')),
     h('p', { class: 'hint', style: 'margin:0 0 12px' }, t('s.feeds.importHint')),
@@ -8301,7 +8313,7 @@ $('feedAdd').onclick = () => {
 $('feedImport').onclick = openFeedImportModal;
 // ---------------------------------------------------------------- Now playing: which apps count (#1826)
 // One choice for this computer (cfg.mediaApps): Now playing, the rules, the lyrics and the Control Deck follow it. The apps
-// offered are the ones this computer has now (GET /api/media/apps, which only this page can read); one that isn't running
+// offered are the ones this computer has now (GET /api/media-apps, which only this page can read); one that isn't running
 // can be added by name. The list stays on this computer.
 const MEDIA_APPS_MAX = 40;
 let mediaAppsSeen = []; // [{ key, name }]
@@ -8336,7 +8348,7 @@ function renderMediaApps() {
   $('mediaAppsAdd').disabled = m.apps.length >= MEDIA_APPS_MAX;
 }
 function loadMediaApps() {
-  fetch('/api/media/apps').then((r) => r.ok ? r.json() : null).then((d) => {
+  fetch('/api/media-apps').then((r) => r.ok ? r.json() : null).then((d) => {
     const seen = (Array.isArray(d?.apps) ? d.apps : []).filter((p) => p && typeof p.key === 'string' && p.key.trim())
       .map((p) => ({ key: p.key.trim(), name: typeof p.name === 'string' ? p.name.trim() : '' }));
     if (JSON.stringify(seen) === JSON.stringify(mediaAppsSeen)) return; // drawn again only when it changed: a box keeps its focus
@@ -8753,6 +8765,7 @@ const TRIGGERS = {
   'session-busy': { label: 'an AI session is working', match: 'any project (or: api|docs, codex)' },
   'session-ended': { labelKey: 's.r.sn.c.session-ended', matchKey: 's.r.endedMatch' },
   'media-playing': { label: 'music or video plays', match: 'any app (or: Spotify|Music)' },
+  'video-playing': { labelKey: 's.r.sn.c.video-playing', matchKey: 's.r.videoMatch' },
   'media-title': { labelKey: 's.r.sn.c.media-title', matchKey: 's.r.mediaTitleMatch' },
   'process-running': { label: 'an app is running', match: 'zoom|Teams|obs64' },
   'app-in-front': { label: 'an app is in front', match: 'Code|obs64|Safari' },
@@ -8795,6 +8808,7 @@ const pageId = (...ids) => ids.find((id) => cfg.pages.some((p) => p.id === id)) 
 const RULE_PRESETS = [
   ['✳️ Claude needs me → AI page', () => ({ name: 'Claude needs me', when: 'session-waiting', then: 'goto', page: pageId('ai', 'work'), whileActive: true })],
   ['🎵 Music plays → music page', () => ({ name: 'Music', when: 'media-playing', match: 'Spotify', then: 'goto', page: pageId('music', 'home'), whileActive: true })],
+  ['🎬 Video plays → video page', () => ({ name: 'Video', when: 'video-playing', then: 'goto', page: pageId('video', 'music', 'home'), whileActive: true })],
   ['🔴 On air while the mic is on', () => ({ name: 'On air', when: 'mic-in-use', then: 'notify', text: '{detail} is using the microphone', level: 'warn', whileActive: false })],
   ['📆 In a meeting → on air', () => ({ name: 'In a meeting', when: 'calendar-event', then: 'push', key: 'onair', pushValue: '{detail}', whileActive: true })],
   ['🔥 CPU busy → notification', () => ({ name: 'CPU busy', when: 'cpu-above', value: 90, then: 'notify', text: '{detail} for a while', level: 'warn', whileActive: false })],
@@ -9867,6 +9881,7 @@ function clearForKind(s, k) {
   if (s.folder) return;
   s.folder = [];
   s.longPress = null;
+  s.holdToActivate = false;
   delete s.stateKey; delete s.offCmd; delete s.offArgs;
   if (s.icon === '⭐') s.icon = ''; // a new key's icon: without one the phone shows the keys inside
   // a folder runs nothing, so no other key can hold it, cycle through it or run it when held
@@ -9876,6 +9891,12 @@ function clearForKind(s, k) {
 /** Takes a key out of the lists of the keys that cycle through it or hold it as a folder. */
 function forgetKey(id) {
   for (const o of cfg.shortcuts) for (const list of ['cycle', 'folder']) if (Array.isArray(o[list])) o[list] = o[list].filter((x) => x !== id);
+}
+function hideLabelField(s) {
+  return [h('label', { class: 'check', style: { marginTop: '4px' } },
+    h('input', { type: 'checkbox', checked: !!s.hideLabel, onchange: (e) => { s.hideLabel = e.target.checked; changed(); } }),
+    t('s.k.hideLabel')),
+    h('span', { class: 'hint', style: { display: 'block', marginBottom: '10px' } }, t('s.k.hideLabelHint'))];
 }
 function actionFields(s, upd, text, cmdIn, preset) {
   const kind = kindOf(s);
@@ -9888,7 +9909,7 @@ function actionFields(s, upd, text, cmdIn, preset) {
       changed(); renderEditor(); renderDeckKeysOnly(); renderChargeShortcuts();
       // a key opens a folder or a sub page, not both: with a page chosen below, a folder is not offered
     } }, ...Object.entries(KINDS()).map(([k, l]) => h('option', { value: k, selected: k === kind, disabled: k === 'folder' && !!s.subPage }, l))))];
-  if (kind === 'folder') return [...fields, ...folderFields(s)];
+  if (kind === 'folder') return [...fields, ...folderFields(s), ...hideLabelField(s)];
   if (kind === 'run') {
     fields.push(
       h('div', { class: 'field' }, h('label', {}, t('s.k.command')), cmdIn, preset,
@@ -9946,6 +9967,7 @@ function actionFields(s, upd, text, cmdIn, preset) {
   preset.addEventListener('change', drawOnOff);
   drawOnOff();
   fields.push(onOff);
+  fields.push(...hideLabelField(s));
   if (kind === 'run' && !s.toggle) {
     // the agent gives a number only to a key that starts a program or opens an address: a built-in command (lock,
     // wake…), typed or picked as a preset, has no range
@@ -9966,7 +9988,7 @@ function actionFields(s, upd, text, cmdIn, preset) {
   fields.push(h('div', { class: 'field' }, h('label', { for: 'keySubPage' }, t('s.k.subPage')),
     h('select', { id: 'keySubPage', onchange: (e) => {
       s.subPage = e.target.value || null;
-      if (s.subPage) s.longPress = null; else s.subPageHold = false; // the page takes the long press
+      if (s.subPage) { s.longPress = null; s.holdToActivate = false; } else s.subPageHold = false; // the page takes the long press
       changed(); renderEditor();
     } },
       h('option', { value: '' }, t('s.k.subPageNone')),
@@ -9980,6 +10002,16 @@ function actionFields(s, upd, text, cmdIn, preset) {
       t('s.k.subPageHold')));
     return fields;
   }
+  // hold to activate: a tap does nothing and only a long press runs this key itself
+  fields.push(h('label', { class: 'check', style: { marginTop: '4px' } },
+    h('input', { type: 'checkbox', checked: !!s.holdToActivate, onchange: (e) => {
+      s.holdToActivate = e.target.checked;
+      if (s.holdToActivate) s.longPress = null;
+      changed(); renderEditor();
+    } }),
+    t('s.k.holdToActivate')),
+  h('span', { class: 'hint', style: { display: 'block', marginBottom: '10px' } }, t('s.k.holdToActivateHint')));
+  if (s.holdToActivate) return fields;
   // holding the key on the phone runs another key (a key that was never saved has no id to point at yet)
   const others = cfg.shortcuts.filter((o) => o !== s && o.id && !o.folder);
   fields.push(h('div', { class: 'field' }, h('label', {}, t('s.k.longPress')),
@@ -10192,7 +10224,7 @@ function renderControlSettings() {
     btn(t('s.cd.plexCheck'),()=>{if(!plexSaved()){plexCheckSeq.n++;plexStatus.textContent=t('s.js.saveFirst');return;}plexGet('plex/check',plexCheckSeq,plexStatus,t('s.cd.plexChecking'),j=>{plexStatus.textContent=j.connected?(j.error||t('s.cd.connected')):j.error||t('s.cd.notConnected');});}),plexStatus);
   root.append(plex);
   const integration=h('details',{},h('summary',{},t('s.cd.audioInt')),field(t('s.cd.mixerExe'),c,'mixerExecutable'),field(t('s.cd.mixerDll'),c,'mixerLibrary'));root.append(integration);
-  const hintsRaw={shortcut:'Target: existing shortcut ID.',app:'Target: application shortcut ID.',macro:'Target: macro shortcut ID.',snippet:'Target: text shortcut ID.',meeting:'Target: meeting shortcut ID.',discord:'Target: Discord shortcut ID.',focus:'Target: work/focus macro shortcut ID.',project:'Target: folder/project shortcut ID.',keys:'Target: chord, e.g. Ctrl+Shift+M.',text:'Target: text to type.',task:'Target: executable shortcut ID. Output remains on the computer.',server:'Target: executable shortcut ID. Stop affects only the process started by this control.',sound:'Target: full sound file path. Device: output ID. Value: volume 0–100.',radio:'Target: direct HTTP(S) stream or Windows-only HLS (.m3u8) URL. Device: output ID. Value: volume 0–100.',playlist:'Target: spotify:playlist:… (also album, track or episode).',midi:'Target: hex MIDI bytes, e.g. B0 07 {value}. Device: numeric output port. Value: 0–127.',osc:'Target: OSC address, e.g. /volume. Device: host:port. Value: whole number (sent as an OSC float).',service:'Target: Windows service name. Argument: start, stop, restart.',workflow:'Target: owner/repo. Argument: workflow filename. Device: optional branch/ref.','window-layout':'Target: process name. Argument: left, right, center, max.','display-profile':'Target: monitor ID. Argument: JSON with width, height, hz, optional x/y.','audio-route':"Target: process.exe (Windows) or the application's name (Linux). Device: output ID. Requires SoundVolumeView on Windows or pactl on Linux.",mixer:'Target: Strip[0].Gain or Bus[0].Gain. Value: −60 to 12 dB.','mixer-mute':'Target: Strip[0].Mute (or supported toggle). Value: 0 or 1.',presentation:'Target: POWERPNT or soffice. Argument: start, next, prev, end, blank.'};
+  const hintsRaw={shortcut:'Target: existing shortcut ID.',app:'Target: application shortcut ID.',macro:'Target: macro shortcut ID.',snippet:'Target: text shortcut ID.',meeting:'Target: meeting shortcut ID.',discord:'Target: Discord shortcut ID.',focus:'Target: work/focus macro shortcut ID.',project:'Target: folder/project shortcut ID.',keys:'Target: chord, e.g. Ctrl+Shift+M.',text:'Target: text to type.',task:'Target: executable shortcut ID. Output remains on the computer.',server:'Target: executable shortcut ID. Stop affects only the process started by this control.',sound:'Target: full sound file path. Device: output ID. Value: volume 0–100.',radio:'Target: direct HTTP(S) stream or Windows-only HLS (.m3u8) URL. Device: output ID. Value: volume 0–100.',playlist:'Target: spotify:playlist:… (also album, track or episode).',midi:'Target: hex MIDI bytes, e.g. B0 07 {value}. Device: numeric output port. Value: 0–127.',osc:'Target: OSC address, e.g. /volume. Device: host:port. Value: whole number (sent as an OSC float).',service:'Target: Windows service name. Argument: start, stop, restart.',workflow:'Target: owner/repo. Argument: workflow filename. Device: optional branch/ref.','window-layout':'Target: process name. Argument: left, right, center, max.','display-profile':'Target: monitor ID. Argument: JSON with width, height, hz, optional x/y.','audio-route':"Target: process.exe (Windows) or the application's name (Linux). Device: output ID. Requires SoundVolumeView on Windows or pactl on Linux.",mixer:'Target: Strip[0].Gain or Bus[0].Gain. Value: −60 to 12 dB.','mixer-mute':'Target: Strip[0].Mute (or supported toggle). Value: 0 or 1.',presentation:'Target: POWERPNT or soffice. Argument: start, next, prev, end, blank.',dnd:'No target — flips the desktop’s do-not-disturb switch (GNOME or KDE).'};
   const hints = Object.fromEntries(Object.entries(hintsRaw).map(([k, v]) => [k, tl(v)]));
   hints['plex-playlist'] = t('s.cd.plexPlaylistHint');
   hints.streamerbot = t('s.cd.streamerbotHint');
@@ -10288,7 +10320,7 @@ function renderControlSettings() {
     actions.replaceChildren(...c.actions.map((a) => {
       if (a.enabled === undefined) a.enabled = true;
       const box = h('details', {}, h('summary', {}, a.label || a.id));
-      const kind = h('select', { 'aria-label': t('s.cd.controlKind') }, ...Object.keys(hints).map((k) => h('option', { value: k, selected: a.kind === k }, k)));
+      const kind = h('select', { 'aria-label': t('s.cd.controlKind') }, ...Object.keys(hints).filter((k) => k !== 'dnd' || dndSwitch || a.kind === k).map((k) => h('option', { value: k, selected: a.kind === k }, k)));
       const hint = h('p', { class: 'hint' }, hints[a.kind] || t('s.cd.selectKind'));
       const iconField = field(t('s.cd.iconUrl'), a, 'icon');
       iconField.hidden = a.kind !== 'radio';
@@ -11023,15 +11055,19 @@ function zoneKnown(tz) {
 
 // `choose`, when given, takes the picked place instead of the weather location (World clocks); a place without a zone the
 // panel knows is listed but cannot be picked.
+const citySearchSeq = new WeakMap();
 async function searchCity(field = $('citySearch'), box = $('cityResults'), picked = null, choose = null) {
   const q = field.value.trim();
   if (!q) return;
+  const seq = (citySearchSeq.get(box) || 0) + 1;
+  citySearchSeq.set(box, seq);
   box.hidden = false;
   box.replaceChildren(h('button', { disabled: true }, t('s.searching')));
   try {
     const lang = window.PhoneBoxI18n ? window.PhoneBoxI18n.getLang() : 'en';
     const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=6&language=${encodeURIComponent(lang)}&format=json`);
     const j = await r.json();
+    if (citySearchSeq.get(box) !== seq) return; // superseded by a newer search (#1699 follow-up)
     const res = j.results || [];
     box.replaceChildren(...(res.length ? res.map((c) => h('button', { disabled: !!choose && !zoneKnown(c.timezone), title: choose && !zoneKnown(c.timezone) ? t('s.wc.noZone') : null, onclick: () => {
       if (choose) { choose(c); box.hidden = true; field.value = ''; return; }
@@ -11040,7 +11076,10 @@ async function searchCity(field = $('citySearch'), box = $('cityResults'), picke
       bindForm(); changed(); box.hidden = true; toast(`Location: ${c.name}`);
       picked?.();
     } }, c.name, ' ', h('small', {}, [c.admin1, c.country].filter(Boolean).join(', ')))) : [h('button', { disabled: true }, t('s.noResults'))]));
-  } catch (_) { box.replaceChildren(h('button', { disabled: true }, t('s.searchFailed'))); }
+  } catch (_) {
+    if (citySearchSeq.get(box) !== seq) return;
+    box.replaceChildren(h('button', { disabled: true }, t('s.searchFailed')));
+  }
 }
 
 // The Wi-Fi line follows the switch at once: the saved state alone said "Off" right after the switch was turned on,
@@ -11207,6 +11246,9 @@ async function loadInfo() {
     pill.querySelector('span').textContent = i.connected ? t('s.conn.connected') + (i.via ? ' · ' + i.via : '') : t('s.conn.notConnected');
     const osBefore = osName;
     osName = i.os || 'windows';
+    // the do-not-disturb binding kind appears only where the desktop has a switch (#2709 rework)
+    const dndBefore = dndSwitch;
+    dndSwitch = i.dndSwitch === true;
     const raplBefore = raplStatus;
     const raplRuleBefore = raplRuleExists;
     raplStatus = i.sensors?.rapl ?? null;
@@ -11218,6 +11260,7 @@ async function loadInfo() {
       if (cfg?.pages) renderRules(); // some conditions are per system
       if ($('controlSettings')?.childElementCount) renderControlSettings(); // the listening switch is per system
     }
+    if (dndSwitch !== dndBefore && $('controlSettings')?.childElementCount) renderControlSettings(); // the dnd kind appears or goes with the desktop
     $('codexMcp').hidden = i.os !== 'windows';
     $('copilotWatchWslOption').hidden = osName !== 'windows';
     $('lhmHelp').hidden = osName !== 'windows';
@@ -11819,6 +11862,11 @@ async function doSave() {
   }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) { toast(j.error || t('s.couldNotSave'), true); return false; }
+  // commit a picked setup-guide look marker only once its settings PUT succeeds (#1699 follow-up)
+  if (guidePendingLook) {
+    try { localStorage.setItem('pb-guide-look', JSON.stringify(guidePendingLook)); } catch (_) {}
+    guidePendingLook = null;
+  }
   picsBefore.clear(); // only a save keeps the new pictures: Phone mic's Set up reads the settings again too
   try { await load({ keepView: true, submitted, submittedRows }); } // the settings were just read again: the same field stays under the pointer
   catch (_) {
@@ -12322,17 +12370,27 @@ $('openPhone').onclick = async () => {
   } else toast(t('s.js.openingPanel'));
 };
 $('cityBtn').onclick = () => searchCity();
+let lastUpdateInfo = null;
+function isWifiOnlyAppUpdate(u) {
+  const s = u?.status;
+  if (!s) return false;
+  const agentUpdate = !!(s.agentUpdate && u.installed);
+  return !agentUpdate && !!s.appUpdate && u.adbConnected === false && !!u.wifiApk;
+}
 function renderUpdate(u) {
+  lastUpdateInfo = u;
   const s = u.status;
   $('updRepo').textContent = cfg.updates?.repo || 'ersinkoc/phonebox';
   const line = (k, v) => [h('dt', {}, k), h('dd', {}, v)];
+  const appNeedsHint = u.wifiApk && u.adbConnected === false ? t('s.adv.needsUsbOrWifi') : t('s.adv.needsUsb');
   $('updInfo').replaceChildren(
     ...line(t('s.adv.agent'), s.agentVersion + (s.agentUpdate ? ` → ${s.latest}` : ' ' + t('s.adv.upToDate')) + (u.installed || u.managedBy ? '' : ' · ' + t('s.adv.notInstalledCopy'))),
-    ...line(t('s.adv.phoneApp'), s.appVersion ? s.appVersion + (s.appFromPlay ? ' · ' + t('s.adv.fromPlay') : s.appUpdate ? ` → ${s.latest} ` + t('s.adv.needsUsb') : ' ' + t('s.adv.upToDate')) : t('s.adv.notSeenYet')),
+    ...line(t('s.adv.phoneApp'), s.appVersion ? s.appVersion + (s.appFromPlay ? ' · ' + t('s.adv.fromPlay') : s.appUpdate ? ` → ${s.latest} ` + appNeedsHint : ' ' + t('s.adv.upToDate')) : t('s.adv.notSeenYet')),
     ...line(t('s.adv.latestRelease'), s.latest ? s.latest : '—'),
     ...line(t('s.adv.lastCheck'), s.lastCheck ? new Date(s.lastCheck).toLocaleString() : t('s.adv.notYet')));
   // a copy outside the installed folder never updates itself (the line above says so): no button that does nothing (#497)
   const agentUpdate = s.agentUpdate && u.installed;
+  const wifiOnlyApp = isWifiOnlyAppUpdate(u);
   $('updApply').hidden = !(agentUpdate || s.appUpdate);
   // a package manager updates a packaged agent (#1934): say so where the button would be
   const managedUpdate = !!(s.agentUpdate && u.managedBy);
@@ -12346,8 +12404,12 @@ function renderUpdate(u) {
   top.replaceChildren(icon('download', 'm'), h('span', { class: 'lbl' }, label));
   top.setAttribute('aria-label', label);
   top.title = [agentUpdate && `${t('s.adv.agent')}: ${s.agentVersion} → ${s.latest}`,
-    s.appUpdate && `${t('s.adv.phoneApp')}: ${s.appVersion} → ${s.latest}`].filter(Boolean).join('\n');
-  $('updState').textContent = s.error ? s.error : s.state !== 'idle' ? s.state + '…' : '';
+    s.appUpdate && `${t('s.adv.phoneApp')}: ${s.appVersion} → ${s.latest}`,
+    wifiOnlyApp && t('s.upd.wifiPhoneHint')].filter(Boolean).join('\n');
+  $('updState').textContent = s.error && wifiOnlyApp ? `${s.error} — ${t('s.upd.wifiPhoneHint')}`
+    : s.error ? s.error
+    : s.state !== 'idle' ? s.state + '…'
+    : wifiOnlyApp ? t('s.upd.wifiPhoneHint') : '';
 }
 $('updCheck').onclick = async () => {
   $('updState').textContent = 'checking…';
@@ -12361,6 +12423,12 @@ $('updTop').onclick = () => {
 };
 let updateRun = 0; // a newer click's wait owns the toast
 $('updApply').onclick = async () => {
+  if (isWifiOnlyAppUpdate(lastUpdateInfo)) {
+    const hint = t('s.upd.wifiPhoneHint');
+    $('updState').textContent = hint;
+    toast(hint);
+    return;
+  }
   const run = ++updateRun;
   await fetch('/api/update/apply', { method: 'POST' });
   toast(t('s.js.updating'));
@@ -12422,6 +12490,7 @@ function mdBlocks(md) {
 }
 let changelogRun = 0; // a closed dialog ignores its late answer
 async function openChangelog() {
+  runModalClose(); // displaced dialog cleanup runs before taking the new generation (#1656 review note)
   const run = ++changelogRun;
   const title = h('h3', {}, t('s.upd.changelogTitle'));
   const body = h('div', { class: 'changelog', 'aria-live': 'polite' }, h('p', { class: 'hint' }, t('s.upd.changelogLoading')));
@@ -13033,6 +13102,7 @@ function openCrop(url, look, { width, height }, use, opener) {
     } }, img);
   const zoom = h('input', { type: 'range', min: 100, max: 400, step: 1, 'aria-label': t('s.js.photoBgCropZoom'), style: { flex: '1', minWidth: '120px' }, oninput: (e) => zoomTo(+e.target.value) });
   const out = h('output', { style: { fontVariantNumeric: 'tabular-nums' } });
+  runModalClose(); // displaced dialog cleanup runs before replacing the modal body (#1656 review note)
   $('modalBody').replaceChildren(
     h('h3', {}, t('s.js.photoBgCrop')),
     h('p', { class: 'hint', style: { margin: 0 } }, t('s.js.photoBgCropHint')),
@@ -13159,8 +13229,8 @@ window.addEventListener('resize', fitLeads);
 // on the phone. It changes nothing in the agent: it reads /api/info and /api/phones, edits the page list the editor
 // already edits (it adds pages and switches others off, it never deletes or copies one) and saves with the ordinary Save.
 
-// The nine pages config.default*.json ships, in order, and whether each is on. A spec reads the three files and fails
-// when they stop agreeing with this list. A page's widgets come from templates.json, the file the agent expands them from.
+// The nine pages config.default.json ships, in order, and whether each is on. A spec reads that file and fails
+// when it stops agreeing with this list. A page's widgets come from templates.json, the file the agent expands them from.
 const SHIPPED_PAGES = [['home', true], ['ai', true], ['work', true], ['system', true], ['procs', true], ['deck', true], ['music', true], ['focus', false], ['world', false]];
 // A look is a short list of templates (by id) whose pages come first. A spec checks every id is in templates.json.
 const GUIDE_LOOKS = [
@@ -13199,6 +13269,7 @@ function guideShippedLayout(pages) {
   });
 }
 function guideLookState() {
+  if (guidePendingLook && guidePendingLook.sig === guideLayoutSig(cfg?.pages || [])) return guidePendingLook;
   try {
     const v = JSON.parse(localStorage.getItem('pb-guide-look') || 'null');
     return v && typeof v.look === 'string' && typeof v.sig === 'string' ? v : null;
@@ -13291,7 +13362,7 @@ function guideApplyLook(id) {
   for (const p of rest) if (p.enabled !== false) p.enabled = false;
   cfg.pages.splice(0, cfg.pages.length, ...wanted, ...rest);
   selPage = 0; selWidget = -1;
-  try { localStorage.setItem('pb-guide-look', JSON.stringify({ look: id, sig: guideLayoutSig(cfg.pages) })); } catch (_) {}
+  guidePendingLook = { look: id, sig: guideLayoutSig(cfg.pages) }; // persisted only when save() succeeds (#1699 follow-up)
   guideMessage = { look: t(GUIDE_LOOK_KEYS[id]) };
   renderPages(); changed();
   toast(t('s.guide.lookDone', { look: t(GUIDE_LOOK_KEYS[id]) }));
@@ -13364,7 +13435,9 @@ function renderGuide(force = false) {
   if (!force && key === guideView) return;
   guideView = key;
   const info = guideInfo || {}, connected = !!info.connected, offers = guideOffersLooks();
-  const typed = $('guideCity')?.value ?? '', typing = document.activeElement?.id === 'guideCity';
+  const typed = $('guideCity')?.value ?? '';
+  const focusId = box.contains(document.activeElement) ? document.activeElement.id : '';
+  const prevResults = $('guideCityResults');
   const step = (n, done, title, ...body) => h('li', { class: 'guide-step' + (done ? ' done' : ''), id: 'guideStep' + n, 'data-done': done ? '1' : '0' },
     h('span', { class: 'guide-n', 'aria-hidden': 'true' }, done ? '\u2713' : String(n)),
     h('div', { class: 'guide-body' }, h('h4', {}, title, done ? h('span', { class: 'sr-only' }, ' (' + t('s.guide.done') + ')') : null), ...body));
@@ -13419,7 +13492,7 @@ function renderGuide(force = false) {
     miniMap(guideTemplate(l.pages[0]).widgets), h('b', {}, t(GUIDE_LOOK_KEYS[l.id])), h('small', {}, l.pages.map(shownTitle).join(' \u00b7 '))))),
     guideMessage.look ? h('p', { class: 'guide-state ok', role: 'status' }, t('s.guide.lookDone', { look: guideMessage.look })) : null,
   ] : [h('p', { class: 'hint', id: 'guideEdited' }, t('s.guide.lookEdited'))];
-  const results = h('div', { class: 'results', id: 'guideCityResults', hidden: true });
+  const results = prevResults && !prevResults.hidden ? prevResults : h('div', { class: 'results', id: 'guideCityResults', hidden: true });
   const field = h('input', { type: 'text', id: 'guideCity', placeholder: t('s.weather.searchPlaceholder'), value: typed });
   const find = () => searchCity(field, results, () => renderGuide(true));
   field.addEventListener('keydown', (e) => { if (e.key === 'Enter') find(); });
@@ -13447,7 +13520,7 @@ function renderGuide(force = false) {
           h('button', { type: 'button', class: 'btn sm', id: 'guideAddWidgets', onclick: () => { const s = $('palSearch'); s?.scrollIntoView({ block: 'center' }); s?.focus({ preventScroll: true }); } }, t('s.guide.addWidgets')),
           h('button', { type: 'button', class: 'btn sm', id: 'guideLive', onclick: () => { document.querySelector('#stageSeg [data-v="live"]')?.click(); $('stage')?.scrollIntoView({ block: 'start' }); } }, t('s.pages.livePreview'))),
         after)));
-  if (typing) $('guideCity')?.focus({ preventScroll: true });
+  if (focusId) { const back = $(focusId); if (back && !back.disabled) back.focus({ preventScroll: true }); }
 }
 
 /* ---------- the settings index ---------- */

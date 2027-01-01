@@ -10,6 +10,19 @@ import javax.net.ssl.SSLSocketFactory
 
 /** A silent USB tunnel is found out in a moment, not after a request's whole read timeout (#750). */
 class UsbProbeTest {
+    @Test
+    fun oldUsbResultsCannotChangeHealthAfterDisconnect() {
+        val health = UsbHealth(clock = { 100L })
+        val old = health.generation
+        health.disconnect()
+        assertEquals(false, health.updateIfCurrent(old) { ok() })
+        assertEquals(false, health.decide())
+        assertTrue(health.updateIfCurrent(health.generation) { ok() })
+        assertEquals(false, health.updateIfCurrent(old) { down() })
+        assertEquals(false, health.updateIfCurrent(old) { unsure() })
+        assertEquals(true, health.decide())
+    }
+
     private val factory = SSLSocketFactory.getDefault() as SSLSocketFactory
     private val loopback = InetAddress.getLoopbackAddress()
 

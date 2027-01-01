@@ -129,9 +129,9 @@ public sealed class MqttSubscriptionTests : IDisposable
     [Fact]
     public void TheDefaultSettingsFilesSubscribeToNothing()
     {
-        foreach (var name in new[] { "config.default.json", "config.default.linux.json", "config.default.macos.json" })
+        foreach (var name in new[] { "windows", "linux", "macos" })
         {
-            using var stream = typeof(AgentConfig).Assembly.GetManifestResourceStream(name)!;
+            using var stream = DefaultSettings.Open(name);
             var cfg = JsonSerializer.Deserialize<AgentConfig>(stream, ConfigStore.ReadOpts)!;
             Assert.Empty(cfg.Mqtt.Subscriptions);
         }

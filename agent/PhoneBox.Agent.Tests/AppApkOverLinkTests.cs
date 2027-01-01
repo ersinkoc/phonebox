@@ -228,6 +228,42 @@ public class AppApkOverLinkTests
         finally { try { Directory.Delete(dir, true); } catch { } }
     }
 
+    [Fact(DisplayName = "No-ADB update message guides Wi-Fi-only phones to tap the update notice on the phone")]
+    public void NoAdbPhoneMessageMentionsPhoneTapWhenWifiApkAvailable()
+    {
+        var withUsbProblem = UpdateService.NoAdbPhoneMessage("Cable only carries power.", wifiApk: true);
+        Assert.Contains("Cable only carries power.", withUsbProblem);
+        Assert.Contains("tap the update notice on the phone", withUsbProblem);
+        Assert.Contains("Wi-Fi ADB", withUsbProblem);
+
+        var withoutUsbProblem = UpdateService.NoAdbPhoneMessage(null, wifiApk: true);
+        Assert.Contains("no ADB connection", withoutUsbProblem);
+        Assert.Contains("tap the update notice on the phone", withoutUsbProblem);
+
+        var withoutWifiApk = UpdateService.NoAdbPhoneMessage(null, wifiApk: false);
+        Assert.DoesNotContain("tap the update notice on the phone", withoutWifiApk);
+        Assert.Contains("Connect the phone over USB", withoutWifiApk);
+    }
+
+    [Fact(DisplayName = "Wi-Fi self-update capability requires an app version with the updateApp bridge (0.10.14+)")]
+    public async Task CanSelfUpdateOverWifiRequiresBridgeVersion()
+    {
+        var dir = Temp();
+        try
+        {
+            var ver = AppPaths.Version;
+            var apk = "apk-over-wifi"u8.ToArray();
+            var sums = $"{Convert.ToHexStringLower(SHA256.HashData(apk))}  PhoneBox-{ver}.apk\n";
+            var svc = await Service(dir, Release(ver, sums: true), apk, sums);
+            Assert.False(svc.CanSelfUpdateOverWifi(null));
+            Assert.False(svc.CanSelfUpdateOverWifi(""));
+            Assert.False(svc.CanSelfUpdateOverWifi("0.10.13"));
+            Assert.True(svc.CanSelfUpdateOverWifi("0.10.14"));
+            Assert.True(svc.CanSelfUpdateOverWifi("0.13.5"));
+        }
+        finally { try { Directory.Delete(dir, true); } catch { } }
+    }
+
     /// <summary>Answers the APK's headers at once and then never sends its body, until the request is cancelled.</summary>
     private sealed class StallingApkHandler(string relJson, string sums) : HttpMessageHandler
     {

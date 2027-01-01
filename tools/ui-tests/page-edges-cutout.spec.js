@@ -85,6 +85,16 @@ test('on with explicit pagePadding uses that padding without the insets, the 17 
   });
 });
 
+test('with the page dots hidden a padding of 0 reaches the bottom edge too (#2893)', async ({ page }) => {
+  const appearance = { pagePadding: 0 };
+  await show(page, { pageEdgesCutout: true, pageBar: 'hidden', appearance });
+  await expect(page.locator('body')).toHaveClass(/dots-hidden/);
+  await expect.poll(() => paddings(page.locator('.page'))).toEqual({ top: '0px', right: '0px', bottom: '0px', left: '0px' });
+  // without the cutout strip the phone's own inset stays
+  await show(page, { pageBar: 'hidden', appearance });
+  await expect.poll(() => paddings(page.locator('.page'))).toEqual({ top: '24px', right: '32px', bottom: '28px', left: '44px' });
+});
+
 test('settings switch next to Page edge padding defaults off, previews, and persists', async ({ page }) => {
   await installSimulatedInsets(page);
   await page.setViewportSize({ width: 1280, height: 1000 });

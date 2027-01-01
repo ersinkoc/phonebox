@@ -123,7 +123,7 @@ public sealed class KlipperTests : IDisposable
     [InlineData("2001:4860::8888", false)]
     [InlineData("224.0.0.251", false)]
     [InlineData("0.0.0.0", false)]
-    public void LocalAddresses(string address, bool local) => Assert.Equal(local, KlipperConfig.IsLocal(IPAddress.Parse(address)));
+    public void LocalAddresses(string address, bool local) => Assert.Equal(local, LocalNetwork.IsLocal(IPAddress.Parse(address)));
 
     [Fact(DisplayName = "The tool heads come in order and the U1's cavity is its chamber")]
     public void PicksObjects()
@@ -319,7 +319,7 @@ public sealed class KlipperTests : IDisposable
         // the literal branch of the guard: no resolver, no socket
         var resolved = 0;
         Task<IPAddress[]> Count(string _, CancellationToken __) { resolved++; return Task.FromResult(Array.Empty<IPAddress>()); }
-        await Assert.ThrowsAsync<KlipperMonitor.NotLocalException>(() => KlipperMonitor.LocalAddressesAsync("8.8.8.8", Count, CancellationToken.None));
+        await Assert.ThrowsAsync<LocalNetwork.NotLocalException>(() => LocalNetwork.AddressesAsync("8.8.8.8", Count, CancellationToken.None));
         Assert.Equal(0, resolved);
         var test = await KlipperMonitor.TestAsync(new KlipperPrinter { Host = "8.8.8.8", Port = 7125, ApiKey = "k" }, CancellationToken.None);
         Assert.False(test.Ok);
@@ -327,9 +327,9 @@ public sealed class KlipperTests : IDisposable
 
         // a name: only its local addresses are used, and with none it is refused
         Task<IPAddress[]> Public(string _, CancellationToken __) => Task.FromResult(new[] { IPAddress.Parse("8.8.8.8"), IPAddress.Parse("64:ff9b::808:808") });
-        await Assert.ThrowsAsync<KlipperMonitor.NotLocalException>(() => KlipperMonitor.LocalAddressesAsync("printer.test", Public, CancellationToken.None));
+        await Assert.ThrowsAsync<LocalNetwork.NotLocalException>(() => LocalNetwork.AddressesAsync("printer.test", Public, CancellationToken.None));
         Task<IPAddress[]> Mixed(string _, CancellationToken __) => Task.FromResult(new[] { IPAddress.Parse("8.8.8.8"), IPAddress.Parse("192.168.1.40") });
-        Assert.Equal([IPAddress.Parse("192.168.1.40")], await KlipperMonitor.LocalAddressesAsync("printer.test", Mixed, CancellationToken.None));
+        Assert.Equal([IPAddress.Parse("192.168.1.40")], await LocalNetwork.AddressesAsync("printer.test", Mixed, CancellationToken.None));
     }
 
     [Fact]

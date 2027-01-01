@@ -143,3 +143,49 @@ test('the messages are translated (Persian)', async ({ page }) => {
   await expect(widget(page).locator('.deck-empty')).toHaveText('چیزی روی گوشی پخش نمی‌شود');
   await expect(widget(page).locator('.w-title')).toHaveText('صف پخش گوشی');
 });
+
+test('keyboard focus stays on the same track when the queue is redrawn', async ({ page }) => {
+  await open(page);
+  const w = widget(page);
+  const first = w.locator('.sq-item[data-id="1"]');
+  await first.focus();
+  await expect(first).toBeFocused();
+  await page.evaluate(() => { window.__queue = { ...window.__queue, active: '1', title: 'First song' }; });
+  await page.clock.runFor(3000);
+  await expect(w.locator('.sq-item.active .sq-name')).toHaveText('First song');
+  await expect(w.locator('.sq-item[data-id="1"]')).toBeFocused();
+});
+
+test('the queue is not read under the night screen', async ({ page }) => {
+  await open(page);
+  const w = widget(page);
+  await expect(w.locator('.sq-item')).toHaveCount(3);
+  await page.evaluate(() => document.body.classList.add('night'));
+  const before = await page.evaluate(() => window.__reads);
+  await page.clock.runFor(6000);
+  expect(await page.evaluate(() => window.__reads)).toBe(before);
+  await page.evaluate(() => document.body.classList.remove('night'));
+  await page.clock.runFor(3000);
+  expect(await page.evaluate(() => window.__reads)).toBeGreaterThan(before);
+});
+
+test('a long queue scrolls to the playing track once it has layout', async ({ page }) => {
+  const items = Array.from({ length: 25 }, (_, i) => ({ id: String(i + 1), title: `Song ${i + 1}`, artist: 'Band' }));
+  await open(page, { queue: { ...QUEUE, active: '22', total: items.length, items } });
+  const root = widget(page).locator('.sq');
+  await expect(root.locator('.sq-item.active .sq-name')).toHaveText('Song 22');
+  await expect.poll(() => root.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+});
+
+test('the queue is not read while the panel is idle (#1640 follow-up)', async ({ page }) => {
+  await open(page);
+  const w = widget(page);
+  await expect(w.locator('.sq-item')).toHaveCount(3);
+  await page.evaluate(() => window.onAppPause(true));
+  const before = await page.evaluate(() => window.__reads);
+  await page.clock.runFor(6000);
+  expect(await page.evaluate(() => window.__reads)).toBe(before);
+  await page.evaluate(() => window.onAppPause(false));
+  await page.clock.runFor(3000);
+  expect(await page.evaluate(() => window.__reads)).toBeGreaterThan(before);
+});

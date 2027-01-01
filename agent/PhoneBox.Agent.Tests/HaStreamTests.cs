@@ -169,6 +169,7 @@ public sealed class HaStreamTests : IAsyncDisposable
         _fake.BlockSockets = true;
         _fake.Drop();
         _fake.SetState("light.desk", "off"); // the stream will not say so
+        await Until(() => !ha.Stream.Current); // the bridge counts from when the loss is noticed, late on a busy machine
         await Task.Delay(250);
         Assert.Equal("off", StateOf(await States(ha, "light.desk"), "light.desk"));
         Assert.True(_fake.ListReads > 0);
@@ -179,7 +180,7 @@ public sealed class HaStreamTests : IAsyncDisposable
     {
         var ha = Client();
         ha.Stream.PingEvery = TimeSpan.FromMilliseconds(150);
-        ha.Stream.PongWait = TimeSpan.FromMilliseconds(200);
+        ha.Stream.PongWait = TimeSpan.FromSeconds(2); // a busy machine may take a while to answer the first pings
         ha.Stream.Bridge = TimeSpan.Zero;
         await States(ha, "light.desk");
         await Until(() => _fake.Sent("ping").Count >= 2); // pongs come back: the connection stays
@@ -189,7 +190,7 @@ public sealed class HaStreamTests : IAsyncDisposable
         _fake.MutePongs = true;
         _fake.BlockSockets = true;
         _fake.SetState("light.desk", "off"); // only REST knows
-        await Until(() => !ha.Stream.Running || ha.Stream.Connects > 1, 3000);
+        await Until(() => !ha.Stream.Current && ha.Stream.Connects > 1); // dropped, and a new one tried
         Assert.Equal("off", StateOf(await States(ha, "light.desk"), "light.desk"));
         Assert.True(_fake.ListReads > 0);
     }

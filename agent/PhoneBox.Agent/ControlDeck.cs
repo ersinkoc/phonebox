@@ -28,6 +28,11 @@ public sealed partial class ControlDeck : BackgroundService
     // Bumped whenever panic or "Mics off" records microphones (under _pttGate), so a prune based on an older device
     // reading never removes a newer record.
     private int _micsRecorded;
+    // Outputs panic actually switched off while they were open (guarded by _pttGate): "panic-on" (#2830) opens these
+    // again beside _micsToReopen, and only these, so an output that was already muted stays muted.
+    private readonly HashSet<string> _outputsToReopen = [];
+    // Bumped whenever panic records outputs (under _pttGate), so a prune based on an older reading never drops a newer one.
+    private int _outputsRecorded;
     private readonly PowerConfirmations _power = new(() => Environment.TickCount64);
     // Linux: the ten-band equalizer of the Equalizer widget (a PipeWire filter chain); elsewhere it only says it is unavailable
     private readonly AudioEqualizer _equalizer = new();
@@ -212,7 +217,7 @@ public sealed partial class ControlDeck : BackgroundService
     /// levels, anything else does not.
     /// </summary>
     internal static void MapState(IEndpointRouteBuilder app) =>
-        app.MapGet("/api/controls/state", async (string? levels, ControlDeck deck, CancellationToken ct) =>
+        app.ForPhone("the Control Deck widgets").MapGet("/api/controls/state", async (string? levels, ControlDeck deck, CancellationToken ct) =>
             Results.Json(await deck.Snapshot(ct, WantsLevels(levels))));
 
     /// <summary>
@@ -222,7 +227,7 @@ public sealed partial class ControlDeck : BackgroundService
     /// with "Show sound levels on Linux" on), so asking here starts nothing.
     /// </summary>
     internal static void MapLevels(IEndpointRouteBuilder app) =>
-        app.MapGet("/api/controls/levels", (ControlDeck deck) => Results.Json(deck.Levels()));
+        app.ForPhone("the level meters").MapGet("/api/controls/levels", (ControlDeck deck) => Results.Json(deck.Levels()));
 
     internal const int LevelsCacheMs = 100;
     private readonly Lock _levelsGate = new();
@@ -281,12 +286,15 @@ public sealed partial class ControlDeck : BackgroundService
             // now, not as they were before the media await above)
             monitors = BrightnessShown(_config.Get()) ? _monitors : _monitors.Select(m => m with { Brightness = null }).ToArray(),
             powerPlans = _plans, midi = _midi, hardwareLoading = _hardwareJob?.IsCompleted == false,
-            actions = c.Controls.Actions.Where(a => a.Enabled).Select(Describe).ToArray(),
+            actions = c.Controls.Actions.Where(a => a.Enabled).Select(a => Describe(a, ct)).ToArray(),
             shortcuts = c.Shortcuts.Select(DescribeShortcut),
             profiles = c.Controls.Profiles.Select(p => new DeckItem(p.Id, p.Label, "profile")),
             allowListening = ListeningAllowed(c), allowPower = c.Controls.AllowPower,
             ducking = _duckPercent is not null,
             micsToUnmute = MicsToUnmute(),
+            outputsToUnmute = OutputsToUnmute(),
+            micsClosed = MicsClosed(),
+            panicPending = HasPanicPending(),
             equalizer = _equalizer.State(),
             sleep,
         };
@@ -363,8 +371,8 @@ public sealed partial class ControlDeck : BackgroundService
                         lock (_pttGate)
                         {
                             ok = _native.Device(id, value, muted, op is "left" ? 0 : op is "right" ? 1 : null);
-                            // the user's own choice also ends what "Unmute microphones" would do for this microphone
-                            if (ok) { _panicPending.Remove(id); _micsToReopen.Remove(id); }
+                            // the user's own choice also ends what "Unmute microphones" / "panic-on" would do for this device
+                            if (ok) { _panicPending.Remove(id); _micsToReopen.Remove(id); _outputsToReopen.Remove(id); }
                         }
                         break;
                     }
@@ -431,15 +439,21 @@ public sealed partial class ControlDeck : BackgroundService
                         // Held across the mutes: a hold that began in between would save the still-open state as
                         // its original and reopen the microphone when it ends.
                         var held = _ptt.AbandonAll();
-                        var atRest = MicMutes();
+                        var atRest = DeviceMutes();
                         _micsRecorded++;
+                        _outputsRecorded++;
                         ok = true;
                         foreach (var d in controllable)
                         {
                             if (d.Direction == "input" && OpenAtRest(d.Id, held, atRest)) _micsToReopen.Add(d.Id);
                             var mutedNow = TryMute(d.Id);
                             // the leases no longer restore anything, so a microphone left open keeps a pending mute
-                            if (mutedNow) _panicPending.Remove(d.Id);
+                            if (mutedNow)
+                            {
+                                _panicPending.Remove(d.Id);
+                                if (d.Direction == "output" && atRest.TryGetValue(d.Id, out var wasMuted) && !wasMuted)
+                                    _outputsToReopen.Add(d.Id);
+                            }
                             else if (d.Direction == "input") _panicPending.Add(d.Id);
                             ok &= mutedNow;
                         }
@@ -447,6 +461,7 @@ public sealed partial class ControlDeck : BackgroundService
                     break;
                 case "mics-camera-off": return await MicsCameraOff(ct);
                 case "mics-on": return MicsOn();
+                case "panic-on": return PanicOn();
                 case "sound-stop":
                     if (string.IsNullOrEmpty(id)) { StopAllRadios(clearLast: true); _native.StopSound(null); }
                     else { StopRadio(id, clearLast: true); }
@@ -575,6 +590,18 @@ public sealed partial class ControlDeck : BackgroundService
     private static bool OpenAtRest(string id, IReadOnlyDictionary<string, bool> held, IReadOnlyDictionary<string, bool> atRest) =>
         held.TryGetValue(id, out var mutedBeforeHold) ? !mutedBeforeHold : atRest.TryGetValue(id, out var muted) && !muted;
 
+    /// <summary>Each device's mute state now (empty when the devices cannot be read).</summary>
+    private Dictionary<string, bool> DeviceMutes()
+    {
+        try
+        {
+            var audio = _native.Audio();
+            return audio.Available
+                ? audio.Devices.DistinctBy(d => d.Id).ToDictionary(d => d.Id, d => d.Muted) : [];
+        }
+        catch (Exception ex) { _log.LogDebug(ex, "Reading the audio devices failed"); return []; }
+    }
+
     /// <summary>Each microphone's mute state now (empty when the devices cannot be read).</summary>
     private Dictionary<string, bool> MicMutes()
     {
@@ -602,7 +629,12 @@ public sealed partial class ControlDeck : BackgroundService
         // (only if nothing was recorded since the copy: a microphone plugged back in and closed again meanwhile is
         // newer; and only from a complete listing: one Core Audio could not read is not gone)
         if (present.Count < ids.Length && audio.Complete)
-            lock (_pttGate) if (recorded == _micsRecorded) _micsToReopen.RemoveWhere(id => ids.Contains(id) && !present.Contains(id));
+            lock (_pttGate)
+                if (recorded == _micsRecorded)
+                {
+                    _micsToReopen.RemoveWhere(id => ids.Contains(id) && !present.Contains(id));
+                    _panicPending.RemoveWhere(id => ids.Contains(id) && !present.Contains(id));
+                }
         return present.Count;
     }
 
@@ -622,7 +654,12 @@ public sealed partial class ControlDeck : BackgroundService
             var mics = audio.Devices.Where(d => d.CanControl && d.Direction == "input" && _micsToReopen.Contains(d.Id)).ToArray();
             // microphones that are gone are forgotten, so they are not opened if they come back later
             // (a listing that left out a device it could not read forgets none)
-            if (audio.Complete) _micsToReopen.IntersectWith(mics.Select(m => m.Id));
+            if (audio.Complete)
+            {
+                var presentMics = audio.Devices.Where(d => d.CanControl && d.Direction == "input").Select(d => d.Id).ToHashSet();
+                _micsToReopen.IntersectWith(presentMics);
+                _panicPending.IntersectWith(presentMics);
+            }
             // the ones it left out stay closed and recorded for a later tap, so this tap is not a full success
             var leftOut = _micsToReopen.Count > mics.Length;
             if (mics.Length == 0)
@@ -643,6 +680,116 @@ public sealed partial class ControlDeck : BackgroundService
             Invalidate();
             _log.LogInformation("Unmute microphones: {Count} opened again{Failed}", reopened, all ? "" : ", some failed");
             return new(all, all ? null : "A microphone could not be unmuted", Mics: all ? "unmuted" : "failed");
+        }
+    }
+
+    /// <summary>True while a microphone refused its emergency mute and is still waiting to be muted.</summary>
+    private bool HasPanicPending()
+    {
+        string[] ids;
+        int recorded;
+        lock (_pttGate) { ids = [.. _panicPending]; recorded = _micsRecorded; }
+        if (ids.Length == 0) return false;
+        // one that is gone can never be muted: it must not keep the button on "mute" for good (as in MicsToUnmute, a
+        // complete listing only, and nothing recorded since)
+        var audio = Audio();
+        lock (_pttGate)
+        {
+            if (audio.Available && audio.Complete && recorded == _micsRecorded)
+                _panicPending.RemoveWhere(id => ids.Contains(id) && !audio.Devices.Any(d => d.Id == id));
+            return _panicPending.Count > 0;
+        }
+    }
+
+    /// <summary>How many of the microphones emergency mute closed are closed now: one opened elsewhere since gives the toggle nothing to open.</summary>
+    private int MicsClosed()
+    {
+        string[] ids;
+        lock (_pttGate) ids = [.. _micsToReopen];
+        return ids.Length == 0 ? 0 : Audio().Devices.Count(d => d.Direction == "input" && d.Muted && ids.Contains(d.Id));
+    }
+
+    /// <summary>How many outputs the emergency-mute toggle would open: the ones panic actually switched off, still present.</summary>
+    private int OutputsToUnmute()
+    {
+        string[] ids;
+        int recorded;
+        lock (_pttGate) { ids = [.. _outputsToReopen]; recorded = _outputsRecorded; }
+        if (ids.Length == 0) return 0;
+        var audio = Audio();
+        if (!audio.Available) return 0;
+        var present = audio.Devices.Where(d => d.CanControl && d.Direction == "output" && ids.Contains(d.Id)).Select(d => d.Id).ToHashSet();
+        if (present.Count < ids.Length && audio.Complete)
+            lock (_pttGate) if (recorded == _outputsRecorded) _outputsToReopen.RemoveWhere(id => ids.Contains(id) && !present.Contains(id));
+        return audio.Devices.Count(d => d.Muted && present.Contains(d.Id)); // one opened elsewhere meanwhile is nothing to open: the next tap mutes
+    }
+
+    /// <summary>
+    /// Emergency-mute toggle restore (#2830): opens the microphones and outputs emergency mute switched off while they
+    /// were open, and no others. A device that fails stays recorded for the next tap; one that is gone leaves the list.
+    /// </summary>
+    private DeckResult PanicOn()
+    {
+        lock (_pttGate)
+        {
+            var audio = _native.Audio();
+            if (!audio.Available)
+                return new(false, "Audio is unavailable",
+                    Mics: _micsToReopen.Count > 0 ? "failed" : "none",
+                    Outputs: _outputsToReopen.Count > 0 ? "failed" : "none");
+            var mics = audio.Devices.Where(d => d.CanControl && d.Direction == "input" && _micsToReopen.Contains(d.Id)).ToArray();
+            var outputs = audio.Devices.Where(d => d.CanControl && d.Direction == "output" && _outputsToReopen.Contains(d.Id)).ToArray();
+            if (audio.Complete)
+            {
+                var presentMics = audio.Devices.Where(d => d.CanControl && d.Direction == "input").Select(d => d.Id).ToHashSet();
+                _micsToReopen.IntersectWith(presentMics);
+                _panicPending.IntersectWith(presentMics);
+                _outputsToReopen.IntersectWith(outputs.Select(o => o.Id));
+            }
+            var micsLeftOut = _micsToReopen.Count > mics.Length;
+            var outputsLeftOut = _outputsToReopen.Count > outputs.Length;
+            var pendingMics = _panicPending.Count; // also one that is not to be opened again: its mute is still being tried
+            var micsToOpen = mics.Where(m => !_panicPending.Contains(m.Id)).ToArray();
+            if (micsToOpen.Length == 0 && outputs.Length == 0)
+            {
+                if (pendingMics > 0)
+                    return new(false, "A microphone is still waiting to be muted",
+                        Mics: "pending", Outputs: outputsLeftOut ? "failed" : "none");
+                return micsLeftOut || outputsLeftOut
+                    ? new(false, "An audio device muted by PhoneBox could not be read",
+                        Mics: micsLeftOut ? "failed" : "none",
+                        Outputs: outputsLeftOut ? "failed" : "none")
+                    : new(false, "No audio device muted by PhoneBox to unmute", Mics: "none", Outputs: "none");
+            }
+            var micsOk = !micsLeftOut && pendingMics == 0;
+            var reopenedMics = 0;
+            foreach (var mic in micsToOpen)
+            {
+                bool opened;
+                try { opened = _native.Device(mic.Id, null, false); }
+                catch (Exception ex) { _log.LogDebug(ex, "Unmuting {Id} failed", mic.Id); opened = false; }
+                if (opened) { _micsToReopen.Remove(mic.Id); _ptt.Reopened(mic.Id); reopenedMics++; }
+                micsOk &= opened;
+            }
+            var outputsOk = !outputsLeftOut;
+            var reopenedOutputs = 0;
+            foreach (var output in outputs)
+            {
+                bool opened;
+                try { opened = _native.Device(output.Id, null, false); }
+                catch (Exception ex) { _log.LogDebug(ex, "Unmuting {Id} failed", output.Id); opened = false; }
+                if (opened) { _outputsToReopen.Remove(output.Id); reopenedOutputs++; }
+                outputsOk &= opened;
+            }
+            Invalidate();
+            var all = micsOk && outputsOk;
+            var micsState = micsToOpen.Length == 0 && !micsLeftOut && pendingMics == 0 ? "none"
+                : pendingMics > 0 ? "pending"
+                : (micsOk ? "unmuted" : "failed");
+            var outputsState = outputs.Length == 0 && !outputsLeftOut ? "none" : (outputsOk ? "unmuted" : "failed");
+            _log.LogInformation("Unmute audio + microphones: {Mics} mic(s) and {Outputs} output(s) opened again{Failed}",
+                reopenedMics, reopenedOutputs, all ? "" : ", some failed");
+            return new(all, all ? null : (pendingMics > 0 ? "A microphone is still waiting to be muted" : "An audio device could not be unmuted"), Mics: micsState, Outputs: outputsState);
         }
     }
 
@@ -686,9 +833,19 @@ public sealed partial class ControlDeck : BackgroundService
                 var volume = level.Kind == "device"
                     && before.Devices.FirstOrDefault(d => d.Id == level.Id)?.HasVolume == false
                     ? (int?)null : level.Volume;
-                var ok = level.Kind == "device"
-                    ? _native.Device(level.Id, volume, level.Muted)
-                    : _native.Session(level.Id, level.Volume, level.Muted);
+                bool ok;
+                if (level.Kind == "device")
+                {
+                    lock (_pttGate)
+                    {
+                        ok = _native.Device(level.Id, volume, level.Muted);
+                        if (ok) { _panicPending.Remove(level.Id); _micsToReopen.Remove(level.Id); _outputsToReopen.Remove(level.Id); }
+                    }
+                }
+                else
+                {
+                    ok = _native.Session(level.Id, level.Volume, level.Muted);
+                }
                 if (!ok) return new(false, "Profile could not be applied completely");
             }
             foreach (var pair in profile.Defaults) { audioRole(pair.Key, out var role); if (!_native.DefaultDevice(pair.Value, role)) return new(false, "A profile's audio role could not be restored"); }
@@ -785,6 +942,13 @@ public sealed partial class ControlDeck : BackgroundService
             case StreamerBot.Kind: return StreamerBot.Allowed(c, action.Id) ? await StreamerBot.Run(action, ct) : new(false, StreamerBot.NotAllowed);
             case "audio-route": return await RouteAudio(action.Target, action.Device, ct, action.Id);
             case "mixer": case "mixer-mute": return MixerAction(action, value);
+            case "dnd":
+                // the desktop's own switch, flipped as the platform does it; the on/off after it comes
+                // from ActionState's read, so the result only says whether the desktop took the call
+                var (flipped, _) = DndHandler.Toggle(ct);
+                return flipped ? new(true)
+                    : new(false, DndHandler.HasSwitch(ct) ? "The desktop did not take or answer the flip"
+                        : "This desktop has no do-not-disturb switch the agent can reach");
             default:
                 var ok = await _native.PlatformAction(action.Kind, action.Target, action.Argument, value ?? action.Value, ct);
                 return new(ok, ok ? null : "Integration is unavailable or requires setup on the computer");
@@ -804,7 +968,7 @@ public sealed partial class ControlDeck : BackgroundService
         }
         catch { return false; }
     }
-    private static DeckItem DescribeShortcut(Shortcut s) => new(s.Id, s.Label, ShortcutKind(s), ShortcutRunning(s) ? "Running" : null);
+    private static DeckItem DescribeShortcut(Shortcut s) => new(s.Id, s.Label, ShortcutKind(s), ShortcutRunning(s) ? "Running" : null) { HoldToActivate = s.HoldToActivate };
     /// <summary>What kind of control a shortcut is to the pads, which show only their own kinds.</summary>
     internal static string ShortcutKind(Shortcut s) => s.Cmd switch
     { "builtin:keys" => "keys", "builtin:text" => "text", "builtin:macro" => "macro", _ when s.Cmd.StartsWith("builtin:", StringComparison.Ordinal) => "shortcut", _ => "app" };

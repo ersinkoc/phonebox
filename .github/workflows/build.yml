@@ -79,6 +79,10 @@ jobs:
           # one retry: the first run may still hit a network error while it downloads the Robolectric runtime
           ./gradlew lintDebug assembleDebug testDebugUnitTest --no-daemon --console=plain \
             || ./gradlew lintDebug assembleDebug testDebugUnitTest --no-daemon --console=plain
+      # as release.yml builds it, but signed with the debug key: the shrunk build is made nowhere else before a release
+      - name: The Google Play bundle
+        working-directory: android
+        run: ./gradlew bundlePlayRelease --no-daemon --console=plain
       - name: Stream lifecycle regression checks (real Kotlin, gated completion)
         run: python3 tools/test-agent-stream.py
       # after the Gradle build, like the step above: it compiles with the Kotlin compiler that build cached, on the JDK 17 set up here
@@ -272,6 +276,16 @@ jobs:
       # the same build as the release (release.yml), so a pull request runs what ships
       - name: Publish agent (self-contained, single file)
         run: dotnet publish agent/PhoneBox.Agent -c Release -f ${{ matrix.tfm }} -r ${{ matrix.rid }} --self-contained true -p:PublishSingleFile=true -o out --nologo
+      # A route the phone can reach says so where it is defined (PhoneRoutes.cs). The program lists its real routes and stops
+      # before it starts anything. In bash, which waits for the Windows program, a windowed one, too.
+      - name: Phone routes are marked
+        shell: bash
+        run: |
+          chmod +x out/PhoneBoxAgent* || true
+          code=0
+          out/PhoneBoxAgent --check-phone-routes > phone-routes.txt 2>&1 || code=$?
+          cat phone-routes.txt
+          test "$code" = 0 && grep -q 'all as the lists have them' phone-routes.txt
       # The release signs with PhoneBox's own certificate (#269); here the same action signs with a throwaway one, so
       # every change tests the step each release depends on, without a secret (pull requests from forks have none).
       - name: Throwaway signing certificate (macOS)
@@ -390,3 +404,25 @@ jobs:
   artifact-transfer:
     name: Artifact transfer contract
     uses: ./.github/workflows/artifact-contract.yml
+
+  # The one check main requires: every job above passed. A name of its own, since a skipped matrix job reports none of
+  # its matrix names, and a required check that never reports would hold a documentation change forever.
+  gate:
+    name: CI gate
+    needs: [changes, metadata, android, ui, dsh-plugin, agent, artifact-transfer]
+    if: always()
+    runs-on: ubuntu-latest
+    env:
+      NEEDS: ${{ toJSON(needs) }}
+    steps:
+      - name: Require every job to succeed, or to be skipped for a documentation change
+        shell: python
+        run: |
+          import json, os, sys
+          needs = json.loads(os.environ['NEEDS'])
+          docs_only = needs['changes']['result'] == 'success' and needs['changes']['outputs'].get('docs_only') == 'true'
+          may_skip = {'android', 'agent'} if docs_only else set()
+          bad = {name: job['result'] for name, job in needs.items()
+                 if job['result'] != 'success' and not (job['result'] == 'skipped' and name in may_skip)}
+          print('docs only:', docs_only, '| results:', {name: job['result'] for name, job in needs.items()})
+          sys.exit(f'not passed: {bad}' if bad else 0)

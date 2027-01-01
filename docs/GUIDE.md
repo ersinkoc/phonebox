@@ -33,6 +33,9 @@ Open **Settings → General → Control Deck** to define computer-side bindings 
 matching widgets in Pages. Executable shortcuts and macros are configured in Shortcuts first; phone requests contain
 only configured IDs. PC audio listening and hold-to-confirm power buttons require separate desktop opt-ins.
 
+On Linux with GNOME or KDE Plasma, the binding kind **dnd** switches the desktop's do-not-disturb. Its button is on
+the **Focus profiles** widget and shows On, Off or, when the desktop does not say, Unknown.
+
 For a one-tap PC microphone toggle, go to **Settings → Pages → Add widget → Control Deck → Microphone** and
 choose **Mute only** under **Layout**. It fits a 2×2 tile and shows the selected input's mute state. Leave
 **Device** blank to follow the computer's default microphone, or choose a specific input. You can also switch
@@ -583,8 +586,8 @@ its self-signed certificate only for loopback addresses), or a signed-in `agy` C
 runs `agy usage --json` (agy 1.5.22 or later) or `agy -p /usage --output-format json` (older versions), without a
 model prompt, and also finds `agy` when its folder is not on
 PATH: in `%USERPROFILE%\.gemini\bin`, where the current Windows installer and its self-update put it, in
-`%LOCALAPPDATA%\agy\bin` from older Windows installers, and in `~/.gemini/bin` on macOS and Linux. To sign in, run
-`agy` in a terminal, by its full path when its folder is not on PATH (for example `%USERPROFILE%\.gemini\bin\agy.exe`
+`%LOCALAPPDATA%\agy\bin` from older Windows installers, and in `~/.gemini/bin` and `~/.local/bin` on macOS and Linux.
+To sign in, run `agy` in a terminal, by its full path when its folder is not on PATH (for example `%USERPROFILE%\.gemini\bin\agy.exe`
 or `~/.gemini/bin/agy`). Before running it, the agent checks only whether the system keyring holds agy's sign-in
 (Credential Manager on Windows, an unlocked Secret Service item on Linux, asked over D-Bus; never the secret). With one,
 `agy` runs as it is; otherwise it runs marked as a remote session, so an unsigned `agy` prints its sign-in prompt

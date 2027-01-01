@@ -256,12 +256,14 @@ public sealed partial class QuotaMonitor
 
     /// <summary>
     /// Where the installers put agy when its folder is not on PATH: the current installer and the CLI's in-place
-    /// self-update use ~/.gemini/bin (#462), older Windows installers %LOCALAPPDATA%\agy\bin.
+    /// self-update use ~/.gemini/bin (#462), older Windows installers %LOCALAPPDATA%\agy\bin, and the
+    /// install script for macOS and Linux ~/.local/bin, which an agent started at login may not have on PATH.
     /// </summary>
     internal static IEnumerable<string> AntigravityCliCandidates(bool windows, string home, string localAppData)
     {
         if (home.Length > 0) yield return Path.Combine(home, ".gemini", "bin", windows ? "agy.exe" : "agy");
         if (windows && localAppData.Length > 0) yield return Path.Combine(localAppData, "agy", "bin", "agy.exe");
+        if (!windows && home.Length > 0) yield return Path.Combine(home, ".local", "bin", "agy");
     }
 
     /// <summary>Whether the CLI, IDE, or CLI data directory is installed on this computer.</summary>
@@ -680,17 +682,21 @@ public sealed partial class QuotaMonitor
     }
 
     /// <summary>
-    /// Extracts the subscription plan name from a GetUserStatus response JSON.
+    /// Extracts the subscription plan name from a GetUserStatus response JSON: the user's tier without its "Google AI"
+    /// prefix ("Ultra"), or the plan info's name when no tier is named.
     /// </summary>
     /// <param name="root">Root JSON element of the user status response.</param>
     /// <returns>The plan name, or <c>null</c> if not present.</returns>
     internal static string? ParseAntigravityPlan(JsonElement root)
     {
+        const string brand = "Google AI ";
         var u = AntigravityProp(root, "userStatus") is { ValueKind: JsonValueKind.Object } us ? us : root;
-        var planInfo = AntigravityProp(AntigravityProp(u, "planStatus"), "planInfo");
-        var name = Str(planInfo, "planName");
-        if (string.IsNullOrWhiteSpace(name))
-            name = Str(AntigravityProp(u, "userTier"), "name");
+        // planInfo says "Pro" for an Ultra subscription too, so the tier comes first (#2840)
+        var name = Str(AntigravityProp(u, "userTier"), "name")?.Trim();
+        if (string.IsNullOrEmpty(name))
+            name = Str(AntigravityProp(AntigravityProp(u, "planStatus"), "planInfo"), "planName");
+        else if (name.StartsWith(brand, StringComparison.OrdinalIgnoreCase))
+            name = name[brand.Length..];
         return string.IsNullOrWhiteSpace(name) ? null : name;
     }
 

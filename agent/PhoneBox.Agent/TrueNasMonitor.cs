@@ -339,22 +339,7 @@ internal sealed class TrueNasRpc : IAsyncDisposable
         UseCookies = false,
         UseProxy = false,
         ConnectTimeout = TimeSpan.FromSeconds(6),
-        ConnectCallback = async (ctx, token) =>
-        {
-            // a name that resolves to no local address is refused before anything is sent
-            var local = await KlipperMonitor.LocalAddressesAsync(ctx.DnsEndPoint.Host, resolve, token);
-            for (var i = 0; ; i++)
-            {
-                var socket = new Socket(local[i].AddressFamily, SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
-                try
-                {
-                    await socket.ConnectAsync(new IPEndPoint(local[i], ctx.DnsEndPoint.Port), token);
-                    return new NetworkStream(socket, ownsSocket: true);
-                }
-                catch (SocketException) when (i < local.Count - 1) { socket.Dispose(); }
-                catch { socket.Dispose(); throw; }
-            }
-        },
+        ConnectCallback = LocalNetwork.Connect(resolve),
         SslOptions = new SslClientAuthenticationOptions
         {
             // the pin is the only check: a NAS's own certificate names neither its address nor a known authority
@@ -375,7 +360,7 @@ internal sealed class TrueNasRpc : IAsyncDisposable
     {
         if (trust.Rejected && trust.Seen is { } seen && seen != pin) return "pinChanged";
         if (Find<TrueNasFailure>(e) is { } f) return f.Kind;
-        if (Find<KlipperMonitor.NotLocalException>(e) is not null) return "notLocal";
+        if (Find<LocalNetwork.NotLocalException>(e) is not null) return "notLocal";
         if (Find<AuthenticationException>(e) is not null) return "tls";
         if (Find<SocketException>(e) is { } s)
             return s.SocketErrorCode switch
@@ -997,14 +982,14 @@ public sealed class TrueNasMonitor(ConfigStore config, ILogger<TrueNasMonitor> l
     {
         try
         {
-            var local = await KlipperMonitor.LocalAddressesAsync(s.Host!, resolve, ct);
+            var local = await LocalNetwork.AddressesAsync(s.Host!, resolve, ct);
             for (var i = 0; ; i++)
             {
                 try { return new(false, "unpinned", await BambuMonitor.ReadCertificateAsync(local[i].ToString(), s.Port, ct), null, null); }
                 catch (MqttFailure) when (i < local.Count - 1) { }
             }
         }
-        catch (KlipperMonitor.NotLocalException) { return new(false, "notLocal", null, null, null); }
+        catch (LocalNetwork.NotLocalException) { return new(false, "notLocal", null, null, null); }
         catch (SocketException) { return new(false, "dns", null, null, null); }
         catch (MqttFailure f) { return new(false, f.Kind, null, null, null); }
     }

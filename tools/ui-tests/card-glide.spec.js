@@ -1,5 +1,8 @@
 // A card with a new place in the layout glides there from its old one.
 const { test, expect } = require('@playwright/test');
+const { fakeWeather } = require('./weather');
+
+test.beforeEach(({ page }) => fakeWeather(page)); // the clock with the weather is measured: a slow answer would change it
 
 const WIDGETS = [
   { id: 'a', type: 'note', x: 0, y: 0, w: 4, h: 3, options: { text: 'A' } },

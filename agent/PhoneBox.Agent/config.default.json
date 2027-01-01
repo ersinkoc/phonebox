@@ -1,5 +1,10 @@
 {
+  //@only windows
   // PhoneBox settings. Easiest to edit from the tray icon > Settings (http://127.0.0.1:8765).
+  //@end
+  //@only linux macos
+  // PhoneBox settings. Easiest to edit at http://127.0.0.1:8765.
+  //@end
   // Manual edits are picked up on the next request; no restart needed.
 
   // Only use the phone with this serial number (null = every connected Android device)
@@ -93,7 +98,12 @@
   "batteries": { "corsair": false, "sonix": false, "vgn": false, "logitech": false, "steelSeries": false, "linuxReceivers": false },
   // OpenCode permission prompts on the phone: Allow (once or always) and Deny, read from OpenCode's
   // background service on 127.0.0.1. Off by default: set "phoneApprovals": true (or Settings › General) to let
+  //@only windows
   // the phone answer. "watchWsl" adds OpenCode inside running WSL distros, "shareSessionTitles" the session titles.
+  //@end
+  //@only linux macos
+  // the phone answer. "shareSessionTitles" puts the session titles on the phone too.
+  //@end
   // "shareConversation" lets the phone read recent messages from that same local service (off by default).
   "opencode": { "phoneApprovals": false, "sessions": false, "timeoutSec": 90, "alwaysCountdownSec": 10, "watchWsl": false, "shareSessionTitles": false, "shareConversation": false, "chat": false },
   "stocks": [],
@@ -118,9 +128,15 @@
   // App console widget (Windows): keys and dial bindings per app, matched by the focused window's process name.
   // "gameMode" (off) sends the keys as hardware scan codes, for games that ignore ordinary key events (#1647)
   "console": { "profiles": [], "gameMode": false },
+  //@only windows macos
   // Phone mic (Windows and Linux, off by default). Windows: the phone's microphone is played into a virtual cable ("endpoint",
   // e.g. VB-CABLE's CABLE Input), and apps pick the cable's other end as their microphone. Linux: the agent makes a microphone
   // called "PhoneBox Mic" through PipeWire and "endpoint" is not used. Settings › General › Phone mic › Set up turns it on and fetches
+  //@end
+  //@only linux
+  // Phone mic (off by default): the phone's microphone as a microphone called "PhoneBox Mic", which the agent makes through
+  // PipeWire ("endpoint", a virtual cable, is for Windows only). Settings › General › Phone mic › Set up turns it on and fetches
+  //@end
   // scrcpy-server 5.0.1 from GitHub if it is missing ("serverPath": null = the copy next to this file)
   "phoneMic": { "enabled": false, "source": "mic-camcorder", "endpoint": "CABLE Input", "latencyMs": 50, "maxBufferMs": 150, "gain": 1, "serverPath": null, "startMuted": false, "bluetooth": false },
   // Your corrections of the interface text (Settings › System › Translations), by language and key; text only
@@ -283,8 +299,14 @@
   ],
 
   // Shortcut keys. The phone only sends the "id"; commands live in this file only.
+  //@only windows
   // cmd: a program, a URL / shell: / ms-settings: address, or builtin:lock | builtin:monitor-off | builtin:screens | builtin:mute
+  //@end
+  //@only linux macos
+  // cmd: a program, a URL, or builtin:lock | builtin:monitor-off | builtin:mute
+  //@end
   "shortcuts": [
+    //@only windows
     { "id": "terminal",   "label": "Terminal",     "icon": "\u2328\ufe0f", "color": "#4b5563", "cmd": "wt.exe" },
     { "id": "explorer",   "label": "Files",        "icon": "\ud83d\udcc1", "color": "#e5b84b", "cmd": "explorer.exe" },
     { "id": "vscode",     "label": "VS Code",      "icon": "\ud83d\udcdd", "color": "#2f80ed", "cmd": "shell:AppsFolder\\Microsoft.VisualStudioCode" },
@@ -297,5 +319,32 @@
     { "id": "mute",       "label": "Mute",         "icon": "\ud83d\udd07", "color": "#f59e0b", "cmd": "builtin:mute" },
     { "id": "monitoroff", "label": "Screen Off",   "icon": "\ud83c\udf19", "color": "#6366f1", "cmd": "builtin:monitor-off" },
     { "id": "lock",       "label": "Lock",         "icon": "\ud83d\udd12", "color": "#ef4444", "cmd": "builtin:lock" }
+    //@end
+    //@only linux
+    { "id": "terminal", "label": "Terminal", "icon": "\u2328\ufe0f", "color": "#4b5563", "cmd": "x-terminal-emulator" },
+    { "id": "files", "label": "Files", "icon": "\ud83d\udcc1", "color": "#e5b84b", "cmd": "xdg-open", "args": "~" },
+    { "id": "vscode", "label": "VS Code", "icon": "\ud83d\udcdd", "color": "#2f80ed", "cmd": "code" },
+    { "id": "browser", "label": "Browser", "icon": "\ud83c\udf10", "color": "#0ea5e9", "cmd": "https://github.com" },
+    { "id": "spotify", "label": "Spotify", "icon": "\ud83c\udfa7", "color": "#1db954", "cmd": "spotify" },
+    { "id": "calc", "label": "Calculator", "icon": "\ud83e\uddee", "color": "#64748b", "cmd": "gnome-calculator" },
+    { "id": "settings", "label": "Settings", "icon": "\u2699\ufe0f", "color": "#94a3b8", "cmd": "gnome-control-center" },
+    { "id": "monitor", "label": "System Monitor", "icon": "\ud83d\udcca", "color": "#22c55e", "cmd": "gnome-system-monitor" },
+    { "id": "mute", "label": "Mute", "icon": "\ud83d\udd07", "color": "#f59e0b", "cmd": "builtin:mute" },
+    { "id": "monitoroff", "label": "Screen Off", "icon": "\ud83c\udf19", "color": "#6366f1", "cmd": "builtin:monitor-off" },
+    { "id": "lock", "label": "Lock", "icon": "\ud83d\udd12", "color": "#ef4444", "cmd": "builtin:lock" }
+    //@end
+    //@only macos
+    { "id": "terminal", "label": "Terminal", "icon": "\u2328\ufe0f", "color": "#4b5563", "cmd": "open", "args": "-a Terminal" },
+    { "id": "files", "label": "Finder", "icon": "\ud83d\udcc1", "color": "#e5b84b", "cmd": "open", "args": "~" },
+    { "id": "vscode", "label": "VS Code", "icon": "\ud83d\udcdd", "color": "#2f80ed", "cmd": "open", "args": "-a \"Visual Studio Code\"" },
+    { "id": "browser", "label": "Browser", "icon": "\ud83c\udf10", "color": "#0ea5e9", "cmd": "https://github.com" },
+    { "id": "spotify", "label": "Spotify", "icon": "\ud83c\udfa7", "color": "#1db954", "cmd": "open", "args": "-a Spotify" },
+    { "id": "calc", "label": "Calculator", "icon": "\ud83e\uddee", "color": "#64748b", "cmd": "open", "args": "-a Calculator" },
+    { "id": "settings", "label": "Settings", "icon": "\u2699\ufe0f", "color": "#94a3b8", "cmd": "open", "args": "-a \"System Settings\"" },
+    { "id": "monitor", "label": "Activity Monitor", "icon": "\ud83d\udcca", "color": "#22c55e", "cmd": "open", "args": "-a \"Activity Monitor\"" },
+    { "id": "mute", "label": "Mute", "icon": "\ud83d\udd07", "color": "#f59e0b", "cmd": "builtin:mute" },
+    { "id": "monitoroff", "label": "Screen Off", "icon": "\ud83c\udf19", "color": "#6366f1", "cmd": "builtin:monitor-off" },
+    { "id": "lock", "label": "Lock", "icon": "\ud83d\udd12", "color": "#ef4444", "cmd": "builtin:lock" }
+    //@end
   ]
 }

@@ -63,7 +63,12 @@ public sealed class DeckProfile
     public Dictionary<string, string> Defaults { get; set; } = [];
 }
 public sealed record DeckLevel(string Kind, string Id, int Volume, bool Muted);
-public sealed record DeckItem(string Id, string Name, string Kind, string? State = null, bool Available = true, string? Rev = null);
+public sealed record DeckItem(string Id, string Name, string Kind, string? State = null, bool Available = true, string? Rev = null)
+{
+    /// <summary>The shortcut it runs asks for a hold (<see cref="Shortcut.HoldToActivate"/>): a tap on a pad does nothing either.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool HoldToActivate { get; init; }
+}
 /// <summary>An audio device. HasVolume is false for a device whose volume the computer cannot set: a monitor's
 /// speakers, or a device with only a mute (CanControl stays true for that one, so its mute works). Hidden is an output the
 /// user left out of the widgets' lists (<see cref="ControlDeckConfig.HiddenOutputs"/>): it is still sent, as the default
@@ -102,10 +107,12 @@ public sealed record DeckMedia(string Id, string Name, string Title, bool Playin
 }
 public sealed record DeckMonitor(string Id, string Name, int? Brightness, int Width, int Height, int Hz);
 /// <summary>A control's answer. <see cref="Mics"/> and <see cref="Camera"/> are set only by "mics-camera-off" (and
-/// <see cref="Mics"/> by "mics-on"), so the phone can say in its own language what happened to each.</summary>
+/// <see cref="Mics"/> by "mics-on" / "panic-on"; <see cref="Outputs"/> by "panic-on"), so the phone can say in its own
+/// language what happened to each.</summary>
 public sealed record DeckResult(bool Ok, string? Error = null, string? Lease = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? Mics = null,
-    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? Camera = null);
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? Camera = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? Outputs = null);
 public sealed record DeckAudioPacket(int Rate, int Channels, int Bits, string Encoding, string? Data);
 
 internal interface IDeckNative : IDisposable

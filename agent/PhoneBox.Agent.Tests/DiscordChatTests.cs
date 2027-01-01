@@ -38,12 +38,12 @@ public sealed class DiscordChatTests : IDisposable
     // ---- settings and permissions ----
 
     [Theory]
-    [InlineData("config.default.json")]
-    [InlineData("config.default.linux.json")]
-    [InlineData("config.default.macos.json")]
+    [InlineData("windows")]
+    [InlineData("linux")]
+    [InlineData("macos")]
     public void The_chat_is_off_in_every_default_file(string name)
     {
-        using var stream = typeof(DiscordMonitor).Assembly.GetManifestResourceStream(name);
+        using var stream = DefaultSettings.Open(name);
         Assert.NotNull(stream);
         using var doc = JsonDocument.Parse(stream, new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
         Assert.Equal(JsonValueKind.False, doc.RootElement.GetProperty("discord").GetProperty("chat").ValueKind);

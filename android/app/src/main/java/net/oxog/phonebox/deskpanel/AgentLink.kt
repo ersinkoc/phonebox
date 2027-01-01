@@ -609,24 +609,27 @@ class AgentLink(private val context: Context, private val onConnectedRouteChange
         usb(method, pathAndQuery, readTimeout, null, null)
 
     private fun usb(method: String, pathAndQuery: String, readTimeout: Int, body: ByteArray?, contentType: String?,
-                    headers: Map<String, String> = emptyMap(), pin: String? = UsbKey.pin(context)): Reply? = try {
-        if (pin == null || !usbWorthTrying(pin)) null
-        else {
-            val c = usbConnection(pathAndQuery, pin)
-            c.connectTimeout = 400 // refused instantly when no adb reverse tunnel exists
-            headers.forEach { (name, value) -> c.setRequestProperty(name, value) }
-            val r = send(c, method, readTimeout, body, contentType)
-            // a POST cut off on the way says nothing good about the tunnel: the next request checks it again
-            if (r.transportUnknown) usbHealth.unsure() else usbHealth.ok()
-            if (r.code == 401) {
-                // the agent doesn't know this app's key yet (it reads it over adb within seconds): nothing ran, try Wi-Fi
-                try { r.body.close() } catch (_: Exception) {}
-                null
-            } else r
+                    headers: Map<String, String> = emptyMap(), pin: String? = UsbKey.pin(context)): Reply? {
+        val gen = currentUsbGeneration()
+        return try {
+            if (pin == null || !usbWorthTrying(pin, gen)) null
+            else {
+                val c = usbConnection(pathAndQuery, pin)
+                c.connectTimeout = 400 // refused instantly when no adb reverse tunnel exists
+                headers.forEach { (name, value) -> c.setRequestProperty(name, value) }
+                val r = send(c, method, readTimeout, body, contentType)
+                // a POST cut off on the way says nothing good about the tunnel: the next request checks it again
+                usbHealth.updateIfCurrent(gen) { if (r.transportUnknown) unsure() else ok() }
+                if (r.code == 401) {
+                    // the agent doesn't know this app's key yet (it reads it over adb within seconds): nothing ran, try Wi-Fi
+                    try { r.body.close() } catch (_: Exception) {}
+                    null
+                } else r
+            }
+        } catch (e: Exception) {
+            usbHealth.updateIfCurrent(gen) { unsure() }
+            null
         }
-    } catch (e: Exception) {
-        usbHealth.unsure()
-        null
     }
 
     private val usbHealth = UsbHealth()
@@ -635,13 +638,29 @@ class AgentLink(private val context: Context, private val onConnectedRouteChange
      * Whether a request should go over USB now (#750): a tunnel that worked a moment ago is used at once; otherwise a short
      * handshake (at most about 2 s) decides, instead of a request that waits out its whole read timeout on a silent tunnel.
      */
-    private fun usbWorthTrying(pin: String): Boolean {
-        usbHealth.decide()?.let { return it }
-        return when (UsbProbe.check(usbFactoryFor(pin), "127.0.0.1", USB_PORT)) {
-            UsbProbe.Result.REACHABLE -> { usbHealth.ok(); true }
-            UsbProbe.Result.STALLED -> { usbHealth.down(); false }
+    private fun usbWorthTrying(pin: String, gen: Int): Boolean =
+        usbHealth.decide()?.let { it && currentUsbGeneration() == gen } ?: probeUsb(pin, gen)
+
+    internal fun currentUsbGeneration(): Int = usbHealth.generation
+
+    /** Probes whether the USB adb-reverse tunnel is currently reachable and accepting connections. */
+    internal fun isUsbReady(expectedGen: Int = currentUsbGeneration()): Boolean {
+        return probeUsb(UsbKey.pin(context) ?: return false, expectedGen)
+    }
+
+    private fun probeUsb(pin: String, gen: Int): Boolean =
+        when (UsbProbe.check(usbFactoryFor(pin), "127.0.0.1", USB_PORT)) {
+            UsbProbe.Result.REACHABLE -> usbHealth.updateIfCurrent(gen) { ok() }
+            UsbProbe.Result.STALLED -> {
+                usbHealth.updateIfCurrent(gen) { down() }
+                false
+            }
             UsbProbe.Result.REFUSED -> false
         }
+
+    /** Marks the USB tunnel down right after unplugging so the next request fails over to Wi-Fi immediately. */
+    internal fun markUsbDisconnected() {
+        usbHealth.disconnect()
     }
 
     private fun usbFactoryFor(pin: String): SSLSocketFactory =

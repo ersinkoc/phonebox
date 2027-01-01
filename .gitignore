@@ -25,6 +25,8 @@ dist/
 ios/PhoneBox/PhoneBox.xcodeproj/
 ios/PhoneBox/Support/Info.plist
 ios/PhoneBox/build/
+ios/PhoneBox/xtool/
+ios/PhoneBox/*.ipa
 DerivedData/
 
 # Local tooling / personal data
@@ -45,6 +47,10 @@ config.json.bak
 # UI tests (tools/ui-tests)
 .ui-site/
 ui-test-report/
+
+# coverage reports (tests/coverage.ps1; CI keeps them as an artifact)
+/coverage/
+/.temp-ui-coverage.json
 tools/ui-tests/node_modules/
 tools/ui-tests/test-results/
 

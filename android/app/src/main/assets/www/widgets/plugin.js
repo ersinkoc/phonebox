@@ -1,4 +1,4 @@
-import { D, I18n, PREVIEW, bridge, cfg, curPage, pages, api, h, t, store, gotoPageRef, resolvePage, noteFrameTouch, frameSwipe } from '../main.js';
+import { D, I18n, PREVIEW, bridge, cfg, curPage, mainCount, pages, api, h, t, store, gotoPageRef, resolvePage, noteFrameTouch, frameSwipe } from '../main.js';
 import { W } from '../registry.js';
 
 // ---------------------------------------------------------------- plugin widgets (#40, docs/PLUGINS-DESIGN.md 4, 5 and 7)
@@ -267,18 +267,21 @@ function recover() {
   addEventListener('pagehide', () => store.set(RUN, {}));
 }
 function writeMarkers() {
-  if (PREVIEW) return;
+  if (PREVIEW) return true;
   // a hidden panel is not a hang: a frame that starts while it is hidden (a bundle that arrived late) leaves no marker until it is shown
-  if (document.hidden) { store.set(RUN, {}); return; }
+  if (document.hidden) { store.set(RUN, {}); return true; }
   const m = {};
   for (const key of running.keys()) m[key] = running.get(key).since;
-  store.set(RUN, m);
+  return store.set(RUN, m);
 }
 function mark(id, rev) {
   const key = id + '@' + rev;
   const r = running.get(key);
   if (r) r.n++; else running.set(key, { n: 1, since: Date.now() });
-  writeMarkers();
+  if (writeMarkers()) return true;
+  const cur = running.get(key);
+  if (cur && --cur.n <= 0) running.delete(key);
+  return false;
 }
 function unmark(id, rev) {
   const key = id + '@' + rev;
@@ -407,17 +410,21 @@ export function pluginState(fields, state = D.state) {
   if (state) for (const f of fields) if (state[f] !== undefined) out[f] = state[f];
   return out;
 }
-/** A value split into messages of about `limit` bytes; one value over it alone is replaced by { truncated: true }. */
+const DATA_ENVELOPE = '{"k":"data","kind":"state","value":{},"more":false}'.length;
+/** A value split into messages of at most `limit` bytes including the data envelope; one value over it alone is replaced by { truncated: true }. */
 export function chunked(value, limit = MAX_CHUNK) {
   const parts = [];
-  let part = {}, size = 0, any = false;
+  let part = {}, size = DATA_ENVELOPE, any = false;
   for (const key of Object.keys(value)) {
     let item = value[key], n = 0;
-    try { n = JSON.stringify(item).length + key.length; } catch (_) { item = { truncated: true }; }
-    if (n > limit) { item = { truncated: true }; n = 32; }
-    if (any && size + n > limit) { parts.push(part); part = {}; size = 0; any = false; }
+    let keyLen = key.length + 2;
+    try { keyLen = JSON.stringify(key).length; } catch (_) {}
+    try { n = keyLen + 1 + JSON.stringify(item).length; } catch (_) { item = { truncated: true }; n = keyLen + 1 + 18; }
+    if (DATA_ENVELOPE + n > limit) { item = { truncated: true }; n = keyLen + 1 + 18; }
+    const sep = any ? 1 : 0;
+    if (any && size + sep + n > limit) { parts.push(part); part = {}; size = DATA_ENVELOPE; any = false; }
     Object.defineProperty(part, key, { value: item, enumerable: true, writable: true, configurable: true });
-    size += n;
+    size += (any ? 1 : 0) + n;
     any = true;
   }
   parts.push(part);
@@ -509,9 +516,12 @@ W['plugin:*'] = {
       const options = pluginOptions(bw.options, o);
       const token = rand();
       let early = false; // a refusal the panel heard before the frame's hello: a navigation if the frame then says hello
-      box.replaceChildren();
-      mark(id, entry.rev);
+      if (!mark(id, entry.rev)) {
+        say('panel.plugin.recovery');
+        return;
+      }
       marked = true;
+      box.replaceChildren();
       sb = openSandbox(box, pluginDocument(bw.doc, token, lang, dir, theme), token, {
         ready() {
           clearTimeout(hello);
@@ -556,11 +566,15 @@ W['plugin:*'] = {
         attention?.(m.on === true);
       } else if (m.k === 'touch' || m.k === 'swipe') {
         // a plugin that reported touches forever would hold off the idle return, the dim and the rules (and burn an OLED in):
-        // only while the user really touched the screen, from the page on screen, one every three seconds
-        if (pages[curPage] !== page || !userActive() || performance.now() - lastGesture < GESTURE_GAP) return;
-        // one report per finished gesture: a swipe is sent instead of the touch it ends with; with the page swipe off it is a touch
+        // only while the user really touched the screen, from the page and Smart Stack card on screen, one every three seconds
+        if (!onScreen() || !userActive() || performance.now() - lastGesture < GESTURE_GAP) return;
+        // one report per finished gesture: a swipe is sent instead of the touch it ends with; with the page swipe off or only one page it is a touch
         if (m.k === 'touch') { lastGesture = performance.now(); noteFrameTouch(); }
-        else if (m.dir === 1 || m.dir === -1) { lastGesture = performance.now(); if (o.swipe === true) frameSwipe(m.dir); else noteFrameTouch(); }
+        else if (m.dir === 1 || m.dir === -1) {
+          lastGesture = performance.now();
+          if (o.swipe === true && mainCount > 1) frameSwipe(m.dir);
+          else noteFrameTouch();
+        }
       }
     }
 

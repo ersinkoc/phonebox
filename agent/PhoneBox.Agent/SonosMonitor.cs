@@ -217,7 +217,7 @@ public sealed class SonosMonitor : BackgroundService
         List<IPAddress> addresses;
         using var lookup = CancellationTokenSource.CreateLinkedTokenSource(ct);
         if (known.At is not null) lookup.CancelAfter(TimeSpan.FromSeconds(2)); // leaves time to ask the known address
-        try { addresses = await KlipperMonitor.LocalAddressesAsync(speaker.DnsSafeHost, _resolve, lookup.Token); }
+        try { addresses = await LocalNetwork.AddressesAsync(speaker.DnsSafeHost, _resolve, lookup.Token); }
         catch (Exception e) when (known.At is not null && !ct.IsCancellationRequested && (e is SocketException or OperationCanceledException))
         {
             // no answer about the name (one that leads outside the local network is refused): the speaker may still be where
@@ -303,7 +303,7 @@ public sealed class SonosMonitor : BackgroundService
     {
         SonosException s => s.Kind,
         XmlException => "notSonos",
-        _ when e is KlipperMonitor.NotLocalException || e.InnerException is KlipperMonitor.NotLocalException => "config",
+        _ when e is LocalNetwork.NotLocalException || e.InnerException is LocalNetwork.NotLocalException => "config",
         _ => "unreachable",
     };
 

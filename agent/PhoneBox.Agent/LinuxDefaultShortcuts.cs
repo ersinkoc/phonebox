@@ -4,7 +4,7 @@ namespace PhoneBox.Agent;
 
 /// <summary>
 /// The first-run Linux settings file keeps only the default shortcut keys whose program is installed. Works on the text
-/// of config.default.linux.json, so its // comments and layout stay as they are.
+/// of the Linux default settings, so its // comments and layout stay as they are.
 /// </summary>
 internal static partial class LinuxDefaultShortcuts
 {

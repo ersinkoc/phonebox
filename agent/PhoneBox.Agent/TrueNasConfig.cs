@@ -101,7 +101,7 @@ public sealed class TrueNasConfig
     {
         var host = MqttConfig.CleanHost(s.Host);
         // the server is on the local network: any other address is never one (a name is checked when it connects)
-        if (host is null || (System.Net.IPAddress.TryParse(host, out var ip) && !KlipperConfig.IsLocal(ip))) return null;
+        if (host is null || (System.Net.IPAddress.TryParse(host, out var ip) && !LocalNetwork.IsLocal(ip))) return null;
         var type = CleanType(s.Type);
         return new TrueNasServer
         {
