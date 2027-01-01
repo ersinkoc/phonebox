@@ -65,3 +65,26 @@ test('a borderless widget is printed on the metal in dark ink, and stays light o
   await page.evaluate(() => { const bg = document.createElement('div'); bg.className = 'page-bg'; document.querySelector('.page').prepend(bg); });
   expect(await ink()).toBe('rgb(241, 238, 228)');
 });
+
+test('every text has contrast on the metal too: in a borderless widget, its dark units and a page-buttons title', async ({ page }) => {
+  const types = [['shortcuts', { ids: ['mute'] }], ['processes'], ['quotas'], ['pagebuttons', { title: 'Pages' }]];
+  const row = (y, appearance) => types.map(([type, options = {}], i) => ({ id: `${type}${y}`, type, x: i * 3, y, w: 3, h: 3, options, ...(appearance ? { appearance } : {}) }));
+  await show(page, [...row(0), ...row(3, { style: 'borderless' })]);
+  await expect(wid(page, 'processes3').locator('.proc').first()).toBeVisible();
+  // the metal and the keys are gradients, which the check skips: each in turn as the plain colour it is lightest or darkest in
+  for (const metal of ['#d9dbdd', '#a9adb1']) {
+    await page.addStyleTag({ content: `html[data-theme] body:not(._):not(._):not(._):not(._) { background: ${metal} !important; } .key { background: #3d4046 !important; }` });
+    expect(await lowContrast(page, 0, 4.5), metal).toEqual([]);
+  }
+});
+
+test('without color-mix() a note gets a dark unit with an edge in its colour', async ({ page }) => {
+  await show(page, [{ id: 'note', type: 'note', x: 0, y: 0, w: 4, h: 3, options: { text: 'Buy tape', color: '#22c55e' } }]);
+  const fallback = await page.evaluate(() => [...document.styleSheets].filter((s) => /theme-tape-deck/.test(s.href))
+    .flatMap((s) => [...s.cssRules]).filter((r) => r instanceof CSSSupportsRule).flatMap((r) => [...r.cssRules]).map((r) => r.cssText).join('\n'));
+  // what such a WebView makes of the note's own rules: nothing
+  await page.addStyleTag({ content: `.w-note { background: none; border: 0; } .note-t { color: inherit; } ${fallback}` });
+  expect(await css(wid(page, 'note'), 'backgroundColor')).toBe('rgb(34, 36, 40)');
+  expect(await css(wid(page, 'note'), 'borderTopColor')).toBe('rgb(34, 197, 94)');
+  expect(await lowContrast(page, 0, 4.5)).toEqual([]);
+});

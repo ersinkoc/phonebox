@@ -54,6 +54,7 @@ html[data-theme="tape-deck"] .w-clock.bare,
 html[data-theme="tape-deck"] .w-wordclock.bare,
 html[data-theme="tape-deck"] .w-analog.bare,
 html[data-theme="tape-deck"] .w-label.bare,
+html[data-theme="tape-deck"] .w-pagebuttons .w-title,
 html[data-theme="tape-deck"] .w-processes .p-head {
   background: var(--tile-card);
   border: 1px solid #101114;
@@ -64,6 +65,12 @@ html[data-theme="tape-deck"] .w-clock.bare,
 html[data-theme="tape-deck"] .w-label.bare { padding: 4px 14px; }
 html[data-theme="tape-deck"] .w-analog.bare { padding: 6px; }
 html[data-theme="tape-deck"] .w-processes .p-head { padding: 0 12px; }
+html[data-theme="tape-deck"] .w-pagebuttons .w-title { padding: 3px 12px; }
+/* A note mixes its colours from the one picked for it. WebViews before Chromium 111 have no color-mix() and would leave
+   its light text on the metal: there it gets a unit with an edge in that colour. */
+@supports not (color: color-mix(in srgb, red, blue)) {
+html[data-theme="tape-deck"] .w-note.bare { background: var(--tile-card); border: 1px solid var(--n); }
+}
 /* these three are only the frame around keys, rows and cards; a Custom HTML widget without a background has none either */
 html[data-theme="tape-deck"] .w-shortcuts.card,
 html[data-theme="tape-deck"] .w-processes.card,
@@ -88,6 +95,19 @@ html[data-theme="tape-deck"] body:not(.has-wallpaper):not(.album-tint-on):not(.e
 html[data-theme="tape-deck"] body:not(.has-wallpaper):not(.album-tint-on):not(.e-ink) .page:not(.has-glass) > :first-child .w[data-widget-surface="borderless"] .t-val,
 html[data-theme="tape-deck"] body:not(.has-wallpaper):not(.album-tint-on):not(.e-ink) .page:not(.has-glass) > :first-child .w[data-widget-surface="borderless"] .t-sub { text-shadow: none; }
 html[data-theme="tape-deck"] .w[data-widget-surface="borderless"] { border-color: transparent; box-shadow: none; }
+/* the dark units inside a borderless widget keep their light text */
+html[data-theme="tape-deck"] .w[data-widget-surface="borderless"] .key,
+html[data-theme="tape-deck"] .w[data-widget-surface="borderless"] .proc,
+html[data-theme="tape-deck"] .w[data-widget-surface="borderless"] .q-card,
+html[data-theme="tape-deck"] .w[data-widget-surface="borderless"] .p-head,
+html[data-theme="tape-deck"] .w[data-widget-surface="borderless"] .pgb-b:not(.on),
+html[data-theme="tape-deck"] .w-pagebuttons[data-widget-surface="borderless"] .w-title {
+  --text: #f1eee4;
+  --muted: #b4b2aa;
+  --dim: #a6a49c;
+  --line: rgba(255, 255, 255, .1);
+  color: var(--text);
+}
 
 /* small text in colours of its own, a little lighter: 4.5:1 on a unit */
 html[data-theme="tape-deck"] .w-pomodoro:not(.brk):not(.long) { --q: #ff7a68; }
