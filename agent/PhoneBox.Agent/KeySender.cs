@@ -98,6 +98,9 @@ public static class KeySender
     internal static List<string>? NumpadDigits(string k) =>
         k.Length is > 7 and <= 6 + MaxNumpadDigits && k.StartsWith("numpad", StringComparison.Ordinal) && k[6..].All(char.IsAsciiDigit) ? k[6..].Select(d => "numpad" + d).ToList() : null;
 
+    /// <summary>How many key presses these combos take: a number on the keypad is one for each digit.</summary>
+    internal static int Presses(List<List<string>> combos) => combos.Sum(c => c.Sum(k => NumpadDigits(k)?.Count - 1 ?? 0) + 1);
+
     private static bool IsKnown(string k) =>
         NumpadDigits(k) is not null || (k.Length == 1 && char.IsAsciiLetterOrDigit(k[0])) || Special.ContainsKey(k) || (k.Length is 2 or 3 && k[0] == 'f' && int.TryParse(k[1..], out var n) && n is >= 1 and <= 24);
 

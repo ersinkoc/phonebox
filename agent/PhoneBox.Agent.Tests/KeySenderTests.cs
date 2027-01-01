@@ -77,6 +77,9 @@ public class KeySenderTests
         Assert.Equal(digits, KeySender.NumpadDigits(key));
     }
 
+    [Fact]
+    public void EachDigitOfANumberCountsAsAPress() => Assert.Equal(1 + 3 + 1, KeySender.Presses(KeySender.Parse("ctrl+c, alt+num100, num5")));
+
     [Theory]
     [InlineData("numpad1")]
     [InlineData("numpadenter")]
