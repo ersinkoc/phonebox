@@ -180,4 +180,34 @@ public class KeySenderHoldTests
         Assert.False(KeySender.PressCombo(down, up, wire.Send, wire.Sleep));
         Assert.Equal(["down"], wire.Log);
     }
+
+    private static (bool Ok, List<string> Keys) Number(string spec, Func<byte, bool>? refuse = null)
+    {
+        var keys = new List<string>();
+        var ok = KeySender.PressNumber(KeySender.Parse(spec)[0], scanCodes: false, Scan, events =>
+        {
+            var e = Assert.Single(events);
+            var up = (e.Flags & KeySender.KeyEventUp) != 0;
+            if (!up && refuse?.Invoke((byte)e.Vk) == true) return 0;
+            keys.Add($"{(up ? "-" : "+")}{e.Vk:X2}");
+            return 1;
+        }, _ => { });
+        return (ok, keys);
+    }
+
+    [Fact] // #2935
+    public void AltStaysDownWhileTheDigitsArePressedOneByOne()
+    {
+        var (ok, keys) = Number("alt+num100");
+        Assert.True(ok);
+        Assert.Equal(["+A4", "+61", "-61", "+60", "-60", "+60", "-60", "-A4"], keys);
+    }
+
+    [Fact]
+    public void AltComesUpWhenADigitIsRefused()
+    {
+        var (ok, keys) = Number("alt+num10", vk => vk == 0x60);
+        Assert.False(ok);
+        Assert.Equal(["+A4", "+61", "-61", "-A4"], keys);
+    }
 }

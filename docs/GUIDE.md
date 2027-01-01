@@ -1122,7 +1122,9 @@ section.
   **Live preview** swaps the canvas for the real panel with your unsaved changes and live data.
 - **Rules**: automations, see [Rules](#rules).
 - **Shortcuts**: add, edit, reorder and test keys (label, emoji, colour). A key runs a program, presses a key
-  combination (`ctrl+shift+m`), types text or runs a macro (keys, text, waits, a page on the phone, other shortcuts). A
+  combination (`ctrl+shift+m`), types text or runs a macro (keys, text, waits, a page on the phone, other shortcuts). On
+  Windows, `alt+num10` holds Alt while the keypad's 1 and 0 are pressed one after the other (two to five digits), for
+  Soundpad's hotkeys and Alt codes. A
   macro's `page:` step takes a page id, its number (1 = first), `next` or `prev`, like `POST /api/goto/{page}`. A page id
   or number switches without a countdown and without waiting for you to stop touching the panel, but still waits while
   page switching is paused or a sheet or permission prompt is open; `next` and `prev` step at once, as they do from

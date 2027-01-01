@@ -35,6 +35,8 @@ public static class KeySender
             var keys = part.Split('+', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(Normalize).ToList();
             if (keys.Count == 0) continue;
             if (keys.Count(k => !Modifiers.Contains(k)) > 1) throw new ArgumentException($"\"{part}\" has more than one key besides Ctrl / Shift / Alt / Win");
+            if (keys.Any(k => NumpadDigits(k) is not null) && !keys.Any(Modifiers.Contains))
+                throw new ArgumentException($"\"{part}\": a number on the keypad needs Ctrl, Shift, Alt or Win held, as in alt+num10; for single digits use commas: num1, num0");
             foreach (var k in keys) if (!Modifiers.Contains(k) && !IsKnown(k)) throw new ArgumentException($"unknown key \"{k}\"");
             combos.Add(keys);
         }
@@ -75,7 +77,7 @@ public static class KeySender
         var rest = k[prefix.Length..];
         var name = rest switch
         {
-            [var d] when char.IsAsciiDigit(d) => rest,
+            { Length: > 0 } when rest.All(char.IsAsciiDigit) => rest,
             "enter" or "return" => "enter",
             "add" or "plus" => "add",
             "subtract" or "sub" or "minus" => "subtract",
@@ -87,8 +89,17 @@ public static class KeySender
         return name is null ? null : "numpad" + name;
     }
 
+    internal const int MaxNumpadDigits = 5;
+
+    /// <summary>
+    /// The keys of a number typed on the keypad while the modifiers stay down ("alt+num100": Soundpad's hotkeys and
+    /// Windows' Alt codes, #2935), or null for any other key. In a combo the number stays one key, "numpad100".
+    /// </summary>
+    internal static List<string>? NumpadDigits(string k) =>
+        k.Length is > 7 and <= 6 + MaxNumpadDigits && k.StartsWith("numpad", StringComparison.Ordinal) && k[6..].All(char.IsAsciiDigit) ? k[6..].Select(d => "numpad" + d).ToList() : null;
+
     private static bool IsKnown(string k) =>
-        (k.Length == 1 && char.IsAsciiLetterOrDigit(k[0])) || Special.ContainsKey(k) || (k.Length is 2 or 3 && k[0] == 'f' && int.TryParse(k[1..], out var n) && n is >= 1 and <= 24);
+        NumpadDigits(k) is not null || (k.Length == 1 && char.IsAsciiLetterOrDigit(k[0])) || Special.ContainsKey(k) || (k.Length is 2 or 3 && k[0] == 'f' && int.TryParse(k[1..], out var n) && n is >= 1 and <= 24);
 
     // name -> (Windows virtual key, xdotool name, macOS key code)
     private static readonly Dictionary<string, (byte Vk, string X, int Mac)> Special = new()
@@ -216,6 +227,27 @@ public static class KeySender
         return sentDown == downs.Count && released;
     }
 
+    /// <summary>
+    /// Presses a combo whose key is a number on the keypad: the modifiers go down and stay down while the digits are
+    /// pressed one after another, and come up last, also when a digit was refused.
+    /// </summary>
+    internal static bool PressNumber(List<string> combo, bool scanCodes, Func<byte, uint> scanOf, Func<IReadOnlyList<WinKeyEvent>, int> send, Action<int> sleep)
+    {
+        var held = combo.Where(Modifiers.Contains).ToList();
+        var allDigits = true;
+        var modifiers = PressCombo(WinKeyEvents(held, up: false, scanCodes, scanOf), WinKeyEvents(held, up: true, scanCodes, scanOf), send, _ =>
+        {
+            foreach (var digit in combo.SelectMany(k => NumpadDigits(k) ?? []))
+            {
+                allDigits &= PressCombo(WinKeyEvents([digit], up: false, scanCodes, scanOf), WinKeyEvents([digit], up: true, scanCodes, scanOf), send, sleep);
+                sleep(NumpadGapMs); // the same digit twice has to be two presses
+            }
+        });
+        return modifiers && allDigits;
+    }
+
+    private const int NumpadGapMs = 20;
+
 #if WINDOWS
     private static void Send(List<string> combo) => SendCombo(combo);
 
@@ -237,6 +269,7 @@ public static class KeySender
     /// a game that reads the keyboard through raw scan codes ignores events that carry only a virtual key.
     /// </summary>
     public static bool SendCombo(List<string> combo, bool scanCodes) =>
+        combo.Any(k => NumpadDigits(k) is not null) ? PressNumber(combo, scanCodes, ScanOf, SendEvents, Thread.Sleep) :
         PressCombo(WinKeyEvents(combo, up: false, scanCodes, ScanOf), WinKeyEvents(combo, up: true, scanCodes, ScanOf), SendEvents, Thread.Sleep);
 
     private static uint ScanOf(byte vk) => MapVirtualKeyW(vk, 4);
@@ -398,6 +431,7 @@ public static class KeySender
     /// <summary>Presses one parsed combo; false when xdotool, wtype or ydotool failed (macOS throws when it refuses).</summary>
     public static bool SendCombo(List<string> combo)
     {
+        if (combo.Any(k => NumpadDigits(k) is not null)) throw new InvalidOperationException("a number on the keypad (alt+num10) works on Windows only");
         if (OperatingSystem.IsMacOS()) { MacKeystroke(combo); return true; }
         var x = string.Join("+", combo.Select(k => k switch
         {
