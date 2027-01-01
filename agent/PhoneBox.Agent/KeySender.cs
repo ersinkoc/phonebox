@@ -91,6 +91,9 @@ public static class KeySender
 
     internal const int MaxNumpadDigits = 5;
 
+    /// <summary>Why such a number is refused on Linux and macOS. Fixed text, so the phone may show it as it is.</summary>
+    internal const string NumberHint = "a number on the keypad, as in alt+num10, works on Windows only";
+
     /// <summary>
     /// The keys of a number typed on the keypad while the modifiers stay down ("alt+num100": Soundpad's hotkeys and
     /// Windows' Alt codes, #2935), or null for any other key. In a combo the number stays one key, "numpad100".
@@ -279,9 +282,16 @@ public static class KeySender
     /// <paramref name="scanCodes"/> sends hardware scan codes instead of virtual keys (the App console's game mode, #1647):
     /// a game that reads the keyboard through raw scan codes ignores events that carry only a virtual key.
     /// </summary>
-    public static bool SendCombo(List<string> combo, bool scanCodes) =>
-        combo.Any(k => NumpadDigits(k) is not null) ? PressNumber(combo, scanCodes, ScanOf, SendEvents, Thread.Sleep) :
-        PressCombo(WinKeyEvents(combo, up: false, scanCodes, ScanOf), WinKeyEvents(combo, up: true, scanCodes, ScanOf), SendEvents, Thread.Sleep);
+    public static bool SendCombo(List<string> combo, bool scanCodes)
+    {
+        // one combo at a time: another key pressed meanwhile would get the modifiers this one still holds
+        lock (Pressing)
+            return combo.Any(k => NumpadDigits(k) is not null)
+                ? PressNumber(combo, scanCodes, ScanOf, SendEvents, Thread.Sleep)
+                : PressCombo(WinKeyEvents(combo, up: false, scanCodes, ScanOf), WinKeyEvents(combo, up: true, scanCodes, ScanOf), SendEvents, Thread.Sleep);
+    }
+
+    private static readonly Lock Pressing = new();
 
     private static uint ScanOf(byte vk) => MapVirtualKeyW(vk, 4);
 
@@ -442,7 +452,7 @@ public static class KeySender
     /// <summary>Presses one parsed combo; false when xdotool, wtype or ydotool failed (macOS throws when it refuses).</summary>
     public static bool SendCombo(List<string> combo)
     {
-        if (combo.Any(k => NumpadDigits(k) is not null)) throw new InvalidOperationException("a number on the keypad (alt+num10) works on Windows only");
+        if (combo.Any(k => NumpadDigits(k) is not null)) throw new InvalidOperationException(NumberHint);
         if (OperatingSystem.IsMacOS()) { MacKeystroke(combo); return true; }
         var x = string.Join("+", combo.Select(k => k switch
         {
