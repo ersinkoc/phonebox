@@ -414,6 +414,7 @@ public static partial class ThemePackage
         var sb = new StringBuilder(css.Length + 64);
         var codeOnly = new StringBuilder(css.Length);
         var funcStack = new Stack<string>();
+        var imageFuncDepth = 0;
         var i = 0;
 
         while (i < css.Length)
@@ -513,9 +514,10 @@ public static partial class ThemePackage
                 if (i < css.Length && css[i] == '(')
                 {
                     var lowered = ident.ToLowerInvariant();
-                    if (lowered == "var" && funcStack.Any(IsImageArgFunction))
+                    if (lowered == "var" && imageFuncDepth > 0)
                         throw new ThemeException("theme.cssExternalUrl", cssPath);
                     funcStack.Push(lowered);
+                    if (IsImageArgFunction(lowered)) imageFuncDepth++;
                     i++; // skip '('
                 }
                 sb.Append(css, start, i - start);
@@ -532,7 +534,7 @@ public static partial class ThemePackage
             }
             if (c == ')')
             {
-                if (funcStack.Count > 0) funcStack.Pop();
+                if (funcStack.Count > 0 && IsImageArgFunction(funcStack.Pop())) imageFuncDepth--;
                 sb.Append(c);
                 codeOnly.Append(c);
                 i++;
