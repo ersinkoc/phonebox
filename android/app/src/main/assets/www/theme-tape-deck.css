@@ -109,6 +109,17 @@ html[data-theme="tape-deck"] .w-pagebuttons[data-widget-surface="borderless"] .w
   color: var(--text);
 }
 
+/* Keys whose fill somebody set let the metal through: black text up to a fill of 50 %, white above it. The sum goes far
+   below 0 or above 255, and rgb() stops at those. */
+html[data-theme="tape-deck"] body:not(.has-wallpaper):not(.album-tint-on):not(.e-ink) .page:not(.has-glass) > :first-child .w[data-widget-surface="borderless"][data-widget-controls] .key:not(.k-cover),
+html[data-theme="tape-deck"] body:not(.has-wallpaper):not(.album-tint-on):not(.e-ink) .page:not(.has-glass) > :first-child .w[data-widget-surface="borderless"][data-widget-controls] .pgb-b:not(.on),
+html[data-theme="tape-deck"] body:not(.has-wallpaper):not(.album-tint-on):not(.e-ink) .page:not(.has-glass) > :first-child .w-shortcuts[data-widget-controls]:not([data-widget-surface]) .key:not(.k-cover),
+html[data-theme="tape-deck"] body:not(.has-wallpaper):not(.album-tint-on):not(.e-ink) .page:not(.has-glass) > :first-child .w-button[data-widget-controls]:not([data-widget-surface]) .key:not(.k-cover),
+html[data-theme="tape-deck"] body:not(.has-wallpaper):not(.album-tint-on):not(.e-ink) .page:not(.has-glass) > :first-child .w-pagebuttons[data-widget-controls]:not([data-widget-surface]) .pgb-b:not(.on) {
+  --text: rgb(calc((var(--widget-control-alpha, .12) - .505) * 99999), calc((var(--widget-control-alpha, .12) - .505) * 99999), calc((var(--widget-control-alpha, .12) - .505) * 99999));
+  color: var(--text);
+}
+
 /* small text in colours of its own, a little lighter: 4.5:1 on a unit */
 html[data-theme="tape-deck"] .w-pomodoro:not(.brk):not(.long) { --q: #ff7a68; }
 html[data-theme="tape-deck"] .ag-when { color: var(--up); }

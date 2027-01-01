@@ -88,3 +88,20 @@ test('without color-mix() a note gets a dark unit with an edge in its colour', a
   expect(await css(wid(page, 'note'), 'borderTopColor')).toBe('rgb(34, 197, 94)');
   expect(await lowContrast(page, 0, 4.5)).toEqual([]);
 });
+
+test('a key with a see-through fill has dark text on the metal, and light text once its fill covers it', async ({ page }) => {
+  const at = (id, x, y, type, options, appearance) => ({ id, type, x, y, w: 3, h: 3, options, appearance });
+  const keys = { ids: ['mute'] }, clear = { controlFill: 0 }, full = { controlColor: '#1e3a8a', controlFill: 100 };
+  await show(page, [
+    at('clear', 0, 0, 'shortcuts', keys, clear), at('clear-borderless', 3, 0, 'shortcuts', keys, { style: 'borderless', ...clear }),
+    at('clear-button', 6, 0, 'button', { id: 'mute' }, clear), at('on-a-card', 9, 0, 'shortcuts', keys, { style: 'flat', ...clear }),
+    at('full', 0, 3, 'shortcuts', keys, full), at('full-borderless', 3, 3, 'shortcuts', keys, { style: 'borderless', ...full }),
+  ]);
+  const label = (id) => css(wid(page, id).locator('.k-label'), 'color');
+  for (const id of ['clear', 'clear-borderless', 'clear-button']) {
+    expect(await css(wid(page, id).locator('.key'), 'backgroundColor'), id).toMatch(/, 0\)$/);
+    expect(await label(id), id).toBe('rgb(0, 0, 0)');
+  }
+  expect(await label('on-a-card')).toBe('rgb(241, 238, 228)');
+  for (const id of ['full', 'full-borderless']) expect(await label(id), id).toBe('rgb(255, 255, 255)');
+});
