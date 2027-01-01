@@ -1597,6 +1597,24 @@ public class BatteryTests
         Assert.Empty(state.SweepFound);
     }
 
+    [Fact] // #2712: a sleeping keyboard was forgotten, and had to be awake in the one moment of the next search
+    public void LogitechSweep_KeepsAskingADeviceThatIsSilentNow()
+    {
+        var state = new BatteryMonitor.LogitechInterfaceState();
+        state.Found(1);
+        state.Found(2);
+        state.EndSweep(0);
+        state.Devices[1] = new();
+        state.Devices[2] = new();
+
+        state.Asked(1, answered: false);
+        state.BeginSweep();
+        state.EndSweep(60_000); // nothing new
+
+        Assert.Equal([2, 1], state.Indices); // both are still asked, the other one first
+        Assert.Equal([2], state.Devices.Keys.Select(k => (int)k)); // another device may answer in its slot next
+    }
+
     [Fact]
     public void LogitechGaugeIdFollowsTheSlotModelAndKind()
     {
