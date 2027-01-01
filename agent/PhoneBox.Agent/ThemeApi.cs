@@ -27,7 +27,7 @@ public static class ThemeApi
     public static IResult List(ThemeStore store, ConfigStore config) =>
         Results.Json(ListBody(store, config));
 
-    private static object ListBody(ThemeStore store, ConfigStore config, string? before = null) => new
+    private static object ListBody(ThemeStore store, ConfigStore config, string? before = null, string? version = null) => new
     {
         themes = store.Entries.Select(e => new
         {
@@ -43,7 +43,7 @@ public static class ThemeApi
             maxTotalBytes = ThemePackage.MaxTotalBytes,
         },
         before,
-        version = config.VersionText,
+        version = version ?? config.VersionText,
     };
 
     public static object Summary(LoadedTheme t)
@@ -112,14 +112,13 @@ public static class ThemeApi
             else return Problem(new ThemeProblem("package.badUpload"), 415);
 
             var installed = store.Install(files);
-            var before = config.VersionText;
-            config.Touch();
+            var (before, after) = config.TouchWithVersions();
             return Results.Json(new
             {
                 installed = Summary(installed),
-                themes = ListBody(store, config, before),
+                themes = ListBody(store, config, before, after),
                 before,
-                version = config.VersionText,
+                version = after,
             });
         }
         catch (ThemeException ex) { return Problem(ex.Problem); }
@@ -130,9 +129,8 @@ public static class ThemeApi
     public static IResult Rescan(ThemeStore store, ConfigStore config)
     {
         store.Rescan();
-        var before = config.VersionText;
-        config.Touch();
-        return Results.Json(ListBody(store, config, before));
+        var (before, after) = config.TouchWithVersions();
+        return Results.Json(ListBody(store, config, before, after));
     }
 
     public static IResult Remove(string id, ThemeStore store, ConfigStore config)
@@ -140,9 +138,8 @@ public static class ThemeApi
         try
         {
             store.Remove(id);
-            var before = config.VersionText;
-            config.Touch();
-            return Results.Json(ListBody(store, config, before));
+            var (before, after) = config.TouchWithVersions();
+            return Results.Json(ListBody(store, config, before, after));
         }
         catch (ThemeException ex) { return Problem(ex.Problem, ex.Problem.Code == "theme.notFound" ? 404 : 400); }
     }

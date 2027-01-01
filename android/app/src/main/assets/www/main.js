@@ -4737,8 +4737,8 @@ function softGo(i) {
   setTimeout(() => {
     pager.classList.remove('fade');
     if (pagePaused && !pausedBefore) return; // paused during the fade: this automatic switch is dropped
-    goPage(i, true, true);   // softGo's own fade is the transition here: land raw at its invisible boundary
-  }, (cfg.customTheme && cfg.display?.theme === 'custom:' + cfg.customTheme.id && cfg.customTheme.pagerFadeMs) || themeOf(document.body.dataset.theme).pagerFadeMs || 320); // the length of #pager's fade in the theme's CSS
+    goPage(i, true, true, true);   // softGo's own fade is the transition here: land raw at its invisible boundary
+  }, activeCustomTheme()?.pagerFadeMs ?? themeOf(document.body.dataset.theme).pagerFadeMs ?? 320); // the length of #pager's fade in the theme's CSS
 }
 
 function perform(req) {
@@ -4878,7 +4878,7 @@ export function rotationTick(now = Date.now()) {
   const i = pages.findIndex((p) => p.id === id);
   if (i < 0 || i === curPage) return false;
   rotAt = now;
-  goPage(i, true);
+  goPage(i, true, false, true);
   return true;
 }
 setInterval(rotationTick, 1000);
@@ -6434,6 +6434,9 @@ if (lightQuery?.addEventListener) lightQuery.addEventListener('change', systemTh
 const customThemeCssCache = new Map();
 let customThemeAppliedKey = '';
 let customThemeWantKey = '';
+let customThemeRetryTimer = 0;
+let customThemeRetryCount = 0;
+const CUSTOM_THEME_RETRY_DELAYS = [2000, 4000, 8000, 16000, 30000];
 function activeCustomTheme() {
   const chosen = cfg.display?.theme;
   const ct = cfg.customTheme;
@@ -6451,6 +6454,9 @@ function ensureCustomThemeStyle() {
 }
 function dropCustomTheme() {
   customThemeWantKey = '';
+  clearTimeout(customThemeRetryTimer);
+  customThemeRetryTimer = 0;
+  customThemeRetryCount = 0;
   if (!customThemeAppliedKey && !document.getElementById('pbCustomThemeStyle')) return;
   customThemeAppliedKey = '';
   const el = document.getElementById('pbCustomThemeStyle');
@@ -6460,13 +6466,20 @@ function dropCustomTheme() {
 function applyCustomTheme(ct, isLight) {
   const side = isLight ? 'light' : 'dark';
   const key = `${ct.id}|${ct.rev}|${side}`;
-  if (key === customThemeAppliedKey && document.getElementById('pbCustomThemeStyle')) return;
+  // Invalidate any pending fetch for a different theme before returning early.
   customThemeWantKey = key;
+  if (key === customThemeAppliedKey && document.getElementById('pbCustomThemeStyle')) return;
+  clearTimeout(customThemeRetryTimer);
+  customThemeRetryTimer = 0;
   const commit = (cssText) => {
     if (customThemeWantKey !== key) return;
+    customThemeRetryCount = 0;
     ensureCustomThemeStyle().textContent = cssText;
     customThemeAppliedKey = key;
     cssVars.clear();
+    // Recalculate album art tint bounds for the newly applied custom theme palette.
+    tintBoundsOf = null;
+    setAlbumArt(currentArtImg);
     // Force mounted widgets to re-read metric/accent CSS variables now that the fetched stylesheet is active.
     paintedTheme = null;
     repaintWidgets('custom:' + ct.id);
@@ -6481,7 +6494,15 @@ function applyCustomTheme(ct, isLight) {
       customThemeCssCache.set(key, cssText);
       commit(cssText);
     })
-    .catch((err) => console.warn('custom theme css failed', err));
+    .catch((err) => {
+      console.warn('custom theme css failed', err);
+      if (customThemeWantKey !== key || customThemeRetryCount >= CUSTOM_THEME_RETRY_DELAYS.length) return;
+      const delay = CUSTOM_THEME_RETRY_DELAYS[customThemeRetryCount++];
+      customThemeRetryTimer = setTimeout(() => {
+        customThemeRetryTimer = 0;
+        if (customThemeWantKey === key) applyCustomTheme(ct, isLight);
+      }, delay);
+    });
   // Pre-warm tap/page foley buffers when tap sound is enabled.
   if (cfg.display?.tapSound === true) {
     if (ct.sounds?.tap) fetchThemeSound(ct, 'tap');
@@ -6676,6 +6697,15 @@ export async function loadConfig() {
       }
       watchOtherPcs(); // Settings › Display › Show prompts waiting on my other computers
       loadWeather();
+    }
+    const ctNow = activeCustomTheme();
+    if (ctNow) {
+      const isLightNow = !!(ctNow.lightSide && themeSideIsLight());
+      const wantKey = `${ctNow.id}|${ctNow.rev}|${isLightNow ? 'light' : 'dark'}`;
+      if (wantKey !== customThemeAppliedKey || !document.getElementById('pbCustomThemeStyle')) {
+        customThemeRetryCount = 0;
+        applyCustomTheme(ctNow, isLightNow);
+      }
     }
     document.querySelectorAll('#pager .key, #pager .k-mini, #pager .deck-chooser .deck-button, #pager .bt-picture, .folder-panel .key').forEach(b => b._panelPictureAttempt?.retry?.());
   } catch (_) {}

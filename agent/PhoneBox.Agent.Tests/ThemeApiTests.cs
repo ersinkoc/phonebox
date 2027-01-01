@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -176,6 +177,13 @@ public class ThemeApiTests
         {
             var res = await s.Client.GetAsync(s.Url($"/api/theme/studio-slate/asset/{blocked}?v={rev}"));
             Assert.Equal(HttpStatusCode.NotFound, res.StatusCode);
+        }
+
+        // Exercise ServeAsset directly so path traversal is rejected by the handler, not HTTP URL normalization.
+        foreach (var traversal in new[] { "../config.json", "images/../../config.json", "..\\config.json" })
+        {
+            var res = ThemeApi.ServeAsset("studio-slate", traversal, rev, s.Store, new DefaultHttpContext().Response);
+            Assert.Equal(404, Assert.IsAssignableFrom<IStatusCodeHttpResult>(res).StatusCode);
         }
 
         // Rescan bumps settings version and reports before

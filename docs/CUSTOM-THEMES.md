@@ -23,7 +23,7 @@ Custom theme packages are **declarative and offline-only** (`api: 1`):
 ## Installing a theme
 
 1. Open **Settings › General › Custom themes**.
-2. Click **Install theme…** and choose a `.zip` file or a theme folder.
+2. Click **Install .zip** for a `.zip` package, or **Install folder** for a theme folder.
 3. Or copy the `<id>/` folder directly into the `themes` folder next to `config.json`, then click **Rescan**:
 
 | System | Folder |

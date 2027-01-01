@@ -165,8 +165,8 @@ html[data-theme="custom:atelier"] .w-clock.bare-card {
   --card-alpha: .92;
 }
 
-html[data-theme="custom:atelier"] .q-card,
-html[data-theme="custom:atelier"] .proc {
+html[data-theme="custom:atelier"] .w:not([data-widget-surface="glass"]) .q-card,
+html[data-theme="custom:atelier"] .w:not([data-widget-surface="glass"]) .proc {
   background: var(--tile-card, var(--card));
   border: 1px solid var(--at-line);
   border-radius: 6px;
@@ -236,7 +236,7 @@ html[data-theme="custom:atelier"] .w:not([data-widget-sliders]) {
 }
 
 /* ---------- Shortcut Keys & Studio Controls ---------- */
-html[data-theme="custom:atelier"] .key:not(.k-cover) {
+html[data-theme="custom:atelier"] .w:not([data-widget-surface="glass"]) .key:not(.k-cover) {
   background: rgba(24, 30, 40, 0.94);
   border: 1px solid var(--at-line);
   border-radius: 5px;
@@ -244,25 +244,25 @@ html[data-theme="custom:atelier"] .key:not(.k-cover) {
   transition: transform 90ms ease, border-color 90ms ease, box-shadow 90ms ease;
 }
 
-html[data-theme="custom:atelier"] .key:not(.k-cover):active {
+html[data-theme="custom:atelier"] .w:not([data-widget-surface="glass"]) .key:not(.k-cover):active {
   transform: translateY(1px);
   filter: none;
   border-color: var(--at-accent);
   box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.65), 0 0 8px rgba(224, 145, 69, 0.35);
 }
 
-html[data-theme="custom:atelier"] .key.toggle.on {
+html[data-theme="custom:atelier"] .w:not([data-widget-surface="glass"]) .key.toggle.on {
   filter: none;
   border-color: var(--at-accent);
   box-shadow: inset 0 0 0 1px rgba(224, 145, 69, 0.35), 0 0 8px rgba(224, 145, 69, 0.22);
 }
 
-html[data-theme="custom:atelier"] .key.toggle.on::before {
+html[data-theme="custom:atelier"] .w:not([data-widget-surface="glass"]) .key.toggle.on::before {
   background: var(--cpu);
   box-shadow: 0 0 7px rgba(52, 211, 153, 0.8);
 }
 
-html[data-theme="custom:atelier"] .key:not(.k-cover) .k-label {
+html[data-theme="custom:atelier"] .w:not([data-widget-surface="glass"]) .key:not(.k-cover) .k-label {
   color: var(--text);
 }
 
@@ -427,7 +427,7 @@ html[data-theme="custom:atelier"] .w:not([data-widget-sliders]):not(.remote-stri
   accent-color: var(--at-accent);
 }
 
-html[data-theme="custom:atelier"] .w:not([data-widget-sliders]):not(.remote-strip-mode) input[type="range"]::-webkit-slider-runnable-track {
+html[data-theme="custom:atelier"] body:not(.thick-sliders) .w:not([data-widget-sliders]):not(.remote-strip-mode) input[type="range"]::-webkit-slider-runnable-track {
   height: 9px;
   border: 1px solid rgba(224, 145, 69, 0.45);
   border-radius: 2px;
@@ -438,7 +438,7 @@ html[data-theme="custom:atelier"] .w:not([data-widget-sliders]):not(.remote-stri
     linear-gradient(90deg, #059669, #34D399, var(--widget-slider-fill, #E09145));
 }
 
-html[data-theme="custom:atelier"] .w:not([data-widget-sliders]):not(.remote-strip-mode) input[type="range"]::-webkit-slider-thumb {
+html[data-theme="custom:atelier"] body:not(.thick-sliders) .w:not([data-widget-sliders]):not(.remote-strip-mode) input[type="range"]::-webkit-slider-thumb {
   width: 12px;
   height: 12px;
   margin-top: -2.5px;
@@ -701,9 +701,9 @@ html[data-theme="custom:atelier"] ::-webkit-scrollbar-corner {
     animation: none;
   }
 
-  html[data-theme="custom:atelier"] .key:not(.k-cover),
-  html[data-theme="custom:atelier"] .deck-button,
-  html[data-theme="custom:atelier"] .deck-hold,
+  html[data-theme="custom:atelier"] .w:not([data-widget-surface="glass"]) .key:not(.k-cover),
+  html[data-theme="custom:atelier"] .w:not(.remote-strip-mode):not([data-widget-controls]) .deck-button,
+  html[data-theme="custom:atelier"] .w:not(.remote-strip-mode):not([data-widget-controls]) .deck-hold,
   html[data-theme="custom:atelier"] .pb,
   html[data-theme="custom:atelier"] .mini-btn,
   html[data-theme="custom:atelier"] .ap-btn,

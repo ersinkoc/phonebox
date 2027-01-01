@@ -12,7 +12,7 @@
 ## Install
 
 1. Open PhoneBox Settings → **General** → **Custom themes**.
-2. Upload this folder (or a `.zip` of it) with **Install theme…**, or copy the `atelier` folder into your PhoneBox `themes/` directory and click **Rescan**.
+2. Click **Install .zip** for a `.zip` package, or **Install folder** to upload this folder (or copy the `atelier` folder into your PhoneBox `themes/` directory and click **Rescan**).
 3. Select **Atelier** under **Display → Theme** and toggle **Light or dark** to try both modes.
 
 Files like `README.md`, `LICENSE`, and `OFL-ShareTechMono.txt` are kept in the theme folder for documentation and attribution and are never served to paired panels.

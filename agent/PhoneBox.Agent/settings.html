@@ -10749,6 +10749,8 @@ function bindLanguage() {
     // every section holds localized strings: rebuild them all, not only the pages editor
     renderAppearanceSettings();
     renderControlSettings();
+    syncCustomThemeSelect();
+    renderCustomThemes();
     renderPages();
     renderDeck();
     renderRules();
@@ -10815,6 +10817,17 @@ function previewCustomTheme() {
   if (!found) return null;
   return { id: found.id, rev: found.rev, accent: found.accent, lightSide: !!found.lightSide, lightBase: found.lightBase || 'white', pagerFadeMs: found.pagerFadeMs ?? null, sounds: found.sounds || {} };
 }
+function customThemeName(theme) {
+  if (!theme) return '';
+  const dict = theme.strings;
+  if (dict && typeof dict === 'object') {
+    const lang = window.PhoneBoxI18n?.lang || document.documentElement.lang || 'en';
+    const base = lang.split('-')[0];
+    const localized = dict[lang]?.name || dict[base]?.name || dict.en?.name;
+    if (typeof localized === 'string' && localized.trim()) return localized;
+  }
+  return theme.name || theme.id || '';
+}
 function syncCustomThemeSelect() {
   const sel = document.querySelector('[data-bind="display.theme"]');
   if (!sel) return;
@@ -10828,7 +10841,7 @@ function syncCustomThemeSelect() {
     for (const e of valid) {
       const opt = document.createElement('option');
       opt.value = e.theme.value;
-      opt.textContent = e.theme.name;
+      opt.textContent = customThemeName(e.theme);
       group.append(opt);
     }
     sel.append(group);
@@ -10862,11 +10875,15 @@ function renderCustomThemes() {
     info.style.cssText = 'flex:1;min-width:140px';
     const title = document.createElement('div');
     title.style.fontWeight = '600';
-    title.textContent = e.valid && e.theme ? `${e.theme.name} (${e.theme.version})` : e.id;
+    title.textContent = e.valid && e.theme ? `${customThemeName(e.theme)} (${e.theme.version})` : e.id;
     const sub = document.createElement('div');
     sub.className = 'hint';
     sub.textContent = e.valid && e.theme
-      ? [e.theme.author, e.theme.lightSide ? 'Dark + Light' : 'Dark', (e.theme.warnings?.length ? `${e.theme.warnings.length} warning(s)` : '')].filter(Boolean).join(' · ')
+      ? [
+          e.theme.author,
+          t(e.theme.lightSide ? 's.display.customThemes.modeDarkLight' : 's.display.customThemes.modeDark'),
+          (e.theme.warnings?.length ? t('s.display.customThemes.warnings', { n: e.theme.warnings.length }) : '')
+        ].filter(Boolean).join(' · ')
       : `${e.problem?.code || 'invalid'}${e.problem?.detail ? ': ' + e.problem.detail : ''}`;
     info.append(title, sub);
     row.append(info);
@@ -10990,7 +11007,7 @@ function bindForm() {
       if (PERCENT_OUTPUTS[p]) $(PERCENT_OUTPUTS[p]).textContent = val + '%';
       if (type === 'hex-opt') drawToastColorsReset();
       if (p === 'display.eInk') drawEInkContrast();
-      if (p === 'display.theme') drawThemeMode();
+      if (p === 'display.theme') { drawThemeMode(); renderCustomThemes(); }
       if (p === 'libreHardwareMonitorPort') renderLhmSetup();
       if (p === 'display.rotationSec') rotationPlaceholders();
       $('nbv').textContent = Math.round(cfg.night.brightness * 100) + '%';

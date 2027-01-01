@@ -322,4 +322,26 @@ public class ThemePackageTests : IDisposable
         var badDataType = MinimalTheme(css: "html { background-image: url(\"data:text/html,<h1>x</h1>\"); }");
         Assert.Equal("theme.cssExternalUrl", Assert.Throws<ThemeException>(() => ThemePackage.Load(badDataType)).Problem.Code);
     }
+
+    [Fact]
+    public void TokenizedCssScannerBlocksEscapesPreservesStringsAndSvgFragments()
+    {
+        // Escaped @import and escaped url() must still be rejected.
+        Assert.Equal("theme.cssImport", Assert.Throws<ThemeException>(() =>
+            ThemePackage.Load(MinimalTheme(css: @"@\69 mport 'https://evil.example/a.css';"))).Problem.Code);
+        Assert.Equal("theme.cssExternalUrl", Assert.Throws<ThemeException>(() =>
+            ThemePackage.Load(MinimalTheme(css: @"body { background: \75 rl(""https://evil.example/a.png""); }"))).Problem.Code);
+
+        // Quoted strings containing @import / url() / Chromium 80 tokens must be kept verbatim with zero warnings.
+        var files = MinimalTheme(css: """
+            .note::before { content: "@import url(https://example.com) :is(.a)"; }
+            .fx { filter: url("images/filters.svg#blur"); mask: url(#local); }
+            """);
+        files["images/filters.svg"] = Encoding.UTF8.GetBytes("<svg xmlns=\"http://www.w3.org/2000/svg\"><filter id=\"blur\"/></svg>");
+        var loaded = ThemePackage.Load(files);
+        Assert.Empty(loaded.Warnings);
+        Assert.Contains("content: \"@import url(https://example.com) :is(.a)\";", loaded.DarkCss);
+        Assert.Contains($"url(\"/agent/api/theme/hunters-guild/asset/images/filters.svg?v={loaded.Rev}#blur\")", loaded.DarkCss);
+        Assert.Contains("url(#local)", loaded.DarkCss);
+    }
 }

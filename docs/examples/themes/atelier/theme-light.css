@@ -50,7 +50,7 @@ body[data-theme-side="light"][data-theme="white"] {
 }
 
 /* ---------- Backdrop: Drafting Vellum Grid ---------- */
-html[data-theme="custom:atelier"][data-theme-side="light"] body::before {
+html[data-theme="custom:atelier"][data-theme-side="light"] body:not(.e-ink)::before {
   display: block;
   opacity: 1;
   background-color: #ECE6DA;
@@ -92,8 +92,8 @@ html[data-theme="custom:atelier"][data-theme-side="light"] .w-media.card {
 
 /* ---------- Vellum Cards & Burnished Copper Brackets ---------- */
 html[data-theme="custom:atelier"][data-theme-side="light"] .w.card:not([data-widget-surface="flat"]):not([data-widget-surface="borderless"]):not([data-widget-surface="glass"]):not(.w-shortcuts):not(.w-processes):not(.w-quotas):not(.w-note):not(.w-image):not(.w-discord-bar):not(.bare-html),
-html[data-theme="custom:atelier"][data-theme-side="light"] .q-card,
-html[data-theme="custom:atelier"][data-theme-side="light"] .proc {
+html[data-theme="custom:atelier"][data-theme-side="light"] .w:not([data-widget-surface="glass"]) .q-card,
+html[data-theme="custom:atelier"][data-theme-side="light"] .w:not([data-widget-surface="glass"]) .proc {
   background: var(--tile-card, var(--card));
   border: 1px solid var(--at-line);
   box-shadow: inset 0 1px 0 rgba(255, 253, 247, 0.72), inset 0 -1px 0 rgba(31, 36, 43, 0.12), 0 4px 12px rgba(45, 38, 28, 0.14);
@@ -130,14 +130,14 @@ html[data-theme="custom:atelier"][data-theme-side="light"] .w:not([data-widget-s
 }
 
 /* ---------- Keys & Studio Controls ---------- */
-html[data-theme="custom:atelier"][data-theme-side="light"] .key:not(.k-cover) {
+html[data-theme="custom:atelier"][data-theme-side="light"] .w:not([data-widget-surface="glass"]) .key:not(.k-cover) {
   background: rgba(247, 243, 234, 0.96);
   border: 1px solid var(--at-line);
   box-shadow: inset 0 2px 0 var(--k, var(--at-accent)), 0 2px 4px rgba(45, 38, 28, 0.14);
 }
 
-html[data-theme="custom:atelier"][data-theme-side="light"] .key:not(.k-cover) .k-label,
-html[data-theme="custom:atelier"][data-theme-side="light"] .key:not(.k-cover) .k-icon {
+html[data-theme="custom:atelier"][data-theme-side="light"] .w:not([data-widget-surface="glass"]) .key:not(.k-cover) .k-label,
+html[data-theme="custom:atelier"][data-theme-side="light"] .w:not([data-widget-surface="glass"]) .key:not(.k-cover) .k-icon {
   color: var(--text);
 }
 

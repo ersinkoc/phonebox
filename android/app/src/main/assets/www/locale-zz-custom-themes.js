@@ -14,7 +14,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "s.display.customThemes.installed": "Theme installed.",
     "s.display.customThemes.rescanned": "Custom themes reloaded.",
     "s.display.customThemes.removed": "Theme removed.",
-    "s.display.customThemes.group": "Custom themes"
+    "s.display.customThemes.group": "Custom themes",
+    "s.display.customThemes.modeDarkLight": "Dark + Light",
+    "s.display.customThemes.modeDark": "Dark",
+    "s.display.customThemes.warnings": "{n} warning(s)"
   } },
   "tr": { "strings": {
     "s.display.customThemes": "Özel temalar",
@@ -29,7 +32,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "s.display.customThemes.installed": "Tema yüklendi.",
     "s.display.customThemes.rescanned": "Özel temalar yeniden yüklendi.",
     "s.display.customThemes.removed": "Tema kaldırıldı.",
-    "s.display.customThemes.group": "Özel temalar"
+    "s.display.customThemes.group": "Özel temalar",
+    "s.display.customThemes.modeDarkLight": "Koyu + Açık",
+    "s.display.customThemes.modeDark": "Koyu",
+    "s.display.customThemes.warnings": "{n} uyarı"
   } },
   "de": { "strings": {
     "s.display.customThemes": "Eigene Designs",
@@ -44,7 +50,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "s.display.customThemes.installed": "Design installiert.",
     "s.display.customThemes.rescanned": "Eigene Designs neu geladen.",
     "s.display.customThemes.removed": "Design entfernt.",
-    "s.display.customThemes.group": "Eigene Designs"
+    "s.display.customThemes.group": "Eigene Designs",
+    "s.display.customThemes.modeDarkLight": "Dunkel + Hell",
+    "s.display.customThemes.modeDark": "Dunkel",
+    "s.display.customThemes.warnings": "{n} Warnung(en)"
   } },
   "fr": { "strings": {
     "s.display.customThemes": "Thèmes personnalisés",
@@ -59,7 +68,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "s.display.customThemes.installed": "Thème installé.",
     "s.display.customThemes.rescanned": "Thèmes personnalisés rechargés.",
     "s.display.customThemes.removed": "Thème supprimé.",
-    "s.display.customThemes.group": "Thèmes personnalisés"
+    "s.display.customThemes.group": "Thèmes personnalisés",
+    "s.display.customThemes.modeDarkLight": "Sombre + Clair",
+    "s.display.customThemes.modeDark": "Sombre",
+    "s.display.customThemes.warnings": "{n} avertissement(s)"
   } },
   "es": { "strings": {
     "s.display.customThemes": "Temas personalizados",
@@ -74,7 +86,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "s.display.customThemes.installed": "Tema instalado.",
     "s.display.customThemes.rescanned": "Temas personalizados recargados.",
     "s.display.customThemes.removed": "Tema eliminado.",
-    "s.display.customThemes.group": "Temas personalizados"
+    "s.display.customThemes.group": "Temas personalizados",
+    "s.display.customThemes.modeDarkLight": "Oscuro + Claro",
+    "s.display.customThemes.modeDark": "Oscuro",
+    "s.display.customThemes.warnings": "{n} advertencia(s)"
   } },
   "it": { "strings": {
     "s.display.customThemes": "Temi personalizzati",
@@ -89,7 +104,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "s.display.customThemes.installed": "Tema installato.",
     "s.display.customThemes.rescanned": "Temi personalizzati ricaricati.",
     "s.display.customThemes.removed": "Tema rimosso.",
-    "s.display.customThemes.group": "Temi personalizzati"
+    "s.display.customThemes.group": "Temi personalizzati",
+    "s.display.customThemes.modeDarkLight": "Scuro + Chiaro",
+    "s.display.customThemes.modeDark": "Scuro",
+    "s.display.customThemes.warnings": "{n} avviso/i"
   } },
   "pt": { "strings": {
     "s.display.customThemes": "Temas personalizados",
@@ -104,7 +122,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "s.display.customThemes.installed": "Tema instalado.",
     "s.display.customThemes.rescanned": "Temas personalizados recarregados.",
     "s.display.customThemes.removed": "Tema removido.",
-    "s.display.customThemes.group": "Temas personalizados"
+    "s.display.customThemes.group": "Temas personalizados",
+    "s.display.customThemes.modeDarkLight": "Escuro + Claro",
+    "s.display.customThemes.modeDark": "Escuro",
+    "s.display.customThemes.warnings": "{n} aviso(s)"
   } },
   "pt-BR": { "strings": {
     "s.display.customThemes": "Temas personalizados",
@@ -119,7 +140,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "s.display.customThemes.installed": "Tema instalado.",
     "s.display.customThemes.rescanned": "Temas personalizados recarregados.",
     "s.display.customThemes.removed": "Tema removido.",
-    "s.display.customThemes.group": "Temas personalizados"
+    "s.display.customThemes.group": "Temas personalizados",
+    "s.display.customThemes.modeDarkLight": "Escuro + Claro",
+    "s.display.customThemes.modeDark": "Escuro",
+    "s.display.customThemes.warnings": "{n} aviso(s)"
   } },
   "ro": { "strings": {
     "s.display.customThemes": "Teme personalizate",
@@ -134,7 +158,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "s.display.customThemes.installed": "Temă instalată.",
     "s.display.customThemes.rescanned": "Teme personalizate reîncărcate.",
     "s.display.customThemes.removed": "Temă eliminată.",
-    "s.display.customThemes.group": "Teme personalizate"
+    "s.display.customThemes.group": "Teme personalizate",
+    "s.display.customThemes.modeDarkLight": "Întunecat + Luminos",
+    "s.display.customThemes.modeDark": "Întunecat",
+    "s.display.customThemes.warnings": "{n} avertisment(e)"
   } },
   "nl": { "strings": {
     "s.display.customThemes": "Aangepaste thema's",
@@ -149,7 +176,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "s.display.customThemes.installed": "Thema geïnstalleerd.",
     "s.display.customThemes.rescanned": "Aangepaste thema's opnieuw geladen.",
     "s.display.customThemes.removed": "Thema verwijderd.",
-    "s.display.customThemes.group": "Aangepaste thema's"
+    "s.display.customThemes.group": "Aangepaste thema's",
+    "s.display.customThemes.modeDarkLight": "Donker + Licht",
+    "s.display.customThemes.modeDark": "Donker",
+    "s.display.customThemes.warnings": "{n} waarschuwing(en)"
   } },
   "pl": { "strings": {
     "s.display.customThemes": "Własne motywy",
@@ -164,7 +194,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "s.display.customThemes.installed": "Motyw zainstalowany.",
     "s.display.customThemes.rescanned": "Własne motywy odświeżone.",
     "s.display.customThemes.removed": "Motyw usunięty.",
-    "s.display.customThemes.group": "Własne motywy"
+    "s.display.customThemes.group": "Własne motywy",
+    "s.display.customThemes.modeDarkLight": "Ciemny + Jasny",
+    "s.display.customThemes.modeDark": "Ciemny",
+    "s.display.customThemes.warnings": "Ostrzeżenia: {n}"
   } },
   "ru": { "strings": {
     "s.display.customThemes": "Пользовательские темы",
@@ -179,7 +212,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "s.display.customThemes.installed": "Тема установлена.",
     "s.display.customThemes.rescanned": "Пользовательские темы перезагружены.",
     "s.display.customThemes.removed": "Тема удалена.",
-    "s.display.customThemes.group": "Пользовательские темы"
+    "s.display.customThemes.group": "Пользовательские темы",
+    "s.display.customThemes.modeDarkLight": "Тёмная + светлая",
+    "s.display.customThemes.modeDark": "Тёмная",
+    "s.display.customThemes.warnings": "Предупреждений: {n}"
   } },
   "el": { "strings": {
     "s.display.customThemes": "Προσαρμοσμένα θέματα",
@@ -194,7 +230,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "s.display.customThemes.installed": "Το θέμα εγκαταστάθηκε.",
     "s.display.customThemes.rescanned": "Τα θέματα φορτώθηκαν ξανά.",
     "s.display.customThemes.removed": "Το θέμα αφαιρέθηκε.",
-    "s.display.customThemes.group": "Προσαρμοσμένα θέματα"
+    "s.display.customThemes.group": "Προσαρμοσμένα θέματα",
+    "s.display.customThemes.modeDarkLight": "Σκούρο + Φωτεινό",
+    "s.display.customThemes.modeDark": "Σκούρο",
+    "s.display.customThemes.warnings": "{n} προειδοποιήσεις"
   } },
   "vi": { "strings": {
     "s.display.customThemes": "Giao diện tùy chỉnh",
@@ -209,7 +248,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "s.display.customThemes.installed": "Đã cài đặt giao diện.",
     "s.display.customThemes.rescanned": "Đã tải lại các giao diện tùy chỉnh.",
     "s.display.customThemes.removed": "Đã xóa giao diện.",
-    "s.display.customThemes.group": "Giao diện tùy chỉnh"
+    "s.display.customThemes.group": "Giao diện tùy chỉnh",
+    "s.display.customThemes.modeDarkLight": "Tối + Sáng",
+    "s.display.customThemes.modeDark": "Tối",
+    "s.display.customThemes.warnings": "{n} cảnh báo"
   } },
   "zh": { "strings": {
     "s.display.customThemes": "自定义主题",
@@ -224,7 +266,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "s.display.customThemes.installed": "主题已安装。",
     "s.display.customThemes.rescanned": "自定义主题已重新加载。",
     "s.display.customThemes.removed": "主题已移除。",
-    "s.display.customThemes.group": "自定义主题"
+    "s.display.customThemes.group": "自定义主题",
+    "s.display.customThemes.modeDarkLight": "深色 + 浅色",
+    "s.display.customThemes.modeDark": "深色",
+    "s.display.customThemes.warnings": "{n} 个警告"
   } },
   "ja": { "strings": {
     "s.display.customThemes": "カスタムテーマ",
@@ -239,7 +284,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "s.display.customThemes.installed": "テーマをインストールしました。",
     "s.display.customThemes.rescanned": "カスタムテーマを再読み込みしました。",
     "s.display.customThemes.removed": "テーマを削除しました。",
-    "s.display.customThemes.group": "カスタムテーマ"
+    "s.display.customThemes.group": "カスタムテーマ",
+    "s.display.customThemes.modeDarkLight": "ダーク + ライト",
+    "s.display.customThemes.modeDark": "ダーク",
+    "s.display.customThemes.warnings": "警告 {n} 件"
   } },
   "ko": { "strings": {
     "s.display.customThemes": "사용자 지정 테마",
@@ -254,7 +302,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "s.display.customThemes.installed": "테마가 설치되었습니다.",
     "s.display.customThemes.rescanned": "사용자 지정 테마를 다시 불러왔습니다.",
     "s.display.customThemes.removed": "테마가 제거되었습니다.",
-    "s.display.customThemes.group": "사용자 지정 테마"
+    "s.display.customThemes.group": "사용자 지정 테마",
+    "s.display.customThemes.modeDarkLight": "어둡게 + 밝게",
+    "s.display.customThemes.modeDark": "어둡게",
+    "s.display.customThemes.warnings": "경고 {n}개"
   } },
   "id": { "strings": {
     "s.display.customThemes": "Tema khusus",
@@ -269,7 +320,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "s.display.customThemes.installed": "Tema terpasang.",
     "s.display.customThemes.rescanned": "Tema khusus dimuat ulang.",
     "s.display.customThemes.removed": "Tema dihapus.",
-    "s.display.customThemes.group": "Tema khusus"
+    "s.display.customThemes.group": "Tema khusus",
+    "s.display.customThemes.modeDarkLight": "Gelap + Terang",
+    "s.display.customThemes.modeDark": "Gelap",
+    "s.display.customThemes.warnings": "{n} peringatan"
   } },
   "th": { "strings": {
     "s.display.customThemes": "ธีมที่กำหนดเอง",
@@ -284,7 +338,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "s.display.customThemes.installed": "ติดตั้งธีมแล้ว",
     "s.display.customThemes.rescanned": "โหลดธีมที่กำหนดเองใหม่แล้ว",
     "s.display.customThemes.removed": "ลบธีมแล้ว",
-    "s.display.customThemes.group": "ธีมที่กำหนดเอง"
+    "s.display.customThemes.group": "ธีมที่กำหนดเอง",
+    "s.display.customThemes.modeDarkLight": "มืด + สว่าง",
+    "s.display.customThemes.modeDark": "มืด",
+    "s.display.customThemes.warnings": "คำเตือน {n} รายการ"
   } },
   "uk": { "strings": {
     "s.display.customThemes": "Власні теми",
@@ -299,7 +356,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "s.display.customThemes.installed": "Тему встановлено.",
     "s.display.customThemes.rescanned": "Власні теми перезавантажено.",
     "s.display.customThemes.removed": "Тему видалено.",
-    "s.display.customThemes.group": "Власні теми"
+    "s.display.customThemes.group": "Власні теми",
+    "s.display.customThemes.modeDarkLight": "Темна + світла",
+    "s.display.customThemes.modeDark": "Темна",
+    "s.display.customThemes.warnings": "Попереджень: {n}"
   } },
   "hi": { "strings": {
     "s.display.customThemes": "कस्टम थीम",
@@ -314,7 +374,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "s.display.customThemes.installed": "थीम इंस्टॉल हो गई।",
     "s.display.customThemes.rescanned": "कस्टम थीम फिर से लोड हो गईं।",
     "s.display.customThemes.removed": "थीम हटा दी गई।",
-    "s.display.customThemes.group": "कस्टम थीम"
+    "s.display.customThemes.group": "कस्टम थीम",
+    "s.display.customThemes.modeDarkLight": "गहरा + हल्का",
+    "s.display.customThemes.modeDark": "गहरा",
+    "s.display.customThemes.warnings": "{n} चेतावनी"
   } },
   "cs": { "strings": {
     "s.display.customThemes": "Vlastní motivy",
@@ -329,7 +392,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "s.display.customThemes.installed": "Motiv byl nainstalován.",
     "s.display.customThemes.rescanned": "Vlastní motivy byly znovu načteny.",
     "s.display.customThemes.removed": "Motiv byl odstraněn.",
-    "s.display.customThemes.group": "Vlastní motivy"
+    "s.display.customThemes.group": "Vlastní motivy",
+    "s.display.customThemes.modeDarkLight": "Tmavý + Světlý",
+    "s.display.customThemes.modeDark": "Tmavý",
+    "s.display.customThemes.warnings": "Upozornění: {n}"
   } },
   "ar": { "strings": {
     "s.display.customThemes": "السمات المخصصة",
@@ -344,7 +410,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "s.display.customThemes.installed": "تم تثبيت السمة.",
     "s.display.customThemes.rescanned": "تمت إعادة تحميل السمات المخصصة.",
     "s.display.customThemes.removed": "تمت إزالة السمة.",
-    "s.display.customThemes.group": "السمات المخصصة"
+    "s.display.customThemes.group": "السمات المخصصة",
+    "s.display.customThemes.modeDarkLight": "داكن + فاتح",
+    "s.display.customThemes.modeDark": "داكن",
+    "s.display.customThemes.warnings": "تحذيرات: {n}"
   } },
   "zh-Hant": { "strings": {
     "s.display.customThemes": "自訂主題",
@@ -359,7 +428,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "s.display.customThemes.installed": "主題已安裝。",
     "s.display.customThemes.rescanned": "自訂主題已重新載入。",
     "s.display.customThemes.removed": "主題已移除。",
-    "s.display.customThemes.group": "自訂主題"
+    "s.display.customThemes.group": "自訂主題",
+    "s.display.customThemes.modeDarkLight": "深色 + 淺色",
+    "s.display.customThemes.modeDark": "深色",
+    "s.display.customThemes.warnings": "{n} 個警告"
   } },
   "fa": { "strings": {
     "s.display.customThemes": "پوسته‌های سفارشی",
@@ -374,6 +446,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "s.display.customThemes.installed": "پوسته نصب شد.",
     "s.display.customThemes.rescanned": "پوسته‌های سفارشی دوباره بارگذاری شدند.",
     "s.display.customThemes.removed": "پوسته حذف شد.",
-    "s.display.customThemes.group": "پوسته‌های سفارشی"
+    "s.display.customThemes.group": "پوسته‌های سفارشی",
+    "s.display.customThemes.modeDarkLight": "تیره + روشن",
+    "s.display.customThemes.modeDark": "تیره",
+    "s.display.customThemes.warnings": "{n} هشدار"
   } }
 }));

@@ -410,54 +410,178 @@ public static partial class ThemePackage
 
     private static string RewriteCss(string themeId, string cssPath, string css, IReadOnlyDictionary<string, byte[]> files, string rev, List<string> warnings)
     {
-        var withoutComments = CssCommentRegex().Replace(css, m => new string('\n', m.Value.Count(c => c == '\n')));
-        if (CssImportRegex().IsMatch(withoutComments))
-            throw new ThemeException("theme.cssImport", cssPath);
-
-        if (withoutComments.Contains(":is(", StringComparison.Ordinal)) warnings.Add("Chromium 80: avoid :is() in " + cssPath);
-        if (withoutComments.Contains(":where(", StringComparison.Ordinal)) warnings.Add("Chromium 80: avoid :where() in " + cssPath);
-        if (withoutComments.Contains(":has(", StringComparison.Ordinal)) warnings.Add("Chromium 80: avoid :has() in " + cssPath);
-        if (InsetWarningRegex().IsMatch(withoutComments)) warnings.Add("Chromium 80: avoid inset shorthand in " + cssPath);
-
         var baseDir = Path.GetDirectoryName(cssPath.Replace('/', Path.DirectorySeparatorChar))?.Replace('\\', '/') ?? "";
         var sb = new StringBuilder(css.Length + 64);
-        var pos = 0;
-        var inComment = false;
-        while (pos < css.Length)
+        var codeOnly = new StringBuilder(css.Length);
+        var i = 0;
+
+        while (i < css.Length)
         {
-            if (inComment)
+            var c = css[i];
+            // Comments: copy verbatim, hide from warning scan
+            if (c == '/' && i + 1 < css.Length && css[i + 1] == '*')
             {
-                var end = css.IndexOf("*/", pos, StringComparison.Ordinal);
-                if (end < 0) { sb.Append(css, pos, css.Length - pos); break; }
-                sb.Append(css, pos, end + 2 - pos);
-                pos = end + 2;
-                inComment = false;
+                var end = css.IndexOf("*/", i + 2, StringComparison.Ordinal);
+                var stop = end < 0 ? css.Length : end + 2;
+                sb.Append(css, i, stop - i);
+                for (var k = i; k < stop; k++) codeOnly.Append(css[k] == '\n' ? '\n' : ' ');
+                i = stop;
                 continue;
             }
-            var cStart = css.IndexOf("/*", pos, StringComparison.Ordinal);
-            var urlMatch = CssUrlRegex().Match(css, pos);
-            if (cStart >= 0 && (!urlMatch.Success || cStart < urlMatch.Index))
+            // Quoted strings: copy verbatim, hide from resource and warning scans
+            if (c is '"' or '\'')
             {
-                sb.Append(css, pos, cStart + 2 - pos);
-                pos = cStart + 2;
-                inComment = true;
+                var start = i;
+                i++;
+                while (i < css.Length)
+                {
+                    if (css[i] == '\\' && i + 1 < css.Length) { i += 2; continue; }
+                    if (css[i] == c) { i++; break; }
+                    i++;
+                }
+                sb.Append(css, start, i - start);
+                for (var k = start; k < i; k++) codeOnly.Append(css[k] == '\n' ? '\n' : ' ');
                 continue;
             }
-            if (!urlMatch.Success)
+            // At-rules: reject any @import including escaped forms (e.g. @\69 mport)
+            if (c == '@')
             {
-                sb.Append(css, pos, css.Length - pos);
-                break;
+                var start = i++;
+                var ident = ReadCssIdent(css, ref i);
+                if (string.Equals(ident, "import", StringComparison.OrdinalIgnoreCase))
+                    throw new ThemeException("theme.cssImport", cssPath);
+                sb.Append(css, start, i - start);
+                codeOnly.Append(css, start, i - start);
+                continue;
             }
-            sb.Append(css, pos, urlMatch.Index - pos);
-            var rawArg = urlMatch.Groups[1].Value.Trim();
-            var quote = rawArg.Length >= 2 && ((rawArg[0] == '"' && rawArg[^1] == '"') || (rawArg[0] == '\'' && rawArg[^1] == '\'')) ? rawArg[0] : '\0';
-            var inner = quote != '\0' ? rawArg[1..^1].Trim() : rawArg;
-            var replaced = RewriteUrl(themeId, cssPath, baseDir, inner, files, rev);
-            sb.Append(quote != '\0' ? $"url({quote}{replaced}{quote})" : $"url(\"{replaced}\")");
-            pos = urlMatch.Index + urlMatch.Length;
+            // Identifiers / functions: inspect url(...) and src(...) including escaped forms (e.g. \75 rl(...))
+            if (IsCssIdentStart(c, css, i))
+            {
+                var start = i;
+                var ident = ReadCssIdent(css, ref i);
+                if (i < css.Length && css[i] == '('
+                    && (string.Equals(ident, "url", StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(ident, "src", StringComparison.OrdinalIgnoreCase)))
+                {
+                    var funcName = ident.ToLowerInvariant();
+                    i++; // skip '('
+                    while (i < css.Length && char.IsWhiteSpace(css[i])) i++;
+                    string inner;
+                    char quote = '\0';
+                    if (i < css.Length && css[i] is '"' or '\'')
+                    {
+                        quote = css[i++];
+                        inner = ReadCssStringBody(css, ref i, quote);
+                        while (i < css.Length && char.IsWhiteSpace(css[i])) i++;
+                        if (i >= css.Length || css[i] != ')')
+                            throw new ThemeException("theme.cssExternalUrl", cssPath);
+                        i++; // skip ')'
+                    }
+                    else
+                    {
+                        inner = ReadUnquotedCssUrl(css, ref i).Trim();
+                        if (i >= css.Length || css[i] != ')')
+                            throw new ThemeException("theme.cssExternalUrl", cssPath);
+                        i++; // skip ')'
+                    }
+                    var replaced = RewriteUrl(themeId, cssPath, baseDir, inner.Trim(), files, rev);
+                    var emitted = quote != '\0'
+                        ? $"{funcName}({quote}{replaced}{quote})"
+                        : (replaced.StartsWith('#') ? $"{funcName}({replaced})" : $"{funcName}(\"{replaced}\")");
+                    sb.Append(emitted);
+                    codeOnly.Append(emitted);
+                    continue;
+                }
+                sb.Append(css, start, i - start);
+                codeOnly.Append(css, start, i - start);
+                continue;
+            }
+
+            sb.Append(c);
+            codeOnly.Append(c);
+            i++;
+        }
+
+        var scanned = codeOnly.ToString();
+        if (scanned.Contains(":is(", StringComparison.Ordinal)) warnings.Add("Chromium 80: avoid :is() in " + cssPath);
+        if (scanned.Contains(":where(", StringComparison.Ordinal)) warnings.Add("Chromium 80: avoid :where() in " + cssPath);
+        if (scanned.Contains(":has(", StringComparison.Ordinal)) warnings.Add("Chromium 80: avoid :has() in " + cssPath);
+        if (InsetWarningRegex().IsMatch(scanned)) warnings.Add("Chromium 80: avoid inset shorthand in " + cssPath);
+        return sb.ToString();
+    }
+
+    private static bool IsCssIdentStart(char c, string s, int pos) =>
+        char.IsLetter(c) || c == '_' || c == '-' || c >= 0x80 || (c == '\\' && pos + 1 < s.Length && s[pos + 1] is not '\n' and not '\r');
+
+    private static bool IsCssIdentChar(char c, string s, int pos) =>
+        char.IsLetterOrDigit(c) || c == '_' || c == '-' || c >= 0x80 || (c == '\\' && pos + 1 < s.Length && s[pos + 1] is not '\n' and not '\r');
+
+    private static string ReadCssIdent(string s, ref int i)
+    {
+        var sb = new StringBuilder();
+        while (i < s.Length && IsCssIdentChar(s[i], s, i))
+        {
+            if (s[i] == '\\') sb.Append(ReadCssEscape(s, ref i));
+            else sb.Append(s[i++]);
         }
         return sb.ToString();
     }
+
+    private static string ReadCssStringBody(string s, ref int i, char quote)
+    {
+        var sb = new StringBuilder();
+        while (i < s.Length)
+        {
+            var c = s[i];
+            if (c == quote) { i++; break; }
+            if (c == '\\')
+            {
+                if (i + 1 < s.Length && s[i + 1] == '\n') { i += 2; continue; }
+                if (i + 2 < s.Length && s[i + 1] == '\r' && s[i + 2] == '\n') { i += 3; continue; }
+                if (i + 1 < s.Length && s[i + 1] == '\r') { i += 2; continue; }
+                sb.Append(ReadCssEscape(s, ref i));
+                continue;
+            }
+            sb.Append(c);
+            i++;
+        }
+        return sb.ToString();
+    }
+
+    private static string ReadUnquotedCssUrl(string s, ref int i)
+    {
+        var sb = new StringBuilder();
+        while (i < s.Length && s[i] != ')')
+        {
+            if (s[i] == '\\') sb.Append(ReadCssEscape(s, ref i));
+            else sb.Append(s[i++]);
+        }
+        return sb.ToString();
+    }
+
+    private static string ReadCssEscape(string s, ref int i)
+    {
+        i++; // skip '\'
+        if (i >= s.Length) return "";
+        if (IsHexDigit(s[i]))
+        {
+            var val = 0;
+            var count = 0;
+            while (i < s.Length && count < 6 && IsHexDigit(s[i]))
+            {
+                val = (val << 4) + HexVal(s[i++]);
+                count++;
+            }
+            if (i < s.Length && (s[i] is ' ' or '\t' or '\n' or '\f')) i++;
+            else if (i + 1 < s.Length && s[i] == '\r' && s[i + 1] == '\n') i += 2;
+            else if (i < s.Length && s[i] == '\r') i++;
+            return val is > 0 and <= 0x10FFFF ? char.ConvertFromUtf32(val) : "\uFFFD";
+        }
+        return s[i++].ToString();
+    }
+
+    private static bool IsHexDigit(char c) => (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
+    private static int HexVal(char c) => c <= '9' ? c - '0' : c <= 'F' ? c - 'A' + 10 : c - 'a' + 10;
 
     private static string RewriteUrl(string themeId, string cssPath, string baseDir, string target, IReadOnlyDictionary<string, byte[]> files, string rev)
     {
@@ -470,12 +594,15 @@ public static partial class ThemePackage
         if (target.StartsWith("//", StringComparison.Ordinal) || ExternalSchemeRegex().IsMatch(target))
             throw new ThemeException("theme.cssExternalUrl", ThemeManifestParser.Clip(target));
 
-        var clean = target.Split('?', '#')[0];
+        var hashIdx = target.IndexOf('#');
+        var fragment = hashIdx >= 0 ? target[hashIdx..] : "";
+        var withoutHash = hashIdx >= 0 ? target[..hashIdx] : target;
+        var clean = withoutHash.Split('?')[0];
         var resolved = ResolveRelative(baseDir, clean)
             ?? throw new ThemeException("theme.missingAsset", ThemeManifestParser.Clip(target));
         if (!files.ContainsKey(resolved) || MediaType(resolved) is null)
             throw new ThemeException("theme.missingAsset", resolved);
-        return AssetUrl(themeId, resolved, rev);
+        return AssetUrl(themeId, resolved, rev) + fragment;
     }
 
     private static void ValidateDataUri(string uri, string cssPath)
@@ -530,9 +657,6 @@ public static partial class ThemePackage
     [GeneratedRegex(@"^[A-Za-z0-9_][A-Za-z0-9_.\-]{0,127}\z")] private static partial Regex LocaleKeyRegex();
     [GeneratedRegex(@"^\s*(?:<\?xml[^>]*>\s*)?(?:<!--[\s\S]*?-->\s*)*<svg[\s>]", RegexOptions.IgnoreCase)] private static partial Regex SvgRootRegex();
     [GeneratedRegex(@"<script\b|<foreignObject\b|\bon[a-z]+\s*=|javascript:|(?:href|xlink:href)\s*=\s*['""]?\s*(?:https?:|//|file:|javascript:)", RegexOptions.IgnoreCase)] private static partial Regex UnsafeSvgRegex();
-    [GeneratedRegex(@"/\*[\s\S]*?\*/")] private static partial Regex CssCommentRegex();
-    [GeneratedRegex(@"@import\b", RegexOptions.IgnoreCase)] private static partial Regex CssImportRegex();
-    [GeneratedRegex(@"url\(\s*([^)]*)\)", RegexOptions.IgnoreCase)] private static partial Regex CssUrlRegex();
     [GeneratedRegex(@"^[A-Za-z][A-Za-z0-9+.\-]*:")] private static partial Regex ExternalSchemeRegex();
     [GeneratedRegex(@"(?:^|[\s;{])inset(?:-(?:inline|block))?(?:-(?:start|end))?\s*:", RegexOptions.IgnoreCase)] private static partial Regex InsetWarningRegex();
 }

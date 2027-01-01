@@ -2657,10 +2657,16 @@ public sealed partial class ConfigStore(string path)
     /// Advances <see cref="Version"/> without touching the saved settings: for a write that bypasses <see cref="Save"/>
     /// (a shortcut icon upload or removal), so another tab's own optimistic-concurrency check still notices it.
     /// </summary>
-    public void Touch()
+    public void Touch() => _ = TouchWithVersions();
+
+    /// <summary>
+    /// Advances <see cref="Version"/> under a single lock and returns both the version before and after the touch.
+    /// </summary>
+    public (string Before, string After) TouchWithVersions()
     {
         lock (_lock)
         {
+            var beforeVersion = Version.ToString(CultureInfo.InvariantCulture);
             try
             {
                 var before = File.GetLastWriteTimeUtc(path);
@@ -2669,6 +2675,8 @@ public sealed partial class ConfigStore(string path)
             }
             catch { }
             finally { Volatile.Write(ref _snapshot, null); }
+            var afterVersion = Version.ToString(CultureInfo.InvariantCulture);
+            return (beforeVersion, afterVersion);
         }
     }
 
