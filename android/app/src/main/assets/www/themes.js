@@ -23,5 +23,6 @@ window.PhoneBoxThemes = [
   { "id": "slate", "label": "s.display.theme.slate", "accent": "122, 162, 196" },
   { "id": "paper", "label": "s.display.theme.paper", "base": "white", "accent": "15, 118, 110" },
   { "id": "tiles", "label": "s.display.theme.tiles", "css": ["theme-tiles.css"], "lightSide": true },
-  { "id": "dotmatrix", "label": "s.display.theme.dotmatrix", "css": ["theme-dotmatrix.css"], "accent": "215, 25, 33" }
+  { "id": "dotmatrix", "label": "s.display.theme.dotmatrix", "css": ["theme-dotmatrix.css"], "accent": "215, 25, 33" },
+  { "id": "tape-deck", "label": "s.display.theme.tapeDeck", "css": ["theme-tape-deck.css"], "accent": "240, 96, 42" }
 ];
