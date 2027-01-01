@@ -1229,6 +1229,9 @@ the four affected default icons are repaired, with the original file kept in `co
 The panel also runs in a browser, without the app: an iPhone or iPad, an old tablet, a spare monitor's computer. The
 agent serves it on its Wi-Fi & Tailscale port, so that port must be on (see [Setup](SETUP.md#wi-fi--tailscale)).
 
+**Safari 12 on iOS 12.** If the page stays black, see [Using an older browser](OLD-BROWSER.md) for the optional
+agent build, pairing steps and display settings for an iPad that stays on a desk.
+
 **Turn it on.** In **Settings › General › Wi-Fi & Tailscale**, turn on **Browser panel** and click **Save** (with
 Wi-Fi just turned on, also **Restart to apply** at the top). It is off by default; while it is off, the panel's
 address and every browser request on the Wi-Fi port answer *not found*.

@@ -80,6 +80,10 @@ No Android phone at hand? Turn on the **browser panel** and open the panel in Sa
 tablet or any computer's browser over Wi-Fi or Tailscale, then add it to the home screen
 ([Browser panel](docs/GUIDE.md#browser-panel-any-phone-tablet-or-computer)).
 
+**Using an iPad Air or iPhone 5s on iOS 12?** Safari 12 can show a black screen with the standard agent.
+The [experimental Safari 12 guide](docs/OLD-BROWSER.md) explains how to build an agent with compatible JavaScript,
+pair the device and keep the display awake. You need only Safari on the device.
+
 Tap an AI session for its model, timing and token details. Opt in to Codex, Claude Code, OpenCode, Cursor, Pi, Gentle
 Shell or WorkBuddy permission prompts to answer **Allow**, **Deny** (and **Always allow** for OpenCode) from the phone,
 answer Claude Code's and OpenCode's questions, or reply to Claude Code when a turn ends. Optional
@@ -90,8 +94,11 @@ answer Claude Code's and OpenCode's questions, or reply to Claude Code when a tu
 
 ## Quick start
 
-You need an **Android 5+ phone** (Android 6 or later recommended) and a supported computer. USB uses a data cable and USB debugging; Wi-Fi pairing
+For the app, you need an **Android 5+ phone** (Android 6 or later recommended) and a supported computer. USB uses a data cable and USB debugging; Wi-Fi pairing
 works without either. Release agents include .NET, so you do not need to install the runtime.
+
+For a browser, follow [Pair a browser](docs/GUIDE.md#browser-panel-any-phone-tablet-or-computer) instead of the
+phone connection steps. On iOS 12, [build the legacy agent](docs/OLD-BROWSER.md#build-the-agent) first.
 
 ### 1. Install the desktop agent
 
@@ -318,6 +325,9 @@ Read the [security details](docs/GUIDE.md#security--privacy). To report a vulner
 The agent uses **.NET 10**; the Android app uses **Kotlin and a WebView** with plain JavaScript widgets. The
 optional iOS app is SwiftUI + `WKWebView` and reuses the Android panel assets; see
 [ios/PhoneBox/README.md](ios/PhoneBox/README.md).
+The panel ships directly from source. For Safari 12, run `bash scripts/build-legacy-panel.sh` with Node.js and
+`npx` to generate `dist/www-legacy`. [Building the agent](docs/OLD-BROWSER.md#build-the-agent) takes one more step
+because it embeds the panel at publish time.
 For Android builds, install **JDK 17** and **Android SDK Platform 36** (the SDK the app is built with; the app itself
 runs on Android 5.0, API 21, and later).
 Preview the panel and editor from source with Python 3, using simulated data (where there is no `python` command, as on

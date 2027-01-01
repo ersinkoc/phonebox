@@ -63,6 +63,8 @@ npx playwright test
 ```
 
 On Linux CI, use `npx playwright install --with-deps chromium`. Playwright starts its own demo on port 8781.
+The [legacy panel test](OLD-BROWSER.md#check-the-build) runs Bash and uses `npx` to fetch a pinned version of
+esbuild on the first run. Regular agent and Android builds still use the panel sources directly.
 
 ### Build and run
 
