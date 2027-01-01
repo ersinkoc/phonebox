@@ -381,19 +381,21 @@ export function stockChart(canvas, q, opts = {}) {
   const up = last >= prev;
   const strong = highContrast();
   const col = changeColor(up === greenUp);
-  // grid lines (3 horizontal)
-  ctx.strokeStyle = strong ? '#666' : 'rgba(128,128,128,0.18)';
-  ctx.lineWidth = 1;
-  for (let i = 1; i < 3; i++) {
-    const y = pad + ((H2 - pad * 2) * i) / 3;
-    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W2, y); ctx.stroke();
+  if (!dotTheme()) { // its dots have a row for the baseline
+    // grid lines (3 horizontal)
+    ctx.strokeStyle = strong ? '#666' : 'rgba(128,128,128,0.18)';
+    ctx.lineWidth = 1;
+    for (let i = 1; i < 3; i++) {
+      const y = pad + ((H2 - pad * 2) * i) / 3;
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W2, y); ctx.stroke();
+    }
+    // 0% baseline (yesterday's close) dashed
+    const oy = pad + (H2 - pad * 2) * (1 - (prev - lo) / span);
+    ctx.setLineDash([3, 3]);
+    ctx.strokeStyle = strong ? '#000' : 'rgba(128,128,128,0.45)';
+    ctx.beginPath(); ctx.moveTo(0, oy); ctx.lineTo(W2, oy); ctx.stroke();
+    ctx.setLineDash([]);
   }
-  // 0% baseline (yesterday's close) dashed
-  const oy = pad + (H2 - pad * 2) * (1 - (prev - lo) / span);
-  ctx.setLineDash([3, 3]);
-  ctx.strokeStyle = strong ? '#000' : 'rgba(128,128,128,0.45)';
-  ctx.beginPath(); ctx.moveTo(0, oy); ctx.lineTo(W2, oy); ctx.stroke();
-  ctx.setLineDash([]);
   // x mapping: by clock time on the market's full-day axis, so a
   // half-day chart only fills the left part (like 同花顺). Codes:
   // sh/sz = A-shares (09:15 auction .. 15:30), hk = 09:30..16:00,

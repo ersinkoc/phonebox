@@ -297,3 +297,21 @@ test('the Dot matrix theme keeps the Play icon apart from its disc', async ({ pa
   await expect(play).toHaveCSS('background-color', 'rgb(242, 242, 242)');
   await expect(play).toHaveCSS('color', 'rgb(11, 13, 16)');
 });
+
+test('the Dot matrix theme draws yesterday\'s close once, as a row of dots', async ({ page }) => {
+  await show(page);
+  const strokes = await page.evaluate(async () => {
+    const { stockChart } = await import('/panel/main.js');
+    const cv = document.createElement('canvas');
+    Object.defineProperty(cv, 'clientWidth', { value: 200 });
+    Object.defineProperty(cv, 'clientHeight', { value: 100 });
+    cv.getBoundingClientRect = () => ({ width: 200, height: 100 });
+    const real = cv.getContext('2d');
+    let n = 0;
+    const stroke = real.stroke.bind(real);
+    real.stroke = () => { n++; stroke(); };
+    stockChart(cv, { code: 'usaapl', prevClose: 100, points: [['a', 100], ['b', 110], ['c', 105]] });
+    return { n, painted: real.getImageData(0, 0, cv.width, cv.height).data.some((v) => v > 0) };
+  });
+  expect(strokes).toEqual({ n: 0, painted: true });
+});
