@@ -64,6 +64,8 @@ public sealed partial class BatteryMonitor
     internal const int LogitechReplyTimeoutMs = 300;
     // A device that has answered before gets longer: over Logi Bolt (Bluetooth LE) an idle one listens only now and then (#2712).
     internal const int LogitechKnownReplyTimeoutMs = 1000;
+    // The known devices of one receiver get this long before the search goes on: two silent ones at most, the others next time.
+    internal const long LogitechKnownBudgetMs = 1500;
     // Overall budget for one scan of every Logitech device.
     internal const long LogitechTotalBudgetMs = 3000;
     // How often the devices behind a receiver are looked for again, in case another one was paired.
@@ -124,11 +126,12 @@ public sealed partial class BatteryMonitor
 
         /// <summary>
         /// A known device was asked. It goes to the end of the line, so that when several sleep and the budget is short
-        /// each gets its turn. What a silent one told about itself is forgotten: another device may be paired to its
+        /// each gets its turn; one the budget cut short keeps its place and is asked first next time. What a silent one told about itself is forgotten: another device may be paired to its
         /// slot by the time something answers there.
         /// </summary>
-        public void Asked(byte index, bool answered)
+        public void Asked(byte index, bool answered, bool cut = false)
         {
+            if (cut) return;
             if (Indices.Remove(index)) Indices.Add(index);
             if (!answered) Devices.Remove(index);
         }
@@ -660,7 +663,11 @@ public sealed partial class BatteryMonitor
 
         // The known devices first, so that the search for others cannot use up the budget before they had their turn.
         var asked = state.Indices.ToArray();
-        foreach (var index in asked) Read(index);
+        foreach (var index in asked)
+        {
+            if (Environment.TickCount64 - now >= LogitechKnownBudgetMs) break; // the search and other receivers need time too
+            Read(index);
+        }
 
         // The other slots of a receiver are looked at now and then: another device may have been paired. A sweep the
         // budget cut short is not a finished one: it keeps the devices it found and goes on at the next read, so that a
@@ -699,7 +706,7 @@ public sealed partial class BatteryMonitor
                 return answer;
             }, cache);
             if (device is not null) found.Add(IdentifyLogitech(device, path, index));
-            state.Asked(index, answered || cutShort); // a question the budget cut short says nothing about the device
+            state.Asked(index, answered, cutShort);
         }
         return found;
     }

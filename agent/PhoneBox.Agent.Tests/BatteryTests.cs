@@ -1613,6 +1613,10 @@ public class BatteryTests
 
         Assert.Equal([2, 1], state.Indices); // both are still asked, the other one first
         Assert.Equal([2], state.Devices.Keys.Select(k => (int)k)); // another device may answer in its slot next
+
+        state.Asked(2, answered: false, cut: true); // the budget ran out, which says nothing about the device
+        Assert.Equal([2, 1], state.Indices);
+        Assert.Single(state.Devices);
     }
 
     [Fact]
