@@ -2446,6 +2446,7 @@ for (const { id, label } of window.PhoneBoxThemes.slice(1)) {
 <script src="../panel/locale-zz-bluetooth-mic.js"></script>
 <script src="../panel/locale-zz-new-year.js"></script>
 <script src="../panel/locale-zz-html-wake.js"></script>
+<script src="../panel/locale-zz-html-name.js"></script>
 <script src="../panel/locale-zz-battery-setup.js"></script>
 <script src="../panel/locale-zz-worldclock.js"></script>
 <script src="../panel/locale-zz-streamerbot.js"></script>
@@ -3062,6 +3063,9 @@ function getStackItems(w, o) {
   }).filter((x) => x && x.type && !['stack', 'command'].includes(x.type));
 }
 
+/** The widget's catalog name, with the name its owner gave a Custom HTML card. */
+const namedWidget = (w, d) => w.type === 'html' && w.options?.name ? `${d.name} · ${w.options.name}` : d.name;
+
 /** One-line description of a widget for the canvas. */
 function widgetSummary(w) {
   const o = w.options || {}, d = widgetDef(w.type);
@@ -3072,6 +3076,7 @@ function widgetSummary(w) {
     case 'forecast': return choice('mode');
     case 'push': return 'key: ' + (o.key || '?');
     case 'command': return o.title || 'Command';
+    case 'html': return o.name || '';
     case 'note': return (o.text || '').split('\n')[0];
     case 'label': return o.text || '';
     case 'countdown': return o.label || '';
@@ -3638,7 +3643,7 @@ function renderCanvas(plan = null) {
     if (at.x >= cols || at.y >= rows) { hidden++; return; }
     const ww = Math.min(at.w, cols - at.x), hh = Math.min(at.h, rows - at.y);
     const d = widgetDef(w.type);
-    const el = h('div', { class: 'wb' + (i === selWidget ? ' sel' : ''), title: d.plugin ? `${d.name} · ${t('s.plugins.mark', { name: d.plugin.name })}` : d.name, 'data-i': String(i) },
+    const el = h('div', { class: 'wb' + (i === selWidget ? ' sel' : ''), title: d.plugin ? `${d.name} · ${t('s.plugins.mark', { name: d.plugin.name })}` : namedWidget(w, d), 'data-i': String(i) },
       h('div', { class: 'wb-in' }, h('span', { class: 'wb-ico' }, rich(d.icon)), h('b', {}, d.name), h('small', {}, widgetSummary(w))),
       h('span', { class: 'rz', title: 'Resize' }));
     el.style.gridArea = `${at.y + 1} / ${at.x + 1} / span ${hh} / span ${ww}`;
@@ -4323,6 +4328,7 @@ function renderStackWidgetsOption(w, o) {
   items.forEach((item, i) => {
     const d = widgetDef(item.type);
     const isOpen = activeStackSubIdx === i;
+    const rowName = h('span', { class: 'stack-row-name', title: 'Click to edit settings' }, namedWidget(item, d));
     const row = h('div', {
       class: 'stack-row' + (item.enabled ? '' : ' off') + (isOpen ? ' selected has-config-open' : ''),
       draggable: 'true',
@@ -4377,7 +4383,7 @@ function renderStackWidgetsOption(w, o) {
         onchange: (e) => { e.stopPropagation(); item.enabled = e.target.checked; save(); }
       }),
       h('span', { class: 'stack-row-ico' }, rich(d.icon)),
-      h('span', { class: 'stack-row-name', title: 'Click to edit settings' }, d.name),
+      rowName,
       h('span', { class: 'stack-row-chevron', title: isOpen ? 'Close settings' : 'Open settings' }, icon(isOpen ? 'chevron-down' : 'chevron-right')),
       h('div', { class: 'stack-row-actions' },
         h('button', { type: 'button', class: 'stack-btn-sm', title: 'Move up', disabled: i === 0, onclick: (e) => { e.stopPropagation(); move(i, i - 1); } }, icon('chevron-up')),
@@ -4423,6 +4429,7 @@ function renderStackWidgetsOption(w, o) {
                 else item.options[key] = val;
                 // a card that turned into a web page by address can no longer ask: it must not stay hidden for good
                 syncAttentionRows();
+                rowName.textContent = namedWidget(item, d);
                 save(false);
               }, { parent: w, cardId: item.id, option: o }),
             ])

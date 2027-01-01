@@ -637,6 +637,7 @@ calls `fn` with each update (and `phonebox.data` holds the latest), `phonebox.go
 `phonebox.run('shortcut-id')` runs a shortcut, `phonebox.run('shortcut-id', 37)` sends it a number, for a key
 that takes one ([Numbers for a shortcut](#numbers-for-a-shortcut)), and in a Smart Stack `phonebox.attention(true)`
 asks the stack to show the card and `phonebox.attention(false)` lets it go (see **Smart Stack** above).
+With several of them on a page, give each a **Name**: its card in **Settings › Pages** shows it. The phone does not.
 
 **Images for Custom HTML.** In **Settings › Pages**, select the widget and use **Upload** under its HTML.
 Choose one or more PNG or WebP files (up to 512 KB each). Pick a filename, place the cursor in your HTML
