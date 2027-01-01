@@ -1,0 +1,28 @@
+// Custom HTML: a name for the card in the layout editor (#2932).
+window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData || {}, {
+  "en": {"catalog": {"Name (shown in the layout editor only)": "Name (shown in the layout editor only)"}},
+  "tr": {"catalog": {"Name (shown in the layout editor only)": "Ad (yalnızca düzen düzenleyicisinde görünür)"}},
+  "de": {"catalog": {"Name (shown in the layout editor only)": "Name (nur im Layout-Editor sichtbar)"}},
+  "fr": {"catalog": {"Name (shown in the layout editor only)": "Nom (affiché uniquement dans l'éditeur de disposition)"}},
+  "es": {"catalog": {"Name (shown in the layout editor only)": "Nombre (solo se muestra en el editor de diseño)"}},
+  "it": {"catalog": {"Name (shown in the layout editor only)": "Nome (mostrato solo nell'editor del layout)"}},
+  "pt": {"catalog": {"Name (shown in the layout editor only)": "Nome (mostrado apenas no editor de disposição)"}},
+  "pt-BR": {"catalog": {"Name (shown in the layout editor only)": "Nome (mostrado apenas no editor de layout)"}},
+  "ro": {"catalog": {"Name (shown in the layout editor only)": "Nume (afișat doar în editorul de aspect)"}},
+  "nl": {"catalog": {"Name (shown in the layout editor only)": "Naam (alleen zichtbaar in de indelingseditor)"}},
+  "pl": {"catalog": {"Name (shown in the layout editor only)": "Nazwa (widoczna tylko w edytorze układu)"}},
+  "ru": {"catalog": {"Name (shown in the layout editor only)": "Название (видно только в редакторе макета)"}},
+  "el": {"catalog": {"Name (shown in the layout editor only)": "Όνομα (εμφανίζεται μόνο στον επεξεργαστή διάταξης)"}},
+  "vi": {"catalog": {"Name (shown in the layout editor only)": "Tên (chỉ hiện trong trình chỉnh sửa bố cục)"}},
+  "zh": {"catalog": {"Name (shown in the layout editor only)": "名称（仅在布局编辑器中显示）"}},
+  "ja": {"catalog": {"Name (shown in the layout editor only)": "名前（レイアウトエディターにのみ表示）"}},
+  "ko": {"catalog": {"Name (shown in the layout editor only)": "이름(레이아웃 편집기에만 표시)"}},
+  "id": {"catalog": {"Name (shown in the layout editor only)": "Nama (hanya tampil di editor tata letak)"}},
+  "th": {"catalog": {"Name (shown in the layout editor only)": "ชื่อ (แสดงเฉพาะในตัวแก้ไขเลย์เอาต์)"}},
+  "uk": {"catalog": {"Name (shown in the layout editor only)": "Назва (видно лише в редакторі макета)"}},
+  "hi": {"catalog": {"Name (shown in the layout editor only)": "नाम (केवल लेआउट संपादक में दिखता है)"}},
+  "cs": {"catalog": {"Name (shown in the layout editor only)": "Název (zobrazuje se jen v editoru rozvržení)"}},
+  "ar": {"catalog": {"Name (shown in the layout editor only)": "الاسم (يظهر في محرر التخطيط فقط)"}},
+  "fa": {"catalog": {"Name (shown in the layout editor only)": "نام (فقط در ویرایشگر چیدمان نمایش داده می‌شود)"}},
+  "zh-Hant": {"catalog": {"Name (shown in the layout editor only)": "名稱（僅在版面配置編輯器中顯示）"}}
+}));

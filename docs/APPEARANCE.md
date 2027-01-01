@@ -214,6 +214,11 @@ the phone is set, or light while the sun is up at the weather location, which th
 Shortcut keys are flat tiles as well: the icon wears the key's own colour, a key that is on is filled with the accent, and a
 key with a long press fills up while you hold it.
 
+**Dot matrix** is black with a grid of dots, figures in a dot-matrix font and one red accent. Charts, gauges, bars and
+sparklines are drawn as dots. A chart with several series draws lines instead, told apart by shade and dash pattern, and
+its figures carry the same line. Cards with a surface or colour of their own keep it. The font (Doto) ships with the
+panel under the SIL Open Font License; its licence is in `fonts/`.
+
 **Settings › Display › Font** sets the panel's typeface: **System** (the default), **Rounded**, **Serif** or **Mono**.
 Each is a list of fonts the phone already has, so nothing is downloaded; where a listed font is missing, the next one
 is used. The order is: a widget whose Appearance font is set uses that font; a widget set to **Custom font** uses the

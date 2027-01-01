@@ -60,8 +60,12 @@ public sealed partial class BatteryMonitor
     internal const byte LogitechDirectIndex = 0xFF;
     internal static readonly byte[] LogitechReceiverIndices = [1, 2, 3, 4, 5, 6];
 
-    // A device answers in a few milliseconds: this is how long one answer may take.
+    // A device in use answers in a few milliseconds. This is how long a slot without a known device gets in the search.
     internal const int LogitechReplyTimeoutMs = 300;
+    // A device that has answered before gets longer: over Logi Bolt (Bluetooth LE) an idle one listens only now and then (#2712).
+    internal const int LogitechKnownReplyTimeoutMs = 1000;
+    // The known devices of one receiver get this long before the search goes on: two silent ones at most, the others next time.
+    internal const long LogitechKnownBudgetMs = 1500;
     // Overall budget for one scan of every Logitech device.
     internal const long LogitechTotalBudgetMs = 3000;
     // How often the devices behind a receiver are looked for again, in case another one was paired.
@@ -75,7 +79,7 @@ public sealed partial class BatteryMonitor
     /// <summary>What one Logitech device told us, kept between two reads.</summary>
     internal sealed class LogitechInterfaceState
     {
-        /// <summary>The device indices that answered.</summary>
+        /// <summary>The device indices that have answered since the receiver was plugged in, the one asked longest ago first.</summary>
         public List<byte> Indices { get; } = [];
         /// <summary>When the device indices were looked for the last time (null: never).</summary>
         public long? ProbedAt { get; set; }
@@ -102,17 +106,34 @@ public sealed partial class BatteryMonitor
         }
 
         /// <summary>
-        /// The sweep is done: the devices that answered, in this pass and the earlier ones, are the ones from now on.
+        /// The devices this pass of the sweep found join the known ones. One that was known stays: a silent device is
+        /// asleep, and asking it at every read is how it is seen again as soon as it wakes (#2712).
         /// </summary>
+        public void Learn()
+        {
+            foreach (var index in SweepFound) if (!Indices.Contains(index)) Indices.Add(index);
+        }
+
+        /// <summary>The sweep is done.</summary>
         public void EndSweep(long now)
         {
-            Indices.Clear();
-            Indices.AddRange(SweepFound);
+            Learn();
             SweepFound.Clear();
             ProbedAt = now;
             SweptTo = 0;
             SweepComplete = true;
-            foreach (var gone in Devices.Keys.Where(k => !Indices.Contains(k)).ToList()) Devices.Remove(gone);
+        }
+
+        /// <summary>
+        /// A known device was asked. It goes to the end of the line, so that when several sleep and the budget is short
+        /// each gets its turn; one the budget cut short keeps its place and is asked first next time. What a silent one told about itself is forgotten: another device may be paired to its
+        /// slot by the time something answers there.
+        /// </summary>
+        public void Asked(byte index, bool answered, bool cut = false)
+        {
+            if (cut) return;
+            if (Indices.Remove(index)) Indices.Add(index);
+            if (!answered) Devices.Remove(index);
         }
     }
 
@@ -640,44 +661,52 @@ public sealed partial class BatteryMonitor
         var found = new List<DeviceBattery>();
         var now = Environment.TickCount64;
 
-        // The devices behind a receiver are looked for again now and then: another one may have been paired. A
-        // sweep the budget cut short is not a finished one: it keeps the devices it found and goes on at the next
-        // read, so that a device in a late slot is found as well.
+        // The known devices first, so that the search for others cannot use up the budget before they had their turn.
+        var asked = state.Indices.ToArray();
+        foreach (var index in asked)
+        {
+            if (Environment.TickCount64 - now >= LogitechKnownBudgetMs) break; // the search and other receivers need time too
+            Read(index);
+        }
+
+        // The other slots of a receiver are looked at now and then: another device may have been paired. A sweep the
+        // budget cut short is not a finished one: it keeps the devices it found and goes on at the next read, so that a
+        // device in a late slot is found as well.
         if (state.ProbedAt is not { } probed || now - probed >= LogitechReprobeMs || !state.SweepComplete)
         {
-            // A sweep that is done starts over: the devices it found the last time are looked for again.
             if (state.SweepComplete) state.BeginSweep();
-            var swept = LogitechSweep(state, indices, state.SweptTo, index =>
+            state.SweptTo = LogitechSweep(state, indices, state.SweptTo, index =>
             {
+                if (state.Indices.Contains(index)) return LogitechPingOutcome.Silent; // known, and asked above
                 var answer = LogitechPing(handle, caps, index, deadline, out var cut);
                 return cut ? LogitechPingOutcome.Cut : answer is not null ? LogitechPingOutcome.Answer : LogitechPingOutcome.Silent;
             }, () => Environment.TickCount64 >= deadline || LogitechStopped(stillEnabled));
-            state.SweptTo = swept;
-            if (swept >= indices.Length)
-            {
-                // The sweep is done: the devices that answered, in this pass and the earlier ones of this sweep,
-                // are the ones from now on.
-                state.EndSweep(now);
-            }
+            if (state.SweptTo >= indices.Length) state.EndSweep(now);
             else
             {
-                // The budget ran out in the middle of it: the devices found so far stay, and the sweep goes on at
-                // the next read.
-                foreach (var index in state.SweepFound) if (!state.Indices.Contains(index)) state.Indices.Add(index);
+                state.Learn();
                 state.SweepComplete = false;
             }
+            foreach (var index in state.Indices.Except(asked).ToArray()) Read(index);
         }
 
-        foreach (var index in state.Indices)
+        void Read(byte index)
         {
-            if (Environment.TickCount64 >= deadline) break;
-            if (LogitechStopped(stillEnabled)) break;
+            if (Environment.TickCount64 >= deadline || LogitechStopped(stillEnabled)) return;
             // The setting is checked before every question, not only before the device: a setting that is turned off
             // while the device is being asked stops it there, and no later question is asked.
             var cache = state.Devices.TryGetValue(index, out var known) ? known : state.Devices[index] = new LogitechDeviceCache();
-            if (QueryLogitechDevice(index, (feature, function, parameters) =>
-                    LogitechStopped(stillEnabled) || Environment.TickCount64 >= deadline ? null : LogitechAsk(handle, caps, index, feature, function, parameters, deadline, out _), cache) is { } device)
-                found.Add(IdentifyLogitech(device, path, index));
+            var (answered, cutShort) = (false, false);
+            var device = QueryLogitechDevice(index, (feature, function, parameters) =>
+            {
+                if (LogitechStopped(stillEnabled) || Environment.TickCount64 >= deadline) { cutShort = true; return null; }
+                var answer = LogitechAsk(handle, caps, index, feature, function, parameters, deadline, out var cut, LogitechKnownReplyTimeoutMs);
+                answered |= answer is not null;
+                cutShort |= cut;
+                return answer;
+            }, cache);
+            if (device is not null) found.Add(IdentifyLogitech(device, path, index));
+            state.Asked(index, answered, cut: cutShort && device is null); // with its level read, it had its turn
         }
         return found;
     }
@@ -704,7 +733,7 @@ public sealed partial class BatteryMonitor
     /// One HID++ question, and the answer to it (null when the device says nothing). <paramref name="cut"/> is true
     /// when the shared scan deadline, not the device's silence, ended the wait.
     /// </summary>
-    private static byte[]? LogitechAsk(SafeFileHandle handle, HIDP_CAPS caps, byte deviceIndex, byte feature, byte function, byte[]? parameters, long deadline, out bool cut)
+    private static byte[]? LogitechAsk(SafeFileHandle handle, HIDP_CAPS caps, byte deviceIndex, byte feature, byte function, byte[]? parameters, long deadline, out bool cut, int timeoutMs = LogitechReplyTimeoutMs)
     {
         cut = false;
         // Drop what is already queued, so that an earlier answer is not taken for this one.
@@ -720,8 +749,8 @@ public sealed partial class BatteryMonitor
         }
 
         var started = Environment.TickCount64;
-        var bounded = deadline <= started + LogitechReplyTimeoutMs; // the scan budget, not this question's timeout, is the limit
-        var replyDeadline = bounded ? deadline : started + LogitechReplyTimeoutMs;
+        var bounded = deadline <= started + timeoutMs; // the scan budget, not this question's timeout, is the limit
+        var replyDeadline = bounded ? deadline : started + timeoutMs;
         while (Environment.TickCount64 < replyDeadline)
         {
             var wait = (int)Math.Max(1, Math.Min(150, replyDeadline - Environment.TickCount64));

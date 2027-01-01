@@ -1,0 +1,28 @@
+// The line under the template gallery that leads to the community add-ons (#2936). {link} is where the link stands.
+window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData || {}, {
+  "en": {"strings": {"s.js.moreAddons": "More pages by other people: {link} (not checked by PhoneBox)", "s.js.moreAddonsLink": "community add-ons"}},
+  "tr": {"strings": {"s.js.moreAddons": "Başkalarının hazırladığı daha fazla sayfa: {link} (PhoneBox tarafından denetlenmez)", "s.js.moreAddonsLink": "topluluk eklentileri"}},
+  "de": {"strings": {"s.js.moreAddons": "Mehr Seiten von anderen: {link} (nicht von PhoneBox geprüft)", "s.js.moreAddonsLink": "Community-Add-ons"}},
+  "fr": {"strings": {"s.js.moreAddons": "Des pages faites par d'autres personnes : {link} (non vérifiés par PhoneBox)", "s.js.moreAddonsLink": "modules complémentaires de la communauté"}},
+  "es": {"strings": {"s.js.moreAddons": "Más páginas de otras personas: {link} (no revisados por PhoneBox)", "s.js.moreAddonsLink": "complementos de la comunidad"}},
+  "it": {"strings": {"s.js.moreAddons": "Altre pagine create da altri: {link} (non verificati da PhoneBox)", "s.js.moreAddonsLink": "componenti aggiuntivi della community"}},
+  "pt": {"strings": {"s.js.moreAddons": "Mais páginas de outras pessoas: {link} (não verificados pelo PhoneBox)", "s.js.moreAddonsLink": "complementos da comunidade"}},
+  "pt-BR": {"strings": {"s.js.moreAddons": "Mais páginas de outras pessoas: {link} (não verificados pelo PhoneBox)", "s.js.moreAddonsLink": "complementos da comunidade"}},
+  "ro": {"strings": {"s.js.moreAddons": "Mai multe pagini făcute de alte persoane: {link} (neverificate de PhoneBox)", "s.js.moreAddonsLink": "suplimente ale comunității"}},
+  "nl": {"strings": {"s.js.moreAddons": "Meer pagina's van anderen: {link} (niet gecontroleerd door PhoneBox)", "s.js.moreAddonsLink": "add-ons uit de community"}},
+  "pl": {"strings": {"s.js.moreAddons": "Więcej stron od innych osób: {link} (niesprawdzone przez PhoneBox)", "s.js.moreAddonsLink": "dodatki społeczności"}},
+  "ru": {"strings": {"s.js.moreAddons": "Больше страниц от других людей: {link} (PhoneBox их не проверяет)", "s.js.moreAddonsLink": "дополнения сообщества"}},
+  "el": {"strings": {"s.js.moreAddons": "Περισσότερες σελίδες από άλλους: {link} (δεν ελέγχονται από το PhoneBox)", "s.js.moreAddonsLink": "πρόσθετα της κοινότητας"}},
+  "vi": {"strings": {"s.js.moreAddons": "Thêm trang do người khác làm: {link} (PhoneBox không kiểm tra)", "s.js.moreAddonsLink": "tiện ích bổ sung của cộng đồng"}},
+  "zh": {"strings": {"s.js.moreAddons": "其他人制作的更多页面：{link}（未经 PhoneBox 检查）", "s.js.moreAddonsLink": "社区附加组件"}},
+  "ja": {"strings": {"s.js.moreAddons": "ほかの人が作ったページ：{link}（PhoneBox は確認していません）", "s.js.moreAddonsLink": "コミュニティのアドオン"}},
+  "ko": {"strings": {"s.js.moreAddons": "다른 사람이 만든 페이지 더 보기: {link} (PhoneBox에서 확인하지 않음)", "s.js.moreAddonsLink": "커뮤니티 애드온"}},
+  "id": {"strings": {"s.js.moreAddons": "Halaman lain buatan orang lain: {link} (tidak diperiksa oleh PhoneBox)", "s.js.moreAddonsLink": "add-on komunitas"}},
+  "th": {"strings": {"s.js.moreAddons": "หน้าเพิ่มเติมจากผู้อื่น: {link} (PhoneBox ไม่ได้ตรวจสอบ)", "s.js.moreAddonsLink": "ส่วนเสริมจากชุมชน"}},
+  "uk": {"strings": {"s.js.moreAddons": "Більше сторінок від інших людей: {link} (PhoneBox їх не перевіряє)", "s.js.moreAddonsLink": "доповнення спільноти"}},
+  "hi": {"strings": {"s.js.moreAddons": "दूसरे लोगों के बनाए और पेज: {link} (PhoneBox ने इनकी जाँच नहीं की है)", "s.js.moreAddonsLink": "कम्युनिटी ऐड-ऑन"}},
+  "cs": {"strings": {"s.js.moreAddons": "Další stránky od jiných lidí: {link} (PhoneBox je nekontroluje)", "s.js.moreAddonsLink": "doplňky komunity"}},
+  "ar": {"strings": {"s.js.moreAddons": "المزيد من الصفحات من أشخاص آخرين: {link} (لم يتحقق منها PhoneBox)", "s.js.moreAddonsLink": "إضافات المجتمع"}},
+  "zh-Hant": {"strings": {"s.js.moreAddons": "其他人製作的更多頁面：{link}（未經 PhoneBox 檢查）", "s.js.moreAddonsLink": "社群附加元件"}},
+  "fa": {"strings": {"s.js.moreAddons": "صفحه‌های بیشتر از دیگران: {link} (PhoneBox آن‌ها را بررسی نکرده است)", "s.js.moreAddonsLink": "افزونه‌های جامعهٔ کاربران"}}
+}));

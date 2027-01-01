@@ -125,6 +125,8 @@ people who proposed or prototyped something are credited in the [changelog](../C
 
 ## Contributions in progress
 
+- **Forecast: Stargazing** ([#2937](https://github.com/ersinkoc/phonebox/issues/2937), @dasheck0): a third choice of the Forecast widget's *Range*: one night at a time, with cloud cover and rain risk by the hour and a suggested window that says why. It uses the request the forecast already makes, asks for cloud cover only while it is shown, and names the hours that are missing. What to look at (*Discover*) stays a page of its own, as Custom HTML.
+- **Phone mic on macOS** ([#2942](https://github.com/ersinkoc/phonebox/issues/2942), @Yoann-CRAMATTE): an output that plays into BlackHole 2ch, for phones with Android 11 or later, off by default. The user installs BlackHole; PhoneBox only says what is missing. Then, for all systems, an option to record only while an app listens. Recording in the PhoneBox app itself, for older phones, is a separate decision after that.
 - **Call coach** ([#2819](https://github.com/ersinkoc/phonebox/issues/2819), @santoshtanugula): during a call, the last thing the others said, one question to ask next and the topics still to cover. Off by default, a tap starts it each time, and nothing is kept on disk. Two pull requests: first the words and topics ticked by hand, with a speech server the user runs; then *Ask next* and topics that tick themselves, with a chat server.
 - **Control Deck pads: a hold survives a redraw** ([#2882](https://github.com/ersinkoc/phonebox/pull/2882)): when another control's state changes while a *Hold to activate* key is held, the pad draws all its buttons again and the hold has to be made once more. Update the buttons in place.
 - **Lights widget: Philips Hue, to try** ([#2554](https://github.com/ersinkoc/phonebox/issues/2554), [#2602](https://github.com/ersinkoc/phonebox/pull/2602), merged): written without a bridge. Wanted: a report from a real one, and from a real Elgato light ([#2573](https://github.com/ersinkoc/phonebox/pull/2573)).
@@ -139,7 +141,7 @@ people who proposed or prototyped something are credited in the [changelog](../C
 - **Slack widget: open on the computer, then Do Not Disturb** ([#2695](https://github.com/ersinkoc/phonebox/issues/2695), @ChesnaisLoic): two steps, each behind its own option that is off by default.
 - **Display brightness: following the room's light, to try** ([discussion 2703](https://github.com/ersinkoc/phonebox/discussions/2703), [#2718](https://github.com/ersinkoc/phonebox/pull/2718)): an option of the widget, written on tests alone. Wanted: how it feels with a real monitor, and whether the steps are too slow or too coarse.
 - **Stocks: Yahoo as the source, to try** ([#2524](https://github.com/ersinkoc/phonebox/pull/2524), @jacklu333333): off by default. Wanted: whether Yahoo's quotes and charts keep coming over a day, since that address is not a documented service.
-- **Device batteries: Logitech, to confirm** ([#2712](https://github.com/ersinkoc/phonebox/issues/2712), [#2717](https://github.com/ersinkoc/phonebox/pull/2717)): a sleeping device keeps its last level for up to 12 hours. Wanted: a report from a Logi Bolt receiver, with a device that disappears while it is in use.
+- **Device batteries: Logitech, to confirm** ([#2712](https://github.com/ersinkoc/phonebox/issues/2712), [#2717](https://github.com/ersinkoc/phonebox/pull/2717)): a sleeping device keeps its last level for up to 12 hours, and since a report from a Logi Bolt receiver (MX Keys Mini, MX Anywhere 3S) a device that was seen once gets a second to answer and is asked at every read. Wanted: a report on how that does on a Bolt receiver.
 - **Phone microphone: a meeting key** ([#2612](https://github.com/ersinkoc/phonebox/issues/2612), @sammyyakk): the mic on Linux ([#2616](https://github.com/ersinkoc/phonebox/pull/2616)) and the call filter ([#2626](https://github.com/ersinkoc/phonebox/pull/2626)) are in. A key only if a measurement shows that the echo is cancelled well enough.
 - **SteelSeries Sonar in the External mixer widget** ([#2564](https://github.com/ersinkoc/phonebox/issues/2564), @sammyyakk, if they have it installed): volume and mute of its five channels on 127.0.0.1, off by default and marked as unofficial. Also wanted: a report from a real Voicemeeter installation.
 - **Windows: DDC/CI stays off after it stopped the computer** ([#2250](https://github.com/ersinkoc/phonebox/pull/2250)): to confirm on a computer that crashes: Windows' `ShutdownTime` stays as it was after a blue screen, and changes after a shutdown with Fast Startup.
@@ -209,6 +211,8 @@ people who proposed or prototyped something are credited in the [changelog](../C
   [#942](https://github.com/ersinkoc/phonebox/issues/942)): a page shown over the current one, opened by a tap on a
   widget (a per-widget option, off by default, only on widgets without a tap action) or by a rule's existing `goto`
   with *While active*; out of the dots, the page bar and the overview. Layout only: nothing new is sent to the agent.
+  First step ([#2897](https://github.com/ersinkoc/phonebox/issues/2897)): the option *On tap: open page* for the pages and
+  sub pages there are; RAM keeps opening Processes when nothing is chosen, and the CPU double-tap stays.
 - **Discord: per-person volume and voice settings** ([#946](https://github.com/ersinkoc/phonebox/issues/946)): behind
   the widget's Control option, only ids the agent read itself, read only while shown; builds on the soundboard
   ([#930](https://github.com/ersinkoc/phonebox/pull/930)).
@@ -246,6 +250,10 @@ people who proposed or prototyped something are credited in the [changelog](../C
   default, so that other keys never wait ([#2795](https://github.com/ersinkoc/phonebox/issues/2795)); *Add programs* in Shortcut keys instead of a step in the guide ([#2798](https://github.com/ersinkoc/phonebox/issues/2798)).
 - **Ad blocker widget** ([#2796](https://github.com/ersinkoc/phonebox/issues/2796), offered by @sammyyakk): Pi-hole and AdGuard Home as sources of one widget, read-only first, once somebody with a
   real server tries it. Pausing later, behind its own switch. No list of blocked domains.
+- **Needle meter and the Tape Deck theme** ([#2925](https://github.com/ersinkoc/phonebox/issues/2925), offered by @kingbasco):
+  first a needle look for the Gauge widget, for every theme; then a light hi-fi theme (brushed metal, chunky keys, green LCD
+  readouts, one orange accent) in small parts, with the Cassette look that is there. *Material* is looked at after it; the
+  ideas from *Glass* go to Liquid Glass.
 - **Tiles theme** ([#2758](https://github.com/ersinkoc/phonebox/issues/2758), offered by @sammyyakk): a flat theme worked out from the accent colour, with a dark and
   a light side. Its colours, cards and light side are in ([#2779](https://github.com/ersinkoc/phonebox/pull/2779)); the keys followed ([#2786](https://github.com/ersinkoc/phonebox/pull/2786)); now a pause for feedback; its sliders are the ones of **Thick sliders**, and
   the page bar stays as it is.
@@ -360,6 +368,7 @@ people who proposed or prototyped something are credited in the [changelog](../C
 
 ## Waiting on a report
 
+- **USB cable pulled and put back** ([#2881](https://github.com/ersinkoc/phonebox/pull/2881)): the panel's stream now moves to Wi-Fi as soon as the cable goes, and back once it answers again. Tested without a phone only. Try it on one that is paired over Wi-Fi too, before the next release, with a loose contact as well.
 - **Do-not-disturb binding on GNOME** ([#2754](https://github.com/ersinkoc/phonebox/pull/2754)): the author tried it on Plasma 6.8; on GNOME it has only been tested without a desktop.
 - **Which read hung the live stream** ([#2139](https://github.com/ersinkoc/phonebox/issues/2139)): after about four hours on Wi-Fi, one read inside the phone's state never returned on a Windows 11 computer. Since #2142 that no longer stops the streams, and `agent.log` names the read (`state: the … read has not returned`). That line, or a `dotnet-stack report` (text stacks, never a memory dump), and whether an audio device changed at the time, tell what to fix.
 - **Now playing follows a "Loading" session** ([#2125](https://github.com/ersinkoc/phonebox/issues/2125)): NetEase CloudMusic publishes two media sessions and Now playing shows the empty one. The report was cut off after its title; the system, what Now playing shows and the log tell whether preferring the playing session of the same app is the fix.

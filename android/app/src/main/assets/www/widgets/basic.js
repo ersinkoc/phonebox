@@ -1,4 +1,4 @@
-import { $, dayReady, dayTime, dayToday, API, D, LEVEL_COLOR, alarmWake, isWorkBuddyApproval, approvals, lightOf, phoneMediaArt, phoneMediaControl, phoneMediaPlayers, phoneMediaPlayerIcon, selectPhoneMediaPlayer, openPhoneMediaPlayer, setPhoneMediaPlayerOrder, phoneAudio, phoneMute, phoneVolume, resolveMedia, setMediaChoice, LOCALE, mediaHtml, METRICS, metricOf, PANEL_HEADERS, PREVIEW, Q_STYLE, providerLogo, S_ORDER, scrollBehavior, agentClock, ago, api, bridge, averageColor, buildLayout, buzz, cfg, chime, cfgVersion, chart, whiteChartDash, color, cssVar, currentProcessesSort, emit, fillIcon, fmtClock, clockPeriod, fmtDur, fmtHM, fmtMem, fmtReset, fmtTime, fmtValue, gotoProcesses, gpuMem, gpusOf, h, en, haptic, hasProcessesPage, hist, hour12, icon, idle, keyButton, setKeyFace, labelled, levelOf, linkGitHubPullRequest, mediaPosMs, metricText, online, openSheet, paceInfo, pad, prRow, pushIsOn, pushView, quotaProviders, quotaWanted, hiddenAccountsFor, r1, swapGb, registerProcessesSorter, renderStatus, ringSvg, setArtColor, releaseArt, configMark, configReadSince, loadConfig, localWriteStored, setMediaState, setVolDragging, shortDur, shortGpu, cpuModel, cpuSensors, degText, gpuFan, gpuPower, store, t, tick, toast, toolTitle, volDragging, wxBlock, wxDeg, wxIcon, emo, rich, tp, tpv, quotaText, providersFor, pages, curPage, mainCount, gotoPageRef, tapPlayPause, endPlayHold, seekMedia, notePic, wallNow, clockNow, noteColour, noteTellers, notesChanged, markNotesRead, nightOn, dimmed, setText, boxOf, refreshQuotas, openOnPc } from '../main.js';
+import { $, dayReady, dayTime, dayToday, API, D, LEVEL_COLOR, alarmWake, isWorkBuddyApproval, approvals, lightOf, phoneMediaArt, phoneMediaControl, phoneMediaPlayers, phoneMediaPlayerIcon, selectPhoneMediaPlayer, openPhoneMediaPlayer, setPhoneMediaPlayerOrder, phoneAudio, phoneMute, phoneVolume, resolveMedia, setMediaChoice, LOCALE, mediaHtml, METRICS, metricOf, PANEL_HEADERS, PREVIEW, Q_STYLE, providerLogo, S_ORDER, scrollBehavior, agentClock, ago, api, bridge, averageColor, buildLayout, buzz, cfg, chime, cfgVersion, chart, dotSeriesStyle, whiteChartDash, color, cssVar, currentProcessesSort, emit, fillIcon, fmtClock, clockPeriod, fmtDur, fmtHM, fmtMem, fmtReset, fmtTime, fmtValue, gotoProcesses, gpuMem, gpusOf, h, en, haptic, hasProcessesPage, hist, hour12, icon, idle, keyButton, setKeyFace, labelled, levelOf, linkGitHubPullRequest, mediaPosMs, metricText, online, openSheet, paceInfo, pad, prRow, pushIsOn, pushView, quotaProviders, quotaWanted, hiddenAccountsFor, r1, swapGb, registerProcessesSorter, renderStatus, ringSvg, meterSvg, needleAngle, setArtColor, releaseArt, configMark, configReadSince, loadConfig, localWriteStored, setMediaState, setVolDragging, shortDur, shortGpu, cpuModel, cpuSensors, degText, gpuFan, gpuPower, store, t, tick, toast, toolTitle, volDragging, wxBlock, wxDeg, wxIcon, emo, rich, tp, tpv, quotaText, providersFor, pages, curPage, mainCount, gotoPageRef, tapPlayPause, endPlayHold, seekMedia, notePic, wallNow, clockNow, noteColour, noteTellers, notesChanged, markNotesRead, nightOn, dimmed, setText, boxOf, refreshQuotas, openOnPc } from '../main.js';
 import { W } from '../registry.js';
 import { markdown } from './markdown.js';
 import { weatherCity } from '../main.js';
@@ -399,6 +399,7 @@ W.media = {
     const wearObject = () => {
       if (!box.clientWidth) return;
       const on = (yes) => { box.classList.toggle('media-object', yes); box.classList.toggle('media-look-' + look, yes); };
+      if (box.classList.contains('is-video')) return on(false);
       on(true);
       const art = box.querySelector('.art-wrap');
       if (Math.min(art.offsetWidth, art.offsetHeight) < (look === 'cassette' ? 40 : 56)) on(false);
@@ -475,7 +476,10 @@ W.media = {
     counter.type = 'button';
     counter.setAttribute('aria-label', t('w.upNext'));
     counter.style.cssText = 'margin-left:6px;opacity:.7;font-weight:600;cursor:pointer;padding:0 4px;background:none;border:0;color:inherit;font:inherit';
-    appRow.append(counter);
+    const videoMode = o.videoMode === true;
+    const videoPill = h('span', 'm-video-pill', tp('VIDEO'));
+    videoPill.hidden = true;
+    appRow.append(videoPill, counter);
     // the card follows the finger, slides out on release and the next player's card slides in from the other side
     const EASE = 'cubic-bezier(.22,.8,.3,1)';
     const setTop = (x, alpha, ms) => {
@@ -827,9 +831,15 @@ W.media = {
     });
     // optional skip buttons (#945): the bar's arrow-key steps as tap targets, clamped to the track
     let skipBtns = [];
-    if (o.skipButtons === true) {
-      const row = h('div', 'm-skips');
-      for (const sec of [-30, -10, 10, 30]) {
+    let videoSkips = null;
+    if (o.skipButtons === true || videoMode) {
+      const secs = o.skipButtons === true ? [-30, -10, 10, 30] : [-10, 10];
+      const row = h('div', o.skipButtons === true ? 'm-skips' : 'm-skips m-video-skips');
+      if (o.skipButtons !== true) {
+        row.hidden = true;
+        videoSkips = row;
+      }
+      for (const sec of secs) {
         const label = `${sec > 0 ? '+' : '−'}${Math.abs(sec)}s`;
         const b = h('button', 'm-skip', label);
         b.type = 'button';
@@ -969,6 +979,14 @@ W.media = {
         renderPhonePlayers(sw, m);
         const canOpenArt = !!(m?.phone && m.pkg) || ((source === 'phone' || sw.swapPhone) && phoneMediaPlayers().some((p) => p.selected));
         artWrap.classList.toggle('art-openable', canOpenArt);
+        const isVideo = videoMode && !!(m && !m.idle && m.mediaKind === 'video' && !m.phone);
+        if (box.classList.contains('is-video') !== isVideo) {
+          box.classList.toggle('is-video', isVideo);
+          if (object) wearObject();
+        }
+        artWrap.classList.toggle('is-video-frame', isVideo);
+        videoPill.toggleAttribute('hidden', !isVideo);
+        if (videoSkips) videoSkips.toggleAttribute('hidden', !isVideo);
         if (sourceApp !== m?.app) {
           sourceApp = m?.app;
           sourceIcon.innerHTML = sourceIcons[sourceApp] || '';
@@ -1109,7 +1127,8 @@ W.gauge = {
   create(box, { o }) {
     const m = metricOf(o.metric, o) || METRICS.cpu;
     box.style.setProperty('--q', color(m.color));
-    const dial = h('div', 'g-dial'), pct = h('div', 'g-val'), sub = h('div', 'g-sub'), lbl = h('div', 'g-label', metricLabel(m));
+    const meter = o.look === 'needle';
+    const dial = h('div', meter ? 'g-meter' : 'g-dial'), pct = h('div', 'g-val'), sub = h('div', 'g-sub'), lbl = h('div', 'g-label', metricLabel(m));
     box.append(dial, lbl, sub);
     dial.append(pct);
     if (o.metric === 'cpu') bindCpuDetails(box);
@@ -1125,13 +1144,15 @@ W.gauge = {
         const warn = m.highIsGood ? '' : m.hot ? (raw > m.hot[1] ? 'var(--err)' : raw > m.hot[0] ? 'var(--warn)' : '') : (p >= 95 ? 'var(--err)' : p >= 85 ? 'var(--warn)' : '');
         dial.style.setProperty('--qc', warn || 'var(--q)');
         // the ring is rebuilt only when it changes: a state frame arrives every second, and most leave it as it was
-        const next = ringSvg(p);
+        // the needle meter's holds no reading, only where its red end begins: from where the ring would turn amber
+        const next = meter ? meterSvg(m.highIsGood ? 0 : m.hot ? m.hot[0] / m.max(s) : 0.85) : ringSvg(p, undefined, dial);
         if (next !== ring) {
           if (svg) svg.remove();
           dial.insertAdjacentHTML('afterbegin', next);
           svg = dial.firstElementChild;
           ring = next;
         }
+        if (meter) dial.style.setProperty('--lean', needleAngle(p).toFixed(1) + 'deg');
         const [v, u] = metricText(m, s);
         if (pct.pbText !== v + '|' + u) { pct.pbText = v + '|' + u; pct.replaceChildren(v, h('small', null, u)); if (o.metric === 'sensor') pct.classList.toggle('g-long', (v + u).length > 5); }
         if (o.metric === 'disk' || o.metric === 'disktemp') { const name = m.title(s); setText(lbl, name ? `${tp(m.label)} · ${name}` : tp(m.label)); }
@@ -1189,6 +1210,7 @@ W.chart = {
           if (head) head.lastChild.textContent = single.title?.(s) || '';
         } else {
           const white = document.body.dataset.theme === 'white';
+          const dots = document.body.dataset.theme === 'dotmatrix';
           main.replaceChildren(...keys.map((k, i) => {
             const mm = metrics[k];
             const [v, u] = metricText(mm, s);
@@ -1208,7 +1230,23 @@ W.chart = {
               swatch.append(line);
               e.prepend(swatch);
             } else {
-              e.style.color = color(mm.color);
+              const dotStyle = dots ? dotSeriesStyle(i) : null;
+              e.style.color = dotStyle ? dotStyle.color : color(mm.color);
+              if (dotStyle) {
+                const ns = 'http://www.w3.org/2000/svg';
+                const swatch = document.createElementNS(ns, 'svg');
+                swatch.setAttribute('class', 'chart-swatch');
+                swatch.setAttribute('aria-hidden', 'true');
+                swatch.setAttribute('viewBox', '0 0 28 8');
+                const line = document.createElementNS(ns, 'path');
+                line.setAttribute('d', 'M2 4H26');
+                line.setAttribute('stroke', 'currentColor');
+                line.setAttribute('stroke-width', '2');
+                line.setAttribute('stroke-linecap', 'round');
+                if (dotStyle.dash.length) line.setAttribute('stroke-dasharray', dotStyle.dash.join(' '));
+                swatch.append(line);
+                e.prepend(swatch);
+              }
             }
             return e;
           }));
@@ -1355,7 +1393,7 @@ function claudeRefreshButton() {
 
 // The card of one provider, shared by the quotas and CodexBar widgets in both layouts: the layout only changes how the
 // cards are placed, not what a card looks like.
-function quotaCard(p, { flex, sessionDetails, showRemaining = false, shortLabels = false }) {
+function quotaCard(p, { flex, sessionDetails, showRemaining = false, shortLabels = false, maskOwner = null }) {
   const limits = Array.isArray(p.limits) ? p.limits : [];
   const st = Q_STYLE[baseProviderId(p.id)] || { color: '#94a3b8', logo: '●' };
   const card = h('div', 'q-card' + (limits.length >= 4 ? ' q-card-compact' : '') + (shortLabels ? ' q-short' : ''));
@@ -1372,7 +1410,7 @@ function quotaCard(p, { flex, sessionDetails, showRemaining = false, shortLabels
   const compact = limits.length >= 4;
   const rings = h('div', 'q-rings' + (compact ? ' q-rings-grid' : ''));
   rings.style.setProperty('--n', String(Math.max(1, limits.length)));
-  for (const l of limits) {
+  for (const [i, l] of limits.entries()) {
     const pace = paceInfo(l);
     const remPct = Math.max(0, Math.min(100, 100 - l.percent));
     const shownPct = showRemaining ? remPct : l.percent;
@@ -1380,7 +1418,7 @@ function quotaCard(p, { flex, sessionDetails, showRemaining = false, shortLabels
     const dial = h('div', 'q-dial');
     if (l.percent >= 95 || l.severity === 'critical') dial.style.setProperty('--qc', 'var(--err)');
     else if (l.percent >= 80 || l.severity === 'warning') dial.style.setProperty('--qc', 'var(--warn)');
-    dial.innerHTML = ringSvg(shownPct, pacePos); // numbers only
+    dial.innerHTML = ringSvg(shownPct, pacePos, maskOwner ? maskOwner(i) : dial); // numbers only
     dial.appendChild(h('div', 'q-pct', String(Math.round(shownPct)), h('small', null, '%')));
     const fullLabel = quotaText(l.label);
     const label = h('div', 'q-label', shortLabels ? shortQuotaLabel(l.label) : fullLabel);
@@ -1511,6 +1549,14 @@ W.quotas = {
     // same cards most of the time, and replacing them anyway made the card flash (#1976, Safari on an iPad). The
     // comparison is with what was drawn last, not with the live grid: the cq-units.js fallback adds attributes there.
     let lastHtml = null;
+    // A card's dials keep the same mask ids between redraws, so unchanged cards build the same HTML (#1976).
+    const dialOwners = new Map();
+    const maskOwnerFor = (key) => (i) => {
+      const k = `${key}:${i}`;
+      let owner = dialOwners.get(k);
+      if (!owner) { owner = {}; dialOwners.set(k, owner); }
+      return owner;
+    };
     const render = () => {
       if (!D.quotas) return;
       const out = h('div');
@@ -1529,9 +1575,11 @@ W.quotas = {
 
       if (isList) {
         // the list never rotates and never pages: every card is in it, in the providers' order
-        for (const p of list) {
+        for (let i = 0; i < list.length; i++) {
+          const p = list[i];
           if (p.isOverview) grid.appendChild(renderOverviewCard(p.overview, '0 0 auto'));
-          else grid.appendChild(quotaCard(p, { sessionDetails: isSessionDetailsEnabled(), showRemaining: isShowRemaining() }));
+          else grid.appendChild(quotaCard(p, { sessionDetails: isSessionDetailsEnabled(), showRemaining: isShowRemaining(),
+            maskOwner: maskOwnerFor(`${i}:${p.id}`) }));
         }
         return;
       }
@@ -1548,12 +1596,14 @@ W.quotas = {
         }
       }
 
-      for (const p of visible) {
+      for (let i = 0; i < visible.length; i++) {
+        const p = visible[i];
         if (p.isOverview) {
           grid.appendChild(renderOverviewCard(p.overview, needsPaging && ps === 2 ? '1 1 0' : '1.5'));
           continue;
         }
-        const card = quotaCard(p, { flex: needsPaging && ps === 2 ? '1 1 0' : String(Math.max(1, (p.limits || []).length) + 0.3), sessionDetails: isSessionDetailsEnabled(), showRemaining: isShowRemaining(), shortLabels: compactTile() });
+        const card = quotaCard(p, { flex: needsPaging && ps === 2 ? '1 1 0' : String(Math.max(1, (p.limits || []).length) + 0.3), sessionDetails: isSessionDetailsEnabled(), showRemaining: isShowRemaining(), shortLabels: compactTile(),
+          maskOwner: maskOwnerFor(`${i}:${p.id}`) });
         if (needsPaging && compactTile()) { // the one card lies under the dots
           card.classList.add('q-paged');
           card.style.setProperty('--q-dots', String(Math.min(3, list.length)));
@@ -3435,7 +3485,7 @@ W.pomodoro = {
       box.classList.toggle('long', kind === 'long');
       box.classList.toggle('run', !!st.endsAt);
       if (svg) svg.remove();
-      dial.insertAdjacentHTML('afterbegin', ringSvg(100 * (1 - left / total())));
+      dial.insertAdjacentHTML('afterbegin', ringSvg(100 * (1 - left / total()), undefined, dial));
       svg = dial.firstElementChild;
       const shown = fmtTime(left + 999);
       time.textContent = shown;
@@ -3886,7 +3936,7 @@ W.push = {
         const num = typeof v.value === 'number' ? v.value : parseFloat(v.value);
         const pct = v.progress != null ? v.progress * 100 : Number.isFinite(num) ? ((num - min) / (max - min || 1)) * 100 : 0;
         const dial = h('div', 'g-dial');
-        dial.innerHTML = ringSvg(pct);
+        dial.innerHTML = ringSvg(pct, undefined, dial);
         dial.appendChild(h('div', 'g-val', fmtValue(v.value ?? Math.round(pct)), h('small', null, unit)));
         box.style.setProperty('--q', c || 'var(--cpu)');
         body = h('div', 'push-gauge', dial, v.sub ? h('div', 'g-sub', v.sub) : null);

@@ -3244,5 +3244,6 @@ public partial class Program
         error.Contains(KeySender.AccessibilityHint, StringComparison.Ordinal)
             ? KeySender.AccessibilityHint
             : error == PhoneMic.SetupHint ? PhoneMic.SetupHint
+            : error.Contains(KeySender.NumberHint, StringComparison.Ordinal) ? KeySender.NumberHint
             : "The shortcut failed. The agent log on the computer has the details.";
 }

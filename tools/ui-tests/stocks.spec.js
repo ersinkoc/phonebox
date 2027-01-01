@@ -148,6 +148,16 @@ test('a watchlist of one market has no heading, and a narrow list no time', asyn
   await expect(page.locator('.w-stocks .sc-gh')).toHaveCount(0);
 });
 
+test('a narrow stocks row stays one line: the change in money steps aside', async ({ page }) => {
+  await stocksConfig(page, [{ id: 'list', type: 'stocks', x: 0, y: 0, w: 3, h: 3 }]);
+  await page.goto('/panel/');
+  const row = page.locator('.fx-list .fx-i').first();
+  await expect(row.locator('.fx-p')).toBeVisible();
+  await expect(row.locator('.fx-c')).toBeHidden();
+  const tops = await row.evaluate((el) => [...el.children].filter((c) => c.offsetWidth).map((c) => c.getBoundingClientRect()).map((r) => r.top + r.height / 2));
+  expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(4);
+});
+
 test('the stocks charts rotate only when the widget asks for it, and the lock holds', async ({ page }) => {
   await page.clock.install({ time: new Date('2026-01-01T12:00:00Z') });
   // off by default: a long watchlist shows its first window and no dots

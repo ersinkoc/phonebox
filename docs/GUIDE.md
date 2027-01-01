@@ -104,7 +104,8 @@ Every page is a 12 × 6 grid. Start a page from one of the 36 templates (or from
 | <img src="screenshots/nightstand.png" alt="Nightstand"> | <img src="screenshots/deepwork.png" alt="Deep work"> |
 
 More templates: **Clock**, **Focus** (pomodoro + note), **Calm** (breathing), **DevOps** (command widgets) and
-**Weekend** (forecast, music, moon, analog clock, quote).
+**Weekend** (forecast, music, moon, analog clock, quote). The line under the templates leads to pages by other people,
+the [community add-ons](COMMUNITY-ADDONS.md); PhoneBox doesn't check those.
 
 **Getting around.** Swipe; press the phone's **volume keys** to flip pages; tap the page dots (or long-press an empty
 spot) for an overview of all pages and jump straight to one. Webhooks and rules can switch pages too; they count down
@@ -144,6 +145,10 @@ plugin that reads `ping`. Add one, and the first value is there within a few sec
 
 In **Settings › Widgets & data › Ping**, set **Network speed units** to **Bits per second** for readings like 176 Kbps.
 The default **Bytes per second** shows the same rate as 22 KB/s. The minimum network chart scale is always entered in KB/s.
+
+The **Gauge** has two looks: a **Ring**, or a **Needle meter** with a scale and a needle. The red end of the scale begins
+where the reading turns amber (85 % of a load, 75 °C of a processor); a battery and a clock speed have none. Both looks
+work with every theme.
 
 Choose **Computer battery** in a **Metric tile**, **Gauge** or **Chart** to see the computer's charge percentage,
 charging or power status, and time remaining when the system reports it (Windows, macOS and Linux). macOS reads the
@@ -637,6 +642,7 @@ calls `fn` with each update (and `phonebox.data` holds the latest), `phonebox.go
 `phonebox.run('shortcut-id')` runs a shortcut, `phonebox.run('shortcut-id', 37)` sends it a number, for a key
 that takes one ([Numbers for a shortcut](#numbers-for-a-shortcut)), and in a Smart Stack `phonebox.attention(true)`
 asks the stack to show the card and `phonebox.attention(false)` lets it go (see **Smart Stack** above).
+With several of them on a page, give each a **Name**: its card in **Settings › Pages** shows it. The phone does not.
 
 **Images for Custom HTML.** In **Settings › Pages**, select the widget and use **Upload** under its HTML.
 Choose one or more PNG or WebP files (up to 512 KB each). Pick a filename, place the cursor in your HTML
@@ -1121,7 +1127,9 @@ section.
   **Live preview** swaps the canvas for the real panel with your unsaved changes and live data.
 - **Rules**: automations, see [Rules](#rules).
 - **Shortcuts**: add, edit, reorder and test keys (label, emoji, colour). A key runs a program, presses a key
-  combination (`ctrl+shift+m`), types text or runs a macro (keys, text, waits, a page on the phone, other shortcuts). A
+  combination (`ctrl+shift+m`), types text or runs a macro (keys, text, waits, a page on the phone, other shortcuts). On
+  Windows, `alt+num10` holds Alt while the keypad's 1 and 0 are pressed one after the other (two to five digits), for
+  Soundpad's hotkeys and Alt codes. A
   macro's `page:` step takes a page id, its number (1 = first), `next` or `prev`, like `POST /api/goto/{page}`. A page id
   or number switches without a countdown and without waiting for you to stop touching the panel, but still waits while
   page switching is paused or a sheet or permission prompt is open; `next` and `prev` step at once, as they do from

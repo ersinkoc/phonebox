@@ -1,5 +1,8 @@
 // Dynamic Liquid Glass (Tier 1 WebGL1 living 4-edge optics + Tier 2 Canvas / Tier 3 CSS fallbacks)
 const { test, expect } = require('@playwright/test');
+const { fakeWeather } = require('./weather');
+
+test.beforeEach(({ page }) => fakeWeather(page));
 
 const CARDS = [
   { id: 'clock', type: 'clock', x: 0, y: 0, w: 4, h: 3 },
@@ -666,5 +669,63 @@ test('WebGL cards preserve WCAG >= 4.5:1 text contrast over aurora and over a pu
     }, { b64: shot.toString('base64'), fgColor: fg });
     expect(ratio, `note[${i}] fill=${noteSpecs[i].tileFill}`).toBeGreaterThanOrEqual(4.5);
   }
+  expect(errors).toEqual([]);
+});
+
+test('Slow-FPS watchdog keeps 30 FPS (33ms) on WebGL and steps down ~15 FPS (67ms) to Tier 2 Canvas', async ({ page }) => {
+  const errors = collectErrors(page);
+  await show(page);
+  await expect(page.locator('#lgGl')).toHaveCount(1);
+  await expect.poll(() => page.evaluate(() => window.__pbLiquidGlass && window.__pbLiquidGlass.rafActive)).toBe(false);
+
+  const result = await page.evaluate(() => {
+    const g = window.__pbLiquidGlass;
+    const pager = document.getElementById('pager');
+    const origRaf = window.requestAnimationFrame.bind(window);
+    const origCaf = window.cancelAnimationFrame.bind(window);
+    const queue = new Map();
+    let nextId = 1;
+    let now = performance.now() + 1000;
+
+    window.requestAnimationFrame = (cb) => {
+      const id = nextId++;
+      queue.set(id, cb);
+      return id;
+    };
+    window.cancelAnimationFrame = (id) => {
+      queue.delete(id);
+    };
+
+    const step = (count, dtMs) => {
+      for (let i = 0; i < count; i++) {
+        now += dtMs;
+        const batch = [...queue.values()];
+        queue.clear();
+        for (const cb of batch) cb(now);
+      }
+    };
+
+    try {
+      pager.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 200, clientY: 200 }));
+      step(35, 33);
+      const at30fps = { mode: g.mode, fallbackReason: g.fallbackReason, rafActive: g.rafActive };
+
+      step(25, 67);
+      const at15fps = { mode: g.mode, fallbackReason: g.fallbackReason, rafActive: g.rafActive };
+
+      return { at30fps, at15fps };
+    } finally {
+      window.requestAnimationFrame = origRaf;
+      window.cancelAnimationFrame = origCaf;
+      for (const cb of queue.values()) origRaf(cb);
+      queue.clear();
+      window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+    }
+  });
+
+  expect(result.at30fps).toEqual({ mode: 'webgl', fallbackReason: null, rafActive: true });
+  expect(result.at15fps).toEqual({ mode: 'canvas', fallbackReason: 'slow-fps', rafActive: false });
+  await expect(page.locator('#lgGl')).toHaveCount(0);
+  await expect(page.locator('.page > .lg-lens').first()).toBeVisible();
   expect(errors).toEqual([]);
 });

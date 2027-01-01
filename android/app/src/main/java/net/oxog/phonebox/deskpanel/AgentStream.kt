@@ -8,7 +8,7 @@ import java.io.Closeable
  * USB cable is preferred again. "open" / "close" pseudo-events tell the panel when to stop or resume its polling fallback.
  */
 class AgentStream(
-    private val link: AgentLink,
+    private val link: AgentLink?,
     private val path: String = "/api/stream",
     /** How long a silent connection may stay open. The panel's stream sends every second; the bridge's only pings every 15 s. */
     private val readTimeoutMs: Int = AgentLink.STREAM_READ_TIMEOUT,
@@ -27,10 +27,16 @@ class AgentStream(
      *  what is copied in the gap would be lost. */
     private val rotateOnWifi: Boolean = true,
     private val wifiRotateMs: Long = WIFI_ROTATE_MS,
+    /** Dynamic check for whether a Wi-Fi stream should rotate to look for USB (defaults to true). */
+    private val shouldRotateWifi: () -> Boolean = { true },
     /** Where the last SSE `id:` this stream delivered is kept, for a `Last-Event-ID` header on the next connection (the
      *  agent then replays what came in between). Null for the panel's stream: no ids are kept and no header is sent. One
      *  [EventIds] can outlive the stream, so a replacement stream in the same process resumes where this one ended. */
     private val eventIds: EventIds? = null,
+    /** Overridable stream opener and monotonic clock/cooldown for JVM unit tests. */
+    private val openStream: (String, Int, (String) -> String?) -> AgentLink.Stream? = { p, t, r -> requireNotNull(link).stream(p, t, r) },
+    private val minReconnectGapNs: Long = MIN_RECONNECT_GAP_NS,
+    private val clockNs: () -> Long = { System.nanoTime() },
     private val deliver: (event: String, data: String) -> Unit,
 ) {
 
@@ -48,6 +54,14 @@ class AgentStream(
 
     private val gate = Any()
     @Volatile private var running = false
+    @Volatile private var forceReconnect = false
+    private var reconnectSeq = 0L
+    private var lastReconnectNs = 0L
+    private var pendingDeferred = false
+    private var deferredScheduled = false
+    /** The route of the currently attached live SSE stream, or null when disconnected or stopped. */
+    @Volatile var activeRoute: AgentLink.Route? = null
+        private set
     // each start() / stop() advances generation; a thread from an earlier one (still connecting or closing)
     // sees the change and ends without touching replacement state or firing post-stop callbacks
     @Volatile private var generation = 0
@@ -72,6 +86,10 @@ class AgentStream(
         synchronized(gate) {
             running = false
             ++generation
+            forceReconnect = false
+            pendingDeferred = false
+            deferredScheduled = false
+            activeRoute = null
             active = current
             current = null
             worker = thread
@@ -79,6 +97,55 @@ class AgentStream(
         }
         try { active?.close() } catch (_: Exception) {}
         worker?.interrupt()
+    }
+
+    /**
+     * Closes the active connection and wakes the loop to reconnect immediately on the best route (USB preferred).
+     * Requests arriving within [minReconnectGapNs] are coalesced and deferred until the gap expires so a loose
+     * cable cannot spin a reconnect loop while the latest handoff (e.g. an unplug) is still honored promptly.
+     */
+    fun reconnectNow() = requestReconnect(null)
+
+    private fun requestReconnect(timerGeneration: Int?) {
+        val active: Closeable?
+        synchronized(gate) {
+            if (!running) return
+            if (timerGeneration != null) {
+                if (generation != timerGeneration) return
+                deferredScheduled = false
+                if (!pendingDeferred) return
+                // A newer reconnect may have moved the deadline while this timer slept.
+            }
+            val now = clockNs()
+            val elapsed = now - lastReconnectNs
+            if (lastReconnectNs != 0L && elapsed < minReconnectGapNs) {
+                pendingDeferred = true
+                if (!deferredScheduled) {
+                    deferredScheduled = true
+                    val scheduledGen = generation
+                    val waitMs = maxOf(1L, ((minReconnectGapNs - elapsed) + 999_999L) / 1_000_000L)
+                    Thread({
+                        try { Thread.sleep(waitMs) } catch (_: InterruptedException) { return@Thread }
+                        requestReconnect(scheduledGen)
+                    }, "agent-stream-reconnect-defer").apply { isDaemon = true }.start()
+                }
+                return
+            }
+            lastReconnectNs = now
+            pendingDeferred = false
+            reconnectSeq++
+            forceReconnect = true
+            active = current
+            thread?.interrupt()
+        }
+        closeOffCallingThread(active)
+    }
+
+    private fun closeOffCallingThread(active: Closeable?) {
+        if (active == null) return
+        Thread({
+            try { active.close() } catch (_: Exception) {}
+        }, "agent-stream-close").apply { isDaemon = true }.start()
     }
 
     /**
@@ -110,9 +177,16 @@ class AgentStream(
             var failedWith: Int? = null // the HTTP status of a refused attempt; null with failed = no route
             var failed = false
             var body: Closeable? = null
+            val usbGeneration = link?.currentUsbGeneration()
+            val seqBeforeAttempt = synchronized(gate) {
+                if (!alive()) return
+                Thread.interrupted() // Consume the previous wakeup before opening a new socket.
+                forceReconnect = false
+                reconnectSeq
+            }
             try {
                 // the link asks for the id of the computer each attempt reaches (USB first, then Wi-Fi): they can differ
-                val reached = link.stream(path, readTimeoutMs) { computer -> eventIds?.get(computer) } ?: run { failed = true; throw java.io.IOException("offline") }
+                val reached = openStream(path, readTimeoutMs) { computer -> eventIds?.get(computer) } ?: run { failed = true; throw java.io.IOException("offline") }
                 val route = reached.route
                 val reply = reached.reply
                 val computer = reached.computer
@@ -122,16 +196,28 @@ class AgentStream(
                     reply.body.close()
                     throw java.io.IOException("HTTP ${reply.code}")
                 }
+                var reconnect = false
                 val attached = synchronized(gate) {
                     if (!alive()) false
-                    else {
+                    else if (forceReconnect || reconnectSeq != seqBeforeAttempt ||
+                        (route == AgentLink.Route.USB && usbGeneration != link?.currentUsbGeneration())
+                    ) {
+                        forceReconnect = false
+                        reconnect = true
+                        false
+                    } else {
                         body = reply.body
                         current = body
+                        activeRoute = route
                         opened = true
                         true
                     }
                 }
-                if (!attached) { reply.body.close(); break }
+                if (!attached) {
+                    reply.body.close()
+                    if (reconnect) { failures = 0; continue }
+                    break
+                }
                 reply.body.bufferedReader(Charsets.UTF_8).use { r ->
                     if (!alive()) return@use
                     dispatch(gen, "open", "{\"route\":\"${route.name.lowercase()}\"}")
@@ -148,7 +234,7 @@ class AgentStream(
                                 event = "message"
                                 data.setLength(0)
                                 id = null
-                                if (rotateOnWifi && route == AgentLink.Route.WIFI && System.currentTimeMillis() - since > wifiRotateMs) break
+                                if (rotateOnWifi && route == AgentLink.Route.WIFI && shouldRotateWifi() && System.currentTimeMillis() - since > wifiRotateMs) break
                             }
                             line.startsWith("event:") -> event = line.substring(6).trim()
                             line.startsWith("data:") -> {
@@ -163,9 +249,24 @@ class AgentStream(
             } catch (_: Exception) {
                 if (!opened) failed = true // an error before the connection was usable counts as unreachable
             } finally {
-                synchronized(gate) { if (current === body) current = null } // a newer thread may own it already
+                synchronized(gate) {
+                    if (current === body) {
+                        current = null
+                        activeRoute = null
+                    }
+                } // a newer thread may own it already
             }
             if (opened) dispatch(gen, "close", "{}")
+            val reconnectRequested = synchronized(gate) {
+                if (alive() && (forceReconnect || reconnectSeq != seqBeforeAttempt)) {
+                    forceReconnect = false
+                    true
+                } else false
+            }
+            if (reconnectRequested) {
+                failures = 0
+                continue
+            }
             if (opened) failures = 0
             // under the gate, like dispatch: stop() then waits for a report in flight, and none is made after it returns (a late
             // one would overwrite the state of a stopped or replacement stream). [onFailure] must not block either.
@@ -188,6 +289,9 @@ class AgentStream(
 
         /** How long the panel's stream stays on Wi-Fi before it looks for USB again. */
         const val WIFI_ROTATE_MS = 60_000L
+
+        /** Minimum interval between forced reconnects to prevent tight loops on flaky/loose cables. */
+        private const val MIN_RECONNECT_GAP_NS = 2_000_000_000L
 
         /**
          * The value of an SSE `id:` line, or null when it is not one this app sends back: the agent numbers its events in

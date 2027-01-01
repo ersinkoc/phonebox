@@ -1,4 +1,7 @@
 const { test, expect } = require('@playwright/test');
+const { fakeWeather } = require('./weather');
+
+test.beforeEach(({ page }) => fakeWeather(page));
 
 // The night screen's flashlight (#369), with a fake shell: `flash` says whether the phone has a flash it can light.
 async function openNight(page, { torch = 'flash', torchMin = 5, flash = true } = {}) {

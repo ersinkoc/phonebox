@@ -58,11 +58,34 @@ public class KeySenderTests
     public void NumpadKeysHaveTheirOwnNames(string spec, string key) => Assert.Equal([["ctrl", "alt", key]], KeySender.Parse(spec));
 
     [Theory]
-    [InlineData("numpad10")]
+    [InlineData("numpad10")]         // a number needs a held modifier
+    [InlineData("alt+numpad123456")] // longer than any Alt code
+    [InlineData("alt+num10+num5")]
     [InlineData("numpad")]
     [InlineData("numpadlock")]
     [InlineData("kp_banana")]
     public void UnknownNumpadNamesAreRejected(string spec) => Assert.Throws<ArgumentException>(() => KeySender.Parse(spec));
+
+    // #2935: Soundpad's hotkeys and Windows' Alt codes are numbers typed while Alt is held
+    [Theory]
+    [InlineData("Alt+Num10", "numpad10", new[] { "numpad1", "numpad0" })]
+    [InlineData("alt+numpad100", "numpad100", new[] { "numpad1", "numpad0", "numpad0" })]
+    [InlineData("alt+KP_0169", "numpad0169", new[] { "numpad0", "numpad1", "numpad6", "numpad9" })]
+    public void ANumberOnTheKeypadIsOneKeyOfTheCombo(string spec, string key, string[] digits)
+    {
+        Assert.Equal([["alt", key]], KeySender.Parse(spec));
+        Assert.Equal(digits, KeySender.NumpadDigits(key));
+    }
+
+    [Fact]
+    public void EachDigitOfANumberCountsAsAPress() => Assert.Equal(1 + 3 + 1, KeySender.Presses(KeySender.Parse("ctrl+c, alt+num100, num5")));
+
+    [Theory]
+    [InlineData("numpad1")]
+    [InlineData("numpadenter")]
+    [InlineData("numlock")]
+    [InlineData("m")]
+    public void OtherKeysAreNoNumber(string key) => Assert.Null(KeySender.NumpadDigits(key));
 
     [Theory]
     [InlineData("numpad0", 0x60, false)]

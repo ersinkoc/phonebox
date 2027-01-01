@@ -562,7 +562,11 @@ export function createLiquidGlassGL(opts) {
   let lightX = Math.cos(BASE_ANGLE), lightY = Math.sin(BASE_ANGLE);
   let targetLightX = lightX, targetLightY = lightY;
 
-  // Smooth rAF + game_30fps-safe watchdog state
+  // Smooth rAF + 30fps-safe watchdog state
+  const WATCHDOG_WARMUP_FRAMES = 8;
+  const SLOW_FRAME_WORK_MS = 45;
+  const SLOW_FRAME_DT_MS = 50; // ~20 FPS floor: catches ~15 FPS (~67ms) swipes while keeping 30 Hz (~33ms) devices on WebGL
+  const SLOW_STREAK_LIMIT = 20;
   let rafId = 0;
   let activeUntil = 0;
   let lastFrameAt = 0;
@@ -1140,11 +1144,11 @@ export function createLiquidGlassGL(opts) {
       if (dt > 2 && dt < 250) {
         const instFps = 1000 / dt;
         measuredFps = measuredFps * 0.8 + instFps * 0.2;
-        if (warmupFrames < 8) {
+        if (warmupFrames < WATCHDOG_WARMUP_FRAMES) {
           warmupFrames++;
-        } else if (workMs > 45 || dt > 85) {
+        } else if (workMs > SLOW_FRAME_WORK_MS || dt > SLOW_FRAME_DT_MS) {
           slowStreak++;
-          if (slowStreak >= 20) {
+          if (slowStreak >= SLOW_STREAK_LIMIT) {
             triggerFallback('slow-fps');
             return false;
           }
