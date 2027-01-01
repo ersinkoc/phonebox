@@ -304,3 +304,10 @@ DashHub (the Tiles theme: its colour sums in theme-engine.js and its shapes in t
 https://github.com/alexistb2904/DashHub
 MIT License, Copyright (c) 2026 Alexis Thierry-Bellefond
 (the same MIT terms as in the NAudio entry above)
+
+--------------------------------------------------------------------------------
+
+resize-observer-polyfill 1.5.1 (embedded in the panel's compat.js)
+https://github.com/que-etc/resize-observer-polyfill
+MIT License, Copyright (c) 2016 Denis Rul
+(the same MIT terms as in the NAudio entry above)

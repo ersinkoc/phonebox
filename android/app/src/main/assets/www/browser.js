@@ -86,6 +86,13 @@ export async function refreshAccess(api, headers) {
  * @param {{ api: string, headers: Record<string, string>, t: (key: string) => string }} env
  */
 export function startBrowserPanel({ api, headers, t }) {
+  // The legacy build keeps index.html's Chromium 80 probe. Reaching this
+  // module proves the browser could load the panel even if that probe failed.
+  if (window.__pbTooOld) {
+    window.__pbTooOld = false;
+    const warning = document.getElementById('webviewWarn');
+    if (warning) { warning.style.display = ''; warning.hidden = true; }
+  }
   keepAwake();
   document.addEventListener('visibilitychange', keepAwake);
   // some browsers grant the lock only after a tap

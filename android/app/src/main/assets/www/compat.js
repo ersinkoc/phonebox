@@ -1,10 +1,8 @@
-// Compatibility shims for old Android System WebViews.
-//
-// The panel needs a few DOM and ES APIs that shipped after Chromium 83, which is what older phones such as a Redmi
-// Note 7 are stuck on (the system WebView cannot always be updated there). Without these the module throws on the
-// first call and the whole panel stays black. Loaded as a classic script before i18n.js and main.js.
+// Compatibility shims for old Android System WebViews and Safari 12.
+// This must be the first deferred classic script. The language packs and the
+// module graph both use these APIs before the panel has finished booting.
 (function () {
-  // Element.replaceChildren — Chromium 86. Used all over the panel's render paths.
+  // Element.replaceChildren — Chromium 86, Safari 14. Used all over the panel's render paths.
   var proto = window.Element && window.Element.prototype;
   if (proto && typeof proto.replaceChildren !== 'function') {
     var replaceChildren = function () {
@@ -18,7 +16,7 @@
     });
   }
 
-  // Array.prototype.at — Chromium 92.
+  // Array.prototype.at — Chromium 92, Safari 15.4.
   if (!Array.prototype.at) {
     Array.prototype.at = function (index) {
       var length = this.length >>> 0;
@@ -28,7 +26,7 @@
     };
   }
 
-  // String.prototype.replaceAll — Chromium 85.
+  // String.prototype.replaceAll — Chromium 85, Safari 13.1.
   if (!String.prototype.replaceAll) {
     String.prototype.replaceAll = function (search, replacement) {
       if (search instanceof RegExp) {
@@ -39,7 +37,125 @@
     };
   }
 
-  // :focus-visible — Chromium 86. An older engine drops every rule that names it, and the panel's buttons that turn
+  // globalThis and queueMicrotask — Chromium 71, Safari 12.1. The appearance and sound
+  // modules publish their helpers at load time, and widgets queue work after a resize.
+  if (!window.globalThis) window.globalThis = window;
+  if (!window.queueMicrotask) {
+    window.queueMicrotask = function (callback) { Promise.resolve().then(callback); };
+  }
+
+  // String.prototype.at — Chromium 92, Safari 15.4. Like [] it returns one UTF-16 code unit.
+  if (!String.prototype.at) {
+    Object.defineProperty(String.prototype, 'at', {
+      configurable: true, writable: true,
+      value: function (index) {
+        var k = Math.trunc(index) || 0;
+        if (k < 0) k += this.length;
+        return k < 0 || k >= this.length ? undefined : this[k];
+      },
+    });
+  }
+
+  // String.prototype.matchAll — Chromium 73, Safari 13. Markdown reads the capture
+  // groups and indices, and the lyrics widget spreads the iterator.
+  if (!String.prototype.matchAll) {
+    Object.defineProperty(String.prototype, 'matchAll', {
+      configurable: true, writable: true,
+      value: function (pattern) {
+        var text = String(this), re;
+        if (pattern instanceof RegExp) {
+          if (!pattern.global) throw new TypeError('matchAll requires a global RegExp');
+          re = new RegExp(pattern.source, pattern.flags);
+          re.lastIndex = pattern.lastIndex;
+        } else {
+          re = new RegExp(pattern, 'g');
+        }
+        return (function* () {
+          var match;
+          while ((match = re.exec(text)) !== null) {
+            yield match;
+            // exec leaves the cursor on an empty match. In Unicode mode skip a full code point.
+            if (!match[0]) re.lastIndex += re.unicode && text.codePointAt(re.lastIndex) > 0xffff ? 2 : 1;
+          }
+        })();
+      },
+    });
+  }
+
+  // Object.fromEntries — Chromium 73, Safari 12.1. i18n.js needs this before the first render.
+  if (!Object.fromEntries) {
+    Object.fromEntries = function (entries) {
+      var result = {};
+      for (var entry of entries) {
+        if (Object(entry) !== entry) throw new TypeError('Expected a key/value pair');
+        // A key named __proto__ is data too.
+        Object.defineProperty(result, entry[0], {
+          value: entry[1], enumerable: true, configurable: true, writable: true,
+        });
+      }
+      return result;
+    };
+  }
+
+  // Promise.allSettled — Chromium 76, Safari 13. A failed sprite must not drop the rest.
+  if (!Promise.allSettled) {
+    Promise.allSettled = async function (items) {
+      var results = [];
+      for (var item of items) {
+        results.push(Promise.resolve(item).then(
+          function (value) { return { status: 'fulfilled', value: value }; },
+          function (reason) { return { status: 'rejected', reason: reason }; }
+        ));
+      }
+      return Promise.all(results);
+    };
+  }
+
+  // Promise.any and AggregateError — Chromium 85, Safari 14. Keep errors in input order.
+  if (!Promise.any) {
+    Promise.any = function (items) {
+      return new Promise(function (resolve, reject) {
+        var errors = [], pending = 0;
+        function failed() {
+          var message = 'All promises were rejected';
+          reject(window.AggregateError ? new AggregateError(errors, message)
+            : Object.assign(new Error(message), { name: 'AggregateError', errors: errors }));
+        }
+        for (var item of items) {
+          const index = pending++;
+          Promise.resolve(item).then(resolve, function (error) {
+            errors[index] = error;
+            if (--pending === 0) failed();
+          });
+        }
+        if (!pending) failed();
+      });
+    };
+  }
+
+  // Element.animate — Chromium 36, Safari 13.1. Change pages immediately. whenDone
+  // waits on finished, while glideCards pauses the animation and installs event handlers.
+  if (proto && !proto.animate) {
+    proto.animate = function () {
+      var animation = {
+        playState: 'finished',
+        pause: function () {},
+        play: function () {},
+        cancel: function () {
+          if (animation.playState === 'idle') return;
+          animation.playState = 'idle';
+          if (animation.oncancel) animation.oncancel();
+        },
+      };
+      animation.finished = Promise.resolve(animation);
+      animation.finished.then(function () {
+        if (animation.playState !== 'idle' && animation.onfinish) animation.onfinish();
+      });
+      return animation;
+    };
+  }
+
+  // :focus-visible — Chromium 86, Safari 15.4. An older engine drops every rule that names it. Buttons that turn
   // the browser's own outline off then show no focus at all from a keyboard. Each such rule has a twin for
   // .pb-focus-visible (old-engine-css.spec.js keeps them paired), and this puts that class on what the keyboard focused.
   var focusVisible = true;
@@ -65,3 +181,493 @@
     document.addEventListener('focusout', function (e) { if (e.target === marked) mark(null); }, true);
   }
 })();
+
+// ResizeObserver — Chromium 64, Safari 13.1. cq-units.js reads it as soon as it loads.
+// Keep the vendor code in this script so no extra download can hold up the boot sequence.
+if (!window.ResizeObserver) {
+  /*!
+   * resize-observer-polyfill 1.5.1 — https://github.com/que-etc/resize-observer-polyfill
+   * dist/ResizeObserver.global.js formatted with esbuild 0.25.0 --target=es2018 --legal-comments=none
+   *
+   * The MIT License (MIT)
+   *
+   * Copyright (c) 2016 Denis Rul
+   *
+   * Permission is hereby granted, free of charge, to any person obtaining a copy
+   * of this software and associated documentation files (the "Software"), to deal
+   * in the Software without restriction, including without limitation the rights
+   * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+   * copies of the Software, and to permit persons to whom the Software is
+   * furnished to do so, subject to the following conditions:
+   *
+   * The above copyright notice and this permission notice shall be included in all
+   * copies or substantial portions of the Software.
+   *
+   * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+   * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+   * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+   * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+   * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+   * SOFTWARE.
+   */
+  (function(global2, factory) {
+    typeof exports === "object" && typeof module !== "undefined" ? module.exports = factory() : typeof define === "function" && define.amd ? define(factory) : global2.ResizeObserver = factory();
+  })(this, function() {
+    "use strict";
+    var MapShim = function() {
+      if (typeof Map !== "undefined") {
+        return Map;
+      }
+      function getIndex(arr, key) {
+        var result = -1;
+        arr.some(function(entry, index2) {
+          if (entry[0] === key) {
+            result = index2;
+            return true;
+          }
+          return false;
+        });
+        return result;
+      }
+      return function() {
+        function anonymous() {
+          this.__entries__ = [];
+        }
+        var prototypeAccessors = { size: { configurable: true } };
+        prototypeAccessors.size.get = function() {
+          return this.__entries__.length;
+        };
+        anonymous.prototype.get = function(key) {
+          var index2 = getIndex(this.__entries__, key);
+          var entry = this.__entries__[index2];
+          return entry && entry[1];
+        };
+        anonymous.prototype.set = function(key, value) {
+          var index2 = getIndex(this.__entries__, key);
+          if (~index2) {
+            this.__entries__[index2][1] = value;
+          } else {
+            this.__entries__.push([key, value]);
+          }
+        };
+        anonymous.prototype.delete = function(key) {
+          var entries = this.__entries__;
+          var index2 = getIndex(entries, key);
+          if (~index2) {
+            entries.splice(index2, 1);
+          }
+        };
+        anonymous.prototype.has = function(key) {
+          return !!~getIndex(this.__entries__, key);
+        };
+        anonymous.prototype.clear = function() {
+          this.__entries__.splice(0);
+        };
+        anonymous.prototype.forEach = function(callback, ctx) {
+          var this$1 = this;
+          if (ctx === void 0) ctx = null;
+          for (var i = 0, list = this$1.__entries__; i < list.length; i += 1) {
+            var entry = list[i];
+            callback.call(ctx, entry[1], entry[0]);
+          }
+        };
+        Object.defineProperties(anonymous.prototype, prototypeAccessors);
+        return anonymous;
+      }();
+    }();
+    var isBrowser = typeof window !== "undefined" && typeof document !== "undefined" && window.document === document;
+    var global$1 = function() {
+      if (typeof global !== "undefined" && global.Math === Math) {
+        return global;
+      }
+      if (typeof self !== "undefined" && self.Math === Math) {
+        return self;
+      }
+      if (typeof window !== "undefined" && window.Math === Math) {
+        return window;
+      }
+      return Function("return this")();
+    }();
+    var requestAnimationFrame$1 = function() {
+      if (typeof requestAnimationFrame === "function") {
+        return requestAnimationFrame.bind(global$1);
+      }
+      return function(callback) {
+        return setTimeout(function() {
+          return callback(Date.now());
+        }, 1e3 / 60);
+      };
+    }();
+    var trailingTimeout = 2;
+    var throttle = function(callback, delay) {
+      var leadingCall = false, trailingCall = false, lastCallTime = 0;
+      function resolvePending() {
+        if (leadingCall) {
+          leadingCall = false;
+          callback();
+        }
+        if (trailingCall) {
+          proxy();
+        }
+      }
+      function timeoutCallback() {
+        requestAnimationFrame$1(resolvePending);
+      }
+      function proxy() {
+        var timeStamp = Date.now();
+        if (leadingCall) {
+          if (timeStamp - lastCallTime < trailingTimeout) {
+            return;
+          }
+          trailingCall = true;
+        } else {
+          leadingCall = true;
+          trailingCall = false;
+          setTimeout(timeoutCallback, delay);
+        }
+        lastCallTime = timeStamp;
+      }
+      return proxy;
+    };
+    var REFRESH_DELAY = 20;
+    var transitionKeys = ["top", "right", "bottom", "left", "width", "height", "size", "weight"];
+    var mutationObserverSupported = typeof MutationObserver !== "undefined";
+    var ResizeObserverController = function() {
+      this.connected_ = false;
+      this.mutationEventsAdded_ = false;
+      this.mutationsObserver_ = null;
+      this.observers_ = [];
+      this.onTransitionEnd_ = this.onTransitionEnd_.bind(this);
+      this.refresh = throttle(this.refresh.bind(this), REFRESH_DELAY);
+    };
+    ResizeObserverController.prototype.addObserver = function(observer) {
+      if (!~this.observers_.indexOf(observer)) {
+        this.observers_.push(observer);
+      }
+      if (!this.connected_) {
+        this.connect_();
+      }
+    };
+    ResizeObserverController.prototype.removeObserver = function(observer) {
+      var observers2 = this.observers_;
+      var index2 = observers2.indexOf(observer);
+      if (~index2) {
+        observers2.splice(index2, 1);
+      }
+      if (!observers2.length && this.connected_) {
+        this.disconnect_();
+      }
+    };
+    ResizeObserverController.prototype.refresh = function() {
+      var changesDetected = this.updateObservers_();
+      if (changesDetected) {
+        this.refresh();
+      }
+    };
+    ResizeObserverController.prototype.updateObservers_ = function() {
+      var activeObservers = this.observers_.filter(function(observer) {
+        return observer.gatherActive(), observer.hasActive();
+      });
+      activeObservers.forEach(function(observer) {
+        return observer.broadcastActive();
+      });
+      return activeObservers.length > 0;
+    };
+    ResizeObserverController.prototype.connect_ = function() {
+      if (!isBrowser || this.connected_) {
+        return;
+      }
+      document.addEventListener("transitionend", this.onTransitionEnd_);
+      window.addEventListener("resize", this.refresh);
+      if (mutationObserverSupported) {
+        this.mutationsObserver_ = new MutationObserver(this.refresh);
+        this.mutationsObserver_.observe(document, {
+          attributes: true,
+          childList: true,
+          characterData: true,
+          subtree: true
+        });
+      } else {
+        document.addEventListener("DOMSubtreeModified", this.refresh);
+        this.mutationEventsAdded_ = true;
+      }
+      this.connected_ = true;
+    };
+    ResizeObserverController.prototype.disconnect_ = function() {
+      if (!isBrowser || !this.connected_) {
+        return;
+      }
+      document.removeEventListener("transitionend", this.onTransitionEnd_);
+      window.removeEventListener("resize", this.refresh);
+      if (this.mutationsObserver_) {
+        this.mutationsObserver_.disconnect();
+      }
+      if (this.mutationEventsAdded_) {
+        document.removeEventListener("DOMSubtreeModified", this.refresh);
+      }
+      this.mutationsObserver_ = null;
+      this.mutationEventsAdded_ = false;
+      this.connected_ = false;
+    };
+    ResizeObserverController.prototype.onTransitionEnd_ = function(ref) {
+      var propertyName = ref.propertyName;
+      if (propertyName === void 0) propertyName = "";
+      var isReflowProperty = transitionKeys.some(function(key) {
+        return !!~propertyName.indexOf(key);
+      });
+      if (isReflowProperty) {
+        this.refresh();
+      }
+    };
+    ResizeObserverController.getInstance = function() {
+      if (!this.instance_) {
+        this.instance_ = new ResizeObserverController();
+      }
+      return this.instance_;
+    };
+    ResizeObserverController.instance_ = null;
+    var defineConfigurable = function(target, props) {
+      for (var i = 0, list = Object.keys(props); i < list.length; i += 1) {
+        var key = list[i];
+        Object.defineProperty(target, key, {
+          value: props[key],
+          enumerable: false,
+          writable: false,
+          configurable: true
+        });
+      }
+      return target;
+    };
+    var getWindowOf = function(target) {
+      var ownerGlobal = target && target.ownerDocument && target.ownerDocument.defaultView;
+      return ownerGlobal || global$1;
+    };
+    var emptyRect = createRectInit(0, 0, 0, 0);
+    function toFloat(value) {
+      return parseFloat(value) || 0;
+    }
+    function getBordersSize(styles) {
+      var positions = [], len = arguments.length - 1;
+      while (len-- > 0) positions[len] = arguments[len + 1];
+      return positions.reduce(function(size, position) {
+        var value = styles["border-" + position + "-width"];
+        return size + toFloat(value);
+      }, 0);
+    }
+    function getPaddings(styles) {
+      var positions = ["top", "right", "bottom", "left"];
+      var paddings = {};
+      for (var i = 0, list = positions; i < list.length; i += 1) {
+        var position = list[i];
+        var value = styles["padding-" + position];
+        paddings[position] = toFloat(value);
+      }
+      return paddings;
+    }
+    function getSVGContentRect(target) {
+      var bbox = target.getBBox();
+      return createRectInit(0, 0, bbox.width, bbox.height);
+    }
+    function getHTMLElementContentRect(target) {
+      var clientWidth = target.clientWidth;
+      var clientHeight = target.clientHeight;
+      if (!clientWidth && !clientHeight) {
+        return emptyRect;
+      }
+      var styles = getWindowOf(target).getComputedStyle(target);
+      var paddings = getPaddings(styles);
+      var horizPad = paddings.left + paddings.right;
+      var vertPad = paddings.top + paddings.bottom;
+      var width = toFloat(styles.width), height = toFloat(styles.height);
+      if (styles.boxSizing === "border-box") {
+        if (Math.round(width + horizPad) !== clientWidth) {
+          width -= getBordersSize(styles, "left", "right") + horizPad;
+        }
+        if (Math.round(height + vertPad) !== clientHeight) {
+          height -= getBordersSize(styles, "top", "bottom") + vertPad;
+        }
+      }
+      if (!isDocumentElement(target)) {
+        var vertScrollbar = Math.round(width + horizPad) - clientWidth;
+        var horizScrollbar = Math.round(height + vertPad) - clientHeight;
+        if (Math.abs(vertScrollbar) !== 1) {
+          width -= vertScrollbar;
+        }
+        if (Math.abs(horizScrollbar) !== 1) {
+          height -= horizScrollbar;
+        }
+      }
+      return createRectInit(paddings.left, paddings.top, width, height);
+    }
+    var isSVGGraphicsElement = function() {
+      if (typeof SVGGraphicsElement !== "undefined") {
+        return function(target) {
+          return target instanceof getWindowOf(target).SVGGraphicsElement;
+        };
+      }
+      return function(target) {
+        return target instanceof getWindowOf(target).SVGElement && typeof target.getBBox === "function";
+      };
+    }();
+    function isDocumentElement(target) {
+      return target === getWindowOf(target).document.documentElement;
+    }
+    function getContentRect(target) {
+      if (!isBrowser) {
+        return emptyRect;
+      }
+      if (isSVGGraphicsElement(target)) {
+        return getSVGContentRect(target);
+      }
+      return getHTMLElementContentRect(target);
+    }
+    function createReadOnlyRect(ref) {
+      var x = ref.x;
+      var y = ref.y;
+      var width = ref.width;
+      var height = ref.height;
+      var Constr = typeof DOMRectReadOnly !== "undefined" ? DOMRectReadOnly : Object;
+      var rect = Object.create(Constr.prototype);
+      defineConfigurable(rect, {
+        x,
+        y,
+        width,
+        height,
+        top: y,
+        right: x + width,
+        bottom: height + y,
+        left: x
+      });
+      return rect;
+    }
+    function createRectInit(x, y, width, height) {
+      return { x, y, width, height };
+    }
+    var ResizeObservation = function(target) {
+      this.broadcastWidth = 0;
+      this.broadcastHeight = 0;
+      this.contentRect_ = createRectInit(0, 0, 0, 0);
+      this.target = target;
+    };
+    ResizeObservation.prototype.isActive = function() {
+      var rect = getContentRect(this.target);
+      this.contentRect_ = rect;
+      return rect.width !== this.broadcastWidth || rect.height !== this.broadcastHeight;
+    };
+    ResizeObservation.prototype.broadcastRect = function() {
+      var rect = this.contentRect_;
+      this.broadcastWidth = rect.width;
+      this.broadcastHeight = rect.height;
+      return rect;
+    };
+    var ResizeObserverEntry = function(target, rectInit) {
+      var contentRect = createReadOnlyRect(rectInit);
+      defineConfigurable(this, { target, contentRect });
+    };
+    var ResizeObserverSPI = function(callback, controller, callbackCtx) {
+      this.activeObservations_ = [];
+      this.observations_ = new MapShim();
+      if (typeof callback !== "function") {
+        throw new TypeError("The callback provided as parameter 1 is not a function.");
+      }
+      this.callback_ = callback;
+      this.controller_ = controller;
+      this.callbackCtx_ = callbackCtx;
+    };
+    ResizeObserverSPI.prototype.observe = function(target) {
+      if (!arguments.length) {
+        throw new TypeError("1 argument required, but only 0 present.");
+      }
+      if (typeof Element === "undefined" || !(Element instanceof Object)) {
+        return;
+      }
+      if (!(target instanceof getWindowOf(target).Element)) {
+        throw new TypeError('parameter 1 is not of type "Element".');
+      }
+      var observations = this.observations_;
+      if (observations.has(target)) {
+        return;
+      }
+      observations.set(target, new ResizeObservation(target));
+      this.controller_.addObserver(this);
+      this.controller_.refresh();
+    };
+    ResizeObserverSPI.prototype.unobserve = function(target) {
+      if (!arguments.length) {
+        throw new TypeError("1 argument required, but only 0 present.");
+      }
+      if (typeof Element === "undefined" || !(Element instanceof Object)) {
+        return;
+      }
+      if (!(target instanceof getWindowOf(target).Element)) {
+        throw new TypeError('parameter 1 is not of type "Element".');
+      }
+      var observations = this.observations_;
+      if (!observations.has(target)) {
+        return;
+      }
+      observations.delete(target);
+      if (!observations.size) {
+        this.controller_.removeObserver(this);
+      }
+    };
+    ResizeObserverSPI.prototype.disconnect = function() {
+      this.clearActive();
+      this.observations_.clear();
+      this.controller_.removeObserver(this);
+    };
+    ResizeObserverSPI.prototype.gatherActive = function() {
+      var this$1 = this;
+      this.clearActive();
+      this.observations_.forEach(function(observation) {
+        if (observation.isActive()) {
+          this$1.activeObservations_.push(observation);
+        }
+      });
+    };
+    ResizeObserverSPI.prototype.broadcastActive = function() {
+      if (!this.hasActive()) {
+        return;
+      }
+      var ctx = this.callbackCtx_;
+      var entries = this.activeObservations_.map(function(observation) {
+        return new ResizeObserverEntry(observation.target, observation.broadcastRect());
+      });
+      this.callback_.call(ctx, entries, ctx);
+      this.clearActive();
+    };
+    ResizeObserverSPI.prototype.clearActive = function() {
+      this.activeObservations_.splice(0);
+    };
+    ResizeObserverSPI.prototype.hasActive = function() {
+      return this.activeObservations_.length > 0;
+    };
+    var observers = typeof WeakMap !== "undefined" ? /* @__PURE__ */ new WeakMap() : new MapShim();
+    var ResizeObserver = function(callback) {
+      if (!(this instanceof ResizeObserver)) {
+        throw new TypeError("Cannot call a class as a function.");
+      }
+      if (!arguments.length) {
+        throw new TypeError("1 argument required, but only 0 present.");
+      }
+      var controller = ResizeObserverController.getInstance();
+      var observer = new ResizeObserverSPI(callback, controller, this);
+      observers.set(this, observer);
+    };
+    ["observe", "unobserve", "disconnect"].forEach(function(method) {
+      ResizeObserver.prototype[method] = function() {
+        return (ref = observers.get(this))[method].apply(ref, arguments);
+        var ref;
+      };
+    });
+    var index = function() {
+      if (typeof global$1.ResizeObserver !== "undefined") {
+        return global$1.ResizeObserver;
+      }
+      global$1.ResizeObserver = ResizeObserver;
+      return ResizeObserver;
+    }();
+    return index;
+  });
+}
