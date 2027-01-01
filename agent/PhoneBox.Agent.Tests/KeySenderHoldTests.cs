@@ -204,10 +204,23 @@ public class KeySenderHoldTests
     }
 
     [Fact]
-    public void AltComesUpWhenADigitIsRefused()
+    public void ARefusedDigitEndsTheNumberAndAltComesUp()
     {
-        var (ok, keys) = Number("alt+num10", vk => vk == 0x60);
+        var (ok, keys) = Number("alt+num105", vk => vk == 0x60);
         Assert.False(ok);
-        Assert.Equal(["+A4", "+61", "-61", "-A4"], keys);
+        Assert.Equal(["+A4", "+61", "-61", "-A4"], keys); // no 5: 15 would be another sound
+    }
+
+    [Fact]
+    public void NoDigitIsPressedWhenAModifierWasRefused()
+    {
+        var sent = new List<int>();
+        var ok = KeySender.PressNumber(KeySender.Parse("ctrl+alt+num10")[0], scanCodes: false, Scan, events =>
+        {
+            sent.Add(events.Count);
+            return (events[0].Flags & KeySender.KeyEventUp) != 0 ? events.Count : 1; // only the first of the two went down
+        }, _ => { });
+        Assert.False(ok);
+        Assert.Equal([2, 2], sent); // the modifiers down and up again
     }
 }

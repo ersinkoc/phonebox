@@ -234,12 +234,20 @@ public static class KeySender
     internal static bool PressNumber(List<string> combo, bool scanCodes, Func<byte, uint> scanOf, Func<IReadOnlyList<WinKeyEvent>, int> send, Action<int> sleep)
     {
         var held = combo.Where(Modifiers.Contains).ToList();
-        var allDigits = true;
-        var modifiers = PressCombo(WinKeyEvents(held, up: false, scanCodes, scanOf), WinKeyEvents(held, up: true, scanCodes, scanOf), send, _ =>
+        var downs = WinKeyEvents(held, up: false, scanCodes, scanOf);
+        bool allHeld = false, allDigits = true;
+        var modifiers = PressCombo(downs, WinKeyEvents(held, up: true, scanCodes, scanOf), events =>
         {
+            var taken = send(events);
+            if (ReferenceEquals(events, downs)) allHeld = taken == downs.Count;
+            return taken;
+        }, _ =>
+        {
+            if (!allHeld) return; // digits without one of their modifiers would be another shortcut
             foreach (var digit in combo.SelectMany(k => NumpadDigits(k) ?? []))
             {
-                allDigits &= PressCombo(WinKeyEvents([digit], up: false, scanCodes, scanOf), WinKeyEvents([digit], up: true, scanCodes, scanOf), send, sleep);
+                allDigits = PressCombo(WinKeyEvents([digit], up: false, scanCodes, scanOf), WinKeyEvents([digit], up: true, scanCodes, scanOf), send, sleep);
+                if (!allDigits) return; // and so would a number with a digit missing
                 sleep(NumpadGapMs); // the same digit twice has to be two presses
             }
         });
