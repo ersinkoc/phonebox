@@ -6466,30 +6466,56 @@ function pruneCustomThemeCache(keepPrefix) {
     }
   }
 }
+function mapCssOutsideComments(cssText, onChunk) {
+  // Tokenize comments and quoted strings so "/*" inside a string never opens a comment.
+  const tok = /\/\*[\s\S]*?(?:\*\/|$)|"(?:\\[\s\S]|[^"\\\n\r\f])*"|'(?:\\[\s\S]|[^'\\\n\r\f])*'/g;
+  let out = '';
+  let last = 0;
+  let m;
+  while ((m = tok.exec(cssText)) !== null) {
+    if (m.index > last) out += onChunk(cssText.slice(last, m.index));
+    out += m[0].indexOf('/*') === 0 ? m[0] : onChunk(m[0]);
+    last = tok.lastIndex;
+  }
+  if (last < cssText.length) out += onChunk(cssText.slice(last));
+  return out;
+}
 async function resolveCustomThemeAssets(ct, cssText) {
   const prefix = `${API}/theme/${encodeURIComponent(ct.id)}/asset/`;
   const escaped = prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   // Match asset URL up to (but not including) any SVG #fragment so fragments stay attached to the blob: URL.
   const re = new RegExp(`${escaped}[A-Za-z0-9_.~%/-]+(?:\\?v=[A-Za-z0-9_.~%-]+)?`, 'g');
-  const matches = cssText.match(re);
-  if (!matches || !matches.length) return { cssText, blobs: [] };
-  const unique = Array.from(new Set(matches));
+  const uniqueSet = new Set();
+  mapCssOutsideComments(cssText, (chunk) => {
+    const found = chunk.match(re);
+    if (found) for (const u of found) uniqueSet.add(u);
+    return chunk;
+  });
+  if (!uniqueSet.size) return { cssText, blobs: [] };
+  const unique = Array.from(uniqueSet);
   const urlMap = new Map();
   const created = [];
-  try {
-    await Promise.all(unique.map(async (assetUrl) => {
+  let firstErr = null;
+  await Promise.all(unique.map(async (assetUrl) => {
+    try {
       const r = await fetch(assetUrl, { headers: PANEL_HEADERS });
       if (!r.ok) throw new Error('HTTP ' + r.status);
       const blob = await r.blob();
+      if (firstErr) return;
       const objUrl = URL.createObjectURL(blob);
+      if (firstErr) { try { URL.revokeObjectURL(objUrl); } catch (_) {} return; }
       created.push(objUrl);
       urlMap.set(assetUrl, objUrl);
-    }));
-  } catch (err) {
+    } catch (err) {
+      if (!firstErr) firstErr = err;
+    }
+  }));
+  if (firstErr) {
     revokeCustomThemeBlobs(created);
-    throw err;
+    throw firstErr;
   }
-  return { cssText: cssText.replace(re, (m) => urlMap.get(m) || m), blobs: created };
+  const rewritten = mapCssOutsideComments(cssText, (chunk) => chunk.replace(re, (m) => urlMap.get(m) || m));
+  return { cssText: rewritten, blobs: created };
 }
 function dropCustomTheme() {
   customThemeWantKey = '';

@@ -512,7 +512,10 @@ public static partial class ThemePackage
                 }
                 if (i < css.Length && css[i] == '(')
                 {
-                    funcStack.Push(ident.ToLowerInvariant());
+                    var lowered = ident.ToLowerInvariant();
+                    if (lowered == "var" && funcStack.Any(IsImageArgFunction))
+                        throw new ThemeException("theme.cssExternalUrl", cssPath);
+                    funcStack.Push(lowered);
                     i++; // skip '('
                 }
                 sb.Append(css, start, i - start);
@@ -589,7 +592,7 @@ public static partial class ThemePackage
     }
 
     private static bool IsImageArgFunction(string name) =>
-        name is "image-set" or "-webkit-image-set" or "cross-fade" or "-webkit-cross-fade";
+        name is "image" or "image-set" or "-webkit-image-set" or "cross-fade" or "-webkit-cross-fade";
 
     private static string EscapeCssString(string value, char quote = '"')
     {

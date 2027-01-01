@@ -355,6 +355,9 @@ public class ThemePackageTests : IDisposable
             "body { background-image: cross-fade(\"https://attacker.example/a.png\", \"images/bg.png\"); }",
             "body { background-image: -webkit-cross-fade(\"https://attacker.example/a.png\", \"images/bg.png\"); }",
             @"body { background-image: im\61 ge-set(""https://attacker.example/a.png"" 1x); }",
+            "body { background-image: image-set(var(--missing, \"https://attacker.example/a.png\") 1x); }",
+            ":root { --u: \"https://attacker.example/a.png\"; } body { background-image: -webkit-image-set(var(--u) 1x); }",
+            @":root { --u: ""https://attacker.example/a.png""; } body { background-image: cross-fade(50% v\61 r(--u), ""images/bg.png""); }",
             "body::before { content: \"/*\"; }\nbody { background: url(\"https://attacker.example/a.png\"); }",
             "body::before { content: \"\n} body { background: url(\"https://attacker.example/a.png\"); }",
         };
