@@ -253,6 +253,9 @@ W.html = {
     // frame has no contentWindow left to compare), and no other widget's page can read it
     const token = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
     frame.srcdoc = HTML_PRELUDE.replace('__PB_FRAME__', token) + (o.html || '');
+    // Until its document is there, a frame is an empty light page, and WebView paints that solid white in a dark panel. While
+    // the app starts this lasts for seconds. A frame that is light as well stays see-through; 'ready' gives it back.
+    frame.style.colorScheme = 'light';
     box.append(frame);
     const wantsSpectrum = o.spectrum === true;
     // Share Spectrum bars' capture keep-alive and visibility check so a Custom HTML widget counts only while on screen.
@@ -362,6 +365,7 @@ W.html = {
         htmlImage(path, images.signal).then(reply, () => reply(null));
         return;
       }
+      if (m.phonebox === 'ready' && e.source === frame.contentWindow && m.frame === token) frame.style.colorScheme = '';
       // The WindowProxy survives a reload. Seed the new listener before images finish loading.
       // A ready message may itself arrive after load, so don't roll back the load flag.
       if (m.phonebox === 'ready' && e.source === frame.contentWindow && m.frame === token && loaded) {
@@ -543,7 +547,7 @@ function batteryGauge(box, o, low) {
     dial.classList.toggle('missing', !available);
     dial.style.setProperty('--qc', available ? batteryColor(level, low) : 'transparent');
     if (dial.firstElementChild.tagName === 'svg') dial.firstElementChild.remove();
-    dial.insertAdjacentHTML('afterbegin', ringSvg(available ? level : 0)); // numbers only
+    dial.insertAdjacentHTML('afterbegin', ringSvg(available ? level : 0, undefined, dial)); // numbers only
     pct.replaceChildren(charging ? emo('⚡') : '', available ? level + '%' : '—');
     dial.setAttribute('aria-label', name + ' · ' + (available ? level + '%' : t('s.js.unavailable')));
   };
@@ -3098,7 +3102,7 @@ W.quotaring = {
       const p1 = paceInfo(l1), p2 = paceInfo(l2);
       const dial = h('div', 'g-dial qr-dual-dial');
       const c1 = quotaLimitColor(l1), c2 = quotaLimitColor(l2, 'var(--q2)'); // one source for ring, number and dot
-      dial.innerHTML = dualRingSvg(displayPct(l1), displayElapsed(p1), c1, displayPct(l2), displayElapsed(p2), c2); // numbers only
+      dial.innerHTML = dualRingSvg(displayPct(l1), displayElapsed(p1), c1, displayPct(l2), displayElapsed(p2), c2, dial); // numbers only
       const num = (cls, l, c) => {
         const n = h('span', cls, String(Math.round(displayPct(l))), h('small', null, '%'));
         n.style.color = c;

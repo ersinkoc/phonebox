@@ -200,7 +200,10 @@ public sealed class MacCalendarsTests : IDisposable
         Assert.Equal("Standup", Assert.Single(snap.Events).Title);
         Assert.Equal("Work", snap.Events[0].Calendar);
         Assert.Empty(snap.Errors);
-        Assert.Single(Launches(), l => l.StartsWith("--events"));
+        // both calendars in the same run; another test that wakes the monitors (Wake is shared) may add a further run
+        var runs = Launches().Where(l => l.StartsWith("--events")).ToList();
+        Assert.NotEmpty(runs);
+        Assert.All(runs, l => Assert.EndsWith(" A B", l));
         await monitor.StopAsync(CancellationToken.None);
     }
 

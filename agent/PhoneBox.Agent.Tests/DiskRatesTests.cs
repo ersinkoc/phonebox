@@ -87,4 +87,168 @@ public sealed class DiskRatesTests : IDisposable
         Assert.False(DiskRates.Wanted(panelReading: true, used)); // used space only
         Assert.False(DiskRates.Wanted(panelReading: true, off)); // on a page that is off
     }
+
+#if !WINDOWS
+    [Theory]
+    [InlineData("/dev/disk3s1s1", "disk3s1s1")]
+    [InlineData("/dev/disk4s2", "disk4s2")]
+    [InlineData("/dev/", null)]
+    [InlineData("/dev/fd/3", null)]
+    [InlineData("//user@nas/share", null)]
+    [InlineData("map auto_home", null)]
+    [InlineData("devfs", null)]
+    [InlineData("", null)]
+    [InlineData(null, null)]
+    public void MacBsdNameExtractionOnlyAcceptsDevDevices(string? mntFromName, string? expected) =>
+        Assert.Equal(expected, MacDiskRates.ParseBsdName(mntFromName));
+
+    [Fact]
+    public void MacRatesComputeBytesPerSecondAcrossMultipleVolumesAndPrimeFirst()
+    {
+        var readings = new Dictionary<string, MacDriveReading?>
+        {
+            ["/"] = new("0x1000009fa", 1_000_000, 2_000_000),
+            ["/Volumes/External"] = new("0x100000abc", 500_000, 100_000),
+            ["/Volumes/Share"] = null,
+        };
+        var now = 10_000L;
+        var sampler = new MacDiskRates(m => readings.GetValueOrDefault(m), () => now);
+        DiskInfo[] disks =
+        [
+            new("/", 100, 500, true, "/"),
+            new("External", 50, 1000, false, "/Volumes/External"),
+            new("Share", 10, 100, false, "/Volumes/Share"),
+        ];
+
+        Assert.Null(sampler.Sample(disks)); // first sample only primes counters
+        Assert.Equal(2, sampler.TrackedCount);
+
+        readings["/"] = new("0x1000009fa", 1_000_000 + 4_000_000, 2_000_000 + 2_000_000);
+        readings["/Volumes/External"] = new("0x100000abc", 500_000 + 1_000_000, 100_000);
+        now += 2_000;
+
+        var r = sampler.Sample(disks)!;
+        Assert.Equal((2_000_000.0, 1_000_000.0), r["/"]);
+        Assert.Equal((500_000.0, 0.0), r["/Volumes/External"]);
+        Assert.False(r.ContainsKey("/Volumes/Share"));
+    }
+
+    [Fact]
+    public void MacRatesReprimeOnHotSwapCounterResetSleepGapAndNonPositiveDelta()
+    {
+        var before = new MacDriveReading("0x1", 5_000, 3_000);
+        Assert.Equal((1_000.0, 500.0), MacDiskRates.Rate(before, new("0x1", 7_000, 4_000), 2_000));
+        // hot-swap: different DriverKey at same mount
+        Assert.Null(MacDiskRates.Rate(before, new("0x2", 9_000, 9_000), 1_000));
+        // counter reset (read or write decreased)
+        Assert.Null(MacDiskRates.Rate(before, new("0x1", 100, 3_000), 1_000));
+        Assert.Null(MacDiskRates.Rate(before, new("0x1", 5_000, 100), 1_000));
+        // sleep/wake gap > 10s
+        Assert.Null(MacDiskRates.Rate(before, new("0x1", 9_000, 4_000), 10_001));
+        Assert.NotNull(MacDiskRates.Rate(before, new("0x1", 9_000, 4_000), 10_000));
+        // zero or negative elapsed time
+        Assert.Null(MacDiskRates.Rate(before, new("0x1", 9_000, 4_000), 0));
+        Assert.Null(MacDiskRates.Rate(before, new("0x1", 9_000, 4_000), -500));
+        // huge counters above long.MaxValue do not overflow signed math
+        var high = new MacDriveReading("0x1", (ulong)long.MaxValue + 100, (ulong)long.MaxValue + 200);
+        Assert.Equal((2_000.0, 4_000.0), MacDiskRates.Rate(high, new("0x1", high.ReadBytes + 2_000, high.WriteBytes + 4_000), 1_000));
+    }
+
+    [Fact]
+    public void MacRatesHandleHotPluggedHotSwappedAndUnpluggedVolumesWithoutDisruptingExistingOnes()
+    {
+        var readings = new Dictionary<string, MacDriveReading?>
+        {
+            ["/"] = new("0x1", 1_000, 2_000),
+        };
+        var now = 1_000L;
+        var sampler = new MacDiskRates(m => readings.GetValueOrDefault(m), () => now);
+        var root = new DiskInfo("/", 100, 500, true, "/");
+        var ext = new DiskInfo("Ext", 50, 500, false, "/Volumes/Ext");
+
+        // tick 1: prime /
+        Assert.Null(sampler.Sample([root]));
+
+        // tick 2: /Volumes/Ext plugged in -> / keeps reporting while Ext primes
+        now += 1_000;
+        readings["/"] = new("0x1", 3_000, 5_000);
+        readings["/Volumes/Ext"] = new("0x2", 10_000, 20_000);
+        var t2 = sampler.Sample([root, ext])!;
+        Assert.Equal((2_000.0, 3_000.0), t2["/"]);
+        Assert.False(t2.ContainsKey("/Volumes/Ext"));
+        Assert.Equal(2, sampler.TrackedCount);
+
+        // tick 3: both report
+        now += 1_000;
+        readings["/"] = new("0x1", 4_000, 5_000);
+        readings["/Volumes/Ext"] = new("0x2", 15_000, 25_000);
+        var t3 = sampler.Sample([root, ext])!;
+        Assert.Equal((1_000.0, 0.0), t3["/"]);
+        Assert.Equal((5_000.0, 5_000.0), t3["/Volumes/Ext"]);
+
+        // tick 4: Ext hot-swapped to different physical drive (new DriverKey) -> re-primes without fake spike
+        now += 1_000;
+        readings["/"] = new("0x1", 5_000, 6_000);
+        readings["/Volumes/Ext"] = new("0x3", 999_999, 999_999);
+        var t4 = sampler.Sample([root, ext])!;
+        Assert.Equal((1_000.0, 1_000.0), t4["/"]);
+        Assert.False(t4.ContainsKey("/Volumes/Ext"));
+
+        // tick 5: Ext unplugged -> pruned from tracked state
+        now += 1_000;
+        readings["/"] = new("0x1", 6_000, 7_000);
+        readings.Remove("/Volumes/Ext");
+        var t5 = sampler.Sample([root])!;
+        Assert.Equal((1_000.0, 1_000.0), t5["/"]);
+        Assert.Equal(1, sampler.TrackedCount);
+
+        // tick 6: sleep/wake gap (>10s) -> re-primes cleanly and returns null
+        now += 20_000;
+        readings["/"] = new("0x1", 50_000, 50_000);
+        Assert.Null(sampler.Sample([root]));
+
+        // tick 7: resumes cleanly after sleep/wake
+        now += 1_000;
+        readings["/"] = new("0x1", 52_000, 51_000);
+        var t7 = sampler.Sample([root])!;
+        Assert.Equal((2_000.0, 1_000.0), t7["/"]);
+    }
+
+    [Fact]
+    public void LiveMacDiskRatesReadRootVolumeStatistics()
+    {
+        if (!OperatingSystem.IsMacOS()) return;
+        var t0 = MacDiskRates.MonotonicMs();
+        using var sampler = new MacDiskRates();
+        DiskInfo[] disks =
+        [
+            new("/", 10, 100, true, "/"),
+            new("tmp", 10, 100, false, _dir),
+        ];
+
+        Assert.Null(sampler.Sample(disks)); // primes counters
+
+        var file = Path.Combine(_dir, "io-probe.bin");
+        var payload = new byte[256 * 1024];
+        Array.Fill(payload, (byte)0x5a);
+        using (var fs = new FileStream(file, FileMode.Create, FileAccess.Write, FileShare.None))
+        {
+            fs.Write(payload);
+            fs.Flush(flushToDisk: true);
+        }
+        _ = File.ReadAllBytes(file);
+        Thread.Sleep(50);
+
+        Assert.True(MacDiskRates.MonotonicMs() > t0);
+        var rates = sampler.Sample(disks);
+        Assert.NotNull(rates);
+        Assert.True(rates!.TryGetValue("/", out var rootRate));
+        Assert.True(double.IsFinite(rootRate.Read) && rootRate.Read >= 0);
+        Assert.True(double.IsFinite(rootRate.Write) && rootRate.Write >= 0);
+        Assert.True(rates.TryGetValue(_dir, out var probeRate));
+        Assert.True(double.IsFinite(probeRate.Read) && probeRate.Read >= 0);
+        Assert.True(double.IsFinite(probeRate.Write) && probeRate.Write >= 0);
+        Assert.True(probeRate.Write > 0 || probeRate.Read > 0);
+    }
+#endif
 }

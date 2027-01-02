@@ -202,7 +202,7 @@ export function dialEl() {
   let svg = null;
   dial.set = (pct, text, unit, elapsed) => {
     if (svg) svg.remove();
-    dial.insertAdjacentHTML('afterbegin', ringSvg(pct, elapsed)); // numbers only
+    dial.insertAdjacentHTML('afterbegin', ringSvg(pct, elapsed, dial)); // numbers only
     svg = dial.firstElementChild;
     val.replaceChildren(String(text), unit ? h('small', null, unit) : '');
   };

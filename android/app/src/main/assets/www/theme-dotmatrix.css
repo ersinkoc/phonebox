@@ -1,0 +1,246 @@
+/* Dot matrix theme (Settings › Display › Theme): black glass, a dot-grid backdrop, dot-matrix numerals, one red accent.
+   Flat cards with a hairline border, dotted bars, and a red dot in front of every widget title.
+   Like the other themes it recolours through the panel's own variables, so status colours keep their meaning.
+   The selectors sit on <html> because widgets read the metric colours from document.documentElement.
+   Targets Chromium 80 like the rest of the panel: no :is(), no color-mix(), no inset, no container units.
+   Fonts (SIL OFL 1.1, licences next to them in fonts/): Doto (round, bold) for the big numerals and the clock,
+   JetBrains Mono for everything else. */
+
+@font-face { font-family: "PB Dot"; src: url("fonts/Doto-Round-Bold.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "PB Dot Mono"; src: url("fonts/JetBrainsMono.ttf") format("truetype"); font-weight: 100 800; font-display: swap; }
+
+html[data-theme="dotmatrix"] {
+  --dm-red: #d71921;
+  --bg: #000;
+  --card-rgb: 0, 0, 0;
+  --card-alpha: .5;
+  --card-hi: rgba(255, 255, 255, .06);
+  --line: rgba(255, 255, 255, .14);
+  --text: #f2f2f2;
+  --muted: #9a9a9a;
+  --dim: #8a8a8a;
+  /* metrics: white and greys; red is kept for heat and trouble */
+  --cpu: #f2f2f2;
+  --gpu: #d9d9d9;
+  --ram: #bdbdbd;
+  --swap: #a0a0a0;
+  --disk: #cfcfcf;
+  --net: #f2f2f2;
+  --up: #bdbdbd;
+  --ping: #d9d9d9;
+  /* written in small text too, so lighter than the accent: 5:1 on black */
+  --gputemp: #f0323c;
+  --cputemp: #f0323c;
+  --gpupower: #e6e6e6;
+  --gpuclock: #c4c4c4;
+  --cpupower: #e6e6e6;
+  --hotspot: #f0323c;
+  --ok: #f2f2f2;
+  --warn: #ff9f1c;
+  --err: #f0323c;
+  --info: #cfcfcf;
+  --signal: #ff9f1c;
+  --ambient: 215, 25, 33;
+  /* a row of dots: the bar's track is dim, its fill is lit (both start at the left edge, so they line up) */
+  --dm-dots-off: radial-gradient(circle, rgba(255, 255, 255, .16) 2.4px, rgba(255, 255, 255, 0) 3px) 0 50% / 8px 100% repeat-x;
+}
+
+/* ---------- type ---------- */
+html[data-theme="dotmatrix"] { --theme-font: "PB Dot Mono", "Cascadia Mono", Consolas, monospace; }
+html[data-theme="dotmatrix"] body,
+html[data-theme="dotmatrix"] .w,
+html[data-theme="dotmatrix"] .w.has-widget-font,
+html[data-theme="dotmatrix"] button,
+html[data-theme="dotmatrix"] input,
+html[data-theme="dotmatrix"] textarea,
+html[data-theme="dotmatrix"] select {
+  font-family: var(--w-font, var(--panel-font, "PB Dot Mono", "Cascadia Mono", Consolas, monospace));
+}
+html[data-theme="dotmatrix"] .w-title,
+html[data-theme="dotmatrix"] .t-label,
+html[data-theme="dotmatrix"] .q-label,
+html[data-theme="dotmatrix"] .date { text-transform: uppercase; letter-spacing: .16em; }
+/* the red dot in front of a widget's title (the title is a flex row) */
+html[data-theme="dotmatrix"] .t-label { color: var(--muted); }
+html[data-theme="dotmatrix"] .t-label::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 8px;
+  vertical-align: middle;
+  border-radius: 50%;
+  background: var(--dm-red);
+}
+html[data-theme="dotmatrix"] .w-title::before {
+  content: "";
+  flex: 0 0 auto;
+  align-self: center;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--dm-red);
+}
+
+/* ---------- backdrop: a grid of dots (not drawn over a wallpaper) ---------- */
+html[data-theme="dotmatrix"] body:not(.has-wallpaper)::before {
+  display: block;
+  opacity: 1;
+  background: radial-gradient(circle, rgba(255, 255, 255, .13) 1px, rgba(255, 255, 255, 0) 1.6px) 0 0 / 12px 12px;
+}
+
+/* ---------- cards: black glass, hairline border ---------- */
+html[data-theme="dotmatrix"] .w.card:not([data-widget-surface="flat"]):not([data-widget-surface="borderless"]):not([data-widget-surface="glass"]):not(.w-shortcuts):not(.w-processes):not(.w-quotas):not(.w-note):not(.w-image):not(.w-discord-bar):not(.bare-html) {
+  background: var(--tile-card, var(--card));
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  box-shadow: none;
+}
+html[data-theme="dotmatrix"] .w-quotas { background: none; border: 0; box-shadow: none; }
+html[data-theme="dotmatrix"] .q-card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  box-shadow: none;
+}
+
+/* ---------- numerals in dots ---------- */
+html[data-theme="dotmatrix"] .clock,
+html[data-theme="dotmatrix"] .t-val b,
+html[data-theme="dotmatrix"] .q-pct {
+  font-family: var(--w-font, var(--panel-font, "PB Dot", "PB Dot Mono", monospace));
+  font-weight: 400;
+  letter-spacing: .02em;
+  color: var(--text);
+}
+html[data-theme="dotmatrix"] .clock .hh,
+html[data-theme="dotmatrix"] .clock .mm { font-weight: 400; }
+html[data-theme="dotmatrix"] .clock .colon.dim { opacity: 1; animation: pb-dm-blink 1s steps(1) infinite; }
+html[data-theme="dotmatrix"] .no-colon-blink .clock .colon.dim { opacity: 1; animation: none; }
+html[data-theme="dotmatrix"] .clock .colon { color: var(--dm-red); }
+html[data-theme="dotmatrix"] .clock .ap { font-family: var(--w-font, var(--panel-font, "PB Dot Mono", monospace)); color: var(--muted); }
+html[data-theme="dotmatrix"] .t-sub { color: var(--dim); }
+@keyframes pb-dm-blink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: .15; } }
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme="dotmatrix"] .clock .colon.dim { animation: none; }
+}
+
+/* ---------- shortcut keys: black tiles, red when pressed ---------- */
+html[data-theme="dotmatrix"] .key {
+  --k: #f2f2f2 !important; /* the widget sets each key's colour inline */
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: none;
+}
+html[data-theme="dotmatrix"] .key .k-icon { filter: grayscale(1) brightness(1.4); }
+html[data-theme="dotmatrix"] .key .k-label { color: var(--text); text-transform: uppercase; letter-spacing: .1em; }
+html[data-theme="dotmatrix"] .key:active { transform: none; filter: none; background: var(--dm-red); border-color: var(--dm-red); }
+html[data-theme="dotmatrix"] .key:active .k-icon { filter: grayscale(1) brightness(0) invert(1); }
+
+/* ---------- media ---------- */
+html[data-theme="dotmatrix"] .art-wrap { border-radius: 50%; border: 1px solid var(--line); box-shadow: none; }
+html[data-theme="dotmatrix"] .art-wrap img { filter: grayscale(1) contrast(1.15); }
+html[data-theme="dotmatrix"] .m-title { color: var(--text); font-weight: 600; }
+html[data-theme="dotmatrix"] .m-artist,
+html[data-theme="dotmatrix"] .m-app { color: var(--muted); }
+html[data-theme="dotmatrix"] .w-media .ic:not(.play) { color: var(--text); } /* Play is black on a light disc */
+
+/* ---------- bars and gauges: dots instead of solid fills ---------- */
+html[data-theme="dotmatrix"] .meters { gap: 6px; }
+html[data-theme="dotmatrix"] .track {
+  height: 12px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--dm-dots-off);
+  box-shadow: none;
+  flex-shrink: 0;
+}
+html[data-theme="dotmatrix"] .track i {
+  border-radius: 0;
+  background: radial-gradient(circle, var(--c, #f2f2f2) 2.4px, rgba(0, 0, 0, 0) 3px) 0 50% / 8px 100% repeat-x;
+  box-shadow: none;
+}
+/* media position: the bar's ::before is the frame, .fill the lit dots, its knob a red dot */
+html[data-theme="dotmatrix"] .bar { height: 22px; }
+html[data-theme="dotmatrix"] .bar::before {
+  height: 12px;
+  border: 0;
+  border-radius: 0;
+  background: var(--dm-dots-off);
+  box-shadow: none;
+}
+html[data-theme="dotmatrix"] .fill {
+  height: 12px;
+  margin-inline-start: 0;
+  max-width: 100%;
+  border-radius: 0;
+  background: radial-gradient(circle, #f2f2f2 2.4px, rgba(0, 0, 0, 0) 3px) 0 50% / 8px 100% repeat-x;
+}
+html[data-theme="dotmatrix"] .fill::after {
+  width: 12px;
+  height: 12px;
+  top: 0;
+  right: -6px;
+  border-radius: 50%;
+  background: var(--dm-red);
+  box-shadow: none;
+}
+html[data-theme="dotmatrix"] .g-dial .bg,
+html[data-theme="dotmatrix"] .q-dial .bg {
+  stroke: rgba(255, 255, 255, .12);
+  stroke-width: 4.5;
+  stroke-linecap: round;
+  stroke-dasharray: .1 6.5;
+}
+html[data-theme="dotmatrix"] .q-dial .fg,
+html[data-theme="dotmatrix"] .g-dial .fg { visibility: hidden; }
+html[data-theme="dotmatrix"] .q-dial .fg-dots,
+html[data-theme="dotmatrix"] .g-dial .fg-dots {
+  display: block;
+  fill: none;
+  stroke: var(--qc, var(--q));
+  stroke-width: 4.5;
+  stroke-linecap: round;
+  stroke-dasharray: .1 6.5;
+  filter: none;
+}
+html[data-theme="dotmatrix"] .q-dial .pace { stroke: var(--dm-red); stroke-width: 2; }
+html[data-theme="dotmatrix"] input[type="range"] { accent-color: var(--dm-red); filter: none; }
+
+/* ---------- graphs and sparklines: unlit dots, lit dots, no solid fills ---------- */
+html[data-theme="dotmatrix"] .tn-spark .tn-area { display: none; }
+html[data-theme="dotmatrix"] .tn-spark .tn-line {
+  fill: none;
+  stroke-linecap: round;
+  stroke-dasharray: .1 3.5;
+  stroke-width: 2.2;
+}
+html[data-theme="dotmatrix"] .bs-spark polyline {
+  fill: none;
+  stroke: var(--text);
+  stroke-linecap: round;
+  stroke-dasharray: .1 3;
+  stroke-width: 2.2;
+}
+html[data-theme="dotmatrix"] .cpt-bar {
+  height: 10px;
+  border-radius: 0;
+  background: var(--dm-dots-off);
+}
+html[data-theme="dotmatrix"] .cpt-bar i {
+  border-radius: 0;
+  background: radial-gradient(circle, var(--q) 2.4px, rgba(0, 0, 0, 0) 3px) 0 50% / 8px 100% repeat-x;
+}
+html[data-theme="dotmatrix"] .cpt-col i {
+  border-radius: 0;
+  opacity: .55;
+  background: radial-gradient(circle, var(--q) 2.2px, rgba(0, 0, 0, 0) 2.8px) 50% 0 / 8px 8px repeat;
+}
+html[data-theme="dotmatrix"] .cpt-day.today .cpt-col i { opacity: 1; }
+
+/* ---------- page dots and offline banner ---------- */
+html[data-theme="dotmatrix"] #dots { background: rgba(0, 0, 0, .7); border-color: var(--line); }
+html[data-theme="dotmatrix"] #dots i { background: rgba(255, 255, 255, .25); }
+html[data-theme="dotmatrix"] #dots i.on { background: var(--dm-red); }

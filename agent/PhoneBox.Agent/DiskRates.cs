@@ -5,8 +5,9 @@ namespace PhoneBox.Agent;
 
 /// <summary>
 /// The read and write speed of each listed volume (#1630), for the Metric tile and the Chart's disk read and disk write
-/// metrics: Windows' LogicalDisk performance counters, Linux's /proc/diskstats for the volume's device. Read only while a
-/// panel shows one of those metrics (<see cref="Wanted"/>); macOS has none.
+/// metrics: Windows' LogicalDisk performance counters, Linux's /proc/diskstats for the volume's device, and macOS's
+/// IOKit IOBlockStorageDriver statistics for the volume's backing storage driver(s). Read only while a panel shows one
+/// of those metrics (<see cref="Wanted"/>).
 /// </summary>
 internal abstract class DiskRates : IDisposable
 {
@@ -34,6 +35,8 @@ internal abstract class DiskRates : IDisposable
     internal static DiskRates? ForThisSystem() =>
 #if WINDOWS
         OperatingSystem.IsWindows() ? new WindowsDiskRates() :
+#else
+        OperatingSystem.IsMacOS() ? new MacDiskRates() :
 #endif
         OperatingSystem.IsLinux() ? new LinuxDiskRates() : null;
 }

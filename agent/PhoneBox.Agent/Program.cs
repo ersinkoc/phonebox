@@ -2492,6 +2492,16 @@ app.ForPhone("the Now playing widget").MapGet("/api/media", (HttpRequest req, Me
 // settings page only (not in Lan.AllowedOverLan): whether a Kodi answers at what is typed
 app.MapPost("/api/kodi/test", async (KodiConfig body, KodiMonitor kodi, CancellationToken ct) => Results.Json(await kodi.Test(body, ct)));
 app.MapPost("/api/sonos/test", async (SonosConfig body, SonosMonitor sonos, CancellationToken ct) => Results.Json(await sonos.Test(body, ct)));
+// Now playing's Tap action (#2948): the phone names only the widget it tapped; the agent finds the shortcut that
+// widget's own "Tap action" option names and runs it, so no command ever comes from the phone. Off unless that widget
+// is on an enabled page this phone shows and the shortcut still exists.
+app.ForPhone("Now playing's Tap action").MapPost("/api/media/tap", (string? widget, HttpRequest req, ConfigStore cfg, PushStore push, AudioControl audio, ILogger<Program> log) =>
+{
+    var config = cfg.Get();
+    return MediaTap.ShortcutId(config, req.Headers["X-PhoneBox-Device"].ToString(), widget) is { } id
+        ? RunShortcutForPhone(config, id, log, push, audio)
+        : Results.Json(new { error = "This widget has no tap action" }, statusCode: 403);
+});
 app.ForPhone("the media buttons").MapPost("/api/media/{action}", async (string action, long? ms, MediaMonitor media, ControlDeck deck, CancellationToken ct) =>
 {
     var outcome = await deck.RunWithMediaFocusAsync(async token =>
@@ -3264,5 +3274,6 @@ public partial class Program
         error.Contains(KeySender.AccessibilityHint, StringComparison.Ordinal)
             ? KeySender.AccessibilityHint
             : error == PhoneMic.SetupHint ? PhoneMic.SetupHint
+            : error.Contains(KeySender.NumberHint, StringComparison.Ordinal) ? KeySender.NumberHint
             : "The shortcut failed. The agent log on the computer has the details.";
 }

@@ -77,6 +77,26 @@ test('Graphics opens its three choices, and Safe is reached directly, without pa
   await expect(menu).toBeHidden();
 });
 
+test('choosing a graphics mode with the keyboard keeps focus on that choice', async ({ page }) => {
+  await openPanel(page);
+  const button = page.locator('#ovGfx');
+  const menu = page.locator('#ovGfxMenu');
+  await button.click();
+  await expect(menu).toBeVisible();
+
+  const safe = menu.getByRole('button', { name: 'Safe' });
+  await safe.focus();
+  await page.keyboard.press('Enter');
+  await expect(button).toHaveText('Graphics: Safe');
+  await expect(menu.locator('button[data-mode="safe"]')).toBeFocused();
+
+  const hardware = menu.getByRole('button', { name: 'Hardware' });
+  await hardware.focus();
+  await page.keyboard.press('Space');
+  await expect(button).toHaveText('Graphics: Hardware');
+  await expect(menu.locator('button[data-mode="hardware"]')).toBeFocused();
+});
+
 test('after Automatic switched by itself the button says so, and the page starts safe', async ({ page }) => {
   await openPanel(page, { app: { mode: 'auto', safe: true, tripped: true } });
   await expect(page.locator('#ovGfx')).toHaveText('Graphics: Automatic (safe now)');

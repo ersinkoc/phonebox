@@ -1,0 +1,28 @@
+// The looks of the Gauge widget; "Look" itself is in the other packs. pbNightMerge: locale-zz-night.js.
+window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData || {}, {
+  "en": { "catalog": {"Ring": "Ring", "Needle meter": "Needle meter"} },
+  "tr": { "catalog": {"Ring": "Halka", "Needle meter": "İbreli gösterge"} },
+  "de": { "catalog": {"Ring": "Ring", "Needle meter": "Zeigerinstrument"} },
+  "fr": { "catalog": {"Ring": "Anneau", "Needle meter": "Cadran à aiguille"} },
+  "es": { "catalog": {"Ring": "Anillo", "Needle meter": "Medidor de aguja"} },
+  "it": { "catalog": {"Ring": "Anello", "Needle meter": "Indicatore a lancetta"} },
+  "pt": { "catalog": {"Ring": "Anel", "Needle meter": "Mostrador de ponteiro"} },
+  "pt-BR": { "catalog": {"Ring": "Anel", "Needle meter": "Medidor de ponteiro"} },
+  "ro": { "catalog": {"Ring": "Inel", "Needle meter": "Indicator cu ac"} },
+  "nl": { "catalog": {"Ring": "Ring", "Needle meter": "Wijzermeter"} },
+  "pl": { "catalog": {"Ring": "Pierścień", "Needle meter": "Wskaźnik ze wskazówką"} },
+  "ru": { "catalog": {"Ring": "Кольцо", "Needle meter": "Стрелочный прибор"} },
+  "el": { "catalog": {"Ring": "Δακτύλιος", "Needle meter": "Όργανο με βελόνα"} },
+  "vi": { "catalog": {"Ring": "Vòng tròn", "Needle meter": "Đồng hồ kim"} },
+  "zh": { "catalog": {"Ring": "圆环", "Needle meter": "指针表"} },
+  "ja": { "catalog": {"Ring": "リング", "Needle meter": "針式メーター"} },
+  "ko": { "catalog": {"Ring": "링", "Needle meter": "바늘 계기"} },
+  "id": { "catalog": {"Ring": "Cincin", "Needle meter": "Meter jarum"} },
+  "th": { "catalog": {"Ring": "วงแหวน", "Needle meter": "มาตรวัดแบบเข็ม"} },
+  "uk": { "catalog": {"Ring": "Кільце", "Needle meter": "Стрілковий прилад"} },
+  "hi": { "catalog": {"Ring": "रिंग", "Needle meter": "सुई वाला मीटर"} },
+  "cs": { "catalog": {"Ring": "Prstenec", "Needle meter": "Ručičkový ukazatel"} },
+  "ar": { "catalog": {"Ring": "حلقة", "Needle meter": "مقياس بمؤشر"} },
+  "zh-Hant": { "catalog": {"Ring": "圓環", "Needle meter": "指針儀表"} },
+  "fa": { "catalog": {"Ring": "حلقه", "Needle meter": "عقربه‌ای"} }
+}));

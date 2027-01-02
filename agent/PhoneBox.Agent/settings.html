@@ -260,6 +260,7 @@ button.pic-crop:hover { border-color: var(--accent); }
 .tpl { display: flex; flex-direction: column; gap: var(--sp-1); text-align: start; padding: var(--sp-2); border-radius: var(--r-lg); border: 1px solid var(--line); background: var(--panel-2); cursor: pointer; }
 .tpl:hover { border-color: var(--accent); }
 .tpl small { color: var(--muted); font-size: 12px; }
+.tpl-more { margin: 12px 0 0; color: var(--muted); font-size: var(--fs-sm); }
 .mini { aspect-ratio: 2.26; display: grid; grid-template-columns: repeat(12, 1fr); grid-template-rows: repeat(6, 1fr); gap: 2px; background: #06080b; border-radius: 8px; padding: 4px; margin-bottom: 4px; }
 .mini span { background: #1f2937; border-radius: 3px; display: grid; place-items: center; font-size: 12px; overflow: hidden; }
 
@@ -2455,6 +2456,8 @@ for (const { id, label } of window.PhoneBoxThemes.slice(1)) {
 <script src="../panel/locale-zz-bluetooth-mic.js"></script>
 <script src="../panel/locale-zz-new-year.js"></script>
 <script src="../panel/locale-zz-html-wake.js"></script>
+<script src="../panel/locale-zz-html-name.js"></script>
+<script src="../panel/locale-zz-community-addons.js"></script>
 <script src="../panel/locale-zz-battery-setup.js"></script>
 <script src="../panel/locale-zz-worldclock.js"></script>
 <script src="../panel/locale-zz-streamerbot.js"></script>
@@ -2488,6 +2491,9 @@ for (const { id, label } of window.PhoneBoxThemes.slice(1)) {
 <script src="../panel/locale-zz-sessions-hide.js"></script>
 <script src="../panel/locale-zz-key-options.js"></script>
 <script src="../panel/locale-zz-dnd.js"></script>
+<script src="../panel/locale-zz-gauge-look.js"></script>
+<script src="../panel/locale-zz-theme-dotmatrix.js"></script>
+<script src="../panel/locale-zz-media-tap.js"></script>
 <script src="../panel/i18n.js"></script>
 <script src="../panel/translation-notes.js"></script>
 <script src="../panel/appearance.js"></script>
@@ -3072,6 +3078,9 @@ function getStackItems(w, o) {
   }).filter((x) => x && x.type && !['stack', 'command'].includes(x.type));
 }
 
+/** The widget's catalog name, with the name its owner gave a Custom HTML card. */
+const namedWidget = (w, d) => w.type === 'html' && w.options?.name ? `${d.name} · ${w.options.name}` : d.name;
+
 /** One-line description of a widget for the canvas. */
 function widgetSummary(w) {
   const o = w.options || {}, d = widgetDef(w.type);
@@ -3082,6 +3091,7 @@ function widgetSummary(w) {
     case 'forecast': return choice('mode');
     case 'push': return 'key: ' + (o.key || '?');
     case 'command': return o.title || 'Command';
+    case 'html': return o.name || '';
     case 'note': return (o.text || '').split('\n')[0];
     case 'label': return o.text || '';
     case 'countdown': return o.label || '';
@@ -3648,7 +3658,7 @@ function renderCanvas(plan = null) {
     if (at.x >= cols || at.y >= rows) { hidden++; return; }
     const ww = Math.min(at.w, cols - at.x), hh = Math.min(at.h, rows - at.y);
     const d = widgetDef(w.type);
-    const el = h('div', { class: 'wb' + (i === selWidget ? ' sel' : ''), title: d.plugin ? `${d.name} · ${t('s.plugins.mark', { name: d.plugin.name })}` : d.name, 'data-i': String(i) },
+    const el = h('div', { class: 'wb' + (i === selWidget ? ' sel' : ''), title: d.plugin ? `${d.name} · ${t('s.plugins.mark', { name: d.plugin.name })}` : namedWidget(w, d), 'data-i': String(i) },
       h('div', { class: 'wb-in' }, h('span', { class: 'wb-ico' }, rich(d.icon)), h('b', {}, d.name), h('small', {}, widgetSummary(w))),
       h('span', { class: 'rz', title: 'Resize' }));
     el.style.gridArea = `${at.y + 1} / ${at.x + 1} / span ${hh} / span ${ww}`;
@@ -4333,6 +4343,7 @@ function renderStackWidgetsOption(w, o) {
   items.forEach((item, i) => {
     const d = widgetDef(item.type);
     const isOpen = activeStackSubIdx === i;
+    const rowName = h('span', { class: 'stack-row-name', title: 'Click to edit settings' }, namedWidget(item, d));
     const row = h('div', {
       class: 'stack-row' + (item.enabled ? '' : ' off') + (isOpen ? ' selected has-config-open' : ''),
       draggable: 'true',
@@ -4387,7 +4398,7 @@ function renderStackWidgetsOption(w, o) {
         onchange: (e) => { e.stopPropagation(); item.enabled = e.target.checked; save(); }
       }),
       h('span', { class: 'stack-row-ico' }, rich(d.icon)),
-      h('span', { class: 'stack-row-name', title: 'Click to edit settings' }, d.name),
+      rowName,
       h('span', { class: 'stack-row-chevron', title: isOpen ? 'Close settings' : 'Open settings' }, icon(isOpen ? 'chevron-down' : 'chevron-right')),
       h('div', { class: 'stack-row-actions' },
         h('button', { type: 'button', class: 'stack-btn-sm', title: 'Move up', disabled: i === 0, onclick: (e) => { e.stopPropagation(); move(i, i - 1); } }, icon('chevron-up')),
@@ -4433,6 +4444,7 @@ function renderStackWidgetsOption(w, o) {
                 else item.options[key] = val;
                 // a card that turned into a web page by address can no longer ask: it must not stay hidden for good
                 syncAttentionRows();
+                rowName.textContent = namedWidget(item, d);
                 save(false);
               }, { parent: w, cardId: item.id, option: o }),
             ])
@@ -5277,7 +5289,7 @@ function buildOptionField(w, o, onValChange, stack) {
         ...(cfg.cameras?.sources || []).map((c) => h('option', { value: c.id, selected: c.id === v },
           c.name || (c.kind === 'desktop' ? t('s.camera.screenName') : c.kind === 'tab' ? t('s.camera.tabName') : (c.url || '').replace(/\/\/[^/@]*@/, '//'))))));
     case 'shortcut':
-      return field(h('select', { onchange: (e) => set(o.key, e.target.value) }, h('option', { value: '' }, t('s.js.firstShortcut')),
+      return field(h('select', { onchange: (e) => set(o.key, e.target.value) }, h('option', { value: '' }, o.emptyLabel || t('s.js.firstShortcut')),
         ...cfg.shortcuts.map((s) => h('option', { value: s.id, selected: s.id === v }, plain(`${s.icon} ${s.label}`) || s.id))),
         h('span', { class: 'hint' }, t('s.js.newShortcutsId')));
     case 'pages': {
@@ -5562,12 +5574,14 @@ function openTemplates(index) {
     selWidget = -1;
     closeModal(); renderPages(); changed();
   };
+  const [before, after] = t('s.js.moreAddons').split('{link}');
   runModalClose(); // displaced dialog cleanup runs before replacing the modal body (#1656 review note)
   $('modalBody').replaceChildren(
     h('h3', {}, index == null ? tc('New page') : tc('Replace the widgets of "{title}"').replace('{title}', () => cfg.pages[index].title)),
     h('div', { class: 'tpl-grid' },
       h('button', { class: 'tpl', onclick: () => pick(null) }, h('div', { class: 'mini empty-mini' }, icon('plus')), h('b', {}, t('s.js.blankPage')), h('small', {}, t('s.js.blankPageHint'))),
-      ...catalog.templates.map((t) => h('button', { class: 'tpl', onclick: () => pick(t) }, miniMap(t.widgets), h('b', {}, rich(`${t.icon} ${t.title}`)), h('small', {}, t.desc)))));
+      ...catalog.templates.map((t) => h('button', { class: 'tpl', onclick: () => pick(t) }, miniMap(t.widgets), h('b', {}, rich(`${t.icon} ${t.title}`)), h('small', {}, t.desc)))),
+    h('p', { class: 'tpl-more' }, before, h('a', { href: 'https://github.com/ersinkoc/phonebox/blob/main/docs/COMMUNITY-ADDONS.md', target: '_blank', rel: 'noopener noreferrer' }, t('s.js.moreAddonsLink')), after));
   $('modal').hidden = false;
 }
 let onModalClose = null; // a dialog that has to clean up (the pairing code) sets this
@@ -5829,6 +5843,7 @@ async function loadPlugins(refresh = true) {
     pluginData = null;
     $('pluginList').replaceChildren(h('p', { class: 'hint' }, t('s.plugins.unavailable')));
     queuePreview(); // the preview must not keep announcing plugins the list can no longer vouch for
+    if (refresh) refreshCatalog(); // keep the widget catalog in sync even when the plugin list cannot be read (#1669)
     return;
   }
   pluginData = body;
@@ -5866,13 +5881,18 @@ const pluginBox = (id) => document.getElementById('plugin-box-' + id);
 
 // the layout editor's widget list is the agent's catalog, which holds the widgets of the plugins that are on: it is read
 // again after every change to a plugin, so a plugin that was just switched on can be placed and one switched off is gone
+let catalogSeq = 0;
 async function refreshCatalog() {
   if (!catalogRaw || !cfg) return; // the page is still loading: it reads the catalog itself
+  const seq = ++catalogSeq;
+  let next;
   try {
     const res = await fetch('/api/catalog');
     if (!res.ok) return;
-    catalogRaw = await res.json();
+    next = await res.json();
   } catch (_) { return; }
+  if (seq !== catalogSeq) return; // superseded by a newer catalog refresh (#1669)
+  catalogRaw = next;
   localizeCatalog();
   renderPalette(); renderCanvas(); renderInspector();
 }
@@ -10683,6 +10703,7 @@ function localizeCatalog() {
     for (const o of w.options || []) {
       if (o.label) o.label = tc(o.label);
       if (o.labelWhen?.label) o.labelWhen.label = tc(o.labelWhen.label);
+      if (o.emptyLabel) o.emptyLabel = tc(o.emptyLabel);
       if (o.section) o.section = tc(o.section);
       for (const c of o.choices || []) if (c[1]) c[1] = tc(c[1]);
     }
