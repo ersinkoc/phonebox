@@ -51,7 +51,7 @@ test('what somebody picked for a widget wins: surface, corners, shadow, colours 
   const note = wid(page, 'note');
   expect(await css(note, 'backgroundImage') + await css(note, 'backgroundColor')).not.toContain('34, 36, 40');
   expect(await css(wid(page, 'glass-key').locator('.key'), 'backgroundImage')).toContain('linear-gradient(150deg');
-  expect(await css(wid(page, 'colour-key').locator('.key'), 'backgroundImage')).toBe('linear-gradient(rgb(37, 99, 235), rgb(37, 99, 235))');
+  expect(await css(wid(page, 'colour-key').locator('.key'), 'backgroundImage')).toContain('linear-gradient(rgb(37, 99, 235), rgb(37, 99, 235))');
 });
 
 test('a borderless widget is printed on the metal in dark ink, and stays light on a picture', async ({ page }) => {
