@@ -114,3 +114,29 @@ test('on the smallest tile the button refreshes and does not turn the page', asy
   await expect(page.locator('.q-name')).toHaveText('codex');
   expect(await page.evaluate(() => window.refreshes.length)).toBe(1);
 });
+
+test('the error and the age of a card are in the panel language', async ({ page }) => {
+  await load(page, [card('claude', { error: EXPIRED, updatedAt: Date.now() - 4 * MIN })], { options: { providers: ['claude'] } });
+  await expect(page.locator('.q-err')).toHaveText(EXPIRED);
+  await expect(page.locator('.q-upd')).toHaveText('4 min ago');
+  const texts = await page.evaluate(async (expired) => {
+    const { quotaError, emit } = await import('/panel/main.js');
+    window.PhoneBoxI18n.setLang('fr');
+    emit('quotas');
+    return [expired, 'Token expired; it will refresh when Claude Code runs', 'Could not fetch quota (HTTP 500)', 'Could not reach Anthropic: timed out',
+      "Anthropic sent a quota reply this version doesn't recognize", 'Live Codex quota is stale; showing local session snapshot',
+      'Not signed in to Cline on this computer', 'Something new'].map(quotaError);
+  }, EXPIRED);
+  expect(texts).toEqual([
+    'Jeton expiré ; il sera renouvelé au prochain lancement de Claude Code CLI',
+    'Jeton expiré ; il sera renouvelé au prochain lancement de Claude Code',
+    'Impossible de récupérer le quota (HTTP 500)',
+    'Impossible de joindre Anthropic : timed out',
+    'Anthropic a envoyé une réponse de quota que cette version ne reconnaît pas',
+    'Le quota Codex en direct n’est plus à jour ; affichage des données de la session locale',
+    'Not signed in to Cline on this computer', // no words for it yet: as the agent sent it
+    'Something new',
+  ]);
+  await expect(page.locator('.q-err')).toHaveText(texts[0]);
+  await expect(page.locator('.q-upd')).toHaveText('il y a 4 min');
+});

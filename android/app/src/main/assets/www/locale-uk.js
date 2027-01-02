@@ -193,7 +193,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "panel.sessionFinished": "{name} завершено",
       "time.now": "зараз",
       "time.justNow": "щойно",
-      "time.ago": "{dur} перед",
+      "time.ago": "{dur} тому",
       "time.inDur": "в {dur}",
       "time.min": "{m} хвилин",
       "time.hMin": "{h} h {m} хвилин",
