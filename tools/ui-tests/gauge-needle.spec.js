@@ -74,7 +74,7 @@ for (const [w, h] of [[2, 2], [2, 3], [3, 2], [6, 2], [2, 6], [12, 6]]) {
   });
 }
 
-for (const theme of ['default', 'white', 'instrument', 'terminal', 'neumorphism', 'depth', 'liquid-glass', 'paper', 'tiles']) {
+for (const theme of ['default', 'white', 'instrument', 'terminal', 'neumorphism', 'depth', 'liquid-glass', 'paper', 'tiles', 'tape-deck']) {
   test(`${theme}: the scale is in the text colour, the needle in the colour of the reading`, async ({ page }) => {
     await open(page, [gauge('cpu', 0, 0, 3, 3), gauge('cpu', 3, 0, 3, 3, { look: 'ring' })], { theme });
     const colours = await page.locator('.w-gauge').first().evaluate((card) => {

@@ -1,0 +1,153 @@
+/* Tape Deck theme (Settings › Display › Theme): the panel as a silver hi-fi. Brushed metal behind the pages, dark units
+   standing on it, chunky plastic keys, and one orange for a key that is on. This file has its colours, cards and keys.
+   The metal is only the picture behind the pages: --bg stays dark, since sheets and flat cards are drawn with it. Every
+   widget therefore keeps light text on a dark unit, whatever is behind it (metal, a wallpaper, a page's own picture).
+   The selectors sit on <html> because widgets read the metric colours there. Written for Chromium 80 like the rest of
+   the panel: no :is(), no color-mix(), no inset, no container units. */
+html[data-theme="tape-deck"] {
+  --bg: #1b1c1f;
+  --card-rgb: 34, 36, 40;
+  --card-alpha: 1;
+  --card-hi: #34373d;
+  --line: rgba(255, 255, 255, .1);
+  --text: #f1eee4;
+  --muted: #b4b2aa;
+  --dim: #a6a49c;
+  --cpu: #ffc22e;
+  --gpu: #5fd98a;
+  --ram: #ff8a5c;
+  --swap: #e9a3b4;
+  --disk: #b9bdc4;
+  --net: #ffc22e;
+  --up: #7fb7ec;
+  --ok: #4be07b;
+  --warn: #ffc22e;
+  --err: #ff7a68;
+  --td-ink: #141518;
+  /* the edge of a unit: a dark frame, light along its top, and the metal shining below it */
+  --td-edge: inset 0 1px 0 rgba(255, 255, 255, .09), 0 1px 0 rgba(255, 255, 255, .4);
+}
+
+/* ---------- the front plate: brushed metal, until a wallpaper or the album's colours take its place ---------- */
+html[data-theme="tape-deck"] body::before { display: none; }
+html[data-theme="tape-deck"] body:not(.has-wallpaper):not(.album-tint-on):not(.e-ink) {
+  background:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, .05) 0, rgba(255, 255, 255, .05) 1px, rgba(0, 0, 0, .025) 1px, rgba(0, 0, 0, .025) 3px),
+    linear-gradient(180deg, #d9dbdd, #a9adb1);
+}
+/* the page dots stand on the metal; their light rim shows them on a page's own picture */
+html[data-theme="tape-deck"] body:not(.has-wallpaper):not(.album-tint-on):not(.e-ink) #dots i { background: rgba(20, 21, 24, .45); box-shadow: 0 0 0 1px rgba(255, 255, 255, .3); }
+html[data-theme="tape-deck"] body:not(.has-wallpaper):not(.album-tint-on):not(.e-ink) #dots i.on { background: #c33f0d; }
+html[data-theme="tape-deck"] body:not(.has-wallpaper):not(.album-tint-on):not(.e-ink) #dots:not(.pagebar):not(.paused) .page-all,
+html[data-theme="tape-deck"] body:not(.has-wallpaper):not(.album-tint-on):not(.e-ink) #dots:not(.pagebar):not(.paused) .page-pause { color: #33353a; }
+
+/* ---------- cards: dark units ---------- */
+html[data-theme="tape-deck"] .card,
+html[data-theme="tape-deck"] .q-card,
+html[data-theme="tape-deck"] .proc {
+  border-color: #101114;
+  border-radius: 10px;
+  box-shadow: var(--td-edge);
+}
+/* what the panel draws without a card gets a unit too, so that it never stands on the bare metal */
+html[data-theme="tape-deck"] .w-clock.bare,
+html[data-theme="tape-deck"] .w-wordclock.bare,
+html[data-theme="tape-deck"] .w-analog.bare,
+html[data-theme="tape-deck"] .w-label.bare,
+html[data-theme="tape-deck"] .w-pagebuttons .w-title,
+html[data-theme="tape-deck"] .w-processes .p-head {
+  background: var(--tile-card);
+  border: 1px solid #101114;
+  border-radius: 10px;
+  box-shadow: var(--td-edge);
+}
+html[data-theme="tape-deck"] .w-clock.bare,
+html[data-theme="tape-deck"] .w-label.bare { padding: 4px 14px; }
+html[data-theme="tape-deck"] .w-analog.bare { padding: 6px; }
+html[data-theme="tape-deck"] .w-processes .p-head { padding: 0 12px; }
+html[data-theme="tape-deck"] .w-pagebuttons .w-title { padding: 3px 12px; }
+/* A note mixes its colours from the one picked for it. WebViews before Chromium 111 have no color-mix() and would leave
+   its light text on the metal: there it gets a unit with an edge in that colour. */
+@supports not (color: color-mix(in srgb, red, blue)) {
+html[data-theme="tape-deck"] .w-note.bare { background: var(--tile-card); border: 1px solid var(--n); }
+}
+/* these three are only the frame around keys, rows and cards; a Custom HTML widget without a background has none either */
+html[data-theme="tape-deck"] .w-shortcuts.card,
+html[data-theme="tape-deck"] .w-processes.card,
+html[data-theme="tape-deck"] .w-quotas.card { border: 0; box-shadow: none; }
+html[data-theme="tape-deck"] .bare-html { border-color: transparent; box-shadow: none; }
+/* A surface picked for the widget wins. Borderless is printed on the metal in dark ink, where the metal is what shows:
+   a page's own picture comes before the grid, so there the grid is not the first child. */
+html[data-theme="tape-deck"] body:not(.has-wallpaper):not(.album-tint-on):not(.e-ink) .page:not(.has-glass) > :first-child .w[data-widget-surface="borderless"] {
+  --text: #141518;
+  --muted: #2b2d31;
+  --dim: #33353a;
+  --line: rgba(20, 21, 24, .3);
+  color: var(--text);
+}
+html[data-theme="tape-deck"] body:not(.has-wallpaper):not(.album-tint-on):not(.e-ink) .page:not(.has-glass) > :first-child .w[data-widget-surface="borderless"] .w-title,
+html[data-theme="tape-deck"] body:not(.has-wallpaper):not(.album-tint-on):not(.e-ink) .page:not(.has-glass) > :first-child .w[data-widget-surface="borderless"] .t-label,
+html[data-theme="tape-deck"] body:not(.has-wallpaper):not(.album-tint-on):not(.e-ink) .page:not(.has-glass) > :first-child .w[data-widget-surface="borderless"] .s-label,
+html[data-theme="tape-deck"] body:not(.has-wallpaper):not(.album-tint-on):not(.e-ink) .page:not(.has-glass) > :first-child .w[data-widget-surface="borderless"] .g-label,
+html[data-theme="tape-deck"] body:not(.has-wallpaper):not(.album-tint-on):not(.e-ink) .page:not(.has-glass) > :first-child .w[data-widget-surface="borderless"] .multi,
+html[data-theme="tape-deck"] body:not(.has-wallpaper):not(.album-tint-on):not(.e-ink) .page:not(.has-glass) > :first-child .w[data-widget-surface="borderless"] .multi *,
+html[data-theme="tape-deck"] body:not(.has-wallpaper):not(.album-tint-on):not(.e-ink) .page:not(.has-glass) > :first-child .w[data-widget-surface="borderless"] .t-val b { color: var(--text); } /* a metric's own colour is made for a dark unit */
+html[data-theme="tape-deck"] body:not(.has-wallpaper):not(.album-tint-on):not(.e-ink) .page:not(.has-glass) > :first-child .w[data-widget-surface="borderless"] .t-val,
+html[data-theme="tape-deck"] body:not(.has-wallpaper):not(.album-tint-on):not(.e-ink) .page:not(.has-glass) > :first-child .w[data-widget-surface="borderless"] .t-sub { text-shadow: none; }
+html[data-theme="tape-deck"] .w[data-widget-surface="borderless"] { border-color: transparent; box-shadow: none; }
+/* the dark units inside a borderless widget keep their light text */
+html[data-theme="tape-deck"] .w[data-widget-surface="borderless"] .key,
+html[data-theme="tape-deck"] .w[data-widget-surface="borderless"] .proc,
+html[data-theme="tape-deck"] .w[data-widget-surface="borderless"] .q-card,
+html[data-theme="tape-deck"] .w[data-widget-surface="borderless"] .p-head,
+html[data-theme="tape-deck"] .w[data-widget-surface="borderless"] .pgb-b,
+html[data-theme="tape-deck"] .w-pagebuttons[data-widget-surface="borderless"] .w-title {
+  --text: #f1eee4;
+  --muted: #b4b2aa;
+  --dim: #a6a49c;
+  --line: rgba(255, 255, 255, .1);
+  color: var(--text);
+}
+
+/* A Controls colour or fill lies on a dark unit here too, as it does on a card: these keys have only the metal behind them. */
+html[data-theme="tape-deck"] .w-shortcuts[data-widget-controls]:not([data-widget-surface]) .key:not(.k-cover),
+html[data-theme="tape-deck"] .w-button[data-widget-controls]:not([data-widget-surface]) .key:not(.k-cover),
+html[data-theme="tape-deck"] .w-pagebuttons[data-widget-controls]:not([data-widget-surface]) .pgb-b,
+html[data-theme="tape-deck"] .w[data-widget-surface="borderless"][data-widget-controls] .key:not(.k-cover),
+html[data-theme="tape-deck"] .w[data-widget-surface="borderless"][data-widget-controls] .pgb-b {
+  background: linear-gradient(var(--widget-control-bg), var(--widget-control-bg)), rgb(var(--card-rgb));
+}
+
+/* small text in colours of its own, a little lighter: 4.5:1 on a unit */
+html[data-theme="tape-deck"] .w-pomodoro:not(.brk):not(.long) { --q: #ff7a68; }
+html[data-theme="tape-deck"] .ag-when { color: var(--up); }
+html[data-theme="tape-deck"] .sq-now .sq-label { color: #ff8a5c; }
+
+/* ---------- keys: chunky plastic, orange while on. The Glass surface and a Controls colour of the widget win ---------- */
+html[data-theme="tape-deck"] .key {
+  border-color: #101114;
+  border-radius: 9px;
+  transition: transform .07s linear, box-shadow .07s linear;
+}
+html[data-theme="tape-deck"] .w:not([data-widget-surface="glass"]) .key { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), inset 0 -5px 0 rgba(0, 0, 0, .32), 0 1px 0 rgba(255, 255, 255, .4); }
+html[data-theme="tape-deck"] .w:not([data-widget-surface="glass"]):not([data-widget-controls]) .key:not(.k-cover) { background: linear-gradient(180deg, #3d4046, #2a2c31); }
+html[data-theme="tape-deck"] .key:not(.k-cover):not(.k-isz-max) { padding-bottom: 5px; }
+html[data-theme="tape-deck"] .key:not(.toggle):not(.k-cover)::before { display: none; } /* the frame old WebViews get (style.css) */
+html[data-theme="tape-deck"] .key:not(.k-cover) .k-label { color: var(--text); font-weight: 600; }
+html[data-theme="tape-deck"] .w:not([data-widget-surface="glass"]) .key:active {
+  transform: translateY(2px); filter: none;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), inset 0 -2px 0 rgba(0, 0, 0, .32);
+}
+/* on: the whole key lights up, and its lamp with it. On a picture only the lamp shows it. */
+html[data-theme="tape-deck"] .key.toggle::before { background: #101114; }
+html[data-theme="tape-deck"] .key.toggle.on { filter: none; }
+html[data-theme="tape-deck"] .key.toggle.on::before { background: #ffe9b8; box-shadow: 0 0 0 2px rgba(20, 21, 24, .55); }
+html[data-theme="tape-deck"] .w:not([data-widget-surface="glass"]):not([data-widget-controls]) .key.toggle.on:not(.k-cover) { background: linear-gradient(180deg, #f8733f, #ea5a24); }
+html[data-theme="tape-deck"] .w:not([data-widget-surface="glass"]):not([data-widget-controls]) .key.toggle.on:not(.k-cover) .k-label,
+html[data-theme="tape-deck"] .w:not([data-widget-surface="glass"]):not([data-widget-controls]) .key.toggle.on:not(.k-cover) .k-icon { color: var(--td-ink); }
+html[data-theme="tape-deck"] .w:not([data-widget-controls]) .pgb-b.on { border-color: #101114; background: #ef6430; color: var(--td-ink); } /* the page buttons: the page you are on */
+
+@media (prefers-reduced-motion: reduce) {
+html[data-theme="tape-deck"] .key { transition: none; }
+html[data-theme="tape-deck"] .w:not([data-widget-surface="glass"]) .key:active { transform: none; }
+}

@@ -10,6 +10,7 @@ const THEMES = [
   ['liquid-glass', 'liquid-glass', '', 'rgb(56, 152, 255)'], ['umber', 'umber', '', 'rgb(214, 160, 110)'],
   ['slate', 'slate', '', 'rgb(122, 162, 196)'], ['paper', 'white', 'paper', 'rgb(15, 118, 110)'],
   ['dotmatrix', 'dotmatrix', '', 'rgb(215, 25, 33)'],
+  ['tape-deck', 'tape-deck', '', 'rgb(240, 96, 42)'],
   ['no-such-theme', 'default', '', TEAL],
 ];
 
@@ -37,7 +38,7 @@ test('Settings offers every theme by name, and shows the one in use', async ({ p
   await page.goto('/settings/#general');
   const select = page.locator('[data-bind="display.theme"]');
   await expect(select.locator('option')).toHaveText(['Default', 'Follow system', 'AMOLED black', 'Midnight blue', 'Warm', 'Graphite',
-    'White', 'Instrument', 'Terminal', 'Neumorphism', 'Depth', 'Liquid Glass', 'Umber', 'Slate', 'Paper', 'Tiles', 'Dot matrix']);
-  expect(await select.locator('option').evaluateAll((all) => all.map((o) => o.value))).toEqual(['default', 'system', ...THEMES.slice(1, -2).map((t) => t[0]), 'tiles', 'dotmatrix']);
+    'White', 'Instrument', 'Terminal', 'Neumorphism', 'Depth', 'Liquid Glass', 'Umber', 'Slate', 'Paper', 'Tiles', 'Dot matrix', 'Tape Deck']);
+  expect(await select.locator('option').evaluateAll((all) => all.map((o) => o.value))).toEqual(['default', 'system', ...THEMES.slice(1, -3).map((t) => t[0]), 'tiles', 'dotmatrix', 'tape-deck']);
   await expect(select).toHaveValue('default');
 });

@@ -91,7 +91,7 @@ for (const look of ['ring', 'cassette']) test(`${look}: neither empty nor full w
   await expect(card).not.toHaveClass(/no-position/);
 });
 
-for (const theme of ['default', 'white', 'instrument', 'terminal', 'neumorphism', 'depth', 'liquid-glass', 'tiles']) test(`the objects keep their shape in the theme: ${theme}`, async ({ page }) => {
+for (const theme of ['default', 'white', 'instrument', 'terminal', 'neumorphism', 'depth', 'liquid-glass', 'tiles', 'tape-deck']) test(`the objects keep their shape in the theme: ${theme}`, async ({ page }) => {
   const read = (card, pseudo) => card.locator('.art-wrap').evaluate((el, pseudo) => {
     const s = getComputedStyle(el, pseudo), box = el.getBoundingClientRect();
     return { radius: s.borderRadius, border: s.borderTopWidth, blend: s.mixBlendMode, image: s.backgroundImage, top: parseFloat(s.top) / box.height };

@@ -220,6 +220,10 @@ its figures carry the same line. Cards with a surface or colour of their own kee
 same dot grid, dot-matrix clock and red colon; their text is the theme's white unless **Night screen text** picks White
 or Accent. The font (Doto) ships with the panel under the SIL Open Font License; its licence is in `fonts/`.
 
+**Tape Deck** makes the panel a silver hi-fi: brushed metal behind the pages, dark units standing on it, chunky keys, and
+orange for a key that is on. A wallpaper takes the place of the metal. The **Needle meter** look of the Gauge and the
+**Cassette** look of Now playing go well with it.
+
 **Settings › Display › Font** sets the panel's typeface: **System** (the default), **Rounded**, **Serif** or **Mono**.
 Each is a list of fonts the phone already has, so nothing is downloaded; where a listed font is missing, the next one
 is used. The order is: a widget whose Appearance font is set uses that font; a widget set to **Custom font** uses the
