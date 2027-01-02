@@ -103,6 +103,37 @@ export function quotaText(s) {
   if ((m = /^Purchased \$(\d+(?:\.\d+)?)$/.exec(s))) return tpv('Purchased ${n}', { n: m[1] });
   return s;
 }
+// The errors a quota card shows, as the agent words them (QuotaMonitor*.cs); {app} and {name} are product names.
+const QUOTA_ERRORS = [
+  'Token expired; it will refresh when {app} runs',
+  '{name} did not accept the sign-in; it will refresh when {app} runs',
+  '{name} is limiting quota checks; trying again at {time}',
+  "{name} sent a quota reply this version doesn't recognize",
+  'Could not fetch quota (HTTP {code})',
+  'Could not fetch quota: {detail}',
+  'Could not reach {name}: {detail}',
+  'Not signed in to {app}',
+  'Sign in to the Claude Code CLI again; its sign-in has ended',
+  '{app} is not installed',
+  'CodexBar refresh failed',
+  'Live Codex quota unavailable',
+  'Live Codex quota is stale',
+  '{error}; showing local session snapshot',
+  'No quota data in recent sessions',
+].map((text) => [text, new RegExp('^' + text.replace(/[()]/g, '\\$&').replace(/\{(\w+)\}/g, (_, key) =>
+  key === 'app' || key === 'name' ? '(?:the )?([A-Z][\\w.]*(?: (?:for )?[A-Z][\\w.]*)*)' : '([\\s\\S]+)') + '$'),
+(text.match(/\{\w+\}/g) || []).map((hole) => hole.slice(1, -1))]);
+/** A quota error the agent sends in English, in the panel language where it has the words; any other stays as it is. */
+export function quotaError(s) {
+  if (!s || typeof s !== 'string') return s;
+  for (const [text, pattern, keys] of QUOTA_ERRORS) {
+    const m = pattern.exec(s);
+    if (!m) continue;
+    if (tp(text) === text) return s; // English keeps the agent's own words
+    return tpv(text, Object.fromEntries(keys.map((key, i) => [key, key === 'error' ? quotaError(m[i + 1]) : m[i + 1]])));
+  }
+  return s;
+}
 export let LOCALE = I18n ? I18n.getLocale() : 'en-GB';
 export const COLS = 12;
 export const ROWS = 6;

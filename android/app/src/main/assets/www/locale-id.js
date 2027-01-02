@@ -193,7 +193,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "panel.sessionFinished": "{name} selesai",
       "time.now": "sekarang",
       "time.justNow": "barusan",
-      "time.ago": "{dur} tahun yang lalu",
+      "time.ago": "{dur} yang lalu",
       "time.inDur": "di {dur}",
       "time.min": "{m} min",
       "time.hMin": "{h} h {m} min",
