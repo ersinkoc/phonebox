@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Computer screen</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #000; }
+  /* The picture takes no touches, so a sideways swipe reaches PhoneBox and turns the page. */
+  iframe { display: block; width: 100%; height: 100%; border: 0; pointer-events: none; }
+</style>
+<script>
+  const STREAM = './stream.html?hostId=YOUR_HOST_ID&appId=YOUR_APP_ID';
+  const FPS = 40;               // an older phone may not keep up with 60
+  const CLOSE_AFTER_MS = 3000;  // how long the stream stays open after you leave the page
+
+  let frame = null, onScreen = false, timer = 0;
+
+  function open() {
+    if (frame) return;
+    try {
+      const settings = JSON.parse(localStorage.getItem('mlSettings') || '{}');
+      settings.fps = FPS;
+      localStorage.setItem('mlSettings', JSON.stringify(settings));
+    } catch { /* keep the client's own settings */ }
+    frame = document.createElement('iframe');
+    frame.allow = 'autoplay; fullscreen';
+    frame.src = STREAM;
+    frame.onload = () => {      // hide the client's side bar: it cannot be tapped here
+      const doc = frame && frame.contentDocument;
+      if (!doc) return;
+      const style = doc.createElement('style');
+      style.textContent = '#sidebar-root { display: none !important; }';
+      doc.head.append(style);
+    };
+    document.body.append(frame);
+  }
+
+  function close() {
+    if (frame) frame.remove();
+    frame = null;
+  }
+
+  // PhoneBox keeps its pages loaded side by side, so stream only while this one is on screen.
+  function update() {
+    clearTimeout(timer);
+    if (onScreen && !document.hidden) open();
+    else timer = setTimeout(close, CLOSE_AFTER_MS);
+  }
+
+  new IntersectionObserver((entries) => {
+    onScreen = entries[entries.length - 1].intersectionRatio >= 0.5;
+    update();
+  }, { threshold: [0, 0.5, 1] }).observe(document.documentElement);
+  document.addEventListener('visibilitychange', update);
+</script>
+</html>

@@ -278,6 +278,7 @@ Musl Linux (such as Alpine) has no release build. See the [full compatibility ta
 | [Task board (Todoist)](docs/TODOIST.md) | Your open Todoist tasks by due date, with optional completion and open on the PC |
 | [WorkBuddy](docs/WORKBUDDY.md) | How far each WorkBuddy chat's task list has got and what its last turn changed, read from its own files |
 | [Watch-style notifications](docs/WATCH-NOTIFICATIONS.md) | A full-screen page that shows a notification the way a smartwatch does |
+| [The computer's screen on a page](docs/COMPUTER-SCREEN.md) | Your computer's live screen, view only, through two other programs you install yourself (Sunshine and moonlight-web-stream) |
 | [Pet characters](docs/PET-CHARACTERS.md) | Drawing your own character for the Pet widget from PNG frames |
 | [Community add-ons](docs/COMMUNITY-ADDONS.md) | Programs, extensions and characters other people made, with what each one sends outside your computer |
 | [GitHub Copilot CLI](docs/COPILOT-CLI.md) | A Copilot CLI session's state on the panel, through its hooks and the webhook API |

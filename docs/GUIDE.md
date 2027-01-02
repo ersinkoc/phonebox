@@ -707,7 +707,8 @@ With **A sideways swipe turns the page** on (off by default), a quick sideways s
 swipe anywhere else on the panel; to keep sideways moves for a part of your page, give that part a `touch-action` such
 as `pan-y` or `none`, or call `preventDefault()` on its touch events.
 [WATCH-NOTIFICATIONS.md](WATCH-NOTIFICATIONS.md) has a ready-made example: notifications shown full screen like on a
-smartwatch, from a pushed value.
+smartwatch, from a pushed value. [COMPUTER-SCREEN.md](COMPUTER-SCREEN.md) shows the computer's screen with a
+**Web page address**; it needs two other programs on the computer.
 
 ### Numbers for a shortcut
 
