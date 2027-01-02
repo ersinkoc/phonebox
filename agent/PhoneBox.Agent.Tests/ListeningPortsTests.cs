@@ -86,6 +86,16 @@ public sealed class ListeningPortsTests
     }
 
     [Fact]
+    public void ParseLsofOwnerPidFindsMatchingLoopbackOrWildcardListener()
+    {
+        var output = "p4242\nf3\ntIPv4\nn127.0.0.1:8765\np5150\nf4\ntIPv6\nn*:9000\n";
+        Assert.Equal(4242, ListeningPorts.ParseLsofOwnerPid(output, IPAddress.Loopback, 8765));
+        Assert.Null(ListeningPorts.ParseLsofOwnerPid(output, IPAddress.IPv6Loopback, 8765));
+        Assert.Equal(5150, ListeningPorts.ParseLsofOwnerPid(output, IPAddress.IPv6Loopback, 9000));
+        Assert.Null(ListeningPorts.ParseLsofOwnerPid(output, IPAddress.Loopback, 9001));
+    }
+
+    [Fact]
     public void WindowsOwnerPidTablesKeepOnlyTheProcessesLoopbackListeners()
     {
         var v4 = Table(ListeningPorts.Ipv4RowSize,

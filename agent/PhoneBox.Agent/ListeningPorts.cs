@@ -125,6 +125,68 @@ internal static class ListeningPorts
     }
 
     /// <summary>
+    /// The PID of the process listening on <paramref name="address"/>:<paramref name="port"/> (or on every interface of
+    /// its address family), or null when none is found or the platform has no lookup.
+    /// </summary>
+    internal static int? OwnerPidOn(IPAddress address, int port)
+    {
+        if (port is <= 0 or > 65535) return null;
+        try
+        {
+            if (OperatingSystem.IsWindows())
+                return OwnerOf(ReadTcpTable(AfInet), ipv6: false, address, port)
+                    ?? OwnerOf(ReadTcpTable(AfInet6), ipv6: true, address, port);
+            if (OperatingSystem.IsMacOS())
+                return MacOsOwnerPidOn(address, port);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { }
+        return null;
+    }
+
+    private static int? MacOsOwnerPidOn(IPAddress address, int port)
+    {
+        var lsof = ToolProcess.Find("lsof") ?? (File.Exists("/usr/sbin/lsof") ? "/usr/sbin/lsof" : null);
+        if (lsof is null) return null;
+        var start = new ProcessStartInfo(lsof);
+        foreach (var arg in new[] { "-nP", $"-iTCP:{port}", "-sTCP:LISTEN", "-Ftn" })
+            start.ArgumentList.Add(arg);
+        var result = ToolProcess.RunAsync(start, TimeSpan.FromSeconds(2), CancellationToken.None).GetAwaiter().GetResult();
+        return ParseLsofOwnerPid(result.Output, address, port);
+    }
+
+    internal static int? ParseLsofOwnerPid(string output, IPAddress address, int port)
+    {
+        var target = Plain(address);
+        var wildcard = target.AddressFamily == AddressFamily.InterNetworkV6 ? IPAddress.IPv6Any : IPAddress.Any;
+        int? pid = null;
+        string? type = null;
+        foreach (var raw in output.Split('\n'))
+        {
+            var line = raw.TrimEnd('\r');
+            if (line.Length > 1 && line[0] == 'p')
+            {
+                pid = int.TryParse(line[1..], NumberStyles.None, CultureInfo.InvariantCulture, out var parsedPid) ? parsedPid : null;
+                type = null;
+                continue;
+            }
+            if (line.Length > 0 && line[0] == 'f') { type = null; continue; }
+            if (line.Length > 1 && line[0] == 't') { type = line[1..]; continue; }
+            if (pid is not { } ownerPid || line.Length < 2 || line[0] != 'n') continue;
+            var name = line[1..];
+            var colon = name.LastIndexOf(':');
+            if (colon <= 0 || name.Contains("->", StringComparison.Ordinal)) continue;
+            if (!int.TryParse(name[(colon + 1)..], NumberStyles.None, CultureInfo.InvariantCulture, out var boundPort) || boundPort != port)
+                continue;
+            var host = name[..colon].Trim('[', ']');
+            IPAddress? bound = host == "*" ? (type == "IPv6" ? IPAddress.IPv6Any : IPAddress.Any)
+                : host.Equals("localhost", StringComparison.OrdinalIgnoreCase) ? IPAddress.Loopback
+                : IPAddress.TryParse(host, out var parsed) ? Plain(parsed) : null;
+            if (bound is not null && (bound.Equals(target) || bound.Equals(wildcard))) return ownerPid;
+        }
+        return null;
+    }
+
+    /// <summary>
     /// The program whose listener keeps <paramref name="address"/>:<paramref name="port"/> from being opened, as
     /// "Code (PID 23788)". Windows only, from the same table; null elsewhere or when none is found.
     /// </summary>

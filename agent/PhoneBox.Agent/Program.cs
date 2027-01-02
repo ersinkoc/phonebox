@@ -50,8 +50,16 @@ if (!firstInstance)
     // the installed agent listens on the port it started on: a port saved since then waits for its restart (#682)
     var running = endpoint.FromArgument ? endpoint
         : endpoint with { Port = HookPorts.ReadPort(Path.Combine(configDir, HookPorts.RunningPortFile)) ?? endpoint.Port };
-    try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(running.SettingsUrl) { UseShellExecute = true }); } catch { }
-    return;
+    if (Lan.TryStopHungAgent(running.Port) is not null)
+    {
+        try { firstInstance = single.WaitOne(5_000); }
+        catch (AbandonedMutexException) { firstInstance = true; }
+    }
+    if (!firstInstance)
+    {
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(running.SettingsUrl) { UseShellExecute = true }); } catch { }
+        return;
+    }
 }
 
 // #1030: started without a terminal (launchd, systemd, PhoneBox.app), the agent leads a process group no terminal
@@ -301,6 +309,8 @@ app.Services.GetRequiredService<ControlDeck>().OtherPlayer = () => ControlDeck.F
 // #710: a local port another program holds, or one Windows reserves, stopped the agent as it started, silently, and the
 // background services' cancellations buried the reason in the log. Checked before anything starts, so the reason is the only line.
 var portProblem = Lan.PortProblem(Port, IPAddress.Loopback);
+if (portProblem == "in-use" && Lan.TryStopHungAgent(Port, app.Logger) is not null)
+    portProblem = Lan.PortProblem(Port, IPAddress.Loopback);
 if (portProblem is "in-use" or "reserved")
 {
     var program = ListeningPorts.ProgramOn(IPAddress.Loopback, Port);

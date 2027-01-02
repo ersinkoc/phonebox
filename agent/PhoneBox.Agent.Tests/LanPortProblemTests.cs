@@ -74,4 +74,58 @@ public sealed class LanPortProblemTests
         Assert.True(Lan.RunsUnderSupervisor(k => k == "INVOCATION_ID" ? "5f2c" : null, () => "systemd"));
         Assert.False(Lan.RunsUnderSupervisor(k => k == "INVOCATION_ID" ? "5f2c" : null, () => "bash")); // a shell that inherited it
     }
+
+    [Fact]
+    public void TryStopHungAgentStopsUnresponsivePhoneBoxAgentAndLeavesHealthyOrOtherProcesses()
+    {
+        var killed = 0;
+        Assert.Equal(99999, Lan.TryStopHungAgent(
+            8765,
+            ownerPid: () => 99999,
+            processName: _ => "PhoneBoxAgent",
+            responds: _ => false,
+            killAndWait: pid => { killed = pid; return true; },
+            portProblem: () => null));
+        Assert.Equal(99999, killed);
+
+        // Healthy PhoneBoxAgent must not be killed.
+        killed = 0;
+        Assert.Null(Lan.TryStopHungAgent(
+            8765,
+            ownerPid: () => 99999,
+            processName: _ => "PhoneBoxAgent",
+            responds: _ => true,
+            killAndWait: pid => { killed = pid; return true; },
+            portProblem: () => null));
+        Assert.Equal(0, killed);
+
+        // Unrelated program must not be killed.
+        Assert.Null(Lan.TryStopHungAgent(
+            8765,
+            ownerPid: () => 99999,
+            processName: _ => "python3",
+            responds: _ => false,
+            killAndWait: pid => { killed = pid; return true; },
+            portProblem: () => null));
+        Assert.Equal(0, killed);
+
+        // Own PID must not be killed.
+        Assert.Null(Lan.TryStopHungAgent(
+            8765,
+            ownerPid: () => Environment.ProcessId,
+            processName: _ => "PhoneBoxAgent",
+            responds: _ => false,
+            killAndWait: pid => { killed = pid; return true; },
+            portProblem: () => null));
+        Assert.Equal(0, killed);
+
+        // Returns null if port stays busy after kill.
+        Assert.Null(Lan.TryStopHungAgent(
+            8765,
+            ownerPid: () => 99999,
+            processName: _ => "PhoneBoxAgent.exe",
+            responds: _ => false,
+            killAndWait: _ => true,
+            portProblem: () => "in-use"));
+    }
 }

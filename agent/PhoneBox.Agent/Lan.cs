@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
@@ -94,6 +95,90 @@ public static class Lan
                 _ => "failed",
             };
         }
+    }
+
+    /// <summary>
+    /// Stops another <c>PhoneBoxAgent</c> process that is holding <paramref name="port"/> on loopback without answering
+    /// HTTP requests (for example, an older agent that hung while shutting down after a self-update, #2962). Returns the
+    /// stopped PID, or null when the port is held by another program, by a healthy agent, or could not be freed.
+    /// </summary>
+    internal static int? TryStopHungAgent(
+        int port,
+        ILogger? log = null,
+        Func<int?>? ownerPid = null,
+        Func<int, string?>? processName = null,
+        Func<int, bool>? responds = null,
+        Func<int, bool>? killAndWait = null,
+        Func<string?>? portProblem = null)
+    {
+        var pid = (ownerPid ?? (() => ListeningPorts.OwnerPidOn(IPAddress.Loopback, port)))();
+        if (pid is null || pid == Environment.ProcessId) return null;
+        var name = (processName ?? DefaultProcessName)(pid.Value);
+        if (!IsPhoneBoxAgentProcess(name)) return null;
+        if ((responds ?? (p => RespondsOnLoopback(p)))(port)) return null;
+        if (!(killAndWait ?? DefaultKillAndWait)(pid.Value)) return null;
+        if ((portProblem ?? (() => PortProblem(port, IPAddress.Loopback)))() is not null) return null;
+        log?.LogWarning("stopped unresponsive PhoneBoxAgent (PID {Pid}) holding port {Port}; continuing startup", pid.Value, port);
+        return pid.Value;
+    }
+
+    internal static bool IsPhoneBoxAgentProcess(string? name) =>
+        !string.IsNullOrWhiteSpace(name)
+        && string.Equals(Path.GetFileNameWithoutExtension(name.Trim()), "PhoneBoxAgent", StringComparison.OrdinalIgnoreCase);
+
+    private static string? DefaultProcessName(int pid)
+    {
+        try
+        {
+            using var proc = Process.GetProcessById(pid);
+            return proc.ProcessName;
+        }
+        catch { return null; }
+    }
+
+    private static bool RespondsOnLoopback(int port)
+    {
+        try
+        {
+            using var handler = new HttpClientHandler { UseProxy = false };
+            using var http = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(2) };
+            using var response = http.GetAsync($"http://127.0.0.1:{port}/api/update", HttpCompletionOption.ResponseHeadersRead)
+                .GetAwaiter().GetResult();
+            return true;
+        }
+        catch
+        {
+            // If the port is a PhoneBoxAgent TLS listener (e.g. USB/LAN port), plain HTTP fails; check HTTPS too.
+            try
+            {
+                using var tlsHandler = new HttpClientHandler
+                {
+                    UseProxy = false,
+                    ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator
+                };
+                using var https = new HttpClient(tlsHandler) { Timeout = TimeSpan.FromSeconds(2) };
+                using var response = https.GetAsync($"https://127.0.0.1:{port}/api/update", HttpCompletionOption.ResponseHeadersRead)
+                    .GetAwaiter().GetResult();
+                return true;
+            }
+            catch { return false; }
+        }
+    }
+
+    private static bool DefaultKillAndWait(int pid)
+    {
+        try
+        {
+            using var proc = Process.GetProcessById(pid);
+            if (!proc.HasExited)
+            {
+                proc.Kill();
+                proc.WaitForExit(5000);
+            }
+            return proc.HasExited;
+        }
+        catch (ArgumentException) { return true; }
+        catch { return false; }
     }
 
     internal static bool AcceptedExtraAddress(IPAddress address)
