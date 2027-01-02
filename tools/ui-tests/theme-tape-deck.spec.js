@@ -51,8 +51,7 @@ test('what somebody picked for a widget wins: surface, corners, shadow, colours 
   const note = wid(page, 'note');
   expect(await css(note, 'backgroundImage') + await css(note, 'backgroundColor')).not.toContain('34, 36, 40');
   expect(await css(wid(page, 'glass-key').locator('.key'), 'backgroundImage')).toContain('linear-gradient(150deg');
-  expect(await css(wid(page, 'colour-key').locator('.key'), 'backgroundColor')).toBe('rgb(37, 99, 235)');
-  expect(await css(wid(page, 'colour-key').locator('.key'), 'backgroundImage')).toBe('none');
+  expect(await css(wid(page, 'colour-key').locator('.key'), 'backgroundImage')).toBe('linear-gradient(rgb(37, 99, 235), rgb(37, 99, 235))');
 });
 
 test('a borderless widget is printed on the metal in dark ink, and stays light on a picture', async ({ page }) => {
@@ -89,19 +88,26 @@ test('without color-mix() a note gets a dark unit with an edge in its colour', a
   expect(await lowContrast(page, 0, 4.5)).toEqual([]);
 });
 
-test('a key with a see-through fill has dark text on the metal, and light text once its fill covers it', async ({ page }) => {
-  const at = (id, x, y, type, options, appearance) => ({ id, type, x, y, w: 3, h: 3, options, appearance });
-  const keys = { ids: ['mute'] }, clear = { controlFill: 0 }, full = { controlColor: '#1e3a8a', controlFill: 100 };
-  await show(page, [
-    at('clear', 0, 0, 'shortcuts', keys, clear), at('clear-borderless', 3, 0, 'shortcuts', keys, { style: 'borderless', ...clear }),
-    at('clear-button', 6, 0, 'button', { id: 'mute' }, clear), at('on-a-card', 9, 0, 'shortcuts', keys, { style: 'flat', ...clear }),
-    at('full', 0, 3, 'shortcuts', keys, full), at('full-borderless', 3, 3, 'shortcuts', keys, { style: 'borderless', ...full }),
-  ]);
-  const label = (id) => css(wid(page, id).locator('.k-label'), 'color');
-  for (const id of ['clear', 'clear-borderless', 'clear-button']) {
-    expect(await css(wid(page, id).locator('.key'), 'backgroundColor'), id).toMatch(/, 0\)$/);
-    expect(await label(id), id).toBe('rgb(0, 0, 0)');
+test('a Controls fill on a key lies on a dark unit, so its light text works on the metal too', async ({ page }) => {
+  const half = { controlColor: '#000000', controlFill: 50 }, clear = { controlFill: 0 };
+  const keys = (id, x, appearance) => ({ id, type: 'shortcuts', x, y: 0, w: 3, h: 3, options: { ids: ['mute'] }, appearance });
+  await show(page, [keys('half', 0, half), keys('clear', 3, clear), keys('clear-borderless', 6, { style: 'borderless', ...clear }), key('button', 9, { appearance: half })]);
+  for (const [id, fill] of [['half', '0, 0, 0, 0.5'], ['clear', '255, 255, 255, 0'], ['clear-borderless', '255, 255, 255, 0'], ['button', '0, 0, 0, 0.5']]) {
+    const k = wid(page, id).locator('.key');
+    expect(await css(k, 'backgroundImage'), id).toContain(`rgba(${fill})`);
+    expect(await css(k, 'backgroundColor'), id).toBe('rgb(34, 36, 40)');
+    expect(await css(k.locator('.k-label'), 'color'), id).toBe('rgb(241, 238, 228)');
   }
-  expect(await label('on-a-card')).toBe('rgb(241, 238, 228)');
-  for (const id of ['full', 'full-borderless']) expect(await label(id), id).toBe('rgb(255, 255, 255)');
+});
+
+test('the button of the current page has light text when a Controls colour takes the place of the orange', async ({ page }) => {
+  const at = (id, x, appearance) => ({ id, type: 'pagebuttons', x, y: 0, w: 3, h: 3, options: {}, appearance });
+  const black = { controlColor: '#000000', controlFill: 100 };
+  await show(page, [at('orange', 0), at('black', 3, black), at('black-borderless', 6, { style: 'borderless', ...black })]);
+  const on = (id, name) => css(wid(page, id).locator('.pgb-b.on'), name);
+  expect([await on('orange', 'backgroundColor'), await on('orange', 'color')]).toEqual(['rgb(239, 100, 48)', 'rgb(20, 21, 24)']);
+  for (const id of ['black', 'black-borderless']) {
+    expect(await on(id, 'backgroundImage'), id).toContain('rgb(0, 0, 0)');
+    expect(await on(id, 'color'), id).toBe('rgb(241, 238, 228)');
+  }
 });
