@@ -267,7 +267,7 @@ public sealed class VibeQuotaTests : IDisposable
         var (agent, http, _) = Agent();
         http.Reply = _ => Json("""{"something":"else"}""");
         await agent.VibeTickAsync(Now, default);
-        Assert.Contains("does not recognize", Assert.Single(agent.Snapshot(Now), p => p.Id == "vibe").Error, StringComparison.Ordinal);
+        Assert.Contains("doesn't recognize", Assert.Single(agent.Snapshot(Now), p => p.Id == "vibe").Error, StringComparison.Ordinal);
     }
 
     [Fact]

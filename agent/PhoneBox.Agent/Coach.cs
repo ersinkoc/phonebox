@@ -193,6 +193,7 @@ public sealed class Coach : IDisposable
             var looked = 0;
             var moved = false;
             var output = await Output(ct);
+            ct.ThrowIfCancellationRequested(); // a Stop right after Start: the output is not opened any more
             try
             {
                 await foreach (var packet in _hear(ct).WithCancellation(ct))

@@ -18,13 +18,13 @@ W.coach = {
     const button = (cls, label, run) => { const b = h('button', cls, label); b.type = 'button'; b.onclick = () => { haptic(); run(b); }; return b; };
     const post = async (action, more = '') => {
       try { await api(`/coach/${action}?${wq}${more}`, 'POST', 8000); if (action === 'stop') { data = null; render(true); } }
-      catch (e) { if (alive) toast(t(action === 'start' ? 'w.coach.err.sound' : 'w.offline'), 'err'); }
+      catch (e) { if (alive) toast(t(action !== 'start' ? 'w.offline' : e.status === 409 ? 'w.coach.busy' : 'w.coach.err.sound'), 'err'); }
       return load();
     };
 
     // ---- before the call: what it hears, where that goes, and what to tell the others
     const where = h('div', 'co-where');
-    const start = button('co-start', t('w.coach.start'), async (b) => { b.disabled = true; await post('start', '&told=true'); b.disabled = false; });
+    const start = button('co-start', t('w.coach.start'), async (b) => { b.disabled = true; await post('start', '&told=true'); render(true); }); // the button follows what the agent said last
     const why = h('div', 'co-why');
     const ready = h('div', 'co-ready', h('div', 'co-name', icon('headphones'), h('span', '', t('w.coach.hears'))), h('div', 'co-tell', t('w.coach.tell')), where, start, why);
 

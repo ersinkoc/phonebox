@@ -160,7 +160,7 @@ public sealed partial class QuotaMonitor
             if (reading is null)
             {
                 log.LogDebug("vibe quota: unrecognized reply ({Length} bytes)", body.Length);
-                _vibe = KeepVibe("Mistral Vibe sent a quota reply this version does not recognize");
+                _vibe = KeepVibe("Mistral Vibe sent a quota reply this version doesn't recognize");
                 return (VibeResult.Unrecognized, null);
             }
 

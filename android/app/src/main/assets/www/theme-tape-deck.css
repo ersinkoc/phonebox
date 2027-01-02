@@ -122,6 +122,8 @@ html[data-theme="tape-deck"] .w[data-widget-surface="borderless"][data-widget-co
 html[data-theme="tape-deck"] .w-pomodoro:not(.brk):not(.long) { --q: #ff7a68; }
 html[data-theme="tape-deck"] .ag-when { color: var(--up); }
 html[data-theme="tape-deck"] .sq-now .sq-label { color: #ff8a5c; }
+html[data-theme="tape-deck"] body:not(.has-wallpaper):not(.album-tint-on):not(.e-ink) .page:not(.has-glass) > :first-child .w[data-widget-surface="borderless"] .ag-when,
+html[data-theme="tape-deck"] body:not(.has-wallpaper):not(.album-tint-on):not(.e-ink) .page:not(.has-glass) > :first-child .w[data-widget-surface="borderless"] .sq-now .sq-label { color: var(--text); } /* on the bare metal: dark ink, like the rest */
 
 /* ---------- keys: chunky plastic, orange while on. The Glass surface and a Controls colour of the widget win ---------- */
 html[data-theme="tape-deck"] .key {

@@ -65,6 +65,16 @@ test('a borderless widget is printed on the metal in dark ink, and stays light o
   expect(await ink()).toBe('rgb(241, 238, 228)');
 });
 
+test('the agenda countdown and the queue label are dark on the metal, and keep their colour on a unit', async ({ page }) => {
+  const label = (id, x, appearance) => ({ id, type: 'label', x, y: 0, w: 4, h: 2, options: { text: 'x' }, ...(appearance ? { appearance } : {}) });
+  await show(page, [label('free', 0, { style: 'borderless' }), label('unit', 4)]);
+  // only the two elements, as the agenda and the music queue draw them: their data needs a calendar and a player
+  await page.evaluate(() => ['free', 'unit'].forEach((id) => document.querySelector(`[data-wid="${id}"]`).insertAdjacentHTML('beforeend', '<i class="ag-when">5 min</i><div class="sq-now"><i class="sq-label">Now playing</i></div>')));
+  const colours = async (id) => [await css(wid(page, id).locator('.ag-when'), 'color'), await css(wid(page, id).locator('.sq-label'), 'color')];
+  expect(await colours('free')).toEqual(['rgb(20, 21, 24)', 'rgb(20, 21, 24)']);
+  expect(await colours('unit')).toEqual(['rgb(127, 183, 236)', 'rgb(255, 138, 92)']);
+});
+
 test('every text has contrast on the metal too: in a borderless widget, its dark units and a page-buttons title', async ({ page }) => {
   const types = [['shortcuts', { ids: ['mute'] }], ['processes'], ['quotas'], ['pagebuttons', { title: 'Pages' }]];
   const row = (y, appearance) => types.map(([type, options = {}], i) => ({ id: `${type}${y}`, type, x: i * 3, y, w: 3, h: 3, options, ...(appearance ? { appearance } : {}) }));

@@ -255,14 +255,13 @@ html[data-theme="dotmatrix"] #nClock {
   font-weight: 400;
   letter-spacing: .02em;
 }
-html[data-theme="dotmatrix"] #nClock .n-colon { margin: 0 .01em; color: var(--dm-red); animation: pb-dm-blink 1s steps(1) infinite; }
+html[data-theme="dotmatrix"] #nClock .n-colon { margin: 0 .01em; color: var(--dm-red); } /* still: nothing blinks in a dark room */
 html[data-theme="dotmatrix"] #nDate { text-transform: uppercase; letter-spacing: .16em; }
 html[data-theme="dotmatrix"] #nAodExit { border-color: var(--dm-red); text-transform: uppercase; letter-spacing: .16em; }
 html[data-theme="dotmatrix"] #nTorch { border-color: var(--line); }
 html[data-theme="dotmatrix"] body.e-ink #night { background-image: none; }
 @media (prefers-reduced-motion: reduce) {
   html[data-theme="dotmatrix"] #night { transition: none; }
-  html[data-theme="dotmatrix"] #nClock .n-colon { animation: none; }
 }
 
 /* ---------- page dots and offline banner ---------- */

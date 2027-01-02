@@ -320,6 +320,7 @@ test('the Dot matrix theme styles the night screen and AOD', async ({ page }) =>
   expect(await night.evaluate((el) => getComputedStyle(el).backgroundImage)).toContain('radial-gradient');
   await expect(page.locator('#nClock')).toHaveCSS('font-family', /PB Dot/);
   await expect(page.locator('#nClock .n-colon')).toHaveCSS('color', 'rgb(215, 25, 33)');
+  await expect(page.locator('#nClock .n-colon')).toHaveCSS('animation-name', 'none'); // nothing blinks in a dark room
   await expect(page.locator('#nDate')).toHaveCSS('text-transform', 'uppercase');
   await expect(page.locator('#nAodExit')).toHaveCSS('border-color', 'rgb(215, 25, 33)');
   await expect(page.locator('#nClock')).toHaveText(/^\d{1,2}:\d{2}(?: [AP]M)?$/);
