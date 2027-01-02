@@ -53,6 +53,7 @@ Open a pull request that adds a row to the table above, in the order add-ons wer
 It talks to PhoneBox through what the agent already offers: the [push API and webhooks](GUIDE.md#webhooks),
 Custom HTML widgets, plugins, Pet characters, or the agent's local API on `127.0.0.1`. The push API is kept stable for
 add-ons; other local endpoints (`/api/state`, `/api/settings`) follow the panel and can change between versions, so
-check `/api/info`'s `version` and refuse versions you have not tested. To ask before you build, open an issue.
+check `/api/info`'s `version`. On a version you have not tested, refuse, or warn and go on only after checking that what
+you read has the structure you need. Removing the add-on should work on newer versions too. To ask before you build, open an issue.
 
 PhoneBox lists add-ons; it doesn't review, sign or ship them.

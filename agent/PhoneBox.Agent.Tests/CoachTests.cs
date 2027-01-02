@@ -165,6 +165,21 @@ public sealed class CoachTests : IDisposable
     }
 
     [Fact]
+    public async Task AStopBeforeTheOutputIsOpenedLeavesItClosed()
+    {
+        Save();
+        var (asked, go) = (new TaskCompletionSource(), new TaskCompletionSource<string?>());
+        using var c = new Coach(new ConfigStore(_path), ct => { Interlocked.Increment(ref _captures); return _sound.Reader.ReadAllAsync(ct); },
+            _ => Task.FromResult<string?>(null), new CoachSpeech(new Handler(this)), NullLogger.Instance) { CheckMs = 20, Output = _ => { asked.TrySetResult(); return go.Task; } };
+        await Start(c);
+        await asked.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.True(c.Stop("", "p/c"));
+        go.SetResult(null); // the worker goes on in here, up to its next wait
+        await Task.Delay(100);
+        Assert.Equal(0, _captures);
+    }
+
+    [Fact]
     public async Task StopEndsItAndForgets()
     {
         Save();

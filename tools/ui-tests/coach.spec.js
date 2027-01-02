@@ -66,6 +66,31 @@ for (const [state, text] of [['off', 'Let this phone start listening'], ['setup'
   });
 }
 
+test('when another phone was faster, it says so and the start button stays off', async ({ page }) => {
+  await layout(page, idle());
+  await expect(page.locator('.co-ready .co-start')).toBeEnabled();
+  await page.evaluate((busy) => {
+    const f = window.fetch;
+    Object.defineProperty(window, 'fetch', { configurable: true, get: () => (u, i) => {
+      if (!/coach\/start/.test(u)) return f(u, i);
+      window.__coach = busy;
+      return Promise.resolve(new Response('{}', { status: 409 }));
+    }, set() {} });
+  }, idle('busy'));
+  await page.locator('.co-ready .co-start').click();
+  await expect(page.locator('#toast, .toast').filter({ hasText: 'Another phone is listening' }).first()).toBeVisible();
+  await expect(page.locator('.co-why')).toContainText('Another phone');
+  await expect(page.locator('.co-ready .co-start')).toBeDisabled();
+});
+
+test('the topics are large enough to tap, on a small card too', async ({ page }) => {
+  await layout(page, live());
+  for (const size of [{ width: 780, height: 360 }, { width: 360, height: 400 }]) {
+    await page.setViewportSize(size);
+    await expect.poll(async () => (await page.locator('.co-call .co-topic').first().boundingBox()).height).toBeGreaterThanOrEqual(44);
+  }
+});
+
 test('a view-only browser says so and cannot start', async ({ page }) => {
   await page.addInitScript(() => { window.__pbViewOnly = true; });
   await layout(page, idle('off'));

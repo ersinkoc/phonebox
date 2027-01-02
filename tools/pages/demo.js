@@ -1585,10 +1585,10 @@
     }
     // Call coach: a made-up call, a line every few seconds. Nothing is heard: the real one runs on the computer
     if (path === '/api/coach' || path.startsWith('/api/coach/')) {
-      const w = panelWidget(await config(), q.get('widget'), 'coach');
+      const c = await config(), w = panelWidget(c, q.get('widget'), 'coach');
       if (!w) return json({ error: 'no such widget' }, 403);
       const names = w.options?.topics || ['Problem', 'Team', 'Budget', 'Date'];
-      const held = store.get('pb-demo-coach', null), call = held?.widget === q.get('widget') ? held : null, save = (c) => store.set('pb-demo-coach', c);
+      const kept = store.get('pb-demo-coach', null), held = kept && panelWidget(c, kept.widget, 'coach') ? kept : null, call = held?.widget === q.get('widget') ? held : null, save = (c) => store.set('pb-demo-coach', c);
       const talk = ['Our team loses a day a week on reports.', 'There are six of us, plus Priya in finance.', 'The budget isn\'t fixed yet.', 'Our director signs it off, before March.'];
       if (path === '/api/coach') {
         if (!call) return json({ state: held ? 'busy' : w.options?.control === true ? 'ready' : 'off', online: null, topics: names.map((text) => ({ text, done: false })) });
