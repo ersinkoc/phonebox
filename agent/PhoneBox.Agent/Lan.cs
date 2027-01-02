@@ -303,6 +303,9 @@ public static class Lan
         // the Camera widget that controls the screen: GET copies this computer's text to the phone, POST pastes the phone's
         // here, both only on a tap and only with that widget's control option on
         || path == "/api/dictate/clipboard"
+        // the Call coach: the text it shows, and start, stop and tick. Start works only for a widget with its option on
+        // and only opens the computer's own output; no sound goes over this path in either direction
+        || path == "/api/coach" || path == "/api/coach/start" || path == "/api/coach/stop" || path == "/api/coach/tick"
         // the Steam library widget: the list of installed games, an installed game's cover (the tiles' <img>), and starting a
         // game (off unless the asking widget, on an enabled page, allows it). /api/steam/games, the settings page's picker, stays local.
         || path == "/api/steam/library" || path == "/api/steam/cover" || path == "/api/steam/launch"

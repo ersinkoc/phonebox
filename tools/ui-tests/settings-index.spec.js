@@ -749,8 +749,9 @@ test('the column follows the header when the header grows', async ({ page }) => 
   await page.setViewportSize({ width: 820, height: 700 });
   await page.goto('/settings/#s/layout'); // the list's own scroll is not part of this: the column is at its top
   await expect.poll(() => page.evaluate(() => document.getElementById('hdr').offsetHeight)).toBeGreaterThan(61);
-  const header = await page.evaluate(() => document.getElementById('hdr').offsetHeight);
-  await expect(page.locator('#nav'), 'the column starts under the header, whatever its height').toHaveCSS('top', `${header}px`);
+  // both are read together: the header grows once more when the settings arrive
+  await expect.poll(() => page.evaluate(() => parseFloat(getComputedStyle(document.getElementById('nav')).top) - document.getElementById('hdr').offsetHeight),
+    'the column starts under the header, whatever its height').toBe(0);
   await expect.poll(() => page.evaluate(() => Math.round(document.querySelector('.idx-filter input').getBoundingClientRect().top)))
     .toBeGreaterThanOrEqual(await page.evaluate(() => Math.round(document.getElementById('hdr').getBoundingClientRect().bottom) - 1));
 });

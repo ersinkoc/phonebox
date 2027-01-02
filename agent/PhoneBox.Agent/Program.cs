@@ -201,6 +201,7 @@ builder.Services.AddSingleton<HomeAssistant>();
 builder.Services.AddSingleton<AppConsole>();
 builder.Services.AddSingleton<Numpad>();
 builder.Services.AddSingleton<Dictation>();
+builder.Services.AddSingleton<Coach>();
 builder.Services.AddSingleton<SpectrumAnalyzer>();
 AddMonitor<SystemMonitor>(builder.Services);
 AddMonitor<RtssMonitor>(builder.Services);
@@ -545,6 +546,29 @@ app.ForPhone("the computer's sound on the phone").MapGet("/api/controls/listen",
         req.Headers.Origin.ToString(), req.Headers.Authorization.ToString(), req.Headers["X-PhoneBox-Device"].ToString());
     bool StillAuthorized() => port == Port || gate.PhoneAllowed(port, https, method, path, origin, auth, deviceId);
     await deck.Listen(deviceId, widget, response, ct, StillAuthorized);
+});
+
+// The Call coach (Coach.cs): its state, and the taps on it. The phone never sends or gets sound here, only text.
+app.ForPhone("the Call coach widget").MapGet("/api/coach", (HttpRequest req, string? widget, Coach coach) =>
+    coach.State(req.Headers["X-PhoneBox-Device"].ToString(), widget) is { } state ? Results.Json(state) : Results.StatusCode(403));
+app.ForPhone("the Call coach widget").MapPost("/api/coach/{action}", async (string action, string? widget, bool? told, int? topic, bool? on, HttpRequest req, Coach coach, CancellationToken ct) =>
+{
+    // like listening: the gate saw only this request, so a key or a browser revoked, or Wi-Fi turned off, ends the session
+    var browser = BrowserPanel.Request.From(req);
+    var (port, https, method, path, origin, auth, device) = (req.HttpContext.Connection.LocalPort, req.IsHttps, req.Method, req.Path,
+        req.Headers.Origin.ToString(), req.Headers.Authorization.ToString(), req.Headers["X-PhoneBox-Device"].ToString());
+    if (action == "start")
+    {
+        var (status, error) = await coach.Start(device, widget, told == true, () => port == Port
+            || gate.PhoneAllowed(port, https, method, path, origin, auth, device) || gate.BrowserAllowed(port, https, browser), ct);
+        return error is null ? Results.Ok(new { ok = true }) : Results.Json(new { error }, statusCode: status);
+    }
+    return action switch
+    {
+        "stop" => coach.Stop(device, widget),
+        "tick" => coach.Tick(device, widget, topic ?? -1, on == true),
+        _ => false,
+    } ? Results.Ok(new { ok = true }) : Results.StatusCode(404);
 });
 
 // ---------------------------------------------------------------- Wi-Fi pairing (local / USB only)

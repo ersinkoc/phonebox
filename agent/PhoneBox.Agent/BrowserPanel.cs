@@ -189,6 +189,8 @@ public static class BrowserPanel
         if (id is null) return (Verdict.Denied, StatusCodes.Status401Unauthorized, null, false);
         // a view-only browser reads: everything that changes something on this computer is a write
         if (viewOnly && !HttpMethods.IsGet(r.Method) && !HttpMethods.IsHead(r.Method)) return (Verdict.Denied, StatusCodes.Status403Forbidden, null, false);
+        // what the others in a call say is not for a screen anyone can walk up to
+        if (viewOnly && r.Path.StartsWithSegments("/api/coach")) return (Verdict.Denied, StatusCodes.Status403Forbidden, null, false);
         return AllowedForBrowser(r.Path, r.Method) ? (Verdict.Session, 0, id, viewOnly) : (Verdict.Denied, StatusCodes.Status403Forbidden, null, false);
     }
 

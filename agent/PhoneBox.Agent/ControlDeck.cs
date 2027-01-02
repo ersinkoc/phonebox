@@ -1147,6 +1147,15 @@ public sealed partial class ControlDeck : BackgroundService
         }
     }
 
+    /// <summary>The computer's sound for the Call coach: the output Listen to PC audio captures. <see cref="Coach"/> checks its own opt-in.</summary>
+    internal IAsyncEnumerable<DeckAudioPacket> Hear(CancellationToken ct) => _native.Listen(ChosenOutput(_config.Get()), ct);
+
+    internal Task<string?> HearsOutput(CancellationToken ct) => _native.ListenOutputAsync(ct);
+
+    internal Task<string?> HearUnavailable(CancellationToken ct) => _native.ListenUnavailableReasonAsync(ct);
+
+    internal string HearsChosen() => ChosenOutput(_config.Get());
+
     private static string ChosenOutput(AgentConfig c) => OperatingSystem.IsWindows() ? c.Controls.ListenDevice : "";
 
     /// <summary>How often a listening stream checks that the opt-in is still on and the widget still shown.</summary>

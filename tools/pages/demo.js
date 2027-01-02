@@ -1583,6 +1583,30 @@
       if (store.get('pb-demo-freebox', 'on') !== 'on') return answer('setup');
       return answer('ok', freeboxDemo(show, q, Object.fromEntries(['ip', 'offline', 'near'].map((k) => [k, on.some((w) => w.options?.[k] === true)])), at));
     }
+    // Call coach: a made-up call, a line every few seconds. Nothing is heard: the real one runs on the computer
+    if (path === '/api/coach' || path.startsWith('/api/coach/')) {
+      const w = panelWidget(await config(), q.get('widget'), 'coach');
+      if (!w) return json({ error: 'no such widget' }, 403);
+      const names = w.options?.topics || ['Problem', 'Team', 'Budget', 'Date'];
+      const held = store.get('pb-demo-coach', null), call = held?.widget === q.get('widget') ? held : null, save = (c) => store.set('pb-demo-coach', c);
+      const talk = ['Our team loses a day a week on reports.', 'There are six of us, plus Priya in finance.', 'The budget isn\'t fixed yet.', 'Our director signs it off, before March.'];
+      if (path === '/api/coach') {
+        if (!call) return json({ state: held ? 'busy' : w.options?.control === true ? 'ready' : 'off', online: null, topics: names.map((text) => ({ text, done: false })) });
+        const seconds = Math.floor((Date.now() - call.at) / 1000);
+        return json({ state: 'listening', seconds, online: null, error: null, said: talk.slice(0, Math.floor(seconds / 4)).map((text, i) => ({ id: i + 1, text })),
+          topics: names.map((text, i) => ({ text, done: !!call.done?.[i] })) });
+      }
+      const action = path.slice('/api/coach/'.length);
+      if (action === 'start') {
+        if (w.options?.control !== true) return json({ error: 'the call coach is off or not set up' }, 403);
+        if (q.get('told') !== 'true') return json({ error: 'everyone in the call must know first' }, 400);
+        if (held) return json({ error: 'the call coach is already listening' }, 409);
+        save({ at: Date.now(), widget: q.get('widget') });
+      } else if (!call) return json({}, 404);
+      else if (action === 'stop') save(null);
+      else if (action === 'tick') save({ ...call, done: { ...call.done, [q.get('topic')]: q.get('on') === 'true' } });
+      return json({ ok: true });
+    }
     // Website status: the agent's last check of each site (made up; never an address). The third one is down
     if (path === '/api/websites/test' && method === 'POST') return json({ ok: true, code: 200, ms: 84, errorKind: null, fingerprint: null });
     if (path.startsWith('/api/todo-account/')) return json({ connected: false });

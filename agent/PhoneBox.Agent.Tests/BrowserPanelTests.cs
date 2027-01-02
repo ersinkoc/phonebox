@@ -175,6 +175,8 @@ public sealed class BrowserPanelTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.OK, await Status(Panel(HttpMethod.Get, "/api/push", key)));
         Assert.Equal(HttpStatusCode.Forbidden, await Status(Panel(HttpMethod.Post, "/api/run/x", key, body: "{}")));
         Assert.Equal(HttpStatusCode.Forbidden, await Status(Panel(HttpMethod.Post, "/api/volume", key, body: "{}")));
+        // the words of a call are not for a screen anyone can walk up to, a read or not
+        Assert.Equal(HttpStatusCode.Forbidden, await Status(Panel(HttpMethod.Get, "/api/coach", key)));
         // a request that says it is not a write does not turn one into a read
         Assert.Equal(HttpStatusCode.Forbidden, await Status(Panel(HttpMethod.Delete, "/api/push/x", key)));
     }
