@@ -869,7 +869,8 @@ const fmtNightClock = (d) => fmtClock(d.getHours(), d.getMinutes(), clockPeriod(
 function showNightClock(d) {
   const el = $('nClock'), text = fmtNightClock(d);
   if (el.textContent === text) return;
-  el.textContent = text;
+  const at = text.indexOf(':');
+  el.replaceChildren(text.slice(0, at), h('span', 'n-colon', ':'), text.slice(at + 1));
   el.style.setProperty('--n', String(Math.max(5, text.length)));
 }
 export const fmtHM = (d) => fmtClock(d.getHours(), d.getMinutes());

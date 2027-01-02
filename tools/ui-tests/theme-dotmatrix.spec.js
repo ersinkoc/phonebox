@@ -298,6 +298,43 @@ test('the Dot matrix theme keeps the Play icon apart from its disc', async ({ pa
   await expect(play).toHaveCSS('color', 'rgb(11, 13, 16)');
 });
 
+async function openAod(page, extra = {}) {
+  await page.goto('/panel/style.css');
+  await page.evaluate((extra) => {
+    localStorage.clear();
+    localStorage.setItem('pb-demo-config', JSON.stringify({ night: { enabled: false, ...(extra.night || {}) }, shortcuts: [],
+      weather: { city: '', unit: 'celsius', model: '' },
+      display: { idleReturnSec: 0, theme: 'dotmatrix', ...(extra.display || {}) },
+      pages: [{ id: 'night', title: 'Night', widgets: [{ id: 'n', type: 'note', x: 0, y: 0, w: 6, h: 6, options: { text: 'Night' } }] }] }));
+  }, extra);
+  await page.goto('/panel/');
+  await expect(page.locator('.w-note')).toBeVisible();
+  await page.evaluate(async () => { (await import('/panel/main.js')).setAod(true); });
+  await expect(page.locator('body')).toHaveClass(/(^|\s)night($|\s)/);
+}
+
+test('the Dot matrix theme styles the night screen and AOD', async ({ page }) => {
+  await openAod(page);
+  const night = page.locator('#night');
+  await expect(night).toHaveCSS('color', 'rgb(242, 242, 242)');
+  expect(await night.evaluate((el) => getComputedStyle(el).backgroundImage)).toContain('radial-gradient');
+  await expect(page.locator('#nClock')).toHaveCSS('font-family', /PB Dot/);
+  await expect(page.locator('#nClock .n-colon')).toHaveCSS('color', 'rgb(215, 25, 33)');
+  await expect(page.locator('#nDate')).toHaveCSS('text-transform', 'uppercase');
+  await expect(page.locator('#nAodExit')).toHaveCSS('border-color', 'rgb(215, 25, 33)');
+  await expect(page.locator('#nClock')).toHaveText(/^\d{1,2}:\d{2}(?: [AP]M)?$/);
+});
+
+test('the Dot matrix night screen keeps an explicit night text colour', async ({ page }) => {
+  for (const [night, display, expected] of [
+    [{ textColor: 'white' }, {}, 'rgb(212, 212, 216)'],
+    [{ textColor: 'accent' }, { accent: '#3366ff' }, 'rgb(51, 102, 255)'],
+  ]) {
+    await openAod(page, { night, display });
+    await expect(page.locator('#night')).toHaveCSS('color', expected);
+  }
+});
+
 test('the Dot matrix theme draws yesterday\'s close once, as a row of dots', async ({ page }) => {
   await show(page);
   const strokes = await page.evaluate(async () => {

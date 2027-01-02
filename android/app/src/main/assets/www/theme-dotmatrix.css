@@ -240,6 +240,31 @@ html[data-theme="dotmatrix"] .cpt-col i {
 }
 html[data-theme="dotmatrix"] .cpt-day.today .cpt-col i { opacity: 1; }
 
+/* ---------- night screen and AOD ---------- */
+html[data-theme="dotmatrix"] #night {
+  background-color: #000;
+  background-image: radial-gradient(circle, rgba(255, 255, 255, .13) 1px, rgba(255, 255, 255, 0) 1.6px);
+  background-size: 12px 12px;
+  background-position: var(--night-x, 0px) var(--night-y, 0px);
+  transition: background-position 3s ease;
+}
+/* the default room-night colour becomes the theme's own light text; an explicit White or Accent choice still wins */
+html[data-theme="dotmatrix"] body:not(.night-text-white):not(.night-text-accent) #night { color: var(--text); }
+html[data-theme="dotmatrix"] #nClock {
+  font-family: var(--w-font, var(--panel-font, "PB Dot", "PB Dot Mono", monospace));
+  font-weight: 400;
+  letter-spacing: .02em;
+}
+html[data-theme="dotmatrix"] #nClock .n-colon { margin: 0 .01em; color: var(--dm-red); animation: pb-dm-blink 1s steps(1) infinite; }
+html[data-theme="dotmatrix"] #nDate { text-transform: uppercase; letter-spacing: .16em; }
+html[data-theme="dotmatrix"] #nAodExit { border-color: var(--dm-red); text-transform: uppercase; letter-spacing: .16em; }
+html[data-theme="dotmatrix"] #nTorch { border-color: var(--line); }
+html[data-theme="dotmatrix"] body.e-ink #night { background-image: none; }
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme="dotmatrix"] #night { transition: none; }
+  html[data-theme="dotmatrix"] #nClock .n-colon { animation: none; }
+}
+
 /* ---------- page dots and offline banner ---------- */
 html[data-theme="dotmatrix"] #dots { background: rgba(0, 0, 0, .7); border-color: var(--line); }
 html[data-theme="dotmatrix"] #dots i { background: rgba(255, 255, 255, .25); }
