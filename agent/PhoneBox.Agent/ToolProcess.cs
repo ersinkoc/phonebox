@@ -9,14 +9,17 @@ internal static class ToolProcess
 
     internal static string? Find(string tool, string? pathEnv, bool isWindows, Func<string, bool> canStart)
     {
+        if (string.IsNullOrWhiteSpace(tool)) return null;
         var names = isWindows
             ? (tool.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? new[] { tool } : new[] { tool + ".exe", tool })
             : [tool];
         var dirs = (pathEnv ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
+            .Select(d => d.Trim('"', ' '))
+            .Where(d => d.Length > 0)
             .Concat(isWindows ? [] : new[] { "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin" });
         // A file that cannot be started (no execute bit) is skipped, as when the system walks PATH, and a relative PATH entry
         // gives an absolute path, so the result does not depend on the working directory when it is started later.
-        var found = dirs.SelectMany(d => names.Select(n => Path.Combine(d.Trim('"', ' '), n))).FirstOrDefault(canStart);
+        var found = dirs.SelectMany(d => names.Select(n => Path.Combine(d, n))).FirstOrDefault(canStart);
         return found is null ? null : Path.GetFullPath(found);
     }
 

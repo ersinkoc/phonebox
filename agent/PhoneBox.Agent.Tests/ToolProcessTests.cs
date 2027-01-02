@@ -153,4 +153,26 @@ public sealed class ToolProcessTests
         Assert.Equal("/usr/bin/nvidia-smi", SystemMonitor.NvidiaSmi(t => t == "nvidia-smi" ? "/usr/bin/nvidia-smi" : null));
         Assert.Equal("nvidia-smi", SystemMonitor.NvidiaSmi(_ => null));
     }
+
+    [Fact]
+    public void FindIgnoresBlankToolNamesAndEmptyQuotedPathEntries()
+    {
+        var probed = new List<string>();
+        bool Capture(string candidate) { probed.Add(candidate); return false; }
+
+        Assert.Null(ToolProcess.Find("", "/usr/bin", isWindows: false, Capture));
+        Assert.Null(ToolProcess.Find("   ", "/usr/bin", isWindows: false, Capture));
+        Assert.Empty(probed);
+
+        var sep = Path.PathSeparator;
+        var found = ToolProcess.Find(
+            "adb",
+            $"\"\"{sep}   {sep}\"/opt/tools\"",
+            isWindows: true,
+            p => { probed.Add(p); return p == Path.Combine("/opt/tools", "adb.exe"); });
+
+        Assert.Equal(Path.GetFullPath(Path.Combine("/opt/tools", "adb.exe")), found);
+        Assert.DoesNotContain("adb.exe", probed);
+        Assert.DoesNotContain("adb", probed);
+    }
 }
