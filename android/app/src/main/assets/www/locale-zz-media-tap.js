@@ -1,0 +1,28 @@
+// Now playing: the optional Tap action on the track title (#2948).
+window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData || {}, {
+  "en": { "catalog": {"Tap the track title: run this shortcut": "Tap the track title: run this shortcut", "Off": "Off"} },
+  "tr": { "catalog": {"Tap the track title: run this shortcut": "Parça başlığına dokun: bu kısayolu çalıştır", "Off": "Kapalı"} },
+  "de": { "catalog": {"Tap the track title: run this shortcut": "Titel antippen: diese Verknüpfung ausführen", "Off": "Aus"} },
+  "fr": { "catalog": {"Tap the track title: run this shortcut": "Touchez le titre : exécuter ce raccourci", "Off": "Désactivé"} },
+  "es": { "catalog": {"Tap the track title: run this shortcut": "Toca el título de la pista: ejecutar este acceso directo", "Off": "Desactivado"} },
+  "it": { "catalog": {"Tap the track title: run this shortcut": "Tocca il titolo del brano: esegui questa scorciatoia", "Off": "Disattivato"} },
+  "pt": { "catalog": {"Tap the track title: run this shortcut": "Toca no título da faixa: executar este atalho", "Off": "Desligado"} },
+  "pt-BR": { "catalog": {"Tap the track title: run this shortcut": "Toque no título da faixa: executar este atalho", "Off": "Desativado"} },
+  "ro": { "catalog": {"Tap the track title: run this shortcut": "Atinge titlul piesei: rulează această comandă rapidă", "Off": "Oprit"} },
+  "nl": { "catalog": {"Tap the track title: run this shortcut": "Tik op de titel van het nummer: deze sneltoets uitvoeren", "Off": "Uit"} },
+  "pl": { "catalog": {"Tap the track title: run this shortcut": "Dotknij tytułu utworu: uruchom ten skrót", "Off": "Wyłączone"} },
+  "ru": { "catalog": {"Tap the track title: run this shortcut": "Нажмите на название трека: выполнить этот ярлык", "Off": "Выкл."} },
+  "el": { "catalog": {"Tap the track title: run this shortcut": "Πατήστε τον τίτλο του κομματιού: εκτέλεση αυτής της συντόμευσης", "Off": "Κλειστό"} },
+  "vi": { "catalog": {"Tap the track title: run this shortcut": "Chạm vào tên bài hát: chạy lối tắt này", "Off": "Tắt"} },
+  "zh": { "catalog": {"Tap the track title: run this shortcut": "点按曲目标题：运行此快捷方式", "Off": "关闭"} },
+  "ja": { "catalog": {"Tap the track title: run this shortcut": "曲名をタップ：このショートカットを実行", "Off": "オフ"} },
+  "ko": { "catalog": {"Tap the track title: run this shortcut": "곡 제목을 탭하여 이 바로 가기 실행", "Off": "꺼짐"} },
+  "id": { "catalog": {"Tap the track title: run this shortcut": "Ketuk judul lagu: jalankan pintasan ini", "Off": "Nonaktif"} },
+  "th": { "catalog": {"Tap the track title: run this shortcut": "แตะชื่อเพลง: เรียกใช้ทางลัดนี้", "Off": "ปิด"} },
+  "uk": { "catalog": {"Tap the track title: run this shortcut": "Торкніться назви треку: виконати цей ярлик", "Off": "Вимк."} },
+  "hi": { "catalog": {"Tap the track title: run this shortcut": "ट्रैक शीर्षक पर टैप करें: यह शॉर्टकट चलाएँ", "Off": "बंद"} },
+  "cs": { "catalog": {"Tap the track title: run this shortcut": "Klepněte na název skladby: spustit tuto zkratku", "Off": "Vypnuto"} },
+  "ar": { "catalog": {"Tap the track title: run this shortcut": "اضغط على عنوان المقطع: تشغيل هذا الاختصار", "Off": "إيقاف"} },
+  "fa": { "catalog": {"Tap the track title: run this shortcut": "برای اجرای این میانبر، عنوان قطعه را بزنید", "Off": "خاموش"} },
+  "zh-Hant": { "catalog": {"Tap the track title: run this shortcut": "點按曲目標題：執行此捷徑", "Off": "關閉"} }
+}));

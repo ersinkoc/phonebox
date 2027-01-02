@@ -1,5 +1,6 @@
 import { $, dayReady, dayTime, dayToday, API, D, LEVEL_COLOR, alarmWake, isWorkBuddyApproval, approvals, lightOf, phoneMediaArt, phoneMediaControl, phoneMediaPlayers, phoneMediaPlayerIcon, selectPhoneMediaPlayer, openPhoneMediaPlayer, setPhoneMediaPlayerOrder, phoneAudio, phoneMute, phoneVolume, resolveMedia, setMediaChoice, LOCALE, mediaHtml, METRICS, metricOf, PANEL_HEADERS, PREVIEW, Q_STYLE, providerLogo, S_ORDER, scrollBehavior, agentClock, ago, api, bridge, averageColor, buildLayout, buzz, cfg, chime, cfgVersion, chart, dotSeriesStyle, whiteChartDash, color, cssVar, currentProcessesSort, emit, fillIcon, fmtClock, clockPeriod, fmtDur, fmtHM, fmtMem, fmtReset, fmtTime, fmtValue, gotoProcesses, gpuMem, gpusOf, h, en, haptic, hasProcessesPage, hist, hour12, icon, idle, keyButton, setKeyFace, labelled, levelOf, linkGitHubPullRequest, mediaPosMs, metricText, online, openSheet, paceInfo, pad, prRow, pushIsOn, pushView, quotaProviders, quotaWanted, hiddenAccountsFor, r1, swapGb, registerProcessesSorter, renderStatus, ringSvg, meterSvg, needleAngle, setArtColor, releaseArt, configMark, configReadSince, loadConfig, localWriteStored, setMediaState, setVolDragging, shortDur, shortGpu, cpuModel, cpuSensors, degText, gpuFan, gpuPower, store, t, tick, toast, toolTitle, volDragging, wxBlock, wxDeg, wxIcon, emo, rich, tp, tpv, quotaText, providersFor, pages, curPage, mainCount, gotoPageRef, tapPlayPause, endPlayHold, seekMedia, notePic, wallNow, clockNow, noteColour, noteTellers, notesChanged, markNotesRead, nightOn, dimmed, setText, boxOf, refreshQuotas, openOnPc } from '../main.js';
 import { W } from '../registry.js';
+import { stargazing } from './stargazing.js';
 import { markdown } from './markdown.js';
 import { weatherCity } from '../main.js';
 import { weekStartDay } from './time.js';
@@ -275,6 +276,7 @@ W.weather = {
 W.forecast = {
   needs: ['weather'],
   create(box, { o }) {
+    if (o.mode === 'stargazing') return stargazing(box);
     const daily = o.mode === 'daily';
     const row = h('div', 'fc');
     const title = h('div', 'w-title', en(daily ? '7-day forecast' : 'Next hours'), h('span', 'w-sub', ''));
@@ -569,6 +571,58 @@ W.media = {
     top.addEventListener('pointercancel', () => { swipe = null; setTop(0, 1, 220); });
     // both the computer and the phone play: a two-sided switch shows which one the widget follows
     q('.m-swap').addEventListener('click', () => { haptic(); setMediaChoice(resolved().swapPhone ? 'mac' : 'phone', widgetKey); });
+    // tapping the track title runs the shortcut this widget's Tap action option names, when one is picked (#2948):
+    // the phone sends only which widget was tapped, and the agent looks the shortcut up itself. Only while a
+    // computer-side player is shown, so the phone's own song or an empty widget never offers it.
+    const titleEl = q('.m-title');
+    // read at each use, not once when the widget is built, so a shortcut made after that still works (main.js: what
+    // reads cfg.shortcuts at a tap)
+    const tapShortcut = () => (typeof o.tapAction === 'string' && o.tapAction
+      ? (cfg.shortcuts || []).find((s) => s.id === o.tapAction) : null);
+    const canTap = (m) => !!tapShortcut() && !!m && !m.idle && !onPhoneSide(resolved(), m);
+    const setTap = (on, title) => {
+      box.classList.toggle('media-tapable', on);
+      titleEl.classList.toggle('m-title-tap', on);
+      if (on) {
+        const s = tapShortcut();
+        const label = [title, s?.label || s?.id].filter(Boolean).join(', '); // what is playing, then what a tap does
+        if (!titleEl.hasAttribute('role')) { titleEl.setAttribute('role', 'button'); titleEl.setAttribute('tabindex', '0'); }
+        if (titleEl.getAttribute('aria-label') !== label) titleEl.setAttribute('aria-label', label);
+      } else if (titleEl.hasAttribute('role')) {
+        titleEl.removeAttribute('role'); titleEl.removeAttribute('tabindex'); titleEl.removeAttribute('aria-label');
+      }
+    };
+    if (widgetKey) {
+      const runTap = () => {
+        const m = resolved().media;
+        if (!canTap(m)) return;
+        haptic();
+        api('/media/tap?widget=' + encodeURIComponent(widgetKey), 'POST', 5000).catch(() => {});
+      };
+      let titleTap = null;
+      const moved = (e, p) => Math.abs(e.clientX - p.x) > 10 || Math.abs(e.clientY - p.y) > 10;
+      titleEl.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'mouse' && e.button !== 0) return; // a right click is not a tap
+        titleTap = { x: e.clientX, y: e.clientY, id: e.pointerId };
+      });
+      // leaving the title, or moving further than a tap allows, ends the press there: coming back before letting go is no tap
+      titleEl.addEventListener('pointermove', (e) => { if (titleTap && titleTap.id === e.pointerId && moved(e, titleTap)) titleTap = null; });
+      titleEl.addEventListener('pointerleave', () => { titleTap = null; });
+      titleEl.addEventListener('pointercancel', () => { titleTap = null; });
+      titleEl.addEventListener('pointerup', (e) => {
+        if (!titleTap || titleTap.id !== e.pointerId) return;
+        const p = titleTap;
+        titleTap = null;
+        if ((e.pointerType === 'mouse' && e.button !== 0) || moved(e, p)) return;
+        // no stopPropagation: the card's own swipe handler above has to see the release and end its gesture
+        runTap();
+      });
+      titleEl.addEventListener('keydown', (e) => {
+        if (e.repeat || (e.key !== 'Enter' && e.key !== ' ')) return; // a held key is one press
+        e.preventDefault();
+        runTap();
+      });
+    }
     // tapping the album cover while showing a phone player opens that player so the user can change playlists
     const artWrap = q('.art-wrap');
     let artTap = null;
@@ -1005,6 +1059,7 @@ W.media = {
           setText(q('.m-dur'), '0:00');
           paintAria(0); barAttr('aria-disabled', 'true');
           if (artKey !== '') { artKey = ''; img.classList.remove('on'); setArtColor(null); }
+          setTap(false);
           return;
         }
         box.classList.toggle('playing', m.playing);
@@ -1014,6 +1069,7 @@ W.media = {
         counter.toggleAttribute('hidden', !canSwitch);
         top.style.touchAction = canSwitch ? 'pan-y' : '';
         showTitle(m.idle ? t('w.nothingPlaying') : (m.title || tp('Unknown track')));
+        setTap(canTap(m), m.idle ? '' : (m.title || tp('Unknown track')));
         setText(q('.m-artist'), m.idle ? t('w.pressToResume') : ([m.artist, m.album].filter(Boolean).join(' · ') || '—'));
         if (m.app === 'Internet Radio' && !(m.durMs > 0)) {
           setFill(m.playing ? '100%' : '0', false);

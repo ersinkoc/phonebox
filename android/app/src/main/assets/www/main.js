@@ -1403,7 +1403,9 @@ function readPhonePlace() {
 const weatherKey = () => {
   const { lat, lon } = phonePlace || cfg.weather || DEFAULT_CFG.weather;
   const model = wxModel();
-  return `${phonePlace ? 'phone' : 'v3'}:${lat},${lon}${model ? ':' + model : ''}`;
+  // A forecast cached for the ordinary ranges has no hourly cloud cover.
+  const fields = anyNeeds('cloudCover') ? 'clouds:' : '';
+  return `${fields}${phonePlace ? 'phone' : 'v3'}:${lat},${lon}${model ? ':' + model : ''}`;
 };
 window.onWeatherLocation = () => loadWeather();
 // the agent passes only known model names; this guard keeps a hand-edited cached config out of the URL as well
@@ -1418,7 +1420,7 @@ export async function loadWeather(force = false) {
   const cached = phonePlace ? phoneForecast : store.get('wx', null);
   // a new place starts from its own cache or from "Loading…", never from the previous place's forecast
   if (D.weather && weatherFor !== key) { D.weather = null; emit('weather'); }
-  if (cached && cached.key === key && !D.weather) { D.weather = cached.data; weatherFor = key; emit('weather'); }
+  if (cached && cached.key === key && !D.weather) { D.weather = cached.data; D.weatherAt = cached.at; weatherFor = key; emit('weather'); }
   // buildLayout keeps the widgets when the pages did not change, so a new unit must be drawn from here
   else if (D.weather && unit !== unitShown) emit('weather');
   unitShown = unit;
@@ -1429,7 +1431,7 @@ export async function loadWeather(force = false) {
   try {
     const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
       '&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day' +
-      '&hourly=temperature_2m,weather_code,precipitation_probability,is_day' +
+      '&hourly=temperature_2m,weather_code,precipitation_probability,is_day' + (anyNeeds('cloudCover') ? ',cloud_cover' : '') +
       '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset,daylight_duration,uv_index_max' +
       '&timezone=auto&forecast_days=7' + (wxModel() ? '&models=' + wxModel() : '');
     const ctl = new AbortController();
@@ -1441,12 +1443,14 @@ export async function loadWeather(force = false) {
     // an error answer (from Open-Meteo or the agent's fallback) must not be kept as the forecast for 14 minutes
     if (!data || !data.current) throw new Error('no forecast');
     if (weatherKey() !== key) return; // the place changed while this was on its way
+    const at = Date.now();
     if (phonePlace) {
       delete data.latitude;
       delete data.longitude;
-      phoneForecast = { key, at: Date.now(), data };
-    } else store.set('wx', { key, at: Date.now(), data });
+      phoneForecast = { key, at, data };
+    } else store.set('wx', { key, at, data });
     D.weather = data;
+    D.weatherAt = at;
     weatherFor = key;
     emit('weather');
   } catch (_) {
@@ -5326,6 +5330,8 @@ function listUnder(el) {
 /** Whether a sideways move that starts on el belongs to el (a slider, the volume bar, a list, the station carousel), not to the pager. */
 function swipeOwnedByTarget(el) {
   if (pagesVertical) return !!el.closest?.('input, textarea, select, [contenteditable]') || !!listUnder(el) || !swipeTurnsPage(el);
+  const chart = el.closest?.('.stars-chart');
+  if (chart && chart.scrollWidth > chart.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(chart).overflowX)) return true;
   return !!el.closest?.('input, textarea, select, [contenteditable], .s-list, .vb, .radio-carousel-track, .ac-dial, .gh-grid.scrolls') || !swipeTurnsPage(el);
 }
 
@@ -5864,6 +5870,7 @@ function renderGraphicsBtn(keepMenu = false) {
   b.title = t('panel.graphicsHint');
   b.setAttribute('aria-expanded', String(!menu.hidden));
   b.replaceChildren(icon('image', 'm'), `${t('panel.graphics')}: ${label}`);
+  const focusedMode = menu.contains(document.activeElement) ? document.activeElement.dataset.mode : '';
   menu.replaceChildren(...[['auto', 'panel.graphicsAuto'], ['hardware', 'panel.graphicsHardware'], ['safe', 'panel.graphicsSafe']].map(([mode, key]) => {
     const c = h('button', 'ov-pc' + (g.mode === mode ? ' on' : ''), t(key));
     c.dataset.mode = mode;
@@ -5871,6 +5878,7 @@ function renderGraphicsBtn(keepMenu = false) {
     c.addEventListener('click', (e) => { e.stopPropagation(); haptic(); chooseGraphics(mode); });
     return c;
   }));
+  if (focusedMode && !menu.hidden) menu.querySelector(`button[data-mode="${focusedMode}"]`)?.focus();
 }
 
 function chooseGraphics(mode) {
@@ -7032,7 +7040,7 @@ if (PREVIEW) {
     cfg = { ...DEFAULT_CFG, ...c, night: { ...(c.night || {}), enabled: false }, display: { ...(c.display || {}), idleReturnSec: 0 } };
     buildLayout();
     applyDisplay();
-    const wk = JSON.stringify(cfg.weather);
+    const wk = JSON.stringify([cfg.weather, anyNeeds('weather'), anyNeeds('cloudCover')]);
     if (wk !== weatherKey) { weatherKey = wk; loadWeather(); }
     // the editor's page index counts hidden pages too, and its sub pages stand where you put them
     const list = cfg.pages || [], sel = list[e.data.page];

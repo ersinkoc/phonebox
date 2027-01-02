@@ -2484,6 +2484,7 @@ for (const { id, label } of window.PhoneBoxThemes.slice(1)) {
 <script src="../panel/locale-zz-gauge-look.js"></script>
 <script src="../panel/locale-zz-theme-dotmatrix.js"></script>
 <script src="../panel/locale-zz-theme-tape-deck.js"></script>
+<script src="../panel/locale-zz-media-tap.js"></script>
 <script src="../panel/i18n.js"></script>
 <script src="../panel/translation-notes.js"></script>
 <script src="../panel/appearance.js"></script>
@@ -5279,7 +5280,7 @@ function buildOptionField(w, o, onValChange, stack) {
         ...(cfg.cameras?.sources || []).map((c) => h('option', { value: c.id, selected: c.id === v },
           c.name || (c.kind === 'desktop' ? t('s.camera.screenName') : c.kind === 'tab' ? t('s.camera.tabName') : (c.url || '').replace(/\/\/[^/@]*@/, '//'))))));
     case 'shortcut':
-      return field(h('select', { onchange: (e) => set(o.key, e.target.value) }, h('option', { value: '' }, t('s.js.firstShortcut')),
+      return field(h('select', { onchange: (e) => set(o.key, e.target.value) }, h('option', { value: '' }, o.emptyLabel || t('s.js.firstShortcut')),
         ...cfg.shortcuts.map((s) => h('option', { value: s.id, selected: s.id === v }, plain(`${s.icon} ${s.label}`) || s.id))),
         h('span', { class: 'hint' }, t('s.js.newShortcutsId')));
     case 'pages': {
@@ -5833,6 +5834,7 @@ async function loadPlugins(refresh = true) {
     pluginData = null;
     $('pluginList').replaceChildren(h('p', { class: 'hint' }, t('s.plugins.unavailable')));
     queuePreview(); // the preview must not keep announcing plugins the list can no longer vouch for
+    if (refresh) refreshCatalog(); // keep the widget catalog in sync even when the plugin list cannot be read (#1669)
     return;
   }
   pluginData = body;
@@ -5870,13 +5872,18 @@ const pluginBox = (id) => document.getElementById('plugin-box-' + id);
 
 // the layout editor's widget list is the agent's catalog, which holds the widgets of the plugins that are on: it is read
 // again after every change to a plugin, so a plugin that was just switched on can be placed and one switched off is gone
+let catalogSeq = 0;
 async function refreshCatalog() {
   if (!catalogRaw || !cfg) return; // the page is still loading: it reads the catalog itself
+  const seq = ++catalogSeq;
+  let next;
   try {
     const res = await fetch('/api/catalog');
     if (!res.ok) return;
-    catalogRaw = await res.json();
+    next = await res.json();
   } catch (_) { return; }
+  if (seq !== catalogSeq) return; // superseded by a newer catalog refresh (#1669)
+  catalogRaw = next;
   localizeCatalog();
   renderPalette(); renderCanvas(); renderInspector();
 }
@@ -10672,6 +10679,7 @@ function localizeCatalog() {
     for (const o of w.options || []) {
       if (o.label) o.label = tc(o.label);
       if (o.labelWhen?.label) o.labelWhen.label = tc(o.labelWhen.label);
+      if (o.emptyLabel) o.emptyLabel = tc(o.emptyLabel);
       if (o.section) o.section = tc(o.section);
       for (const c of o.choices || []) if (c[1]) c[1] = tc(c[1]);
     }

@@ -712,3 +712,41 @@ test('a slower startup plugin load cannot replace a newer Rescan result (#1669 f
   await expect(page.locator('#pluginList')).toContainText('Rescanned plugin');
   await expect(page.locator('#pluginList')).not.toContainText('Stale plugin');
 });
+
+test('loadPlugins refreshes the widget catalog even when the plugin inventory fails (#1669 follow-up)', async ({ page }) => {
+  await open(page, { plugins: [entry('on', summary())] });
+  await page.evaluate(async () => {
+    window.__catalogCalls = 0;
+    const real = window.fetch.bind(window);
+    window.fetch = (url, init) => {
+      const u = new URL(String(url), location.href);
+      if (u.pathname === '/api/plugins') return Promise.resolve(new Response('fail', { status: 500 }));
+      if (u.pathname === '/api/catalog') window.__catalogCalls++;
+      return real(url, init);
+    };
+    await loadPlugins(true);
+  });
+  await expect(page.locator('#pluginList')).toContainText('could not be loaded');
+  expect(await page.evaluate(() => window.__catalogCalls)).toBe(1);
+});
+
+test('an older catalog response cannot restore widgets of a plugin that was just switched off (#1669 follow-up)', async ({ page }) => {
+  await open(page, { plugins: [entry('on', summary())] });
+  const result = await page.evaluate(async () => {
+    const resolvers = [];
+    const real = window.fetch.bind(window);
+    window.fetch = (url, init) => {
+      const u = new URL(String(url), location.href);
+      if (u.pathname === '/api/catalog') return new Promise((resolve) => { resolvers.push(resolve); });
+      return real(url, init);
+    };
+    const first = refreshCatalog();
+    const second = refreshCatalog();
+    resolvers[1](new Response(JSON.stringify({ widgets: [{ type: 'note', category: 'Text', name: 'Note', icon: 'N', desc: '', w: 3, h: 2, minW: 1, minH: 1, options: [] }], templates: [] }), { headers: { 'Content-Type': 'application/json' } }));
+    await second;
+    resolvers[0](new Response(JSON.stringify({ widgets: [{ type: 'plugin:weather-station:outdoor', category: 'Plugins', name: 'Outdoor reading', icon: 'P', desc: '', w: 3, h: 2, minW: 2, minH: 1, options: [] }], templates: [] }), { headers: { 'Content-Type': 'application/json' } }));
+    await first;
+    return catalogRaw.widgets.map((w) => w.type);
+  });
+  expect(result).toEqual(['note']);
+});
