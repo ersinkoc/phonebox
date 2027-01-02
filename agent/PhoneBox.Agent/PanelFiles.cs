@@ -9,7 +9,7 @@ namespace PhoneBox.Agent;
 internal static class PanelFiles
 {
     private static readonly Regex Allowed = new(
-        @"^(?:[A-Za-z0-9_.-]+|widgets/[A-Za-z0-9_.-]+|widgets/[A-Za-z0-9_-]+/[A-Za-z0-9_-]+\.(?:js|css)|fonts/[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\.(?:ttf|woff2))\z",
+        @"^(?:[A-Za-z0-9_.-]+|widgets/[A-Za-z0-9_.-]+|widgets/[A-Za-z0-9_-]+/[A-Za-z0-9_-]+\.(?:js|css)|fonts/[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\.(?:ttf|woff2)|vendor/gifuct/[a-z0-9]+\.js)\z",
         RegexOptions.CultureInvariant);
 
     /// <summary>The content type to serve <paramref name="file"/> with, or null when the route must not serve it.</summary>

@@ -3,6 +3,7 @@
 // (the start section at the end runs after every module has loaded).
 import { designGrid, gridForViewport, hasUprightLayout, landscapePlace, placeWidget, portraitLayout, uprightPlace, UPRIGHT_COLS, UPRIGHT_ROWS, widgetsOnGrid } from './grid.js';
 import { W, widgetDef, typeClass } from './registry.js';
+import { startWallpaper } from './local-wallpaper-playback.js';
 import './appearance.js';
 import { depthMotion } from './theme-depth.js';
 import { setLiquidGlassMotion } from './theme-liquid-glass.js';
@@ -6220,40 +6221,96 @@ export function tick() {
 // ---------------------------------------------------------------- data from the agent
 // The wallpaper (Settings › Display): one picture behind every page, darkened and optionally blurred so the widgets
 // stay readable. Its revision is in the URL, so an unchanged picture comes from the cache and a new one is fetched.
-let wallpaperRev = null;   // the revision drawn
-let wallpaperWant = null;  // the revision being loaded
+let wallpaperRev = null;
+let wallpaperWant = null;
 let wallpaperRetry = 0, wallpaperWait = 0;
+let wallpaperGeneration = 0;
+let disposeWallpaper = null;
+let discardWallpaper = null;
+const wallpaperOrientation = matchMedia('(orientation: portrait)');
 
-// The picture is loaded first and drawn only once it arrived. A load that fails (the phone started before its Wi-Fi
-// reached the computer) is tried again, later each time, instead of leaving the panel black until the picture
-// changes: the config the panel starts from is the same one, so nothing else would ask again (#1266).
-function loadWallpaper(rev) {
-  if (rev !== wallpaperWant) wallpaperWait = 0; // another picture starts from the shortest wait; a retry keeps its own
-  wallpaperWant = rev;
+function stopWallpaper() {
+  wallpaperGeneration++;
+  discardWallpaper?.();
+  discardWallpaper = null;
+  disposeWallpaper?.();
+  disposeWallpaper = null;
+  wallpaperRev = wallpaperWant = null;
+  wallpaperWait = 0;
   clearTimeout(wallpaperRetry);
-  const url = `${API}/wallpaper?v=${encodeURIComponent(String(rev))}`;
-  const img = new Image();
-  img.onload = () => {
-    if (wallpaperWant !== rev) return;
+}
+
+async function loadWallpaper(el, url, key, options) {
+  discardWallpaper?.();
+  wallpaperWant = key;
+  clearTimeout(wallpaperRetry);
+  const generation = ++wallpaperGeneration;
+  const request = new AbortController();
+  let media, stop, deadline, stillPicture;
+  let decoded = false, active = false, disposed = false;
+  const alive = () => !disposed && (active || wallpaperGeneration === generation);
+  const dispose = () => {
+    disposed = true;
+    clearTimeout(deadline);
+    request.abort();
+    stop?.();
+    media?.remove();
+  };
+  discardWallpaper = dispose;
+  const retry = () => {
+    if (!alive() || (active && wallpaperWant && wallpaperWant !== key)) return;
+    if (!active) {
+      dispose();
+      discardWallpaper = null;
+    }
+    wallpaperWait = Math.min(300_000, wallpaperWait ? wallpaperWait * 2 : 5_000);
+    const retryGeneration = wallpaperGeneration;
+    wallpaperRetry = setTimeout(() => {
+      if (wallpaperGeneration === retryGeneration) loadWallpaper(el, url, key, options);
+    }, wallpaperWait);
+  };
+  const commit = () => {
+    if (!decoded || !stop || !alive() || active) return;
+    clearTimeout(deadline);
+    disposeWallpaper?.();
+    // The Liquid Glass themes also use this CSS image to draw the static wallpaper under their cards.
+    el.style.backgroundImage = stillPicture ? `url("${media.querySelector('img').src}")` : '';
+    if (stillPicture) media.remove();
+    else media.style.opacity = '';
+    active = true;
+    disposeWallpaper = dispose;
+    discardWallpaper = null;
+    wallpaperRev = key;
     wallpaperWant = null;
     wallpaperWait = 0;
-    const el = document.getElementById('wallpaper');
-    if (!el) return;
-    el.style.backgroundImage = `url("${url}")`;
-    wallpaperRev = rev;
   };
-  img.onerror = () => {
-    if (wallpaperWant !== rev) return;
-    wallpaperWait = Math.min(300_000, wallpaperWait ? wallpaperWait * 2 : 5_000);
-    wallpaperRetry = setTimeout(() => { if (wallpaperWant === rev) loadWallpaper(rev); }, wallpaperWait);
-  };
-  img.src = url;
+  try {
+    const response = await fetch(url, { signal: request.signal, headers: { ...PANEL_HEADERS, 'X-PhoneBox-Timeout': '25000' } });
+    if (!response.ok) throw Error('Wallpaper unavailable');
+    const blob = await response.blob();
+    if (!alive()) return;
+    stillPicture = /^image\/(jpeg|png|webp)$/.test(blob.type);
+    media = document.createElement('div');
+    media.className = 'local-wallpaper-media';
+    media.style.opacity = '0';
+    el.append(media);
+    deadline = setTimeout(retry, 15000);
+    stop = await startWallpaper(media, blob, options, alive, retry, () => {
+      decoded = true;
+      commit();
+    });
+    if (!alive()) stop();
+    else commit();
+  } catch (_) { retry(); }
 }
 function applyWallpaper(w = {}) {
-  const rev = cfg.wallpaperRev ?? null;
+  const portrait = cfg.display?.sameWallpaper === false && wallpaperOrientation.matches;
+  const portraitFile = portrait && cfg.portraitWallpaperRev != null;
+  const rev = (portraitFile ? cfg.portraitWallpaperRev : cfg.wallpaperRev) ?? null;
+  if (portrait) w = cfg.display?.portraitWallpaper ?? w;
   let el = document.getElementById('wallpaper');
   document.body.classList.toggle('has-wallpaper', rev != null);
-  if (rev == null) { el?.remove(); wallpaperRev = wallpaperWant = null; clearTimeout(wallpaperRetry); wallpaperWait = 0; return; }
+  if (rev == null || document.hidden) { stopWallpaper(); el?.remove(); return; }
   if (!el) {
     el = document.createElement('div');
     el.id = 'wallpaper';
@@ -6268,11 +6325,23 @@ function applyWallpaper(w = {}) {
   const crop = pictureCrop(w);
   el.style.setProperty('--wp-crop', `${crop.x}% ${crop.y}%`);
   el.style.setProperty('--wp-zoom', String(crop.zoom));
-  if (rev === wallpaperRev) {
-    // back to the picture on screen while another was loading: that load is no longer wanted
-    if (wallpaperWant != null) { wallpaperWant = null; clearTimeout(wallpaperRetry); wallpaperWait = 0; }
-  } else if (rev !== wallpaperWant) loadWallpaper(rev);
+  const url = `${API}/wallpaper?v=${encodeURIComponent(String(rev))}${portraitFile ? '&orientation=portrait' : ''}`;
+  const options = { reverse: w.reverse === true, pause: num(w.pause, 1, 30) };
+  const key = JSON.stringify([url, options]);
+  if (key === wallpaperRev && wallpaperWant && wallpaperWant !== key) {
+    wallpaperGeneration++;
+    discardWallpaper?.();
+    discardWallpaper = null;
+    wallpaperWant = null;
+    clearTimeout(wallpaperRetry);
+  } else if (key !== wallpaperRev && key !== wallpaperWant) {
+    wallpaperWait = 0;
+    loadWallpaper(el, url, key, options);
+  }
 }
+const redrawWallpaper = () => applyWallpaper(cfg.display?.wallpaper);
+wallpaperOrientation.addListener(redrawWallpaper);
+document.addEventListener('visibilitychange', redrawWallpaper);
 
 // The custom font (Appearance › Font): one uploaded font file, for the widgets whose appearance font is Custom
 // (appearance.js names it "PB Custom"). It is fetched here, with the panel header a stylesheet's own request could not
